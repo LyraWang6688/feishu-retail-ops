@@ -304,7 +304,7 @@ test('采购货品卡：货号标题下方展示实时库存状态（按 record 
   const config = read(`${PUBLIC}/config/procurement.js`);
   assert.match(render, /stockStatusHtml/);
   assert.match(render, /group\.realtimeStockStatus/);
-  assert.match(config, /stockStatusTemplate: '实时库存状态：\{value\}'/);
+  assert.match(config, /stockStatusTemplate: '实时库存：\{value\}'/);
   assert.match(read('src/services/procurementProductEnricher.js'), /realtimeStockStatus/);
   assert.match(read('src/services/procurementPageService.js'), /productReadFields/);
 });
