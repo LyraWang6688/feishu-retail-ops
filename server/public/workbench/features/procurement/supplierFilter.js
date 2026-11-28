@@ -25,18 +25,21 @@ export const supplierOptions = (groups = [], config = {}) => {
 
 export const firstSupplierKey = (groups = [], config = {}) => supplierOptions(groups, config)[0]?.key || '';
 
-export const supplierTabsHtml = (groups, active, config) => {
-  const options = supplierOptions(groups, config);
-  const tabs = options.map((item) => {
+export const supplierTabsHtml = (groups, active, config, options = {}) => {
+  const suppliers = supplierOptions(groups, config);
+  const todayActive = options.todayActive === true;
+  const tabs = suppliers.map((item) => {
     const selected = item.key === active;
     return '<button type="button" class="pr-supplier-tab' + (selected ? ' active' : '')
       + '" data-pr-supplier="' + escapeHtml(item.key) + '" aria-selected="' + selected + '">'
       + escapeHtml(item.label) + '</button>';
   }).join('');
-  return '<div class="pr-supplier-filter" role="tablist" aria-label="'
-    + escapeHtml(String(config.texts?.supplierLabel || '')) + '">'
-    + '<span class="pr-supplier-label">' + escapeHtml(String(config.texts?.supplierLabel || '')) + '</span>'
-    + '<div class="pr-supplier-tabs">' + tabs + '</div></div>';
+  // 「今日销售」是日期筛选 tab，放在原「供应商」文字的位置；供应商按钮继续按供应商筛选。
+  return '<div class="pr-supplier-filter" role="tablist" aria-label="' + escapeHtml(String(config.texts?.todaySales || '')) + '">'
+    + '<div class="pr-supplier-tabs">'
+    + '<button type="button" class="pr-supplier-tab pr-today-tab' + (todayActive ? ' active' : '')
+    + '" data-pr-today aria-selected="' + todayActive + '">' + escapeHtml(String(config.texts?.todaySales || '')) + '</button>'
+    + tabs + '</div></div>';
 };
 
 export const filterGroups = (groups = [], active = '') => (

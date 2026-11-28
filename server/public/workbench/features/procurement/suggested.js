@@ -18,13 +18,13 @@ export const buildSuggestedBody = ({ replenishBody, newBody, config }) => {
   return { groups, range: { days } };
 };
 
-export const rangeBarHtml = (days, config) => {
-  const range = String(config.range.suggested || '近 {days} 天，包含销售、上新、验收未到货').replace('{days}', String(days || config.range?.days || 7));
+export const rangeBarHtml = (days, config, options = {}) => {
+  const range = options.text || String(config.range.suggested || '近 {days} 天，包含销售、上新、验收未到货').replace('{days}', String(days || config.range?.days || 7));
   return `<div class="pr-range-inline"><span>${escapeHtml(config.texts.rangeLabel)}</span><strong>${escapeHtml(range)}</strong></div>`
     + `<button type="button" class="pr-refresh" data-pr-refresh>${escapeHtml(config.texts.refresh)}</button>`;
 };
 
-export const suggestedHtml = ({ body, draft, store, supplierId = '', config, modify = false }) => {
+export const suggestedHtml = ({ body, draft, store, supplierId = '', config, modify = false, todayActive = false }) => {
   if (!body) return '';
   const filtered = supplierFilteredBody('suggested', body, supplierId, config);
   const cards = filtered.visible.length
@@ -34,5 +34,5 @@ export const suggestedHtml = ({ body, draft, store, supplierId = '', config, mod
         : replenishGroupHtml(group, draft, store, config, { modify });
     }).join('')
     : `<div class="pr-empty">${escapeHtml(config.texts.suggestedEmpty)}</div>`;
-  return `${supplierTabsHtml(filtered.groups, filtered.supplierKey, config)}${cards}`;
+  return `${supplierTabsHtml(filtered.groups, filtered.supplierKey, config, { todayActive })}${cards}`;
 };

@@ -18,21 +18,19 @@ import { createModifyController } from './modify.js';
 import { createSubmittedController } from './submitted.js';
 import { buildSuggestedBody, suggestedHtml, rangeBarHtml } from './suggested.js';
 import { metaOf as metaOfState, spotSoldOf as spotSoldOfState, syncRow as syncRowState, quantityInput } from './rowHelpers.js';
+import { displayBodyOf, handleTodayClick } from './todaySales.js';
 const DATA_TABS = ['replenish', 'new']; const TABS = ['suggested', 'pending'];
 export function mountProcurementPage(host) {
   if (!host) return undefined;
   host.innerHTML = shellHtml(config);
   const remote = createApi(config);
   const panels = { replenish: createReplenishPanel(config), new: createNewProductsPanel(config) };
-  const state = { tab: 'suggested', bodies: {}, errors: {}, loadedAt: {}, supplierId: '', submitted: [], submittedTotal: 0, submittedExpanded: new Set(), submittedDetailLoading: new Set(), submittedListLoading: false };
-  let store = null;
-  let draft = null;
-  const submitCtl = createSubmitController({ config, api: remote, getStore: () => store });
-  const modal = createCustomSizeModal({ host, config });
-  let submittedCtl = null;
-  const panelEl = (tab) => host.querySelector('[data-pr-panel="' + tab + '"]'); const rangeHost = host.querySelector('[data-pr-range-host]'); const rangeRow = host.querySelector('[data-pr-range-row]'); const queryRow = host.querySelector('.pr-query-row'); const setDraft = (next) => { draft = next; submitCtl.renderBottom(host, draft, { canClear: !modifyCtl?.active?.() }); };
+  const state = { tab: 'suggested', bodies: {}, errors: {}, loadedAt: {}, supplierId: '', todayOnly: false, submitted: [], submittedTotal: 0, submittedExpanded: new Set(), submittedDetailLoading: new Set(), submittedListLoading: false };
+  let store = null; let draft = null;
+  const submitCtl = createSubmitController({ config, api: remote, getStore: () => store }); const modal = createCustomSizeModal({ host, config });
+  let submittedCtl = null; const panelEl = (tab) => host.querySelector('[data-pr-panel="' + tab + '"]'); const rangeHost = host.querySelector('[data-pr-range-host]'); const rangeRow = host.querySelector('[data-pr-range-row]'); const queryRow = host.querySelector('.pr-query-row'); const setDraft = (next) => { draft = next; submitCtl.renderBottom(host, draft, { canClear: !modifyCtl?.active?.() }); };
   const markDirty = (next) => store.save({ ...next, dirty: true }); const currentFilterIds = () => new Set(DATA_TABS.flatMap((tab) => (state.bodies[tab]?.groups || []).map((group) => String(group.productRecordId))));
-  const mergedBody = () => buildSuggestedBody({ replenishBody: state.bodies.replenish, newBody: state.bodies.new, config });
+  const mergedBody = () => buildSuggestedBody({ replenishBody: state.bodies.replenish, newBody: state.bodies.new, config }); const displayBody = () => displayBodyOf({ todayOnly: state.todayOnly, replenishBody: state.bodies.replenish, mergedBody });
   const paint = () => {
     const element = panelEl(state.tab); if (!element) return;
     if (state.tab === 'pending') {
@@ -41,10 +39,11 @@ export function mountProcurementPage(host) {
       return;
     }
     const error = state.errors.suggested || state.errors.replenish || state.errors.new;
-    if (rangeHost) rangeHost.innerHTML = !error && state.bodies.replenish && state.bodies.new ? rangeBarHtml(mergedBody().range?.days, config) : '';
+    if (rangeHost) rangeHost.innerHTML = !error && state.bodies.replenish && state.bodies.new
+      ? rangeBarHtml(displayBody().range?.days, config, state.todayOnly ? { text: config.texts.todayRange } : {}) : '';
     if (error) { element.innerHTML = errorHtml(error, config); return; }
     element.innerHTML = state.bodies.replenish && state.bodies.new
-      ? suggestedHtml({ body: mergedBody(), draft, store, supplierId: state.supplierId, config, modify: Boolean(modifyCtl.active()) })
+      ? suggestedHtml({ body: displayBody(), draft, store, supplierId: state.supplierId, config, modify: Boolean(modifyCtl.active()), todayActive: state.todayOnly })
       : emptyHtml(config.texts.loading);
   };
   const refreshNumbers = () => {
@@ -107,6 +106,7 @@ export function mountProcurementPage(host) {
       if (!started.ok) return submitCtl.toast(host, started.error);
       state.supplierId = batch.supplier_record_id || ''; await activate('suggested'); return;
     }
+    if (handleTodayClick(event, { state, paint, refreshNumbers })) return;
     const supplier = event.target.closest('[data-pr-supplier]');
     if (supplier) { if (modifyCtl.active() && !modifyCtl.supplierAllowed(supplier.dataset.prSupplier)) return submitCtl.toast(host, config.texts.modifySupplierLocked); search.hide(); state.supplierId = supplier.dataset.prSupplier || ''; paint(); return; }
     const step = event.target.closest('[data-pr-step]');

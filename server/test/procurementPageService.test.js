@@ -111,6 +111,24 @@ test('AC-P1 补货读销售明细 + 采购明细未到货：销售筛选公式 =
   assert.deepEqual(gateway.calls.filter((call) => call.kind === 'getBatch').map((call) => call.tableKey), ['product', 'color']);
 });
 
+test('今日销售：todayView 只保留销售日=今天的补货行，7 天视图不受影响', async () => {
+  const gateway = makeGateway({
+    sales: [
+      salesRecord({ id: 'recA', size: 39, soldAt: SH('2026-10-28T08:00:00') }),
+      salesRecord({ id: 'recA', size: 40, soldAt: SH('2026-10-27T10:00:00') }),
+    ],
+    products: [productBatchRecord({ id: 'recA' })],
+    colors: [colorRecord('recColorBlack', '黑色')],
+    behaviors: [behavior('behCash', 'SALE_CASH', '现货')],
+  });
+  const service = createProcurementPageService({ gateway, config, now: () => NOW, logger: {} });
+  const result = await service.loadReplenish({ requestId: 'r_today' });
+  assert.deepEqual(result.groups[0].sizes.map((row) => row.size), [39, 40]);
+  assert.equal(result.todayView.range.days, 1);
+  assert.deepEqual(result.todayView.groups[0].sizes.map((row) => row.size), [39], '只保留今天销售');
+  assert.equal(result.todayView.groups[0].sizes[0].spotSold, 1);
+});
+
 test('AC-P1d 已下架货品不进入补货建议（销售来源）', async () => {
   const gateway = makeGateway({
     sales: [salesRecord({ id: 'recA', size: 39, code: 'SALE_CASH' }), salesRecord({ id: 'recB', size: 39, code: 'SALE_CASH' })],
