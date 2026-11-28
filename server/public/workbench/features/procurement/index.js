@@ -108,7 +108,7 @@ export function mountProcurementPage(host) {
     }
     if (handleTodayClick(event, { state, paint, refreshNumbers })) return;
     const supplier = event.target.closest('[data-pr-supplier]');
-    if (supplier) { if (modifyCtl.active() && !modifyCtl.supplierAllowed(supplier.dataset.prSupplier)) return submitCtl.toast(host, config.texts.modifySupplierLocked); search.hide(); state.supplierId = supplier.dataset.prSupplier || ''; paint(); return; }
+    if (supplier) { if (modifyCtl.active() && !modifyCtl.supplierAllowed(supplier.dataset.prSupplier)) return submitCtl.toast(host, config.texts.modifySupplierLocked); search.hide(); state.todayOnly = false; state.supplierId = supplier.dataset.prSupplier || ''; paint(); return; }
     const step = event.target.closest('[data-pr-step]');
     if (step) {
       const { record, size } = step.dataset;
