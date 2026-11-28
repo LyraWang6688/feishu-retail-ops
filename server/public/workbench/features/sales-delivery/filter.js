@@ -14,7 +14,8 @@ export const isGoodsNotClear = (order = {}, statuses = {}) => (Array.isArray(ord
 export const isMoneyNotClear = (order = {}, statuses = {}) => {
   const unpaid = Array.isArray(statuses.unpaidStatuses) ? statuses.unpaidStatuses : [];
   return (Array.isArray(order.payments) ? order.payments : [])
-    .some((payment) => unpaid.includes(payment.status));
+    // 0 元未收款只是售后冲销后的占位行，不构成真实欠款（例：已退货主表总额=0）。
+    .some((payment) => unpaid.includes(payment.status) && Number(payment.amount || 0) > 0);
 };
 
 const emptyGroup = (orderNo) => ({
