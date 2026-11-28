@@ -320,3 +320,10 @@ test('今日销售：原供应商标签位置是日期筛选 tab，供应商筛�
   assert.match(config, /todaySales: '今日销售'/);
   assert.equal(read(`${PUBLIC}/features/procurement/supplierFilter.js`).includes('pr-supplier-label'), false, '不再显示「供应商」文字');
 });
+
+test('今日销售：供应商 tab 仍按完整 7 天清单生成，不因今日无销售消失', () => {
+  const suggested = read(`${PUBLIC}/features/procurement/suggested.js`);
+  const index = read(`${PUBLIC}/features/procurement/index.js`);
+  assert.match(suggested, /supplierGroups/);
+  assert.match(index, /supplierGroups: state\.todayOnly/);
+});

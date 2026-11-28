@@ -24,7 +24,7 @@ export const rangeBarHtml = (days, config, options = {}) => {
     + `<button type="button" class="pr-refresh" data-pr-refresh>${escapeHtml(config.texts.refresh)}</button>`;
 };
 
-export const suggestedHtml = ({ body, draft, store, supplierId = '', config, modify = false, todayActive = false }) => {
+export const suggestedHtml = ({ body, draft, store, supplierId = '', config, modify = false, todayActive = false, supplierGroups = null }) => {
   if (!body) return '';
   const filtered = supplierFilteredBody('suggested', body, supplierId, config);
   const cards = filtered.visible.length
@@ -34,5 +34,5 @@ export const suggestedHtml = ({ body, draft, store, supplierId = '', config, mod
         : replenishGroupHtml(group, draft, store, config, { modify });
     }).join('')
     : `<div class="pr-empty">${escapeHtml(config.texts.suggestedEmpty)}</div>`;
-  return `${supplierTabsHtml(filtered.groups, filtered.supplierKey, config, { todayActive })}${cards}`;
+  return `${supplierTabsHtml(supplierGroups || filtered.groups, filtered.supplierKey, config, { todayActive })}${cards}`;
 };

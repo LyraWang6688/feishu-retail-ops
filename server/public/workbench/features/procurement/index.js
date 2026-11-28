@@ -43,7 +43,7 @@ export function mountProcurementPage(host) {
       ? rangeBarHtml(displayBody().range?.days, config, state.todayOnly ? { text: config.texts.todayRange } : {}) : '';
     if (error) { element.innerHTML = errorHtml(error, config); return; }
     element.innerHTML = state.bodies.replenish && state.bodies.new
-      ? suggestedHtml({ body: displayBody(), draft, store, supplierId: state.supplierId, config, modify: Boolean(modifyCtl.active()), todayActive: state.todayOnly })
+      ? suggestedHtml({ body: displayBody(), draft, store, supplierId: state.supplierId, config, modify: Boolean(modifyCtl.active()), todayActive: state.todayOnly, supplierGroups: state.todayOnly ? (state.bodies.replenish?.groups || []) : null })
       : emptyHtml(config.texts.loading);
   };
   const refreshNumbers = () => {
