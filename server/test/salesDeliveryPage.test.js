@@ -365,3 +365,15 @@ test('AC-SD-JOBTIMEOUT 轮询统一读 asyncJobs 配置：120s 且超时只提�
   assert.match(feedback, /onTimeout/, '超时不能只走 onFailure');
   assert.match(index, /onTimeout:.*T\.stillWriting/, '超时要提示仍在写入');
 });
+
+test('AC-SD-ZERO 0 元未收款不算钱未清（退货冲销后的占位行）', async () => {
+  const mods = await loadPureModules();
+  const orders = mods.data.normalizeOrders([{
+    order_no: 'XSD-20261126-0005', record_id: 'o-zero', stock_quantity: 0,
+    recorded_at: '2026-11-26T10:00:00+08:00', paid_amount: 0, pending_amount: 0, receivable_amount: 0,
+    details: [{ record_id: 'd-zero', stock_quantity: 0, product: '76227A', color: '黑色', size: '41', fulfillment_status: '已退货', sold_at: '2026-11-26T10:00:00+08:00', actual_amount: 219 }],
+    payments: [{ record_id: 'p-zero', stock_quantity: 0, method: '', amount: 0, status: '未收款' }],
+  }], mods.config.SALES_DELIVERY_FIELDS);
+  const groups = mods.filter.buildDeliveryGroups(orders, mods.config.SALES_DELIVERY_STATUSES);
+  assert.equal(groups.length, 0, '0 元未收款不应进入任何未清 tab');
+});
