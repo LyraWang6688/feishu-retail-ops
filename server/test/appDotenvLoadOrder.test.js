@@ -39,6 +39,7 @@ const FIXTURE_ENV = {
   LARK_AGENT_APP_SECRET: 'secret_fixture_dotenv_order',
   // 受测目标：schema 里唯二没有默认值的 tableId。
   FEISHU_V1_SIZE_TABLE_ID: 'tbl_fixture_size',
+  FEISHU_V1_CUSTOMER_FUNDS_TABLE_ID: 'tbl_fixture_customer_funds',
   FEISHU_V1_ACCESSORY_TABLE_ID: 'tbl_fixture_accessory',
 };
 
