@@ -60,6 +60,7 @@ const TEST_TABLE_IDS = Object.freeze({
   FEISHU_V1_INVENTORY_LEDGER_TABLE_ID: 'tbl_test_inventory_ledger',
   FEISHU_V1_LIVE_INVENTORY_TABLE_ID: 'tbl_test_live_inventory',
   FEISHU_V1_LABEL_PRINT_REQUEST_TABLE_ID: 'tbl_test_label_print_request',
+  FEISHU_V1_CUSTOMER_FUNDS_TABLE_ID: 'tbl_test_customer_funds',
 });
 
 for (const [key, value] of Object.entries(TEST_TABLE_IDS)) {

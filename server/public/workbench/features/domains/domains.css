@@ -433,3 +433,58 @@
 .staff-prompt-row b{flex:1;min-width:80px;font-size:var(--font-size-md)}
 .staff-prompt-error{margin:var(--space-2) 0 0;color:var(--danger);font-size:var(--font-size-sm)}
 .staff-prompt-footer{display:flex;justify-content:flex-end;margin-top:var(--space-3)}
+
+/* 客户往来（销售）：汇总 + 明细 + 行内补客户姓名 */
+.cf-page { display: grid; gap: var(--space-3); }
+.cf-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.cf-summary-card { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+.cf-summary-card span { font-size: var(--font-size-xs); color: var(--text-secondary); }
+.cf-summary-card strong { font-size: var(--font-size-xl); color: var(--danger); font-variant-numeric: tabular-nums; }
+.cf-summary-card.is-deposit strong { color: var(--success); }
+.cf-toolbar { display: flex; align-items: end; justify-content: space-between; gap: var(--space-2); }
+.cf-toolbar label { display: grid; gap: var(--space-1); flex: 1 1 auto; min-width: 0; font-size: var(--font-size-xs); color: var(--text-secondary); }
+.cf-toolbar select { width: 100%; min-height: var(--control-height); }
+.cf-count { flex: none; color: var(--text-secondary); font-size: var(--font-size-xs); }
+.cf-status { margin: 0; color: var(--text-secondary); font-size: var(--font-size-sm); }
+.cf-status.error { color: var(--danger); }
+.cf-list { display: grid; gap: var(--space-2); }
+.cf-row { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+.cf-row-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.cf-row-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
+.cf-type { padding: 2px var(--space-2); border-radius: var(--radius-pill); font-size: var(--font-size-xs); background: var(--surface-soft); color: var(--text-secondary); }
+.cf-type.is-unpaid { background: var(--danger-soft); color: var(--danger); }
+.cf-type.is-deposit { background: var(--success-soft); color: var(--success); }
+.cf-type.is-opening { background: var(--info-soft); color: var(--info); }
+.cf-settle { font-size: var(--font-size-xs); color: var(--text-secondary); }
+.cf-impact { font-size: var(--font-size-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cf-customer-edit { display: flex; gap: var(--space-2); align-items: end; }
+.cf-customer-edit label { display: grid; gap: var(--space-1); flex: 1 1 auto; min-width: 0; font-size: var(--font-size-xs); color: var(--text-secondary); }
+.cf-customer-edit input { width: 100%; min-height: var(--control-height); }
+.cf-customer-edit button { flex: none; min-height: var(--control-height); }
+.cf-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-secondary); font-size: var(--font-size-xs); }
+.cf-meta-detail { color: var(--text-secondary); }
+.cf-direction { justify-self: end; font-size: var(--font-size-xs); color: var(--text-secondary); }
+.cf-empty { margin: 0; padding: var(--space-4); text-align: center; color: var(--text-secondary); }
+@media (max-width: 520px) { .cf-summary { grid-template-columns: 1fr; } .cf-toolbar { align-items: stretch; flex-direction: column; } }
+
+/* 客户卡片（仿供应分析交易余额） */
+.cf-card { border: 1px solid var(--border-light); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); overflow: hidden; }
+.cf-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); }
+.cf-card-name { min-width: 0; display: grid; gap: var(--space-1); }
+.cf-card-name h3 { margin: 0; font-size: var(--font-size-lg); line-height: 1.35; overflow-wrap: anywhere; }
+.cf-card-name small { color: var(--text-secondary); font-size: var(--font-size-xs); }
+.cf-card-balance { flex: 0 0 auto; text-align: right; }
+.cf-card-balance strong { font-size: var(--font-size-xl); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cf-card-balance.is-positive strong { color: var(--success); }
+.cf-card-balance.is-negative strong { color: var(--danger); }
+.cf-txns { display: grid; border-top: 1px dashed var(--border-light); }
+.cf-txn { display: grid; gap: var(--space-1); padding: var(--space-3); border-bottom: 1px solid var(--surface-sunken); }
+.cf-txn:last-child { border-bottom: 0; }
+.cf-txn-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.cf-txn-customer { display: flex; align-items: end; gap: var(--space-2); }
+.cf-txn-customer label { display: grid; gap: var(--space-1); flex: 1 1 auto; min-width: 0; font-size: var(--font-size-xs); color: var(--text-secondary); }
+.cf-txn-customer input { width: 100%; min-height: var(--control-height); }
+.cf-txn-customer button { flex: none; min-height: var(--control-height); }
+.cf-txn-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-secondary); font-size: var(--font-size-xs); }
+.cf-txn-detail { color: var(--text-secondary); }
+@media (max-width: 520px) { .cf-card-head { padding: var(--space-2); } .cf-txn { padding: var(--space-2); } }

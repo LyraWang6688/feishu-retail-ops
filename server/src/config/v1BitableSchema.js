@@ -23,6 +23,7 @@ const V1_BITABLE_SCHEMA = {
     return readAppToken();
   },
   tables: {
+    customerFunds: { tableName: '客户资金往来', tableId: getEnv('FEISHU_V1_CUSTOMER_FUNDS_TABLE_ID'), ...require('./customerFunds').CUSTOMER_FUNDS_TABLE },
     product: {
       tableName: '货品信息',
       tableId: getEnv('FEISHU_V1_PRODUCT_TABLE_ID'),

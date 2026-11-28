@@ -475,6 +475,8 @@ const EVENTS = Object.freeze([
   'workbench.auth.failed',
   'workbench.auth.provider_error',
   'workbench.auth.success',
+  'workbench.customer_funds.list.failed',
+  'workbench.customer_funds.update.failed',
   'workbench.data_config.sample_image_sync.start_failed',
   'workbench.data_config.sample_image_sync.status_failed',
   'workbench.douyin.voucher_catalog_sync.failed',

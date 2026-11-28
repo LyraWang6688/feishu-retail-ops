@@ -10,6 +10,7 @@ import { domainPageHtml, domainSubTabsHtml, resolveTabClick } from './nav.js';
 import { bindDomainAction } from './dataConfigAction.js';
 import { createProductProfileModule } from './productProfile.js';
 import { createSupplierBalanceModule } from './supplierBalance.js';
+import { createCustomerFundsModule } from './customerFunds.js';
 import { createLabelPrintHubModule } from '../labels/hub.js';
 
 /**
@@ -108,6 +109,7 @@ export function createDomainModule(domainId) {
     if (page.kind === 'sales-query') return void createSalesQueryModule().mount(host);
     if (page.kind === 'product-profile') return void createProductProfileModule().mount(host);
     if (page.kind === 'supplier-balance') return void createSupplierBalanceModule().mount(host);
+    if (page.kind === 'customer-funds') return void createCustomerFundsModule().mount(host);
     if (page.kind === 'label-print') {
       let module = state.labelPrintModules.get(page.id);
       if (!module) {

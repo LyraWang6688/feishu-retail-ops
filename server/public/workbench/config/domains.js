@@ -93,8 +93,8 @@ export const DOMAIN_TABS = [
       },
       {
         id: 'sales-customer-money',
-        label: '客户留存款',
-        kind: 'placeholder',
+        label: '客户往来',
+        kind: 'customer-funds',
       },
     ],
   },
