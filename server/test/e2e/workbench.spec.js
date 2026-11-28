@@ -341,8 +341,8 @@ test('销售子 tab：客户往来是真实页面', async ({ page }) => {
   await expect(page.locator('[data-domain-page]:visible')).toHaveText(['录单', '订单列表', '销售分析', '客户往来']);
   await page.getByRole('button', { name: '客户往来', exact: true }).click();
   await expect(page.locator('[data-page-kind="customer-funds"]')).toBeVisible();
-  await expect(page.getByText('客户欠我们')).toBeVisible();
-  await expect(page.getByText('未填写客户')).toBeVisible();
+  await expect(page.locator('.cf-summary-card').filter({ hasText: '客户欠我们' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '未填写客户', exact: true })).toBeVisible();
 });
 
 test('供应分析：交易流水 / 供应总览，默认交易流水', async ({ page }) => {

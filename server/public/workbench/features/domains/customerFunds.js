@@ -145,7 +145,7 @@ export function createCustomerFundsModule() {
   return {
     mount(container) {
       host = container;
-      host.innerHTML = `<div class="domain-page cf-page" data-cf-page>
+      host.innerHTML = `<div class="domain-page cf-page" data-page-kind="customer-funds" data-cf-page>
         <div class="cf-summary" data-cf-summary></div>
         <div class="cf-toolbar"><label>${esc(T.customerLabel)}<select data-cf-filter></select></label>
           <span class="cf-count" data-cf-count></span></div>
