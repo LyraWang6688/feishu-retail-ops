@@ -47,6 +47,8 @@ export const PROCUREMENT_UI = Object.freeze({
     refreshed: '已更新到最新数据',
     noSelection: '还没有选要采购的货品。',
     rangeLabel: '筛选范围',
+    todaySales: '今日销售',
+    todayRange: '今天',
     authFailed: '工作台启动失败：',
     supplierLabel: '供应商',
     supplierUnassigned: '未标注',

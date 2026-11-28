@@ -308,3 +308,15 @@ test('采购货品卡：货号标题下方展示实时库存状态（按 record 
   assert.match(read('src/services/procurementProductEnricher.js'), /realtimeStockStatus/);
   assert.match(read('src/services/procurementPageService.js'), /productReadFields/);
 });
+
+test('今日销售：原供应商标签位置是日期筛选 tab，供应商筛选与采购逻辑不变', () => {
+  const filter = read(`${PUBLIC}/features/procurement/supplierFilter.js`);
+  const index = read(`${PUBLIC}/features/procurement/index.js`) + read(`${PUBLIC}/features/procurement/todaySales.js`);
+  const config = read(`${PUBLIC}/config/procurement.js`);
+  assert.match(filter, /data-pr-today/);
+  assert.match(filter, /todayActive/);
+  assert.match(index, /todayOnly/);
+  assert.match(index, /todayView/);
+  assert.match(config, /todaySales: '今日销售'/);
+  assert.equal(read(`${PUBLIC}/features/procurement/supplierFilter.js`).includes('pr-supplier-label'), false, '不再显示「供应商」文字');
+});

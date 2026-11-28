@@ -152,6 +152,16 @@ const createProcurementPageService = (options = {}) => {
       records, pendingRecords, products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
       config, now: now(), tradeTypeCodeOf: (cell) => tradeTypeCodeOf(cell, behaviorIndex),
     });
+    // ⭐ 2026-11-28：采购页「今日销售」tab = 同一套卡片逻辑，销售窗口收窄到今天（上海时区）。
+    //   只影响补货销售来源；采购未到货没有销售日，不放进今日视图。
+    const todayConfig = {
+      ...config,
+      window: { ...config.window, replenishDays: 1 },
+    };
+    const todayView = buildReplenishView({
+      records, pendingRecords: [], products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
+      config: todayConfig, now: now(), tradeTypeCodeOf: (cell) => tradeTypeCodeOf(cell, behaviorIndex),
+    });
     // ⭐ 只有**真的认不出贸易类型**的行才记 `trade_type_unknown`。
     if (view.tradeTypeUnknownRows > 0) {
       warn(config.events.tradeTypeUnknown, {
@@ -172,7 +182,7 @@ const createProcurementPageService = (options = {}) => {
       skipped_rows: view.skippedRows,
       duration_ms: Date.now() - startedAt,
     });
-    return { ok: true, ...view };
+    return { ok: true, ...view, todayView };
   };
 
   const loadNewProducts = async ({ requestId = '' } = {}) => {
