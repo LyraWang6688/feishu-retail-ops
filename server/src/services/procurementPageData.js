@@ -191,6 +191,7 @@ const buildReplenishView = ({
       category: textOf(dto.category),
       supplierRecordId: dto.supplierRecordId || '',
       supplierName: dto.supplierName || '',
+      realtimeStockStatus: textOf(dto.realtimeStockStatus),
       product_missing_text: dto.product_missing_text || '',
       product_record_url: dto.product_record_url || '',
       product_adjust_url: dto.product_adjust_url || '',

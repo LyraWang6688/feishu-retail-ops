@@ -62,6 +62,12 @@ const createProcurementPageService = (options = {}) => {
   });
   const enricher = options.enricher || createProductEnricher({ gateway, schema, logger });
   const productFields = () => (schema.tables?.product?.fields) || {};
+  // 货品只读公式列（如「实时库存状态」）也要能读；只在读模型用，绝不进入写入字段集。
+  const productReadFields = () => ({
+    ...productFields(),
+    ...Object.fromEntries(Object.entries(schema.tables?.product?.readOnlyFields || {})
+      .map(([key, value]) => [key, value?.name || value])),
+  });
   const readRetry = options.readRetry || CRITICAL_READ_RETRY;
   const sleep = options.sleep || ((ms) => (ms > 0 ? new Promise((resolve) => { setTimeout(resolve, ms); }) : Promise.resolve()));
   const retryRead = async (tableKey, read) => {
@@ -143,7 +149,7 @@ const createProcurementPageService = (options = {}) => {
       supplierName: supplierNames.get(String(dto?.supplierRecordId || '')) || dto?.supplierName || '',
     }]));
     const view = buildReplenishView({
-      records, pendingRecords, products: productsWithSupplier, fields, productFields: productFields(), purchaseFields: pendingFieldNames,
+      records, pendingRecords, products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
       config, now: now(), tradeTypeCodeOf: (cell) => tradeTypeCodeOf(cell, behaviorIndex),
     });
     // ⭐ 只有**真的认不出贸易类型**的行才记 `trade_type_unknown`。
@@ -171,7 +177,7 @@ const createProcurementPageService = (options = {}) => {
 
   const loadNewProducts = async ({ requestId = '' } = {}) => {
     const startedAt = Date.now();
-    const fields = productFields();
+    const fields = productReadFields();
     const filter = fill(config.filters.newProducts, {
       dateField: fields.createdAt,
       // 7 个自然日（含今天）= 往前 6 天。

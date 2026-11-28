@@ -62,6 +62,7 @@
 .pr-group-name small { display: block; margin-top: 2px; font-size: var(--font-size-xs); font-weight: var(--weight-normal); color: var(--text-secondary); }
 .pr-group-total { min-width: 56px; text-align: right; white-space: nowrap; font-size: var(--font-size-xs); color: var(--text-secondary); }
 .pr-group-total b { margin: 0 2px; font-size: var(--font-size-lg); color: var(--text); }
+.pr-stock-status { width: 100%; margin: 0; padding: 0 var(--space-1); color: var(--text-secondary); font-size: var(--font-size-xs); }
 
 /* 补货尺码行（每行一个数量框） */
 /* 补货尺码卡：**上下两栏** —— 第一行「尺码 + 现货/预订数量」，第二行「加减数量圆框」（业务负责人 2026-10-29 批注） */

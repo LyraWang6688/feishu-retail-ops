@@ -36,6 +36,7 @@ const batchTextOf = (value) => textOf(value);
 const createProductEnricher = ({ gateway, schema, logger = { logWarn } } = {}) => {
   const warn = typeof logger.logWarn === 'function' ? logger.logWarn : () => {};
   const productFields = () => (schema?.tables?.product?.fields) || {};
+  const productReadOnlyFields = () => (schema?.tables?.product?.readOnlyFields) || {};
   const colorFields = () => (schema?.tables?.color?.fields) || {};
 
   /** 颜色 link id 列表 → 颜色名（一次 `getBatch('color')`；读不到 ⇒ 空串，不猜）。 */
@@ -84,6 +85,8 @@ const createProductEnricher = ({ gateway, schema, logger = { logWarn } } = {}) =
       supplierRecordId: linkedRecordIds(fields[mapping.supplier])[0] || '',
       category: batchTextOf(fields[mapping.category]).trim().toUpperCase(),
       createdAt: Number(batchTextOf(fields[mapping.createdAt])) || null,
+      // 只读公式列：实时库存状态（门盒/样品），按货品 record_id 直接取。
+      realtimeStockStatus: batchTextOf(fields[productReadOnlyFields().realtimeStockStatus?.name]).trim(),
       delisted: isDelistedRecord(record),
       ...actions,
     };

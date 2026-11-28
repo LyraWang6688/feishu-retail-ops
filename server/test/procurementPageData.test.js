@@ -22,7 +22,7 @@ const NOW = SH('2026-10-28T09:00:00');
 
 const F = Object.freeze({
   product: '编号', recordId: 'recordID', size: '尺码', soldAt: '销售日', stockQuantity: '库存数量', tradeType: '交易类型',
-  number: '编号', itemNo: '货号', color: '颜色', category: '类别', supplier: '供应商', createdAt: '上架日期',
+  number: '编号', itemNo: '货号', color: '颜色', category: '类别', supplier: '供应商', createdAt: '上架日期', realtimeStockStatus: '实时库存状态',
 });
 const link = (...ids) => ids.map((id) => ({ record_ids: [id], text: id }));
 const salesRow = ({ product = 'recA', recordId = product, size = 39, soldAt = SH('2026-10-27T12:00:00'), stock = 0, trade = 'SALE_CASH', text = '' } = {}) => ({
@@ -37,7 +37,7 @@ const product = ({ id = 'recA', number = '86822', itemNo = '86822', color = '黑
   record_id: id,
   fields: {
     [F.number]: number, [F.itemNo]: itemNo, [F.color]: color, [F.category]: category,
-    [F.supplier]: link(supplier), [F.createdAt]: createdAt,
+    [F.supplier]: link(supplier), [F.createdAt]: createdAt, [F.realtimeStockStatus]: [{ text: '38 门盒0 样品1' }],
   },
 });
 const tradeCode = (cell) => {
@@ -46,7 +46,7 @@ const tradeCode = (cell) => {
 };
 // 补货视图的 products 入参是**已归一化**的 DTO（getBatch 形状由 procurementProductEnricher 归一化）
 const productDto = ({ id = 'recA', number = '86822', itemNo = '86822', color = '黑色', supplier = 'recS' } = {}) => ({
-  productRecordId: id, number, itemNo, color, supplierRecordId: supplier,
+  productRecordId: id, number, itemNo, color, supplierRecordId: supplier, realtimeStockStatus: '38 门盒0 样品1',
 });
 const dtoMap = (products) => new Map(products.map((one) => (one.productRecordId
   ? [one.productRecordId, one]
@@ -222,6 +222,7 @@ test('AC-P5 按货品记录ID分组；组排序 = 预订降序 → 现货降序 
   // 记录ID 只作内部主键；标题所需的 货号/颜色 都在字段里（页面自己拼「货号 · 颜色」）
   assert.equal(result.groups[0].itemNo, 'B002');
   assert.equal(result.groups[0].color, '黑色');
+  assert.equal(result.groups[0].realtimeStockStatus, '38 门盒0 样品1');
 });
 
 // ── AC-P6/P7/P8 上新 ─────────────────────────────────────────────────────
