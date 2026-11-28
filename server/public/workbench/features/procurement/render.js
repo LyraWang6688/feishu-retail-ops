@@ -67,6 +67,11 @@ const saleTagsHtml = (row, config) => {
   return `<div class="pr-sale">${parts.join('')}</div>`;
 };
 
+const stockStatusHtml = (group, config) => {
+  const value = String(group.realtimeStockStatus || '').trim();
+  return value ? `<p class="pr-stock-status">${escapeHtml(fill(config.card.stockStatusTemplate, { value }))}</p>` : '';
+};
+
 const replenishRowHtml = (group, row, draft, store, config) => {
   const quantity = store.quantityOf(draft, group.productRecordId, row.size);
   // 业务负责人 2026-10-29 两次批注：
@@ -108,6 +113,7 @@ export const replenishGroupHtml = (group, draft, store, config, options = {}) =>
     <div class="pr-group-title-wrap"><h2 class="pr-group-name">${escapeHtml(titleOf(group, config))}</h2>${productActionsHtml(group, config)}</div>
     <div class="pr-group-total" data-pr-group-total="${escapeHtml(group.productRecordId)}">${totalTemplateHtml(config.card.replenishTotal, 0)}</div>
   </div>
+  ${stockStatusHtml(group, config)}
   ${group.stockMode === 'custom-only' && !options.modify ? `<p class="pr-hint">${escapeHtml(config.texts.stockCustomOnlyHint)}</p>` : ''}
   <div class="pr-size-grid">${rows.map((row) => replenishRowHtml(group, row, draft, store, config)).join('')}${customs.map((size) => customSizeRowHtml(group, size, draft, store, config)).join('')}</div>
   <button type="button" class="btn pr-add-size" data-pr-add-size data-record="${escapeHtml(group.productRecordId)}">${escapeHtml(config.texts.addCustomSize)}</button>
@@ -138,14 +144,14 @@ export const newGroupHtml = (group, draft, store, config) => {
     <div class="pr-group-total" data-pr-group-total="${escapeHtml(group.productRecordId)}">${totalTemplateHtml(group.categoryMissing ? '' : config.card.newNormalTotal, 0)}</div>
   </div>`;
   if (group.categoryMissing) {
-    return `<section class="pr-group${picked ? ' is-picked' : ''}" data-pr-group="${escapeHtml(group.productRecordId)}">${head}
+    return `<section class="pr-group${picked ? ' is-picked' : ''}" data-pr-group="${escapeHtml(group.productRecordId)}">${head}${stockStatusHtml(group, config)}
       <p class="pr-hint">${escapeHtml(config.texts.categoryMissing)}</p></section>`;
   }
   const normal = (group.sizes?.normal || []).map((size) => newRowHtml(group, size, draft, store, config)).join('');
   const special = (group.sizes?.special || []).map((size) => newRowHtml(group, size, draft, store, config)).join('');
   const specialBlock = special ? `<details class="pr-special"><summary>${escapeHtml(fill(config.card.specialSummary, { count: group.sizes.special.length }))}</summary>
     <div class="pr-size-grid">${special}</div></details>` : '';
-  return `<section class="pr-group${picked ? ' is-picked' : ''}" data-pr-group="${escapeHtml(group.productRecordId)}">${head}
+  return `<section class="pr-group${picked ? ' is-picked' : ''}" data-pr-group="${escapeHtml(group.productRecordId)}">${head}${stockStatusHtml(group, config)}
     <div class="pr-size-grid">${normal}</div>${specialBlock}</section>`;
 };
 

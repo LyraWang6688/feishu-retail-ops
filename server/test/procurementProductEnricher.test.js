@@ -13,6 +13,7 @@ const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 const { createProductEnricher, batchTextOf } = require('../src/services/procurementProductEnricher');
 
 const PF = V1_BITABLE_SCHEMA.tables.product.fields;
+const RF = V1_BITABLE_SCHEMA.tables.product.readOnlyFields;
 const CF = V1_BITABLE_SCHEMA.tables.color.fields;
 
 const batchProduct = ({ id = 'recA', number = '66133-15|咖色|女', itemNo = '66133-15', colorId = 'recColorKa', supplierId = 'recSup', delisted = false } = {}) => ({
@@ -24,6 +25,7 @@ const batchProduct = ({ id = 'recA', number = '66133-15|咖色|女', itemNo = '6
     [PF.category]: 'B',
     [PF.supplier]: { link_record_ids: [supplierId] },
     [PF.createdAt]: 1790573535000,
+    [RF.realtimeStockStatus.name]: { type: 1, value: [{ text: '38 门盒0 样品1' }] },
     ...(delisted ? { [PF.delisted]: true } : {}),
   },
 });
@@ -50,6 +52,7 @@ test('AC-E1 batch 形状归一化：number/itemNo/颜色/供应商/类别/上架
   assert.equal(dto.category, 'B');
   assert.equal(dto.supplierRecordId, 'recSup');
   assert.equal(dto.createdAt, 1790573535000);
+  assert.equal(dto.realtimeStockStatus, '38 门盒0 样品1', '实时库存状态按货品 record ID 读取');
   assert.equal(dto.delisted, false);
   assert.equal(JSON.stringify(dto).includes('[object Object]'), false);
 });

@@ -123,6 +123,7 @@ export const PROCUREMENT_UI = Object.freeze({
     replenishTotal: '需补{total}双',
     newNormalTotal: '普通码 {total} 双',
     specialSummary: '特殊码 · {count} 个（默认 0 双，点开选择）',
+    stockStatusTemplate: '实时库存状态：{value}',
     tags: Object.freeze({ spot: '现货', prepaid: '预订', notArrived: '未到货' }),
   }),
   // 兜底文案；正常由服务端 `product_action_labels` 下发（与扫码页共用同一份配置）。

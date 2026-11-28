@@ -47,6 +47,8 @@ const normalizeProduct = (record, fields, config) => {
     supplierName: textOf(fieldsOf[fields.supplier]),
     supplierRecordId: linkedRecordIds(fieldsOf[fields.supplier])[0] || '',
     createdAt: numberOf(fieldsOf[fields.createdAt]),
+    // 只读公式列：实时库存状态（门盒/样品），按货品 record_id 直接取。
+    realtimeStockStatus: textOf(fieldsOf[fields.realtimeStockStatus]),
     sizes: { normal: sizes ? [...sizes.normal] : [], special: sizes ? [...sizes.special] : [] },
     defaults: { normal: config.defaults.normalQuantity, special: config.defaults.specialQuantity },
   };

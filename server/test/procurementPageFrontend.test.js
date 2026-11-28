@@ -298,3 +298,13 @@ test('AC-P32 货品合计数量 > 0 自动绿色（标准码 + 自定义码都�
   const row = read(`${PUBLIC}/features/procurement/rowHelpers.js`);
   assert.match(row, /syncGroupPicked/, '数量变化时实时同步卡片颜色');
 });
+
+test('采购货品卡：货号标题下方展示实时库存状态（按 record ID 从货品信息读取）', () => {
+  const render = read(`${PUBLIC}/features/procurement/render.js`);
+  const config = read(`${PUBLIC}/config/procurement.js`);
+  assert.match(render, /stockStatusHtml/);
+  assert.match(render, /group\.realtimeStockStatus/);
+  assert.match(config, /stockStatusTemplate: '实时库存状态：\{value\}'/);
+  assert.match(read('src/services/procurementProductEnricher.js'), /realtimeStockStatus/);
+  assert.match(read('src/services/procurementPageService.js'), /productReadFields/);
+});
