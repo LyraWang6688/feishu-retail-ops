@@ -41,6 +41,23 @@ const mockApi = async (page, {
         }],
       }));
     }
+    if (path === '/api/workbench/customer-funds') {
+      return route.fulfill(json({
+        success: true,
+        rows: [{
+          recordId: 'cf1', customer: '', customerKey: '__unassigned__', customerLabel: '未填写客户',
+          transactionId: 'XSD-1-收款-02', source: 'S交易明细', occurredAt: 1795591855000,
+          salesOrder: 'XSD-1', sTransaction: 'sd1', paymentStatus: '未收款', originalAmount: 100,
+          openAmount: 100, openingBalance: 0, settleStatus: '未结清', settledAt: 0,
+          businessType: '客户未付款', note: '', unpaidAmount: 100, depositAmount: 0, balanceImpact: -100, direction: '客户欠我们',
+        }],
+        customers: [{ key: '__unassigned__', customer: '', label: '未填写客户', unpaidAmount: 100, depositAmount: 0, balanceImpact: -100, count: 1 }],
+        totals: { unpaidAmount: 100, depositAmount: 0, balanceImpact: -100 },
+      }));
+    }
+    if (path.startsWith('/api/workbench/customer-funds/') && route.request().method() === 'PATCH') {
+      return route.fulfill(json({ success: true, recordId: 'cf1', customer: '宁宁' }));
+    }
     if (path === '/api/workbench/purchase/supplier-balances') {
       return route.fulfill(json({
         success: true,
@@ -317,13 +334,15 @@ test('配品配置：赠品勾选、列表标签、种类动态新增', async ({
   await expect(page.locator('[data-ac-category]')).toContainText('新种类');
 });
 
-test('销售子 tab：往来款改名为客户留存款', async ({ page }) => {
+test('销售子 tab：客户往来是真实页面', async ({ page }) => {
   await mockApi(page);
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '销售', exact: true }).click();
-  await expect(page.locator('[data-domain-page]:visible')).toHaveText(['录单', '订单列表', '销售分析', '客户留存款']);
-  await page.getByRole('button', { name: '客户留存款', exact: true }).click();
-  await expect(page.getByText('待建设')).toBeVisible();
+  await expect(page.locator('[data-domain-page]:visible')).toHaveText(['录单', '订单列表', '销售分析', '客户往来']);
+  await page.getByRole('button', { name: '客户往来', exact: true }).click();
+  await expect(page.locator('[data-page-kind="customer-funds"]')).toBeVisible();
+  await expect(page.getByText('客户欠我们')).toBeVisible();
+  await expect(page.getByText('未填写客户')).toBeVisible();
 });
 
 test('供应分析：交易流水 / 供应总览，默认交易流水', async ({ page }) => {

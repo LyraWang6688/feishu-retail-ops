@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **575** 个事件。按前缀分组：
+共 **577** 个事件。按前缀分组：
 
 ## accessory
 
@@ -664,6 +664,8 @@
 | `workbench.auth.failed` | 1 | src/routes/feishuWebAuth.js |
 | `workbench.auth.provider_error` | 1 | src/routes/feishuWebAuth.js |
 | `workbench.auth.success` | 1 | src/routes/feishuWebAuth.js |
+| `workbench.customer_funds.list.failed` | 1 | src/routes/workbench/customerFunds.js |
+| `workbench.customer_funds.update.failed` | 1 | src/routes/workbench/customerFunds.js |
 | `workbench.data_config.sample_image_sync.start_failed` | 1 | src/routes/workbench/dataConfig.js |
 | `workbench.data_config.sample_image_sync.status_failed` | 1 | src/routes/workbench/dataConfig.js |
 | `workbench.douyin.voucher_catalog_sync.failed` | 1 | src/routes/workbench/douyin.js |
