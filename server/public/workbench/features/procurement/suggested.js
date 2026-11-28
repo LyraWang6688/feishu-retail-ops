@@ -26,7 +26,7 @@ export const rangeBarHtml = (days, config, options = {}) => {
 
 export const suggestedHtml = ({ body, draft, store, supplierId = '', config, modify = false, todayActive = false, supplierGroups = null }) => {
   if (!body) return '';
-  const filtered = supplierFilteredBody('suggested', body, supplierId, config);
+  const filtered = supplierFilteredBody('suggested', body, supplierId, config, '', { allSuppliers: todayActive });
   const cards = filtered.visible.length
     ? filtered.visible.map((group) => {
       return group.source === 'new'

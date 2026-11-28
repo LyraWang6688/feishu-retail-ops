@@ -327,3 +327,15 @@ test('今日销售：供应商 tab 仍按完整 7 天清单生成，不因今日
   assert.match(suggested, /supplierGroups/);
   assert.match(index, /supplierGroups: state\.todayOnly/);
 });
+
+test('今日销售不绑定供应商：allSuppliers 返回全部供应商货品', async () => {
+  const filter = await import(pathToFileURL(path.join(ROOT, PUBLIC, 'features/procurement/supplierFilter.js')).href);
+  const config = (await import(pathToFileURL(path.join(ROOT, PUBLIC, 'config/procurement.js')).href)).PROCUREMENT_UI;
+  const groups = [
+    { productRecordId: 'a', supplierRecordId: 's1', supplierName: '一代千金' },
+    { productRecordId: 'b', supplierRecordId: 's2', supplierName: '信踏' },
+  ];
+  const all = filter.supplierFilteredBody('suggested', { groups }, '', config, '', { allSuppliers: true });
+  assert.deepEqual(all.visible.map((group) => group.productRecordId), ['a', 'b']);
+  assert.equal(all.supplierKey, '');
+});

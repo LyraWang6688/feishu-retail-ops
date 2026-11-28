@@ -65,8 +65,18 @@ const searchMatch = (group, query) => {
   return String(group?.itemNo || '').toLowerCase().includes(text);
 };
 
-export const supplierFilteredBody = (tab, body, active, config, search = '') => {
+export const supplierFilteredBody = (tab, body, active, config, search = '', options = {}) => {
   const groups = body?.groups || [];
+  // 今日销售是纯日期筛选：不按供应商过滤，显示当天所有供应商。
+  if (options.allSuppliers) {
+    const visible = groups.filter((group) => searchMatch(group, search));
+    return {
+      body: { ...body, groups: visible, stats: filteredStats(tab, groups, config) },
+      groups,
+      visible,
+      supplierKey: '',
+    };
+  }
   const supplierKey = active || firstSupplierKey(groups, config);
   const supplierGroups = filterGroups(groups, supplierKey);
   const visible = supplierGroups.filter((group) => searchMatch(group, search));

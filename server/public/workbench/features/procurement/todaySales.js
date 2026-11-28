@@ -11,6 +11,8 @@ export const displayBodyOf = ({ todayOnly, replenishBody, mergedBody }) => {
 export const handleTodayClick = (event, { state, paint, refreshNumbers }) => {
   if (!event.target.closest('[data-pr-today]')) return false;
   state.todayOnly = !state.todayOnly;
+  // 今日销售不绑定供应商；切回供应商 tab 时再按供应商筛选。
+  if (state.todayOnly) state.supplierId = '';
   paint();
   refreshNumbers();
   return true;
