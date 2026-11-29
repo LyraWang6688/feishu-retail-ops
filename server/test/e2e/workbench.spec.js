@@ -55,8 +55,8 @@ const mockApi = async (page, {
         totals: { unpaidAmount: 100, depositAmount: 0, balanceImpact: -100 },
       }));
     }
-    if (path.startsWith('/api/workbench/customer-funds/') && route.request().method() === 'PATCH') {
-      return route.fulfill(json({ success: true, recordId: 'cf1', customer: '宁宁' }));
+    if (path.startsWith('/api/workbench/customer-funds/') && route.request().method() === 'POST') {
+      return route.fulfill(json({ success: true, jobId: 'customer_funds_job_e2e', redirect_url: '/workbench/?toast=%E6%95%B0%E6%8D%AE%E6%8F%90%E4%BA%A4%E6%88%90%E5%8A%9F%EF%BC%8C%E5%90%8E%E5%8F%B0%E8%87%AA%E5%8A%A8%E5%86%99%E5%85%A5' }, 202));
     }
     if (path === '/api/workbench/purchase/supplier-balances') {
       return route.fulfill(json({

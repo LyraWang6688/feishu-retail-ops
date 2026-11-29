@@ -59,6 +59,14 @@ const CHAINS = Object.freeze({
   },
 
   // 2026-11-28：销售「确认单」整单更正 —— 原地改明细 / 收款 / 主表 / 库存流水。
+  // 2026-11-29：客户往来「客户姓名保存」—— 异步 job，落点仍是客户资金往来.客户。
+  'A.customer(recordId)': {
+    fe: 'features/domains/customerFunds.js', feKey: 'api.post(A.customer(recordId)',
+    route: 'src/routes/workbench/customerFunds.js', routeKey: /router\.post\('\/customer-funds\/:recordId\/customer'/,
+    service: 'src/services/customerFundsAsyncService.js', serviceKey: /fundsService\.updateCustomer/,
+    landing: [['customerFunds', 'customer']],
+  },
+
   'SALES_CORRECTION_API.save': {
     fe: 'features/sales-confirm/index.js', feKey: 'api.post(SALES_CORRECTION_API.save',
     route: 'src/routes/workbench/salesCorrection.js', routeKey: /router\.post\('\/sales\/corrections'/,

@@ -21,6 +21,9 @@ const dateText = (value) => {
 };
 const typeClass = (type) => (type === '客户未付款' ? 'is-unpaid' : type === '客户留存款' ? 'is-deposit' : 'is-opening');
 const typeLabel = (row) => row.businessType || (row.source === '期初余额' ? '期初余额' : '客户往来');
+const newSubmitKey = () => (globalThis.crypto?.randomUUID
+  ? globalThis.crypto.randomUUID()
+  : 'cf_' + Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 export function createCustomerFundsModule() {
   let state = { rows: [], customers: [], totals: { unpaidAmount: 0, depositAmount: 0, balanceImpact: 0 }, filter: '', loading: true, error: '' };
@@ -152,9 +155,9 @@ export function createCustomerFundsModule() {
     const customer = String(input?.value || '').trim();
     if (button) { button.disabled = true; button.textContent = T.saving; }
     try {
-      await api.patch(A.customer(recordId), { customer });
-      await load();
-      status(T.saved);
+      const result = await api.post(A.customer(recordId), { customer, submitKey: newSubmitKey() });
+      if (!result?.redirect_url) throw new Error(T.saveFailed);
+      window.location.assign(result.redirect_url);
     } catch (error) {
       status(error?.message || T.saveFailed, true);
       if (button) { button.disabled = false; button.textContent = T.save; }

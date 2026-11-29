@@ -6,6 +6,9 @@
  */
 const express = require('express');
 const { createCustomerFundsService } = require('../../services/customerFundsService');
+const { createCustomerFundsAsyncService } = require('../../services/customerFundsAsyncService');
+const { getAsyncJobService } = require('../../services/asyncJobRuntime');
+const { submitToastUrl } = require('../../utils/submitToast');
 const { CUSTOMER_FUNDS_TABLE } = require('../../config/customerFunds');
 const { logError } = require('../../utils/logger');
 
@@ -15,6 +18,16 @@ const createWorkbenchCustomerFundsRoutes = ({ options = {} } = {}) => {
   const resolveService = () => {
     if (!service) service = createCustomerFundsService({ gateway: options.gateway });
     return service;
+  };
+  let asyncService = options.customerFundsJobs || null;
+  const resolveAsyncService = () => {
+    if (!asyncService) {
+      asyncService = createCustomerFundsAsyncService({
+        fundsService: resolveService(),
+        asyncJobs: options.asyncJobs !== undefined ? options.asyncJobs : getAsyncJobService(),
+      });
+    }
+    return asyncService;
   };
 
   router.get('/customer-funds', async (req, res) => {
@@ -26,10 +39,15 @@ const createWorkbenchCustomerFundsRoutes = ({ options = {} } = {}) => {
     }
   });
 
-  router.patch('/customer-funds/:recordId/customer', async (req, res) => {
+  router.post('/customer-funds/:recordId/customer', async (req, res) => {
     try {
-      const result = await resolveService().updateCustomer(req.params.recordId, req.body?.customer);
-      return res.json({ success: true, ...result });
+      const result = await resolveAsyncService().submit({
+        recordId: req.params.recordId,
+        customer: req.body?.customer,
+        submitKey: req.body?.submitKey,
+        correlation: { request_id: req.requestId },
+      });
+      return res.status(202).json({ success: true, ...result, redirect_url: result.redirect_url || submitToastUrl() });
     } catch (error) {
       const status = error.statusCode === 400 ? 400 : error.statusCode === 404 ? 404 : 502;
       logError('workbench.customer_funds.update.failed', {
