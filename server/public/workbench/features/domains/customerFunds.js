@@ -69,6 +69,30 @@ export function createCustomerFundsModule() {
       return a.label.localeCompare(b.label, 'zh-CN');
     });
   };
+  const goodsOf = (row) => String(row.purchaseContent || '').trim()
+    .split(/[\n,]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => {
+      const parts = item.split('|').map((part) => part.trim());
+      if (parts.length >= 4) return { product: parts[0], color: parts[1], size: parts[3], raw: item };
+      return { product: item, color: '', size: '', raw: item };
+    });
+  const goodsCardHtml = (row) => {
+    const goods = goodsOf(row);
+    if (!goods.length) return '<div class="cf-goods-card cf-goods-empty">' + esc(T.purchaseMissing) + '</div>';
+    const rows = goods.map((item) => {
+      const name = item.color
+        ? esc(item.product) + '<span class="cf-goods-color"> · ' + esc(item.color) + '</span>'
+        : esc(item.product);
+      const amount = goods.length === 1 ? money(row.openAmount) : '—';
+      return '<tr><td class="cf-goods-product">' + name + '</td>'
+        + '<td class="cf-goods-size">' + esc(item.size ? item.size + ' 码' : '—') + '</td>'
+        + '<td class="cf-goods-amount">' + amount + '</td>'
+        + '<td><span class="cf-goods-status">' + esc(row.settleStatus === '已结清' ? T.settled : T.notSettled) + '</span></td></tr>';
+    }).join('');
+    return '<div class="cf-goods-card"><div class="cf-goods-scroll"><table class="cf-goods-table"><tbody>' + rows + '</tbody></table></div></div>';
+  };
   const rowHtml = (row) => `<div class="cf-txn" data-cf-row="${esc(row.recordId)}">
     <div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span>
       <span class="cf-settle">${esc(row.settleStatus === '已结清' ? T.settled : T.notSettled)}</span></div>
@@ -76,7 +100,7 @@ export function createCustomerFundsModule() {
     <div class="cf-txn-customer"><label>${esc(T.customerLabel)}
       <input data-cf-customer value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
     </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>
-    <div class="cf-purchase"><span>${esc(T.purchaseContent)}</span>${esc(row.purchaseContent || '—')}</div>
+    ${goodsCardHtml(row)}
     <div class="cf-txn-meta"><span>${esc(T.occurredAt)} ${esc(dateText(row.occurredAt))}</span>
       <span>${esc(T.paymentStatus)} ${esc(row.paymentStatus || '—')}</span>
       <span>${esc(T.source)} ${esc(row.source || '—')}</span></div>

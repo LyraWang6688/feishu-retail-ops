@@ -25,6 +25,7 @@ export const CUSTOMER_FUNDS_TEXTS = Object.freeze({
   source: '来源',
   businessType: '类型',
   purchaseContent: '购买内容',
+  purchaseMissing: '货品信息待补充',
   paymentStatus: '状态',
   occurredAt: '交易日',
   salesOrder: '销售单号',
