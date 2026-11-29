@@ -24,6 +24,7 @@ export const CUSTOMER_FUNDS_TEXTS = Object.freeze({
   noMatch: '没有符合筛选条件的记录。',
   source: '来源',
   businessType: '类型',
+  purchaseContent: '购买内容',
   paymentStatus: '状态',
   occurredAt: '交易日',
   salesOrder: '销售单号',

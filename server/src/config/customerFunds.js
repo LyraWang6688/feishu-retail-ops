@@ -23,6 +23,7 @@ const CUSTOMER_FUNDS_TABLE = Object.freeze({
     settleStatus: '结清状态',
     settledAt: '结清日期',
     businessType: '业务类型',
+    purchaseContent: '购买内容',
   }),
   texts: Object.freeze({
     unassigned: '未填写客户',
