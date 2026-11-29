@@ -10,6 +10,8 @@ const { saleFormHtml } = require('../src/views/scanPage/paymentBlock');
 const { renderSalePaymentStepPage } = require('../src/views/scanPage/index');
 const { SCAN_WRITE } = require('../src/config/scanWrite');
 const { soldOutCandidates, saleItemsOf } = require('../src/services/stockDelistCandidates');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const VIEW = { number: 'XHB1|黑|男', item_no: 'XHB1', color: '黑', rows: [{ size_text: '38', total: 1 }], columns: [], total: 1 };
 const writeOf = (extra = {}) => ({ ...SCAN_WRITE, draft: { lines: [] }, postAction: '/r/rec1', saleKey: 'k', ...extra });
@@ -72,4 +74,9 @@ test('AC-DP5 saleItemsOf：同 recordId 多行合并、已在草稿不再加本�
     lines: [], current: { productRecordId: 'recB', snapshotCount: 1 }, alreadyInDraft: false,
   }));
   assert.deepEqual(fresh.map((c) => c.productRecordId), ['recB']);
+});
+
+test('AC-DP6 资金页渲染入口必须透传 delistProductIds（本 bug 的根因）', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'scanPage', 'setup.js'), 'utf8');
+  assert.match(source, /step2WriteOf[\s\S]*?delistProductIds:\s*Array\.isArray\(opts\.delistProductIds\)/, 'step2WriteOf 漏传 ⇒ 资金页隐藏字段恒为空');
 });

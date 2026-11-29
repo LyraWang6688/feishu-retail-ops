@@ -124,6 +124,9 @@ const createScanPageSetup = ({ options, deps }) => {
     accessoryValue: String(opts.accessory || ''),
     accessoryTotalValue: String(opts.accessoryTotal || ''),
     accessoryRows: Array.isArray(opts.accessoryRows) ? opts.accessoryRows : [],
+    // ⭐ 2026-11-29：货品页确认过的下架 id 必须穿过资金页渲染 ——
+    //   漏这一行 ⇒ 资金页隐藏字段永远是空串 ⇒ 付款提交日志恒为 delist_count:0。
+    delistProductIds: Array.isArray(opts.delistProductIds) ? opts.delistProductIds : [],
     draft: { lines: Array.isArray(opts.lines) ? opts.lines : [] },
   });
   /**
