@@ -50,7 +50,15 @@ test('18:00 后只提醒仍有进行中记录、且勾选考勤的人；当天�
   assert.deepEqual(await service.run(), { sent: 1 });
   assert.equal(notifier.sent.length, 1);
   assert.equal(notifier.sent[0].options.target.receiveId, 'ou_peng');
-  assert.match(notifier.sent[0].data.text, /赵瑞鹏/);
+  const card = notifier.sent[0].data.card;
+  assert.ok(card, '18:00 提醒必须是卡片（带按钮）');
+  assert.match(JSON.stringify(card), /赵瑞鹏/);
+  const button = (card.body?.elements || []).find((element) => element.tag === 'button');
+  assert.ok(button, '卡片里必须有「下班」按钮');
+  assert.equal(button.text.content, '下班');
+  assert.equal(button.behaviors[0].type, 'callback');
+  assert.equal(button.behaviors[0].value.action, 'attendance_clock_out');
+  assert.equal(button.behaviors[0].value.staff_record_id, 'staff_peng');
 
   assert.deepEqual(await service.run(), { sent: 0 }, '同一天不重复');
   now = Date.parse('2026-11-28T18:10:00+08:00');

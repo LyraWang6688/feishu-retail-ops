@@ -55,7 +55,7 @@ const NOTIFICATION_EVENTS = Object.freeze({
   }),
   attendance_clock_out_reminder: Object.freeze({
     target: 'private',
-    format: 'text', card: 'attendance_clock_out_reminder', title: '【考勤提醒】',
+    format: 'card', card: 'attendance_clock_out_reminder', title: '【考勤提醒】',
   }),
   purchase_request_created: Object.freeze({
     target: 'group', format: 'text', card: 'purchase_request_created', title: '【采购申请】',

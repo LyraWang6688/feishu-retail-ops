@@ -21,4 +21,15 @@ const STAFF_TEXTS = Object.freeze({
   recordNotFound: '考勤记录不存在',
 });
 
-module.exports = { STAFF_API, STAFF_TEXTS };
+// 18:00 考勤提醒卡片（用户可见文案；service 里不写中文）
+const ATTENDANCE_CARD_TEXTS = Object.freeze({
+  button: '下班',
+  processing: '已收到，正在下班…',
+  noActor: '没有识别到操作人',
+  notYours: '这张卡不是你的，不能替别人下班',
+  doneText: '今天的下班卡已打好。',
+  doneLine: '已下班：{time} · 工时 {hours} 小时',
+  success: '已下班 {time} · 工时 {hours} 小时',
+});
+
+module.exports = { STAFF_API, STAFF_TEXTS, ATTENDANCE_CARD_TEXTS };

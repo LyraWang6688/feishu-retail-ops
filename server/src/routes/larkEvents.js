@@ -11,6 +11,8 @@ const { larkLogger } = require('../utils/larkLogger');
 const { LarkEventHeartbeat } = require('../infrastructure/larkEventHeartbeat');
 const { evaluateLarkEventHeartbeat, resolveStaleMinutes } = require('../config/larkEventHeartbeat');
 const { createLabelPrintFormIntakeService } = require('../services/labelPrintFormIntakeService');
+const { createAttendanceCardActionService } = require('../services/attendanceCardActionService');
+const { ATTENDANCE_CARD_TEXTS } = require('../config/workbenchStaff');
 const { invalidateProductSearchSnapshot } = require('../services/productSearchSnapshot');
 
 // 事件入口的「最后一次收到事件」心跳（记录器见 infrastructure/larkEventHeartbeat）：
@@ -40,6 +42,15 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
   const labelPrintFormIntake = options.labelPrintFormIntake
     || service?.labelPrintFormIntake
     || createLabelPrintFormIntakeService();
+  // 考勤卡片的「下班」按钮：只在真正点时构造（没点击就不建通知 client）。
+  let attendanceCardAction = options.attendanceCardAction || null;
+  const attendanceCardActionOf = () => {
+    if (attendanceCardAction) return attendanceCardAction;
+    const gateway = options.gateway || service?.gateway;
+    if (!gateway) throw new Error('考勤卡片回调缺少 gateway');
+    attendanceCardAction = createAttendanceCardActionService({ gateway, notifications: options.notifications });
+    return attendanceCardAction;
+  };
   return {
   'im.message.receive_v1': (event) => {
     recordBusinessHeartbeat(heartbeat);
@@ -67,13 +78,34 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
     });
     return {};
   },
-  // ⛔ 2026-10-28：`card.action.trigger`（飞书交互卡片按钮回调）**整块删除**。
-  //   依据（业务负责人现行口径）：「现在没有群聊入口，也没有旧卡片」＋「9 点群推送不再需要」
-  //   ⇒ 线上已经没有任何会带按钮的卡片：群销售确认卡 / 成交提醒卡 / 到货核对卡 / 团购券确认到账卡
-  //     都随各自的链路退场，`LarkMvpService.handleCardAction` 也一并删除。
-  //   ⚠️ 恢复它 = **重新实现**卡片这条链路（卡片渲染 + 动作分派），不是翻一个开关。
-  //   ⚠️ 下列两条**照旧保留**：① 群消息到达即静默拒绝（守卫在 `LarkMvpService.acceptMessage`）；
-  //     ② 多维表格记录变更（「货品信息 → 标签二维码」那条支路）。
+  // 2026-11-29：只为「18:00 考勤提醒」的「下班」按钮恢复卡片回调；其他 action 一律忽略。
+  'card.action.trigger': (event) => {
+    recordBusinessHeartbeat(heartbeat);
+    const value = event?.action?.value || event?.event?.action?.value || {};
+    if (value.action !== 'attendance_clock_out') return {};
+    const openId = event?.operator?.operator_id?.open_id
+      || event?.operator?.open_id
+      || event?.event?.operator?.operator_id?.open_id;
+    logInfo('lark.card.received', {
+      action: value.action,
+      card_message_id: event?.context?.open_message_id || event?.open_message_id,
+      operator_open_id: openId,
+    });
+    setImmediate(() => {
+      attendanceCardActionOf().handle({ openId, staffRecordId: value.staff_record_id }).then((result) => {
+        logInfo('lark.card.handled', {
+          action: value.action,
+          outcome: result?.toast?.type || 'unknown',
+          result: result?.toast?.content,
+        });
+      }).catch((error) => {
+        logError('lark.card.failed', { action: value.action, error: error.message });
+      });
+    });
+    return { toast: { type: 'info', content: ATTENDANCE_CARD_TEXTS.processing } };
+  },
+  // 2026-10-28 曾整块删除卡片回调；2026-11-29 只为上面「考勤提醒下班」这一个 action 恢复。
+  // 其他卡片动作仍一律忽略；本文件不重新引入旧的群卡片链路。
   // 多维表格记录变更事件（替代自动化工作流，无运行次数限制）
   'drive.file.bitable_record_changed_v1': (event) => {
     const fileToken = event?.file_token || event?.fileToken;
