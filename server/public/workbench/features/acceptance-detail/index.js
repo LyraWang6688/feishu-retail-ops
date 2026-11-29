@@ -12,6 +12,8 @@ import {
   validateArrivalDocuments, arrivalSubmitLines, sampleChoiceProducts, compareArrivalProducts,
 } from '../orders/acceptanceDoc.js';
 import { openSampleChoiceModal } from '../orders/sampleChoice.js';
+import { ensureProcurementAuth } from '../procurement/auth.js';
+import { createAcceptanceDraftStore, acceptanceDraftSnapshot } from './draft.js';
 import { ARRIVAL_CONFIRM, ARRIVAL_FULL_API, ARRIVAL_FULL_TEXTS, ORDERS_TEXTS } from '../../config/orders.js';
 
 const fill = (text, values = {}) => String(text || '').replace(/\{(\w+)\}/g, (match, key) => (
@@ -154,7 +156,9 @@ export function mountPurchaseAcceptanceDetail(host) {
   const batchNo = String(params.get('batchNo') || '').trim();
   const supplierRecordId = String(params.get('supplierRecordId') || '').trim();
   const supplierName = String(params.get('supplierName') || '').trim();
-  const state = { host, batchNo, supplierRecordId, supplierName, rows: [], submitting: false, activeTab: 'accept', checkedProducts: new Set() };
+  const state = { host, batchNo, supplierRecordId, supplierName, rows: [], submitting: false, activeTab: 'accept', checkedProducts: new Set(), draftCleared: false };
+  let draftStore = null;
+  let draftSaveTimer = null;
 
   const groups = () => groupRows(state.rows);
   const totalsOf = () => {
@@ -193,6 +197,7 @@ export function mountPurchaseAcceptanceDetail(host) {
     const total = host.querySelector('[data-view="arrival-total"]');
     if (total) total.textContent = fill(ARRIVAL_FULL_TEXTS.arrivalTotalUnit, { count: totals.arrival });
     renderPreview();
+    scheduleDraftSave();
   };
   const renderProducts = () => {
     const box = host.querySelector('[data-view="arrival-products"]');
@@ -217,6 +222,7 @@ export function mountPurchaseAcceptanceDetail(host) {
     if (previewSummary) previewSummary.hidden = state.activeTab !== 'preview';
     if (bottom) bottom.hidden = state.activeTab !== 'accept';
     if (state.activeTab === 'preview') renderPreview();
+    scheduleDraftSave();
   };
   const rowOf = (uid) => state.rows.find((row) => row.uid === uid);
   const updateActual = (uid, value) => {
@@ -291,6 +297,58 @@ export function mountPurchaseAcceptanceDetail(host) {
     const hint = amountHintOf();
     if (hint) { hint.textContent = ''; hint.hidden = true; }
   };
+
+  const saveDraftNow = () => {
+    if (!draftStore || state.draftCleared) return;
+    draftSaveTimer = null;
+    draftStore.save(acceptanceDraftSnapshot({
+      rows: state.rows,
+      checkedProducts: state.checkedProducts,
+      amount: amountInputOf()?.value || '',
+      activeTab: state.activeTab,
+    }));
+  };
+  const scheduleDraftSave = () => {
+    if (!draftStore) return;
+    if (draftSaveTimer) clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveDraftNow, 150);
+  };
+  const restoreDraftRows = (saved) => {
+    if (!saved) return;
+    for (const row of state.rows) {
+      if (row.custom) continue;
+      const key = row.productId + '|' + sizeText(row.size);
+      if (!Object.prototype.hasOwnProperty.call(saved.actuals || {}, key)) continue;
+      const value = String(saved.actuals[key] ?? '').trim();
+      row.actual = value === '' ? null : asQuantity(value);
+    }
+    for (const [index, item] of (saved.customRows || []).entries()) {
+      const parent = state.rows.find((row) => row.productId === item.productId && !row.custom);
+      const size = sizeText(item.size);
+      if (!parent || !size) continue;
+      if (state.rows.some((row) => row.custom && row.productId === parent.productId && sizeText(row.size) === size)) continue;
+      state.rows.push({
+        uid: 'custom_restored_' + index + '_' + crypto.randomUUID(),
+        productId: parent.productId,
+        product_record_id: parent.productId,
+        itemNo: parent.itemNo,
+        color: parent.color,
+        number: parent.number,
+        size,
+        declared: 0,
+        actual: asQuantity(item.actual) ?? 1,
+        custom: true,
+        needsSampleChoice: parent.needsSampleChoice,
+      });
+    }
+    state.checkedProducts = new Set((saved.checkedProducts || []).filter(Boolean));
+  };
+  const applyDraftToDom = (saved) => {
+    if (!saved) return;
+    const amount = amountInputOf();
+    if (amount && saved.amount != null) amount.value = String(saved.amount);
+    if (saved.activeTab === 'preview') applyTab('preview');
+  };
   const submitButtonOf = () => host.querySelector('[data-view="arrival-submit"]');
   const setSubmitBusy = (busy, text = ARRIVAL_FULL_TEXTS.submitting) => {
     const button = submitButtonOf();
@@ -363,6 +421,9 @@ export function mountPurchaseAcceptanceDetail(host) {
         sampleChoices,
       });
       if (!result?.redirect_url) throw new Error(ARRIVAL_FULL_TEXTS.redirectMissing);
+      state.draftCleared = true;
+      if (draftSaveTimer) clearTimeout(draftSaveTimer);
+      draftStore?.clear();
       window.location.assign(result.redirect_url);
     } catch (error) {
       const message = describeError(error) || ARRIVAL_FULL_TEXTS.acceptFailed;
@@ -377,6 +438,14 @@ export function mountPurchaseAcceptanceDetail(host) {
     }
     host.innerHTML = '<p class="empty">' + escapeHtml(ARRIVAL_FULL_TEXTS.detailLoading || '正在读取验收明细…') + '</p>';
     try {
+      const user = await ensureProcurementAuth();
+      if (!user) return;
+      const openId = String(user.open_id || '').trim();
+      if (!openId) {
+        showPageError(ARRIVAL_FULL_TEXTS.detailLoadFailed);
+        return;
+      }
+      draftStore = createAcceptanceDraftStore({ openId, batchNo, supplierRecordId });
       const query = new URLSearchParams({ batchNo });
       if (supplierRecordId) query.set('supplierRecordId', supplierRecordId);
       const data = await api.get(ARRIVAL_FULL_API.detail + '?' + query.toString());
@@ -396,13 +465,19 @@ export function mountPurchaseAcceptanceDetail(host) {
         hasSample: input.has_sample === true,
       })).filter((row) => row.productId);
       state.rows = rows;
+      const savedDraft = draftStore?.load();
+      restoreDraftRows(savedDraft);
       host.innerHTML = shellHtml();
       renderProducts();
+      applyDraftToDom(savedDraft);
+      // 刷新/关闭前把 150ms 内的最后一次输入也落盘（否则刚改完就刷新会丢）。
+      window.addEventListener('pagehide', saveDraftNow);
       host.addEventListener('input', (event) => {
         const amountInput = event.target.closest?.('[data-field="arrival-amount"]');
         if (amountInput) {
           const hint = host.querySelector('[data-view="arrival-amount-hint"]');
           if (hint) { hint.textContent = ''; hint.hidden = true; }
+          scheduleDraftSave();
         }
         const input = event.target.closest?.('[data-field="arrival-actual"]');
         if (input) updateActual(input.dataset.rowUid, input.value);
@@ -410,6 +485,7 @@ export function mountPurchaseAcceptanceDetail(host) {
           const row = rowOf(event.target.closest('[data-field="custom-size"]').dataset.rowUid);
           if (row) row.size = String(event.target.value || '').trim();
           renderPreview();
+          scheduleDraftSave();
         }
         if (event.target.closest?.('[data-field="arrival-doc"]')) {
           updateArrivalDocHint(event.target, ARRIVAL_FULL_TEXTS);
@@ -422,6 +498,7 @@ export function mountPurchaseAcceptanceDetail(host) {
         if (box.checked) state.checkedProducts.add(productId);
         else state.checkedProducts.delete(productId);
         box.closest('.arrival-product')?.classList.toggle('is-checked', box.checked);
+        scheduleDraftSave();
       });
       host.addEventListener('click', (event) => {
         const tabButton = event.target.closest?.('[data-arrival-tab]');

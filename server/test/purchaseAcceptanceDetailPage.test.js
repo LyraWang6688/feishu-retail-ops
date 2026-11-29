@@ -43,3 +43,13 @@ test('AC-PAD3 自定义尺码重复 / 非法在本页提交前拦住', () => {
   assert.ok(src.includes('customSizeInvalid'), '非法尺码拦截 ✓');
   assert.ok(src.includes('validateRows()'), '提交前执行行校验 ✓');
 });
+
+test('AC-PAD4 验收页未提交修改有本地草稿，提交成功才清空', () => {
+  const src = read('public/workbench/features/acceptance-detail/index.js');
+  const draft = read('public/workbench/features/acceptance-detail/draft.js');
+  assert.ok(src.includes('createAcceptanceDraftStore'), '验收页复用本地草稿 store ✓');
+  assert.ok(src.includes('acceptanceDraftSnapshot'), '改动时写入快照 ✓');
+  assert.ok(src.includes('restoreDraftRows'), '刷新后恢复数量和自定义尺码 ✓');
+  assert.ok(src.includes('draftStore?.clear()'), '提交成功后才清空草稿 ✓');
+  assert.ok(draft.includes('openId') && draft.includes('batchNo') && draft.includes('supplierRecordId'), '草稿按用户/批次/供应商隔离 ✓');
+});
