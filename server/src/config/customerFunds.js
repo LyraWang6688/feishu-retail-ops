@@ -11,7 +11,6 @@ const CUSTOMER_FUNDS_TABLE = Object.freeze({
   fields: Object.freeze({
     customer: '客户',
     salesEntry: '销售单号',
-    note: '备注',
     transactionId: '交易明细ID',
     source: '来源',
     occurredAt: '交易日',
