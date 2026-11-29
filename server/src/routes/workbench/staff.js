@@ -22,18 +22,12 @@ const { loadWorkbenchActor, requirePermission } = require('../../services/author
 const { canAny, ROLES } = require('../../config/permissions');
 const { ATTENDANCE_PROMPT } = require('../../config/attendancePrompt');
 const { evaluateAttendancePrompt, shanghaiHour } = require('../../services/attendancePromptService');
+const { mapAttendance, todayOpenOf, clockOutToday } = require('../../services/attendanceClockService');
 const { STAFF_TEXTS } = require('../../config/workbenchStaff');
 const { shanghaiDayOf, shanghaiDayStart, addDays } = require('../../utils/shanghaiDay');
 const { logInfo, logError } = require('../../utils/logger');
 
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
-const firstCell = (value) => (Array.isArray(value) ? value[0] : value);
-const linkedIdOf = (value) => {
-  const cell = firstCell(value);
-  if (!cell) return '';
-  const ids = cell.record_ids || cell.link_record_ids || (cell.record_id ? [cell.record_id] : []);
-  return String((Array.isArray(ids) ? ids[0] : ids) || '').trim();
-};
 const epochOf = (date, time) => {
   const ms = Date.parse(`${date}T${time}:00+08:00`);
   return Number.isFinite(ms) ? ms : null;
@@ -48,20 +42,6 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
   router.use(loadWorkbenchActor({ gateway }));
 
   const attendanceFields = () => gateway.table('attendance').fields;
-  const mapAttendance = (row) => {
-    const fields = attendanceFields();
-    const user = firstCell(row.fields?.[fields.staffUser]) || {};
-    return {
-      recordId: row.record_id,
-      staffRecordId: linkedIdOf(row.fields?.[fields.staff]),
-      // 「考勤人」= 实际操作人（谁点的就写谁），不是被考勤对象。
-      operatorOpenId: String(user.id || '').trim(),
-      date: Number(row.fields?.[fields.date]) || 0,
-      startAt: Number(row.fields?.[fields.startAt]) || 0,
-      endAt: Number(row.fields?.[fields.endAt]) || 0,
-      hours: Number(row.fields?.[fields.hours]) || 0,
-    };
-  };
 
   router.get('/me', (req, res) => res.json({ success: true, actor: req.workbenchActor }));
 
@@ -100,7 +80,7 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
       if (!readAll && !readSelf) {
         return res.status(403).json({ success: false, error: STAFF_TEXTS.roleForbidden });
       }
-      let list = (rows || []).map(mapAttendance)
+      let list = (rows || []).map((row) => mapAttendance(row, attendanceFields()))
         .filter((row) => row.date >= fromAt && row.date <= toAt && attendingIds.has(row.staffRecordId));
       if (!readAll) {
         // 本人：按被考勤对象；旧数据里考勤人=本人，也一并兼容。
@@ -134,7 +114,7 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
         }) });
       }
       const rows = await gateway.listAll('attendance');
-      const clockedInIds = new Set((rows || []).map(mapAttendance)
+      const clockedInIds = new Set((rows || []).map((row) => mapAttendance(row, attendanceFields()))
         .filter((row) => row.date === todayStart && row.startAt > 0)
         .map((row) => row.staffRecordId));
       const staff = await directory.listStaff();
@@ -180,14 +160,6 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
     return staff;
   };
 
-  const unfinishedOf = async (staffRecordId, dayStart) => {
-    const rows = await gateway.listAll('attendance');
-    return (rows || []).map(mapAttendance)
-      .filter((row) => row.staffRecordId === staffRecordId && !row.endAt
-        && (dayStart == null || row.date === dayStart))
-      .sort((left, right) => right.startAt - left.startAt)[0] || null;
-  };
-
   const activeStaffOf = async (recordId) => {
     const staff = (await directory.listStaff()).find((item) => item.recordId === String(recordId || ''));
     if (!staff) throw badRequest(STAFF_TEXTS.staffMissing);
@@ -201,7 +173,7 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
       const staff = await targetStaffOf(req, req.body?.staffRecordId);
       const now = Date.now();
       const todayStart = shanghaiDayStart(shanghaiDayOf(now));
-      if (await unfinishedOf(staff.recordId, todayStart)) throw badRequest(STAFF_TEXTS.alreadyClockedIn);
+      if (await todayOpenOf(gateway, staff.recordId, now)) throw badRequest(STAFF_TEXTS.alreadyClockedIn);
       const actor = req.workbenchActor;
       const created = await gateway.create('attendance', {
         staff: relation(staff.recordId),
@@ -222,18 +194,16 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
     try {
       const staff = await targetStaffOf(req, req.body?.staffRecordId);
       const now = Date.now();
-      const todayStart = shanghaiDayStart(shanghaiDayOf(now));
-      const open = await unfinishedOf(staff.recordId, todayStart);
-      if (!open) {
-        const older = await unfinishedOf(staff.recordId, null);
-        if (older) throw badRequest(STAFF_TEXTS.oldOpenAttendance);
+      const result = await clockOutToday({ gateway, staffRecordId: staff.recordId, now });
+      if (!result.ok) {
+        if (result.reason === 'old_open') throw badRequest(STAFF_TEXTS.oldOpenAttendance);
+        if (result.reason === 'bad_time') throw badRequest(STAFF_TEXTS.badTime);
         throw badRequest(STAFF_TEXTS.noOpenAttendance);
       }
-      if (now <= open.startAt) throw badRequest(STAFF_TEXTS.badTime);
-      const hours = Math.round(((now - open.startAt) / 3600000) * 10) / 10;
-      await gateway.update('attendance', open.recordId, { endAt: now, hours });
-      logInfo('workbench.staff.clock.out', { record_id: open.recordId, staff_record_id: staff.recordId, hours });
-      return res.json({ success: true, recordId: open.recordId, endAt: now, hours });
+      logInfo('workbench.staff.clock.out', {
+        record_id: result.recordId, staff_record_id: staff.recordId, hours: result.hours,
+      });
+      return res.json({ success: true, recordId: result.recordId, endAt: result.endAt, hours: result.hours });
     } catch (error) {
       logError('workbench.staff.clock.out.failed', { error: error.message });
       return res.status(error.statusCode || 502).json({ success: false, error: error.message });

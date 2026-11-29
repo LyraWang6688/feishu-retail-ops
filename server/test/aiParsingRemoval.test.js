@@ -211,19 +211,17 @@ test('AC-7 ⭐⭐ 反方向：采购发布链路 / 表变更入口仍在（能�
   assert.match(events, /bitable_record_changed/, '⛔ 表变更事件入口本身必须还在 ✗');
 });
 
-// ⭐ 2026-10-28（口径更新，不是放宽）：业务负责人确认「现在没有群聊入口，也没有旧卡片」
-//   ＋「9 点群推送不再需要」⇒ 卡片动作骨架、未知动作兜底、「确认成交」按钮、
-//   群话题进展识别服务**都已按她的口径删除**。下面这三条 AC 因此**翻成反方向**
-//   （「塞回即红」）：它们钉的是"这些已退场的东西不许复活"，覆盖强度没有降低。
-test('AC-8 ⭐⭐ 反方向：卡片动作骨架已退场（能真红：把 handleCardAction 塞回 ⇒ 红）', () => {
+// ⭐ 2026-10-28：旧卡片动作骨架 / 未知动作兜底 / 「确认成交」按钮 / 群话题进展服务都退场。
+// ⭐ 2026-11-29：只为 18:00 考勤提醒恢复**一个** action（attendance_clock_out），其他仍不许复活。
+test('AC-8 ⭐⭐ 反方向：旧卡片动作骨架已退场；只保留考勤下班 action', () => {
   const lark = read('server/src/services/larkMvpService.js');
   // ⚠️ 只认**方法定义/调用**（行首），历史注释里提到方法名不算复活。
-  assert.equal(/^\s*(async\s+)?handleCardAction\s*\(/m.test(lark), false, '⛔ 卡片动作入口不许复活 ✗');
+  assert.equal(/^\s*(async\s+)?handleCardAction\s*\(/m.test(lark), false, '⛔ 旧卡片动作入口不许复活 ✗');
   assert.equal(exists('server/src/config/unknownCardAction.js'), false, '⛔ 未知动作兜底配置不许复活 ✗');
   const events = read('server/src/routes/larkEvents.js');
-  // ⚠️ 只认**事件注册**那个形状（`'card.action.trigger': handler`），历史注释不算。
-  assert.equal(/'card\.action\.trigger'\s*:/.test(events), false, '⛔ 卡片回调事件不许注册 ✗');
-  // 「确认成交」那条卡动作（她 2026-10-07 拍板的甲）也随卡片一起退场
+  assert.match(events, /'card\.action\.trigger'\s*:/, '考勤下班卡片回调必须注册');
+  assert.match(events, /attendance_clock_out/, '只允许考勤下班 action');
+  // 「确认成交」那条卡动作（她 2026-10-07 拍板的甲）仍随旧卡片退场
   assert.equal(/completeDealFromCard\s*\(|SALES_CONFIRM_DEAL_ACTIONS/.test(lark), false,
     '⛔ 确认成交卡动作不许复活 ✗');
 });

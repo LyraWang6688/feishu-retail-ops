@@ -3,6 +3,8 @@
 const { StaffDirectoryService } = require('./staffDirectoryService');
 const { linkedRecordIds } = require('./v1BitableGateway');
 const { ATTENDANCE_REMINDER } = require('../config/attendanceReminder');
+const { buildAttendanceClockOutCard } = require('./attendanceReminderCard');
+const { rememberReminderCard } = require('./attendanceReminderCardStore');
 const { shanghaiDayOf, shanghaiDayStart } = require('../utils/shanghaiDay');
 const { logInfo, logWarn } = require('../utils/logger');
 
@@ -38,10 +40,12 @@ const createAttendanceReminderService = ({
       if (!openStaffIds.has(person.recordId)) continue;
       if (reminded.get(person.openId) === today) continue;
       try {
+        const text = String(config.text || '').replace('{name}', person.name || '');
         const result = await notifications.send('attendance_clock_out_reminder', {
-          text: String(config.text || '').replace('{name}', person.name || ''),
+          card: buildAttendanceClockOutCard({ text, staffRecordId: person.recordId }),
         }, { target: { receiveId: person.openId, receiveIdType: 'open_id' } });
         if (result?.ok) {
+          rememberReminderCard({ openId: person.openId, date: today, cardId: result.cardId });
           reminded.set(person.openId, today);
           sent += 1;
         }
