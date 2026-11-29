@@ -26,7 +26,9 @@ test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () =>
   for (const marker of ['data-cf-summary', 'data-cf-customer', 'data-cf-filter', 'data-cf-save', 'data-cf-list', 'salesOrderCardHtml']) {
     assert.ok(js.includes(marker), '页面缺少 ' + marker);
   }
-  assert.match(js, /api\.patch\(A\.customer/);
+  assert.match(js, /api\.post\(A\.customer/);
+  assert.match(js, /submitKey/);
+  assert.match(js, /redirect_url/);
   assert.match(cfg, /customer: \(recordId\)/);
   assert.match(cfg, /客户未付款/);
   assert.match(cfg, /客户留存款/);
