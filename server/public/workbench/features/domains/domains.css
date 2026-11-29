@@ -493,6 +493,4 @@
 .cf-goods-amount { text-align: right; font-variant-numeric: tabular-nums; }
 .cf-goods-status { display: inline-block; padding: 2px 6px; border-radius: var(--radius-pill); background: var(--surface-soft); color: var(--text-secondary); font-size: var(--font-size-xs); }
 .cf-goods-empty { padding: var(--space-3); color: var(--text-secondary); font-size: var(--font-size-sm); }
-.cf-txn-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-secondary); font-size: var(--font-size-xs); }
-.cf-txn-detail { color: var(--text-secondary); }
 @media (max-width: 520px) { .cf-card-head { padding: var(--space-2); } .cf-txn { padding: var(--space-2); } }
