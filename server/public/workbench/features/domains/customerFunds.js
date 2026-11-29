@@ -86,8 +86,7 @@ export function createCustomerFundsModule() {
     <div class="cf-direction">${esc(row.direction || '—')}</div>
   </div>`;
   const cardHtml = (group) => `<article class="cf-card" data-cf-card="${esc(group.key)}">
-    <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3>
-      <small>${esc(T.customerOwes)} ${money(group.unpaidAmount)} · ${esc(T.weOwe)} ${money(group.depositAmount)}</small></div>
+    <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3></div>
       <div class="cf-card-balance ${group.balanceImpact > 0 ? 'is-positive' : group.balanceImpact < 0 ? 'is-negative' : ''}"><strong>${money(group.balanceImpact)}</strong></div></div>
     <div class="cf-txns">${group.rows.map(rowHtml).join('')}</div>
   </article>`;
