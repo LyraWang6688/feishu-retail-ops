@@ -99,8 +99,8 @@ export function createCustomerFundsModule() {
     <div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span>
       <span class="cf-settle">${esc(row.settleStatus === '已结清' ? T.settled : T.notSettled)}</span></div>
       <strong class="cf-impact">${money(row.balanceImpact)}</strong></div>
-    <div class="cf-txn-customer"><label>${esc(T.customerLabel)}
-      <input data-cf-customer value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
+    <div class="cf-txn-customer"><label>
+      <input data-cf-customer aria-label="${esc(T.customerLabel)}" value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
     </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>
     ${salesOrderCardHtml(salesCardOf(row), { showColor: true })}
   </div>`;
