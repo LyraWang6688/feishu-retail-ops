@@ -40,6 +40,7 @@ test('9 点考勤弹窗：主入口调用 + 代打卡权限 + 文案', () => {
   const config = read('config/staffPage.js');
   assert.ok(config.includes("prompt: '/api/workbench/staff/attendance/prompt'"));
   assert.ok(config.includes('promptManagedTitle'), '管理者弹窗文案');
+  assert.ok(config.includes("promptProxyClockIn: '替TA打卡'"), '管理者代打卡用 TA，不用「他」');
   const page = read('features/domains/staff.js');
   assert.ok(page.includes("'attendance.clock.any'"), '代打卡权限也能显示上下班按钮');
 });
