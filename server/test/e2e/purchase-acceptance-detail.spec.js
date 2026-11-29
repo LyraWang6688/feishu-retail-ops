@@ -14,6 +14,7 @@ test('验收明细：应到/实到/多到 + 自定义尺码后固定底栏同步
   ];
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/auth/feishu/me') return route.fulfill(json({ enabled: true, authenticated: true, user: { open_id: 'ou_e2e' } }));
     if (url.pathname === '/api/workbench/purchase/arrivals/detail') {
       return route.fulfill(json({ success: true, rows }));
     }
@@ -49,6 +50,16 @@ test('验收明细：应到/实到/多到 + 自定义尺码后固定底栏同步
   await p1.locator('[data-field="arrival-actual"][data-row-uid="' + uid + '"]').fill('2');
   await expect(page.locator('[data-view="arrival-summary"]')).toContainText('应到 7 双 / 实到 7 双 / 多到 2 双');
   await expect(page.locator('[data-view="arrival-total"]')).toHaveText('9 双');
+
+  // 未提交修改：刷新后从本地草稿恢复（同账号 / 同批次 / 同供应商）。
+  await page.locator('[data-field="arrival-amount"]').fill('123.45');
+  await page.reload();
+  const restored = page.locator('.arrival-product').filter({ hasText: '1138-32' });
+  const restoredCustom = restored.locator('.arrival-custom-row');
+  await expect(restoredCustom.locator('[data-field="custom-size"]')).toHaveValue('42');
+  await expect(restoredCustom.locator('[data-field="arrival-actual"]')).toHaveValue('2');
+  await expect(page.locator('[data-field="arrival-amount"]')).toHaveValue('123.45');
+  await expect(page.locator('[data-view="arrival-summary"]')).toContainText('应到 7 双 / 实到 7 双 / 多到 2 双');
 });
 
 test('验收明细：货号前已核对复选框，勾选浅绿且不增加卡片高度', async ({ page }) => {
@@ -58,6 +69,7 @@ test('验收明细：货号前已核对复选框，勾选浅绿且不增加卡�
   ];
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/auth/feishu/me') return route.fulfill(json({ enabled: true, authenticated: true, user: { open_id: 'ou_e2e' } }));
     if (url.pathname === '/api/workbench/purchase/arrivals/detail') return route.fulfill(json({ success: true, rows }));
     if (url.pathname === '/api/workbench/ui-tap') return route.fulfill({ status: 204, body: '' });
     return route.fulfill(json({ success: true }));
@@ -88,6 +100,7 @@ test('验收明细：验收区 / 预览区切换，三色状态实时跟随，�
   ];
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/auth/feishu/me') return route.fulfill(json({ enabled: true, authenticated: true, user: { open_id: 'ou_e2e' } }));
     if (url.pathname === '/api/workbench/purchase/arrivals/detail') {
       return route.fulfill(json({ success: true, rows }));
     }
