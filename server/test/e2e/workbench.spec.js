@@ -49,7 +49,7 @@ const mockApi = async (page, {
           transactionId: 'XSD-1-收款-02', source: 'S交易明细', occurredAt: 1795591855000,
           salesOrder: 'XSD-1', sTransaction: 'sd1', paymentStatus: '未收款', originalAmount: 100,
           openAmount: 100, openingBalance: 0, settleStatus: '未结清', settledAt: 0,
-          businessType: '客户未付款', note: '', unpaidAmount: 100, depositAmount: 0, balanceImpact: -100, direction: '客户欠我们',
+          businessType: '客户未付款', purchaseContent: '283-35|黑色|女|40', note: '', unpaidAmount: 100, depositAmount: 0, balanceImpact: -100, direction: '客户欠我们',
         }],
         customers: [{ key: '__unassigned__', customer: '', label: '未填写客户', unpaidAmount: 100, depositAmount: 0, balanceImpact: -100, count: 1 }],
         totals: { unpaidAmount: 100, depositAmount: 0, balanceImpact: -100 },
@@ -343,6 +343,7 @@ test('销售子 tab：客户往来是真实页面', async ({ page }) => {
   await expect(page.locator('[data-page-kind="customer-funds"]')).toBeVisible();
   await expect(page.locator('.cf-summary-card').filter({ hasText: '客户欠我们' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '未填写客户', exact: true })).toBeVisible();
+  await expect(page.getByText('283-35|黑色|女|40')).toBeVisible();
 });
 
 test('供应分析：交易流水 / 供应总览，默认交易流水', async ({ page }) => {

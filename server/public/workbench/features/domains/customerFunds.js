@@ -76,6 +76,7 @@ export function createCustomerFundsModule() {
     <div class="cf-txn-customer"><label>${esc(T.customerLabel)}
       <input data-cf-customer value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
     </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>
+    <div class="cf-purchase"><span>${esc(T.purchaseContent)}</span>${esc(row.purchaseContent || '—')}</div>
     <div class="cf-txn-meta"><span>${esc(T.occurredAt)} ${esc(dateText(row.occurredAt))}</span>
       <span>${esc(T.paymentStatus)} ${esc(row.paymentStatus || '—')}</span>
       <span>${esc(T.source)} ${esc(row.source || '—')}</span></div>

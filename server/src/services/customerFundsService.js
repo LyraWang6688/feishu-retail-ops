@@ -57,6 +57,7 @@ const createCustomerFundsService = ({ gateway } = {}) => {
       settleStatus: textOf(fields[f.settleStatus]).trim(),
       settledAt: numberOf(fields[f.settledAt]),
       businessType: textOf(fields[f.businessType]).trim(),
+      purchaseContent: textOf(fields[f.purchaseContent]).trim(),
       note: textOf(fields[f.note]).trim(),
       unpaidAmount: unpaid,
       depositAmount: deposit,

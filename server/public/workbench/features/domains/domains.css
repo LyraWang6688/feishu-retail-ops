@@ -485,6 +485,8 @@
 .cf-txn-customer label { display: grid; gap: var(--space-1); flex: 1 1 auto; min-width: 0; font-size: var(--font-size-xs); color: var(--text-secondary); }
 .cf-txn-customer input { width: 100%; min-height: var(--control-height); }
 .cf-txn-customer button { flex: none; min-height: var(--control-height); }
+.cf-purchase { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding: var(--space-2); border-radius: var(--radius-md); background: var(--surface-soft); font-size: var(--font-size-sm); }
+.cf-purchase span { color: var(--text-secondary); font-size: var(--font-size-xs); }
 .cf-txn-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-secondary); font-size: var(--font-size-xs); }
 .cf-txn-detail { color: var(--text-secondary); }
 @media (max-width: 520px) { .cf-card-head { padding: var(--space-2); } .cf-txn { padding: var(--space-2); } }
