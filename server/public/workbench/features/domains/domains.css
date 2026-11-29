@@ -463,7 +463,6 @@
 .cf-customer-edit button { flex: none; min-height: var(--control-height); }
 .cf-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-secondary); font-size: var(--font-size-xs); }
 .cf-meta-detail { color: var(--text-secondary); }
-.cf-direction { justify-self: end; font-size: var(--font-size-xs); color: var(--text-secondary); }
 .cf-empty { margin: 0; padding: var(--space-4); text-align: center; color: var(--text-secondary); }
 @media (max-width: 520px) { .cf-summary { grid-template-columns: 1fr; } .cf-toolbar { align-items: stretch; flex-direction: column; } }
 
