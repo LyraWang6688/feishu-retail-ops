@@ -27,9 +27,9 @@ test('客户往来：空客户归入未填写客户，汇总未付款/留存款/
   const gateway = {
     async listAll() {
       return [
-        row('r1', baseFields('宁宁', '客户未付款', 400, -400, '客户欠我们')),
-        row('r2', baseFields('', '客户留存款', 79, 79, '我们欠客户')),
-        row('r3', baseFields('', '客户留存款', 298, 298, '我们欠客户')),
+        row('r1', baseFields('宁宁', '客户未付款', 400, -400, '客户未付款')),
+        row('r2', baseFields('', '客户留存款', 79, 79, '客户留存款')),
+        row('r3', baseFields('', '客户留存款', 298, 298, '客户留存款')),
       ];
     },
   };

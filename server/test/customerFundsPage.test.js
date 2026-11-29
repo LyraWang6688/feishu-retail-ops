@@ -28,8 +28,8 @@ test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () =>
   }
   assert.match(js, /api\.patch\(A\.customer/);
   assert.match(cfg, /customer: \(recordId\)/);
-  assert.match(cfg, /客户欠我们/);
-  assert.match(cfg, /我们欠客户/);
+  assert.match(cfg, /客户未付款/);
+  assert.match(cfg, /客户留存款/);
 });
 
 test('客户资金往来表配置与 schema 挂钩', () => {
