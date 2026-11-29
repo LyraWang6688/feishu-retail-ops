@@ -58,7 +58,6 @@ const createCustomerFundsService = ({ gateway } = {}) => {
       settledAt: numberOf(fields[f.settledAt]),
       businessType: textOf(fields[f.businessType]).trim(),
       purchaseContent: textOf(fields[f.purchaseContent]).trim(),
-      note: textOf(fields[f.note]).trim(),
       unpaidAmount: unpaid,
       depositAmount: deposit,
       balanceImpact: numberOf(fields[table.readOnlyFields.balanceImpact.name]),
