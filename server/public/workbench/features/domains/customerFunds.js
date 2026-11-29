@@ -86,12 +86,12 @@ export function createCustomerFundsModule() {
         ? esc(item.product) + '<span class="cf-goods-color"> · ' + esc(item.color) + '</span>'
         : esc(item.product);
       const amount = goods.length === 1 ? money(row.openAmount) : '—';
-      return '<tr><td class="cf-goods-product">' + name + '</td>'
-        + '<td class="cf-goods-size">' + esc(item.size ? item.size + ' 码' : '—') + '</td>'
-        + '<td class="cf-goods-amount">' + amount + '</td>'
-        + '<td><span class="cf-goods-status">' + esc(row.settleStatus === '已结清' ? T.settled : T.notSettled) + '</span></td></tr>';
+      return '<div class="cf-goods-row"><span class="cf-goods-product">' + name + '</span>'
+        + '<span class="cf-goods-size">' + esc(item.size ? item.size + ' 码' : '—') + '</span>'
+        + '<span class="cf-goods-amount">' + amount + '</span>'
+        + '<span class="cf-goods-status">' + esc(row.settleStatus === '已结清' ? T.settled : T.notSettled) + '</span></div>';
     }).join('');
-    return '<div class="cf-goods-card"><div class="cf-goods-scroll"><table class="cf-goods-table"><tbody>' + rows + '</tbody></table></div></div>';
+    return '<div class="cf-goods-card">' + rows + '</div>';
   };
   const rowHtml = (row) => `<div class="cf-txn" data-cf-row="${esc(row.recordId)}">
     <div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span>
