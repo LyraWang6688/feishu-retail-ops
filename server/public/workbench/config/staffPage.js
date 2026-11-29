@@ -44,10 +44,10 @@ export const STAFF_PAGE = Object.freeze({
   promptManagedTitle: '今天还没打卡',
   promptManagedBody: '下面的人今天还没打上班卡：',
   promptClockIn: '上班打卡',
-  promptProxyClockIn: '替他打卡',
+  promptProxyClockIn: '替TA打卡',
   promptNotWorking: '今天不上班',
   promptLater: '稍后',
   promptClockedIn: '已打卡上班',
-  promptProxyClockedIn: '已替他打卡上班',
+  promptProxyClockedIn: '已替TA打卡上班',
   promptFailed: '打卡失败，请稍后重试',
 });
