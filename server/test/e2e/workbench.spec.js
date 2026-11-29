@@ -343,8 +343,8 @@ test('销售子 tab：客户往来是真实页面', async ({ page }) => {
   await expect(page.locator('[data-page-kind="customer-funds"]')).toBeVisible();
   await expect(page.locator('.cf-summary-card').filter({ hasText: '客户未付款' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '未填写客户', exact: true })).toBeVisible();
-  await expect(page.locator('.cf-goods-card')).toBeVisible();
-  await expect(page.locator('.cf-goods-product').filter({ hasText: '283-35' })).toBeVisible();
+  await expect(page.locator('.sq-order')).toBeVisible();
+  await expect(page.locator('.sq-detail-product').filter({ hasText: '283-35' })).toBeVisible();
 });
 
 test('供应分析：交易流水 / 供应总览，默认交易流水', async ({ page }) => {

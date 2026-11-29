@@ -2,6 +2,7 @@
 import { api } from '../../core/api-client.js';
 import { escapeHtml } from '../../core/formatters.js';
 import { CUSTOMER_FUNDS_API as A, CUSTOMER_FUNDS_TEXTS as T } from '../../config/customerFunds.js';
+import { salesOrderCardHtml } from '../shared/salesOrderCard.js';
 
 const esc = (value) => escapeHtml(value == null ? '' : String(value));
 const number = (value) => Number(value) || 0;
@@ -78,20 +79,21 @@ export function createCustomerFundsModule() {
       if (parts.length >= 4) return { product: parts[0], color: parts[1], size: parts[3], raw: item };
       return { product: item, color: '', size: '', raw: item };
     });
-  const goodsCardHtml = (row) => {
+  const salesCardOf = (row) => {
     const goods = goodsOf(row);
-    if (!goods.length) return '<div class="cf-goods-card cf-goods-empty">' + esc(T.purchaseMissing) + '</div>';
-    const rows = goods.map((item) => {
-      const name = item.color
-        ? esc(item.product) + '<span class="cf-goods-color"> · ' + esc(item.color) + '</span>'
-        : esc(item.product);
-      const amount = goods.length === 1 ? money(row.openAmount) : '—';
-      return '<div class="cf-goods-row"><span class="cf-goods-product">' + name + '</span>'
-        + '<span class="cf-goods-size">' + esc(item.size ? item.size + ' 码' : '—') + '</span>'
-        + '<span class="cf-goods-amount">' + amount + '</span>'
-        + '<span class="cf-goods-status">' + esc(row.settleStatus === '已结清' ? T.settled : T.notSettled) + '</span></div>';
-    }).join('');
-    return '<div class="cf-goods-card">' + rows + '</div>';
+    return {
+      order_no: row.salesOrder || row.transactionId || '',
+      recorded_at: row.occurredAt,
+      total_amount: row.originalAmount,
+      payments: [{ method: row.paymentStatus || '', amount: row.originalAmount, status: row.settleStatus }],
+      details: goods.map((item) => ({
+        number: item.product,
+        color: item.color,
+        size: item.size,
+        actual_amount: goods.length === 1 ? row.openAmount : 0,
+        fulfillment_status: row.settleStatus || '',
+      })),
+    };
   };
   const rowHtml = (row) => `<div class="cf-txn" data-cf-row="${esc(row.recordId)}">
     <div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span>
@@ -100,7 +102,7 @@ export function createCustomerFundsModule() {
     <div class="cf-txn-customer"><label>${esc(T.customerLabel)}
       <input data-cf-customer value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
     </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>
-    ${goodsCardHtml(row)}
+    ${salesOrderCardHtml(salesCardOf(row), { showColor: true })}
   </div>`;
   const cardHtml = (group) => `<article class="cf-card" data-cf-card="${esc(group.key)}">
     <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3></div>
