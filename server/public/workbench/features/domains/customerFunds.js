@@ -101,12 +101,6 @@ export function createCustomerFundsModule() {
       <input data-cf-customer value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
     </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>
     ${goodsCardHtml(row)}
-    <div class="cf-txn-meta"><span>${esc(T.occurredAt)} ${esc(dateText(row.occurredAt))}</span>
-      <span>${esc(T.paymentStatus)} ${esc(row.paymentStatus || '—')}</span>
-      <span>${esc(T.source)} ${esc(row.source || '—')}</span></div>
-    <div class="cf-txn-meta cf-txn-detail"><span>${esc(T.salesOrder)} ${esc(row.salesOrder || '—')}</span>
-      <span>${esc(T.openAmount)} ${money(row.openAmount)}</span>
-      <span>${esc(T.transactionId)} ${esc(row.transactionId || '—')}</span></div>
     <div class="cf-direction">${esc(row.direction || '—')}</div>
   </div>`;
   const cardHtml = (group) => `<article class="cf-card" data-cf-card="${esc(group.key)}">
