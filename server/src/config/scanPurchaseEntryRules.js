@@ -1,7 +1,8 @@
 'use strict';
 
 /**
- * ⭐⭐ 2026-10-16（task-52 · ②-⑭ 收尾）：**补货 / 退货「勾了哪些尺码、每个几双」那三类校验**的
+ * ⭐⭐ 2026-10-16（task-52 · ②-⑭ 收尾）：**退货「勾了哪些尺码、每个几双」那三类校验**的
+ * （补货那一半 2026-12-02 随补货扫码链退场删除；补货现在只走工作台采购页的引擎校验。）
  * **唯一真源**（纯函数 · 不碰任何 IO · 配置先行 ✓）。
  *
  * ─────────────────────────────────────────────────────────────────────────
@@ -12,9 +13,8 @@
  *   业务负责人的口径：**异步只针对「写库」** ✓；**校验必须当场同步拦**
  *   （拦住 + 人话 + **零写入** + **不调度后台** ✓）。
  *
- * 🔴 本文件**不发明任何新规则** —— 逐条抄自写层（`src/services/scanWriteService.js`）：
- *   · 补货 `submitReplenish`：`scanWriteService.js:1397-1426`（① 校验那一段）；
- *   · 退货 `submitPurchaseReturn`：`scanWriteService.js:1556-1585`（① 校验那一段）。
+ * 🔴 本文件**不发明任何新规则** —— 逐条抄自写层（`src/services/scanWrite/purchase.js`）：
+ *   · 退货 `submitPurchaseReturn`：`scanWriteService.js:1556-1585`（① 校验那一段；行号是当年切片的出处）。
  *   三组规则（错误码 / 人话 / 条件）**逐字对照**写在本文件每个函数上面 ✓。
  *
  * 🔴 本刀**一个字都不改 `scanWriteService.js`**（余量 0 硬红线 ✗）⇒ 写层那三组校验**照旧在**
@@ -30,14 +30,13 @@
  */
 
 // 让 `require('./scanWrite')` 先跑起来（`fillText` / `TEXTS` / 两个链路配置都在那边 —— 只有一份 ✗ 不抄第二份）。
-const { fillText, TEXTS, REPLENISH, PURCHASE_RETURN } = require('./scanWrite');
+const { fillText, TEXTS, PURCHASE_RETURN } = require('./scanWrite');
 
 /**
  * 校验错误的**来源标记**（写层那两个函数名的**行号**）—— 判据的"同源哨兵"按它断言 ✓。
  * ⚠️ 行号变了（写层被改动）⇒ 这里也要跟着改；那是**故意**的：它逼着下一个人回去对一遍。
  */
 const RULES_SOURCE = Object.freeze({
-  replenish: 'services/scanWriteService.js:1397-1426',
   purchaseReturn: 'services/scanWriteService.js:1556-1585',
 });
 
@@ -45,17 +44,16 @@ const RULES_SOURCE = Object.freeze({
 const ENTRY_RULE_CODES = Object.freeze({
   sizeUnknown: 'size_unknown',
   quantityInvalid: 'quantity_invalid',
-  replenishEmpty: 'replenish_empty',
   returnEmpty: 'return_empty',
 });
 
-/** 出错的链路（决定人话用哪一句 —— 补货/退货各一句，与写层逐字同源 ✓）。 */
-const ENTRY_RULE_CHAINS = Object.freeze({ replenish: 'replenish', purchaseReturn: 'purchase_return' });
+/** 出错的链路（2026-12-02 起只剩「采购退货」；补货那条已退场）。 */
+const ENTRY_RULE_CHAINS = Object.freeze({ purchaseReturn: 'purchase_return' });
 
 /**
  * 拦住时那张人话页的**抬头**（与"金额那两张页"同形状：H1 一句话 + 照写的人话 + 回上一页 ✓）。
  * ⚠️ 正文**不在这儿**：正文就是**写层那一句**（`TEXTS.sizeUnknownBody` /
- *    `quantityInvalidBody{max}` / `replenishNoneBody` / `returnNoneBody`）——
+ *    `quantityInvalidBody{max}` / `returnNoneBody`）——
  *    **同一句人话**、不是第二句 ✓（她自己说的：「**同一句人话**」）。
  */
 const ENTRY_RULE_TEXTS = Object.freeze({
@@ -90,8 +88,8 @@ const entrySizeUnknown = (entry) => {
  * 一条明细的**数量校验**（**逐字抄** `scanWriteService.js:1406-1413`（补货）与
  * `:1565-1572`（退货））：
  *
- *   条件：`rawQuantity` 为空 ⇒ 取该链路的 `defaultQuantity`（补货 `REPLENISH.defaultQuantity`
- *        / 退货 `PURCHASE_RETURN.defaultQuantity`，`config/scanWrite.js:420 / :457`，默认 1）；
+ *   条件：`rawQuantity` 为空 ⇒ 取该链路的 `defaultQuantity`（退货 `PURCHASE_RETURN.defaultQuantity`，
+ *        `config/scanWrite.js`，默认 1）；
  *        `quantity === null（认不出：0 / 负数 / 小数 / 非数字） || quantity > maxQuantity` ⇒ 拦。
  *   错误码：`quantity_invalid`
  *   人话：`fillText(TEXTS.quantityInvalidBody, { max })`（`config/scanWrite.js:820`
@@ -120,23 +118,23 @@ const entryQuantityInvalid = (entry, chainConfig) => {
  * 顺序**逐字同写层**（补货 `scanWriteService.js:1397-1426` / 退货 `:1556-1585`）：
  *   ① 逐条：**尺码**认不出 ⇒ `size_unknown`；
  *   ② 逐条：**数量**认不出 / 超上限 ⇒ `quantity_invalid`；
- *   ③ 一条明细都没有（`entries` 为空）⇒ `replenish_empty`（补货） / `return_empty`（退货）；
- *   ④ 明细条数 > `maxSizes` ⇒ `replenish_too_many` / `return_too_many`
+ *   ③ 一条明细都没有（`entries` 为空）⇒ `return_empty`（退货）；
  *      （⚠️ 与①②③**同一套配置**，本刀的判据清单只点名前三类；
- *         第④类**照旧留在写层**（它不在本刀要补的口子里 ✗）⇒ 本函数**不判它**，
- *         塞回"顺手把上限也搬过来"会与写层重复判一次 —— 不值得 ✓）。
+ *         第④类**照旧留在写层**（它不在本刀要补的口子里 ✗）⇒ 本函数**不判它**。
  *
  * @param {object} input
  * @param {Array<{size:number|string, quantity:number|string}>} [input.entries] 页面上勾的尺码与数量
- * @param {'replenish'|'purchase_return'} input.chain 哪条链路（决定 `empty` 码 + 用哪份配置）
+ * @param {'purchase_return'} input.chain 哪条链路（2026-12-02 起只认退货；其余原样放行）
  * @returns {null|{code:string, message:string, field:string, rulesTag:string}} `null` = **通过** ✓
  */
 const purchaseEntryViolation = ({ entries, chain } = {}) => {
+  // 2026-12-02：只剩「采购退货」一条链（补货写入口已删除）。
   const isReturn = chain === ENTRY_RULE_CHAINS.purchaseReturn;
-  const chainConfig = isReturn ? PURCHASE_RETURN : REPLENISH;
+  if (!isReturn) return null;
+  const chainConfig = PURCHASE_RETURN;
   const list = Array.isArray(entries) ? entries : [];
   const tagged = (violation) => (violation
-    ? { ...violation, rulesTag: isReturn ? RULES_SOURCE.purchaseReturn : RULES_SOURCE.replenish }
+    ? { ...violation, rulesTag: RULES_SOURCE.purchaseReturn }
     : null);
 
   // ① / ② 逐条（先尺寸、再数量 —— 与写层同一个顺序 ✓）
@@ -150,8 +148,8 @@ const purchaseEntryViolation = ({ entries, chain } = {}) => {
   // ③ 空单（没有任何明细）
   if (!list.length) {
     return tagged({
-      code: isReturn ? ENTRY_RULE_CODES.returnEmpty : ENTRY_RULE_CODES.replenishEmpty,
-      message: isReturn ? TEXTS.returnNoneBody : TEXTS.replenishNoneBody,
+      code: ENTRY_RULE_CODES.returnEmpty,
+      message: TEXTS.returnNoneBody,
       field: 'entries',
     });
   }

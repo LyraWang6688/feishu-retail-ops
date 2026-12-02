@@ -60,23 +60,23 @@ const argKeysOf = (source, callee) => {
 // RT2-静态 ✅ 今天就是真判据：老调用的**参数名清单逐字不变**（N=1 等价的护栏）
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('RT2-static ⭐⭐ 老调用（`submitReplenish` / `submitPurchaseReturn`）的**参数名逐字不变**', () => {
+test('RT2-static ⭐⭐ 老调用（`submitPurchaseReturn`）的**参数名逐字不变**（补货那条 2026-12-02 已退场）', () => {
   // 🔴 能真红：在路由里给老调用**改一个键名 / 删一个键** ⇒ 红 ✓
   //    ⚠️ 这条钉的是"**N=1 走的就是这条路、就是这组参数**"（`main = 97808b6` 的实际值，逐字抄 ✓）
-  assert.deepEqual(argKeysOf(ROUTE_SRC, 'writeService.submitReplenish'), [
-    'entries', 'number', 'openId', 'productRecordId', 'requestId', 'submitKey',
-  ], '补货老调用的参数名不许变 ✗（改了 ⇒ N=1 的"逐字等价"就没了）');
+  //    ⚠️ 2026-12-02：补货扫码写入口已删除 ⇒ 这里只钉**退货**那一组（补货那组调用**不许回来**）。
+  assert.equal(ROUTE_SRC.includes('writeService.submitReplenish'), false,
+    '补货老调用已删除（塞回即红 ✓）');
   assert.deepEqual(argKeysOf(ROUTE_SRC, 'writeService.submitPurchaseReturn'), [
     'entries', 'number', 'openId', 'orderAmount', 'productRecordId', 'requestId', 'submitKey',
   ], '退货老调用的参数名不许变 ✗（含 `orderAmount` ✓）');
 });
 
 test('RT2-static-probe ⭐ **探针**：上面那个抽取器**真能发现**改过的参数名（不是空跑 ✓）', () => {
-  const fake = 'await writeService.submitReplenish({\n  openId,\n  number,\n  entries,\n  OOPS,\n});';
-  assert.deepEqual(argKeysOf(fake, 'writeService.submitReplenish'), ['OOPS', 'entries', 'number', 'openId'],
+  const fake = 'await writeService.submitPurchaseReturn({\n  openId,\n  number,\n  entries,\n  OOPS,\n});';
+  assert.deepEqual(argKeysOf(fake, 'writeService.submitPurchaseReturn'), ['OOPS', 'entries', 'number', 'openId'],
     '探针：抽取器能看见键名 ✓ ⇒ 它**不是空跑** ✓');
-  assert.notDeepEqual(argKeysOf(fake, 'writeService.submitReplenish'), [
-    'entries', 'number', 'openId', 'productRecordId', 'requestId', 'submitKey',
+  assert.notDeepEqual(argKeysOf(fake, 'writeService.submitPurchaseReturn'), [
+    'entries', 'number', 'openId', 'orderAmount', 'productRecordId', 'requestId', 'submitKey',
   ], '探针：改过的键名 ⇒ 与真清单**不等** ✓（证明 RT2-static 能红）');
 });
 

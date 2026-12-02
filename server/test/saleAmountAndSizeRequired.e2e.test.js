@@ -140,8 +140,9 @@ test('AC-ASR3 🔴 ①②③ 真判据：分档/必填**读真实配置与真实
   assert.match(writeService, /size_missing/, '真实写服务里必须有 `size_missing` 的拦截 ✓');
   // ③ 覆盖证明：**行为**覆盖者必须真的存在（改名/删掉 ⇒ 红 ✓）
   const COVERAGE = Object.freeze([
-    ['① 尺码/金额必填的端到端（补货不拦金额）', ['AC-AR5']],
-    ['② 退货金额必填仍拦住', ['AC-AR6']],
+    // ⚠️ 2026-12-02：补货扫码链退场 ⇒ "补货不拦金额"改由**采购页链配置 + 收口判据**承担：
+    //   AC-AR3（配置分档）＋ purchaseAmountRealmWiring.test.js 的 AC-PAWIRE3（旧入口已收口）。
+    ['① 金额分档（补货不拦 / 退货拦）', ['AC-AR1', 'AC-AR3']],
     ['③ 不再读单价兜底', ['AC-ASR2']],
   ]);
   const byRealm = fs.readFileSync(path.join(serverRoot, 'test', 'purchaseAmountByRealm.test.js'), 'utf8');

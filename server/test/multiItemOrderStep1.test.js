@@ -484,12 +484,13 @@ test('AC-MI9 ⭐⭐ §13 的"既有判据承载"**一条没动**（本步只新�
       assert.ok(source.includes(marker), `${file} 里的 ${marker} **必须还在**（既有判据一条不许丢 ✗）`);
     }
   }
-  // ④ 老的"单货品即时提交"那套**一个字没动**（本步不碰它 ✓ 第 ③ 步才收口）
+  // ④ 老的单货品即时提交：**第 ③ 步已收口**（2026-12-02 业务负责人批准）
+  //    ⇒ 补货那套（指纹 + submitReplenish）删除；退货那条老路径**照旧在** ✓
   const writeSrc = fs.readFileSync(path.join(__dirname, '..', 'src/services/scanWriteService.js'), 'utf8')
     + fs.readFileSync(path.join(__dirname, '..', 'src/services/scanWrite/purchase.js'), 'utf8');
-  assert.ok(writeSrc.includes('replenishFingerprint'), '老的指纹那套**本步不动**（第 ③ 步才删 ✓）');
-  assert.ok(writeSrc.includes('const submitReplenish ='), '老路径照旧在 ✓');
-  assert.ok(writeSrc.includes('const submitPurchaseReturn ='), '老路径照旧在 ✓');
+  assert.equal(writeSrc.includes('const replenishFingerprint ='), false, '老的指纹那套已随补货入口删除 ✓');
+  assert.equal(writeSrc.includes('const submitReplenish ='), false, '补货老路径已删除（塞回即红 ✓）');
+  assert.ok(writeSrc.includes('const submitPurchaseReturn ='), '退货老路径照旧在 ✓');
   // ⑤ 尺码规则**不搬不改**（§8 #8 / §13 #27）
   const scanPageSrc = fs.readFileSync(path.join(__dirname, '..', 'src/config/scanPage.js'), 'utf8');
   assert.ok(scanPageSrc.includes('REALM_SIZE_BEHAVIOR'), '尺码规则仍只有 `config/scanPage.js` 一处 ✓');

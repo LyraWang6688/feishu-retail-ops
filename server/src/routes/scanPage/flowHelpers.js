@@ -151,9 +151,7 @@ const createFlowHelpers = ({
           const message = String(result?.message || error?.message || '').trim();
           try {
             const sessions = writeService && writeService.sessions;
-            if (chain === 'replenish' && typeof sessions?.markReplenishFailed === 'function') {
-              await sessions.markReplenishFailed(openId, message);
-            } else if (chain === 'purchase_return' && typeof sessions?.markPurchaseReturnFailed === 'function') {
+            if (chain === 'purchase_return' && typeof sessions?.markPurchaseReturnFailed === 'function') {
               await sessions.markPurchaseReturnFailed(openId, message);
             }
           } catch (markError) {
@@ -226,7 +224,6 @@ const createFlowHelpers = ({
       return {
         enabled: true,
         saleEnabled: writeConfig.sale.enabled !== false,
-        replenishEnabled: writeConfig.replenish.enabled !== false,
         // ⭐ 2026-10-11：采购领域的第二个动作（退货）—— 关掉它，那一块就不渲染（与补货同一条口径）。
         returnEnabled: writeConfig.purchaseReturn?.enabled !== false,
         texts,
@@ -250,7 +247,6 @@ const createFlowHelpers = ({
         delistConfirm: extra.delistConfirm || null,
         draftForm: showSaleDraft ? (session?.sale?.draft_form || null) : null,
         saleKey: writeService.sessions.submitKeyFor(openId, session, 'sale'),
-        replenishKey: writeService.sessions.submitKeyFor(openId, session, 'replenish'),
         // ⭐ 退货那把键（第三条链；与销售 / 补货**互不覆盖** —— 会话语义见 scanSessionService）
         returnKey: writeService.sessions.submitKeyFor(openId, session, 'purchase_return'),
         paymentMethods,

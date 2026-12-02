@@ -19,9 +19,9 @@ const { assertSubmitToast } = require('./support/submitToastAssert');
  *
  * ─────────────────────────────────────────────────────────────────────────
  * 本文件钉的 AC：
- *   **AC-ASY-T1** ⭐⭐ 补货：写库**卡住**时，HTTP 回执**已经回来**（200 ＋ 统一那句成功页）；
+ *   **AC-ASY-T2** ⭐⭐ 退货：写库**卡住**时，HTTP 回执**已经回来**（303 ＋ 统一那句 toast）；
  *                 放行后：写入口**恰好进过一次**（数据最终真的落库 ✓）
- *   **AC-ASY-T2** ⭐⭐ 退货：同上
+ *                 ⚠️ 2026-12-02：补货那条（原 AC-ASY-T1）随补货扫码写入口删除。
  *   **AC-ASY-T3** ⭐ **探针**：闸门**真的**卡得住（放行前，写入口那一次**不可能**已经结束）
  *                 ⇒ 证明 T1/T2 不是"因为它本来就快"而侥幸绿 ✓
  *   **AC-ASY-T4** 🔴 **校验仍同步**：**写库卡住时**，坏输入（金额空）依然**当场 400** ⇒
@@ -104,7 +104,6 @@ const createGatedWriteService = () => {
     release,
     doneCount: () => calls.filter((c) => c.done).length,
     sessions: { get: async () => null, submitKeyFor: () => 'scan_test:key:timing', setLastRealm: async () => {} },
-    submitReplenish: gated('replenish'),
     submitPurchaseReturn: gated('purchase_return'),
   };
 };
@@ -130,16 +129,6 @@ const pageUrl = (base, realm) => `${base}/r/${encodeURIComponent(NUMBER)}?from=$
 /** 她**填好了**的两条合法请求（尺码/数量/金额齐 —— 否则会（正确地）被当场拦 ✓）。 */
 const legalCases = () => ([
   {
-    chain: 'replenish',
-    realm: 'replenish',
-    action: SCAN_WRITE.actions.replenish,
-    extra: {
-      [`${SCAN_WRITE.fields.purchaseAmount}`]: '1200',
-      [`${SCAN_WRITE.fields.replenishSizes}`]: '41',
-      qty_41: '2',
-    },
-  },
-  {
     chain: 'purchase_return',
     realm: 'purchase_return',
     action: SCAN_WRITE.actions.purchaseReturn,
@@ -154,7 +143,7 @@ const legalCases = () => ([
 // AC-ASY-T1 / T2：写库卡住 ⇒ 回执先回来
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-ASY-T1/T2 ⭐⭐ 补货 / 退货：**写库卡住时**回执已经回来（先回成功页）⇒ 放行后真的落库', async () => {
+test('AC-ASY-T2 ⭐⭐ 退货：**写库卡住时**回执已经回来（先回成功页）⇒ 放行后真的落库（补货链 2026-12-02 已退场）', async () => {
   login();
   for (const c of legalCases()) {
     const write = createGatedWriteService();

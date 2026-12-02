@@ -10,10 +10,10 @@ const installScanPageActionRoutes = ({ router, ctx }) => {
     salesAsync, DEFAULT_REALM, PURCHASE_RETURN_REALM, SalesFollowupService, addBackPath,
     asList, backTargetFor, badNumberPage, candidatePaymentMethods, config, fillWriteText, handleAddLineOf,
     handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit,
-    handlePurchaseReturnOf, handleReplenishOf, handleSubmitOrderOf, isDataNotReady, logError,
+    handlePurchaseReturnOf, handleSubmitOrderOf, isDataNotReady, logError,
     logInfo, logWarn, lookupInputOf, markRealmUsed, markTapCode, mergeFirstItemEntries, multiItemOrderConfig,
     multiItemWire, notFoundPage, openIdOf, options, pageSessionKey, parseMultiItemGroups, parsePaymentRows,
-    parseReplenishEntries, parseReturnEntries, postActionFor, purchaseAmountInvalid,
+    parseReturnEntries, postActionFor, purchaseAmountInvalid,
     purchaseAmountInvalidPage, purchaseAmountMissing, purchaseAmountMissingPage, purchaseEntryInvalidPage,
     purchaseEntryViolation, purchaseWriteDisabledError, readMultiItemPending, realmOfAction, renderScan,
     resolveRealm, respondFailure, respondSettlementBlock, respondWriteFailure,
@@ -167,8 +167,8 @@ const installScanPageActionRoutes = ({ router, ctx }) => {
       const addBackPathFor = (realmId) => addBackPath(backPathOf(realmId), realmId);
       const backPath = () => backPathOf(realm);
       // 认不出是哪条链（不是补货 / 退货那两块）⇒ 与既有的"认不出的动作"同一条口径：给它一句人话 ✓
-      const draftChain = realm === 'replenish' ? 'replenish'
-        : (realm === PURCHASE_RETURN_REALM ? 'return' : '');
+      // ⚠️ 2026-12-02：补货扫码页退场 ⇒ 这里只剩「退货」这一条多货品草稿链。
+      const draftChain = realm === PURCHASE_RETURN_REALM ? 'return' : '';
       if (!draftChain) {
         markTapCode(res, 'multi_item_chain_unknown');
         return respondWriteFailure(res, {
@@ -181,7 +181,7 @@ const installScanPageActionRoutes = ({ router, ctx }) => {
           code: 'write_disabled', message: writeConfig.texts.writeDisabledBody,
         }, requestId);
       }
-      const chainKind = draftChain === 'replenish' ? 'replenish' : 'purchase_return';
+      const chainKind = 'purchase_return';
       // 「哪一件」的身份口径**与引擎的 `addItem` / `removeItem` 同一套**（`product_record_id` 优先，
       //   回落 `number` / `item_no` ✓）—— 两边不一致的话，删除会摘不掉那一件 ✗。
       const keyOfItem = (item) => String(
@@ -195,9 +195,7 @@ const installScanPageActionRoutes = ({ router, ctx }) => {
         return res.redirect(303, backPath());
       }
       // ── 加货：本次表单的尺码/数量（**与提交那条路同一个解析器、同一份校验** ✓ 不手抄 if-else ✗）
-      const entries = draftChain === 'replenish'
-        ? parseReplenishEntries(body, fields, writeConfig)
-        : parseReturnEntries(body, fields, writeConfig);
+      const entries = parseReturnEntries(body, fields, writeConfig);
       const groups = mergeFirstItemEntries(parseMultiItemGroups(body, multiItemOrderConfig), entries);
       if (!groups.length) {
         // 表单里没有那个首件（手改表单 / 老页面）⇒ 不猜、不存空件 ⇒ 与人话页（400）✓
@@ -291,13 +289,6 @@ const installScanPageActionRoutes = ({ router, ctx }) => {
       if (action === actions.submitOrder) {
         return handleSubmitOrderOf({
           asList, backTargetFor, body, buildWriteContext, candidatePaymentMethods, config, fields, fillWriteText, invalidateInventorySnapshot, logError, logInfo, logWarn, lookupInputOf, markRealmUsed: markRealmUsedForPage, openId, openIdOf, parsePaymentRows, postActionFor, realm, realmOfAction, renderScan, req, requestId, res, respondWriteFailure, salesAsync, sellableSizeTexts, sendHtml, sendHuman, sendPaymentStep, service, writeConfig, writeService: scopedWriteService, nextOrderNo: () => salesRuntime.orderNoCache.next(),
-        });
-      }
-
-      // ── 补货报单 ────────────────────────────────────────────────────────────
-      if (action === actions.replenish) {
-        return handleReplenishOf({
-          action, backTargetFor, body, fields, invalidateInventorySnapshot, markRealmUsed: markRealmUsedForPage, mergeFirstItemEntries, multiItemOrderConfig, notFoundPage, openId, openIdOf, parseMultiItemGroups, parseReplenishEntries, purchaseAmountInvalid, purchaseAmountInvalidPage, purchaseAmountMissing, purchaseAmountMissingPage, purchaseEntryInvalidPage, purchaseEntryViolation, purchaseWriteDisabledError, realm, realmOfAction, req, requestId, res, respondWriteFailure, scanTargetOf, schedulePurchaseWrite: schedulePurchaseWriteForPage, service, submitMultiItemOrder, writeConfig, lookupInputOf, sendHuman, badNumberPage, respondFailure, unknownActionFailure,
         });
       }
 

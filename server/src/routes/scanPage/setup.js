@@ -4,7 +4,7 @@ const { sumCents } = require('../../utils/money');
 /** 扫码页装配上下文（阶段 5c-2 从 index.js 搬出）。 */
 const createScanPageSetup = ({ options, deps }) => {
   const {
-    COOKIE_NAME, DEFAULT_REALM, ENTRY_RULE_TEXTS, FUNNEL, PURCHASE_RETURN_REALM, REALM_SCAN, SCAN_AUTH_REDIRECT, SCAN_PAGE, SCAN_WRITE, SalesFollowupService, TICKET, V1BitableGateway, asList, buildLoginStartUrl, buildPaymentRows, createFirstVisitKeyAdopter, createLarkJsapiService, createLegacySessionProbe, createMultiItemOrderService, createMultiItemPendingOf, createPageContext, createPageTokenMiddleware, createPaymentMethodsService, createPurchaseSchedulerOf, createPurchaseWriteBackgroundService, createSalesAsyncRuntime, createScanPageRouter, createScanPageService, createScanWriteService, createVoucherPaymentService, encodeSession, express, feishuAuthEnabled, fillWriteText, getSessionUser, handleAddLineOf, handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit, handlePurchaseReturnOf, handleReplenishOf, handleSubmitOrderOf, handleUiTap, installScanPageRoutes, invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logWarn, markRealmUsedOf, markTapCode, mergeFirstItemEntries, mountedPathOf, pageSessionKey, pageSessionKeyOfRequest, parseMultiItemGroups, parseNumberSegments, parsePaymentRows, parseReplenishEntries, parseReturnEntries, pathWithoutTicket, purchaseAmountInvalidOf, purchaseAmountMissingOf, purchaseAmountRequiredForOf, purchaseEntryViolation, purchaseWriteDisabledError, realmEntryParams, realmOfActionOf, redeemSessionTicket, renderFlowOf, renderMinimalPage, renderSalePaymentStepPage, renderSalesHome, renderScanMessagePage, renderScanPage, renderScanSkeleton, requireWorkbenchAccess, resolveMultiItemOrderConfig, resolvePurchaseReturnImageOptions, resolveRealm, resolveScanNext, roleOf, sellableSizeTexts, sendHtml, setTraceFields, sizesForCategory, uiTapResultMiddleware, withPageSession,
+    COOKIE_NAME, DEFAULT_REALM, ENTRY_RULE_TEXTS, FUNNEL, PURCHASE_RETURN_REALM, REALM_SCAN, SCAN_AUTH_REDIRECT, SCAN_PAGE, SCAN_WRITE, SalesFollowupService, TICKET, V1BitableGateway, asList, buildLoginStartUrl, buildPaymentRows, createFirstVisitKeyAdopter, createLarkJsapiService, createLegacySessionProbe, createMultiItemOrderService, createMultiItemPendingOf, createPageContext, createPageTokenMiddleware, createPaymentMethodsService, createPurchaseSchedulerOf, createPurchaseWriteBackgroundService, createSalesAsyncRuntime, createScanPageRouter, createScanPageService, createScanWriteService, createVoucherPaymentService, encodeSession, express, feishuAuthEnabled, fillWriteText, getSessionUser, handleAddLineOf, handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit, handlePurchaseReturnOf, handleSubmitOrderOf, handleUiTap, installScanPageRoutes, invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logWarn, markRealmUsedOf, markTapCode, mergeFirstItemEntries, mountedPathOf, pageSessionKey, pageSessionKeyOfRequest, parseMultiItemGroups, parseNumberSegments, parsePaymentRows, parseReturnEntries, pathWithoutTicket, purchaseAmountInvalidOf, purchaseAmountMissingOf, purchaseAmountRequiredForOf, purchaseEntryViolation, purchaseWriteDisabledError, realmEntryParams, realmOfActionOf, redeemSessionTicket, renderFlowOf, renderMinimalPage, renderSalePaymentStepPage, renderSalesHome, renderScanMessagePage, renderScanPage, renderScanSkeleton, requireWorkbenchAccess, resolveMultiItemOrderConfig, resolvePurchaseReturnImageOptions, resolveRealm, resolveScanNext, roleOf, sellableSizeTexts, sendHtml, setTraceFields, sizesForCategory, uiTapResultMiddleware, withPageSession,
   } = deps;
 
   // #948：统一异步任务（重试 / 失败发运营群）—— 适配器与单例都在这里 require（不塞进 index.js 的巨型 deps 列表）
@@ -282,11 +282,10 @@ const createScanPageSetup = ({ options, deps }) => {
   const multiItemWire = options.multiItemWire !== undefined
     ? options.multiItemWire
     : multiItemOrderConfig.wire;
-  /** 会话暂存那一条链的名字（`replenish` / `return`；认不出的领域 ⇒ `''` 不猜 ✗）。 */
+  /** 会话暂存那一条链的名字（只剩 `purchase_return`；认不出的领域 ⇒ `''` 不猜 ✗）。 */
   const multiItemChainOf = (realm) => {
     const safe = resolveRealm(realm);
-    if (safe === 'replenish' || safe === PURCHASE_RETURN_REALM) return safe;
-    return '';
+    return safe === PURCHASE_RETURN_REALM ? safe : '';
   };
 
   // ⭐⭐ 2026-10-16（task-61 · ②「领域内扫一扫」）
@@ -506,18 +505,6 @@ const createScanPageSetup = ({ options, deps }) => {
       if (!writeService) {
         return { ok: false, code: 'write_disabled', message: writeConfig.texts.writeDisabledBody };
       }
-      if (chain === 'replenish') {
-        return writeService.submitReplenish({
-          openId: restInput.openId,
-          requestId,
-          submitKey,
-          productRecordId: restInput.productRecordId,
-          number: restInput.number,
-          entries: restInput.entries,
-          // ⚠️ 只在有 token 时出现这个键：旧页面的入参形状**逐字不变**（RT2-static 也钉着这一点 ✓）
-          ...(sessionKey ? { sessionKey } : {}),
-        });
-      }
       if (chain === 'purchase_return') {
         const result = await writeService.submitPurchaseReturn({
           openId: restInput.openId,
@@ -561,9 +548,7 @@ const createScanPageSetup = ({ options, deps }) => {
       const message = String(result?.message || error?.message || '').trim();
       try {
         const sessions = writeService && writeService.sessions;
-        if (chain === 'replenish' && typeof sessions?.markReplenishFailed === 'function') {
-          await sessions.markReplenishFailed(openId, message);
-        } else if (chain === 'purchase_return' && typeof sessions?.markPurchaseReturnFailed === 'function') {
+        if (chain === 'purchase_return' && typeof sessions?.markPurchaseReturnFailed === 'function') {
           await sessions.markPurchaseReturnFailed(openId, message);
         }
       } catch (markError) {

@@ -96,10 +96,9 @@ test('AC-ST2c ⭐ 落点只许站内：跨站 / //host / 反斜杠 / 绝对 URL 
   assert.equal(submitToastUrl({ path: '/' }).startsWith('/?toast'), true);
 });
 
-test('AC-ST3 ⭐⭐ 四条提交链的成功落点都调共用件（原文位置逐个点名）', () => {
+test('AC-ST3 ⭐⭐ 三条提交链的成功落点都调共用件（原文位置逐个点名；补货扫码链 2026-12-02 已退场）', () => {
   const chains = {
     '销售（资金页异步那一按）': 'src/routes/scanPage/handlers/payment.js',
-    '补货': 'src/routes/scanPage/handlers/purchase.js',
     '采购退货': 'src/routes/scanPage/handlers/purchase.js',
     '采购多货': 'src/routes/scanPage/flowHelpers.js',
   };
@@ -108,10 +107,10 @@ test('AC-ST3 ⭐⭐ 四条提交链的成功落点都调共用件（原文位置
     assert.ok(src.includes('redirectWithSubmitToast('), `${name}：${file} 必须调统一共用件`);
     assert.ok(src.includes("utils/submitToast"), `${name}：${file} 的 require 必须指向共用件`);
   }
-  // 补货 / 退货两条**都在** purchase.js 里 ⇒ 至少两处调用（一个文件里两处）
+  // 2026-12-02：补货扫码链退场 ⇒ purchase.js 里只剩**退货**一处调用（补货那处不许回来）。
   const purchase = read('src/routes/scanPage/handlers/purchase.js');
-  assert.ok((purchase.match(/redirectWithSubmitToast\(/g) || []).length >= 2,
-    '补货与退货两条都要回 toast（各一处）');
+  assert.equal((purchase.match(/redirectWithSubmitToast\(/g) || []).length, 1,
+    '采购退货那一处要回 toast；补货那处已随入口删除（不许回来 ✓）');
   // 销售提交兜底（资金页渲染抛错时）也必须回 toast，不许退回成功页
   assert.ok(read('src/routes/scanPage/handlers/salesSubmit.js').includes('redirectWithSubmitToast('));
 });

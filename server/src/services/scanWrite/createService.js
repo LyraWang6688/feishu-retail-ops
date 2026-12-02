@@ -348,12 +348,9 @@ const createScanWriteService = (options = {}) => {
     positiveInteger, sessionKeyOf, scheduleSaleRest, markSaleWriteFailed,
   }));
 
-  const {
-    replenishFingerprint, submitReplenish, submitPurchaseReturn,
-  } = createScanWritePurchase({
+  const { submitPurchaseReturn } = createScanWritePurchase({
     config, texts, schema, sessionKeyOf, queue, sessions, fail, userMessageFor,
-    positiveInteger, resolveProductRecord, productNumber, references, purchaseStore,
-    purchase, purchaseReturn,
+    positiveInteger, resolveProductRecord, productNumber, references, purchaseReturn,
   });
 
   return {
@@ -363,15 +360,11 @@ const createScanWriteService = (options = {}) => {
     // 2026-10-14 资金页前置：只加一个薄透传（内部仍是既有 saveSaleProgress ✓）
     saveDraftLines,
     submitSale,
-    submitReplenish,
-    // ⭐ 采购退货（与补货同形；业务负责人 2026-10-11 定的「和"报货"逻辑一样，也走扫码」）
+    // ⭐ 采购退货（业务负责人 2026-10-11 定的「和"报货"逻辑一样，也走扫码」）
     submitPurchaseReturn,
     purchaseReturn,
     // 收款方式下拉的来源（表 = 唯一真源；读不到会抛，调用方要给人话）
     listPaymentMethods,
-    // 给用例 / 排查用：这次提交的幂等键是怎么算出来的（与 purchaseWebhookService 的
-    // `purchaseTaskId` 同一个思路：**确定性推导**，两端不必各写一份公式）。
-    taskIdFor: (key) => `${config.replenish.taskIdPrefix}_${String(key || '').replace(/[^a-zA-Z0-9_-]/g, '_')}`,
     // 退货那条链的 task id 同一个算法（前缀来自配置）。
     returnTaskIdFor: (key) => `${config.purchaseReturn.taskIdPrefix}_${String(key || '').replace(/[^a-zA-Z0-9_-]/g, '_')}`,
     // ⭐ 只读：**同一批**既有写入件（引用相等 ✓ 见上面的注释）——「一单多货品」引擎用它当 `writers`

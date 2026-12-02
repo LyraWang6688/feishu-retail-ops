@@ -279,20 +279,19 @@ test('AC-PA3 整单金额为空 ⇒ 400 + 配置人话 + **零写入**（**退�
   });
 });
 
-// ── AC-PA3b ⭐⭐ 2026-10-16 新口径：**补货不问金额** ⇒ 空 / 空白串都**照样能提交** ──────────
-test('AC-PA3b ⭐⭐ 补货不问金额：空金额 ⇒ **照样提交**（200 + 真进写入口；她 2026-10-16 逐字）', async () => {
+// ── AC-PA3b ⭐⭐ 2026-12-02：**补货扫码写入口已删除**（业务负责人批准）⇒ 这个动作认不出来 ──
+test('AC-PA3b ⭐⭐ 补货扫码写入口已收口：`action=replenish` ⇒ 400 + **零写入**（原来钉"不填金额也能提交"）', async () => {
   login();
-  // ⚠️ 这一条是 AC-PA3 那半**迁过来的**（不是新加判据）：旧期望值（补货空 ⇒ 400）已**不再是**正确行为 ✗
-  //    ⇒ 按她 2026-10-16「**补货不问金额**」**反向**钉住；退货那条仍在 AC-PA3 里**原样**判 ✓。
-  for (const [amount, why] of [[null, '整个字段都不带'], ['   ', '空白串']]) {
+  // 改前逐字：补货空金额 ⇒ 303 + 写入口恰进一次（她 2026-10-16「补货不问金额」）；
+  // 改后逐字：补货动作已删除 ⇒ 400「认不出的动作」+ 写入口一次都不进。
+  // 依据：2026-12-02 业务负责人批准删除单货品补货写库口子（补货只走工作台采购页）。
+  // ⚠️ 判据没放宽：从"必须能提交"翻成"必须提交不了"，并**多钉一条**零写入。
+  for (const amount of [null, '   ']) {
     const write = createWriteSpy();
     await withServer(appWith(write), async (base) => {
       const res = await postAction(base, 'replenish', SCAN_WRITE.actions.replenish, amount);
-      assertSubmitToast(res, `补货空金额（${why}）⇒ 照样交出去（她 2026-10-16 逐字「补货不问金额」✓）`);
-      assert.equal(write.calls.length, 1, `补货（${why}）要**真的**进写入口一次 ✓（不是被别的东西拦下 ✗）`);
-      assert.equal(write.calls[0].flow, 'replenish');
-      assert.equal('orderAmount' in write.calls[0].args, false,
-        '补货**仍然不写金额** ✓（她 2026-10-15 的裁决：补货不写、只有到货才写「发生金额」✓）');
+      assert.equal(res.status, 400, '补货动作已删除 ⇒ 必须 400 ✓');
+      assert.deepEqual(write.calls, [], '收口后写入口一次都不许进（零写入 ✓）');
     });
   }
 });
@@ -301,7 +300,7 @@ test('AC-PA3b ⭐⭐ 补货不问金额：空金额 ⇒ **照样提交**（200 +
 // AC-PA4 非空 ⇒ 照旧提交（判据不许被新闸门收窄），且**入参形状一个字没变**
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-PA4 整单金额非空 ⇒ 照旧提交（200）：退货**逐字带上**金额 · 补货**先不带**（待她裁）', async () => {
+test('AC-PA4 整单金额非空 ⇒ 照旧提交（303）：退货**逐字带上**金额（补货链 2026-12-02 已退场）', async () => {
   login();
   // ⭐⭐ 2026-10-16（task-52 · ②-⑭ 接线）**成对迁移**（改前逐字 → 改后逐字 → 依据）：
   //   改前逐字（cases 带第三列"结果页标题"，断言它出现在成功页上）：
@@ -323,7 +322,6 @@ test('AC-PA4 整单金额非空 ⇒ 照旧提交（200）：退货**逐字带上
   //     入参形状两条断言**逐字未动** ✗）。
   const cases = [
     ['purchase_return', SCAN_WRITE.actions.purchaseReturn],
-    ['replenish', SCAN_WRITE.actions.replenish],
   ];
   for (const [realm, action] of cases) {
     const write = createWriteSpy();
@@ -358,7 +356,7 @@ test('AC-PA4 整单金额非空 ⇒ 照旧提交（200）：退货**逐字带上
 // AC-PA5 源码哨兵：一处闸门管两条动作 · 开关可关 · 渲染只有一处定义
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-PA5 源码哨兵：补货 / 退货共用同一个闸门；开关读配置；金额输入只有一处定义', () => {
+test('AC-PA5 源码哨兵：退货走同一个闸门；开关读配置；金额输入只有一处定义', () => {
   const routeSrc = fs.readFileSync(path.join(SERVER_DIR, 'src', 'routes', 'scanPage.js'), 'utf8');
   const configSrc = fs.readFileSync(path.join(SERVER_DIR, 'src', 'config', 'scanWrite.js'), 'utf8');
   const viewSrc = rendererSource();
@@ -383,8 +381,8 @@ test('AC-PA5 源码哨兵：补货 / 退货共用同一个闸门；开关读配�
   assert.equal((routeSrc.match(/const purchaseAmountMissing = \(body, realm, writeConfig = SCAN_WRITE\) => \{/g) || []).length, 1,
     'actions.js 里必须**恰一处**实现（复制一份 ⇒ 红）');
   assert.equal((routeSrc.match(/const purchaseAmountMissingPage = /g) || []).length, 1);
-  assert.equal((routeSrc.match(/purchaseAmountMissing\(body, '(?:replenish|return)'\)\) return purchaseAmountMissingPage\(/g) || []).length, 2,
-    '补货 + 退货两条动作都走**同一个**闸门（各自逐字带自己那条链路的**档位键** ✓）');
+  assert.equal((routeSrc.match(/purchaseAmountMissing\(body, '(?:replenish|return)'\)\) return purchaseAmountMissingPage\(/g) || []).length, 1,
+    '只剩**退货**那一处调用点（补货链已退场；它那条不许回来 ✓）');
   // ② 开关可关（`required === false` ⇒ 不拦）
   assert.ok(routeSrc.includes('writeConfig.purchaseAmount?.required === false'),
     '闸门必须能被配置关掉');
@@ -409,28 +407,15 @@ test('AC-PA5 源码哨兵：补货 / 退货共用同一个闸门；开关读配�
 // AC-PA6 ⭐⭐ 2026-10-15 晚：她**已裁** ⇒ 没有待办 TODO，但依据必须写清（含她的原话）
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-PA6 落表：**退货已落（③）**；补货**已裁"不写金额"** ⇒ **没有待办**，依据写清', () => {
-  const routeSrc = fs.readFileSync(path.join(SERVER_DIR, 'src', 'routes', 'scanPage.js'), 'utf8');
-  // ⭐⭐ 2026-10-15 晚 **成对翻新**（依据 = **她当次裁决**，逐字：
-  //   「退货批次的整单金额 ⇒ 写进「发生金额」，**补货不会写金额**，
-  //     **只有到货的时候才会写金额**，也是写进发生金额里」）：
-  //   改前逐字：`assert.equal((routeSrc.match(/^\s*\/\/ TODO\(purchase-amount\):/gm) || []).length, 1,
-  //               '只剩补货那一处真 TODO（那一列先不写 —— 待她裁 ✓）');`
-  //   改后逐字：`… .length, 0, '她已裁 ⇒ **没有待办 TODO**（补货不写金额 = 一条裁决，不是待办）');`
-  //   ⚠️ 判据**没有放宽**：从"必须留着 1 处 TODO"改成"必须**没有** TODO"（更严 ✓）；
-  //     下面那串"必须写清依据"的关键词检查**一条不少**（只把「待她裁」换成**她的裁决原话**）。
-  assert.equal((routeSrc.match(/^\s*\/\/ TODO\(purchase-amount\):/gm) || []).length, 0,
-    '她已裁 ⇒ **没有待办 TODO**（补货不写金额 = 一条裁决，不是待办 ✓）');
-  // 干注释不行 ✗：必须写清"为什么"（附只读核出来的代码点 + **她的裁决原话**）
-  const anchor = routeSrc.indexOf('补货这一条不写金额');
-  assert.ok(anchor > -1, '那处注释要在（写上她的裁决）');
-  const block = routeSrc.slice(anchor, anchor + 2600);
-  for (const needle of [
-    'confirmPurchaseRequest', '未到货', 'writeAcceptance',
-    '补货不会写金额', '只有到货的时候才会写金额',
-  ]) {
-    assert.ok(block.includes(needle), `补货那处注释要写清为什么（缺「${needle}」）`);
-  }
-  // 老链路那笔账**不许被碰**：核实过的两个事实要能在注释里看到（下一个接棒的人不用再核一遍）
-  assert.ok(routeSrc.includes('发生金额'), '要写清"唯一那个金额列"是哪一个（发生金额）');
+test('AC-PA6 落表：报货**不写「发生金额」**（那一列只有到货验收写）；依据写清', () => {
+  // ⚠️ 2026-12-02：原判据读的是"补货 handler 里那段 TODO 注释"——那段代码随补货写入口一起删了。
+  //   同一条业务裁决（她 2026-10-15 逐字：「退货批次的整单金额 ⇒ 写进「发生金额」，
+  //   **补货不会写金额，只有到货的时候才会写金额**」）现在落在**采购页 + 到货验收**两条链上：
+  //     · 采购页/多货品引擎的草稿 order_amount **恒为空**，提交不带 actualAmount；
+  //     · 「发生金额」的唯一写入点是到货验收（writeArrivalAcceptance）。
+  const submitSrc = fs.readFileSync(path.join(SERVER_DIR, 'src', 'services', 'procurementPageSubmitService.js'), 'utf8');
+  assert.ok(submitSrc.includes("order_amount: ''"), '采购页草稿的整单金额恒为空（报货不写金额 ✓）');
+  assert.equal(submitSrc.includes('actualAmount'), false, '采购页提交不许带「发生金额」入参 ✓');
+  const arrivalSrc = fs.readFileSync(path.join(SERVER_DIR, 'src', 'services', 'purchase', 'arrival.js'), 'utf8');
+  assert.ok(arrivalSrc.includes('actual_amount'), '「发生金额」的唯一写入点是到货验收（writeArrivalAcceptance）✓');
 });

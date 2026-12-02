@@ -177,10 +177,8 @@ const SESSION_KEYED_METHODS = Object.freeze([
   'clearSale',
   'saveSaleProgress',
   'completeSale',
-  'completeReplenish',
   'completePurchaseReturn',
   'markSaleFailed',
-  'markReplenishFailed',
   'markPurchaseReturnFailed',
   'clearInterruptedSale',
 ]);
@@ -206,16 +204,16 @@ const createSessionScopedSessions = (sessions, pageToken) => {
 /**
  * 写服务的请求级包装：把 token 作为 `sessionKey` **注入到写方法入参**。
  *
- * 覆盖 task-2 点名的五个写方法：
+ * 覆盖 task-2 点名的写方法（2026-12-02 起补货那条已退场）：
  *   `addSaleLine`（加货）· `submitSale`（提交）· `clearDraft`（清空）
- *   · `submitReplenish`（补货）· `submitPurchaseReturn`（退货）
+ *   · `submitPurchaseReturn`（退货）
  * 外加一个薄透传 `saveDraftLines`（资金页两步走那半：它第一个参数就是会话键）。
  *
  * 🔴 `token` 为空 ⇒ **原样返回 base**（旧页面 / 无 cookie ⇒ 今天那套 openId 共享路径，
  *    一字不改、也不会因为多传一个 `sessionKey: ''` 改变任何既有入参形状）。
  */
 const PAGE_SESSION_INPUT_METHODS = Object.freeze([
-  'addSaleLine', 'clearDraft', 'submitSale', 'submitReplenish', 'submitPurchaseReturn',
+  'addSaleLine', 'clearDraft', 'submitSale', 'submitPurchaseReturn',
 ]);
 
 const withPageSession = (writeService, pageToken) => {
@@ -293,16 +291,16 @@ const mountedPathOf = (req, configuredPath) => {
 const createFirstVisitKeyAdopter = ({ getSessions }) => async ({ chain, openId, sessionKey, submitKey }) => {
   const sessions = typeof getSessions === 'function' ? getSessions() : null;
   if (!sessionKey || !submitKey || !sessions || typeof sessions.get !== 'function') return;
-  const flow = chain === 'replenish' ? 'replenish'
-    : (chain === 'purchase_return' ? 'purchase_return' : '');
-  if (!flow) return;
+  // 2026-12-02：补货扫码链退场 ⇒ 这里只服务「采购退货」这一条（其余 chain 原样不动）。
+  if (chain !== 'purchase_return') return;
+  const flow = 'purchase_return';
   const legacyKey = typeof sessions.submitKeyFor === 'function'
     ? sessions.submitKeyFor(openId, null, flow) : '';
   if (!legacyKey || String(submitKey) !== String(legacyKey)) return;
   if (await sessions.get(sessionKey).catch(() => null)) return;
   const created = await sessions.ensure(sessionKey).catch(() => null);
   if (!created) return;
-  const blockName = flow === 'replenish' ? 'replenish' : 'purchaseReturn';
+  const blockName = 'purchaseReturn';
   await sessions.store.update(sessions.idOf(sessionKey), (session) => ({
     [blockName]: { ...((session || {})[blockName] || {}), key: String(submitKey) },
   })).catch(() => null);
