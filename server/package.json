@@ -38,7 +38,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@larksuiteoapi/node-sdk": "^1.76.0",
+    "@larksuiteoapi/node-sdk": "^1.77.0",
     "body-parser": "2.4.0",
     "cors": "^2.8.5",
     "dotenv": "^18.0.10",
@@ -46,7 +46,7 @@
     "express-rate-limit": "^8.7.5",
     "multer": "^2.5.0",
     "qrcode": "^1.5.4",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
