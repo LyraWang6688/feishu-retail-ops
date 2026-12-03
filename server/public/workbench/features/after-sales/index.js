@@ -159,6 +159,18 @@ export function mountAfterSalesPage(container, options = {}) {
       + escapeHtml(AFTER_SALES_PAGE.select) + '</option>' + options + '</select></label>';
   };
 
+  /** ⭐ 2026-12-03：换尺码的「确认」只在所有操作都做完后出现（加载中/失败/未选码/样品未补样品 ⇒ 不渲染）。 */
+  const exchangeReady = () => {
+    if (modal?.action !== 'exchange' || modal.kind !== 'same') return false;
+    if (modal.stockError || !modal.stock) return false;
+    if (!modal.size) return false;
+    if (!modal.sampleOnly) return true;
+    const candidates = (modal.stock.sampleCandidates || [])
+      .map((size) => String(size))
+      .filter((size) => size !== String(modal.size));
+    return Boolean(candidates.length && modal.samplePromotionSize);
+  };
+
   /** 读「这一款」的尺码分组（销售扫码页口径；只读接口）。 */
   const loadStockSizes = async () => {
     if (!modal || modal.action !== 'exchange' || modal.kind !== 'same') return;
@@ -281,7 +293,7 @@ export function mountAfterSalesPage(container, options = {}) {
             </div>
           </div>
           ${modal.kind === 'same' ? `${sizeGroupsHtml()}
-          <button class="btn btn-primary as-submit" type="submit">${escapeHtml(AFTER_SALES_PAGE.confirm)}</button>` : ''}
+          ${exchangeReady() ? `<button class="btn btn-primary as-submit" type="submit">${escapeHtml(AFTER_SALES_PAGE.confirm)}</button>` : ''}` : ''}
         </form>`;
 
     }
@@ -352,6 +364,7 @@ export function mountAfterSalesPage(container, options = {}) {
     modal.samplePromotionSize = sampleSize.value;
     const hidden = container.querySelector('[data-as-exchange-form] input[name="samplePromotionSize"]');
     if (hidden) hidden.value = modal.samplePromotionSize;
+    renderModal();
   });
 
   // 退货表单提交校验（浏览器原生提交；这里只补"退款必须选方式"那一道人话）
