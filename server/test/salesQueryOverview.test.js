@@ -45,3 +45,25 @@ test('AC-SQ9 留存/未计入为 0 时隐藏这两行，配品销售仍显示', 
   assert.match(html, /其中包括配品销售：¥143\.9/);
   assert.match(html, /¥13,358\.7/);
 });
+
+test('AC-SQ11 销售数量：已交付按交付日（含换货补发）+ 预定未交付；售后情况总数', async () => {
+  const { overviewHtml } = await load();
+  const html = overviewHtml({ summary: summary({
+    delivered: { count: 2, amount: 180, exchange_count: 1 },
+    undelivered: { count: 1, amount: 60 },
+    after_sales: {
+      returns: { orders: 1, items: 1, refund_amount: 40, retained_amount: 20 },
+      exchanges: { orders: 1, items: 1 },
+    },
+  }) });
+  assert.match(html, /已交付（按交付日）/);
+  assert.match(html, /其中换货补发 1 双/);
+  assert.match(html, /预定未交付（按销售日）/);
+  assert.match(html, /售后情况/);
+  assert.match(html, /退货/);
+  assert.match(html, /1 单 · 1 双/);
+  assert.match(html, /退款 ¥40/);
+  assert.match(html, /留存/);
+  assert.match(html, /换货/);
+  assert.match(html, /（补发）/);
+});

@@ -25,6 +25,7 @@ const { dateRangeFormula } = require('./bitableFilterFormula');
 const { logInfo, logWarn } = require('../utils/logger');
 const { isDelistedRecord } = require('./productLifecycle');
 const { PRODUCT_LIFECYCLE } = require('../config/productLifecycle');
+const { AFTER_SALES_FULFILLMENT, AFTER_SALES_PAYMENT_STATUS } = require('../config/afterSalesStatus');
 
 const richTextValue = (value) => {
   if (Array.isArray(value)) {
@@ -160,6 +161,11 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
       timed('payment_record', readPayments),
       timed('payment_method', () => methodsService.listWithVouchers()),
     ]);
+    // ⭐ 2026-12-03：销售数量「已交付」按**交付日**统计（预订单交付后落在交付那天）。
+    const deliveredDetailsRaw = query && rangeValid && detailFieldsForRefs.deliveredAt
+      ? await timed('sales_detail_delivered', () => readByDate('salesDetail',
+        dateRangeFormula(detailFieldsForRefs.deliveredAt, from, to, todayKey)))
+      : [];
     const categoryTypeNameById = new Map();
     if (query && typeof gateway.listFields === 'function') {
       const productFieldMeta = await gateway.listFields('product');
@@ -203,7 +209,38 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     ]);
     for (const row of extraDetails) detailsById.set(row.record_id, row);
     for (const row of extraPayments) paymentsById.set(row.record_id, row);
-    const detailsForRefs = [...detailsById.values()];
+    const allDetailById = new Map(detailsById);
+    for (const row of deliveredDetailsRaw) allDetailById.set(row.record_id, row);
+
+    // ⭐ 2026-12-03：售后情况需要「退款/留存订单」的已退货明细；
+    //   这些订单的录单日可能不在当前区间，必须按主表关联单独取。
+    const orderByIdAll = new Map(orders.map((order) => [order.record_id, order]));
+    const linkDetailIdsOfOrder = (order) => strictLinkedRecordIds(
+      order.fields?.[orderReadOnlyFields.salesDetails?.name]);
+    const deliveredOrderIds = [...new Set(deliveredDetailsRaw.flatMap((detail) =>
+      strictLinkedRecordIds(detail.fields?.[detailFieldsForRefs.salesEntry])))];
+    const afterSalesOrderIds = [...new Set(payments
+      .filter((payment) => [AFTER_SALES_PAYMENT_STATUS.REFUNDED, AFTER_SALES_PAYMENT_STATUS.RETAINED]
+        .includes(textValue(payment.fields?.[paymentFieldsForRefs.status])))
+      .flatMap((payment) => strictLinkedRecordIds(payment.fields?.[paymentFieldsForRefs.salesEntry])))];
+    const missingOrderIds = [...new Set([...deliveredOrderIds, ...afterSalesOrderIds])]
+      .filter((id) => !orderByIdAll.has(id));
+    const extraOrders = await timed('sales_entry_extra', () => readReferenced('salesEntry', missingOrderIds));
+    for (const order of extraOrders) orderByIdAll.set(order.record_id, order);
+    const afterSalesDetailIds = [...new Set(afterSalesOrderIds.flatMap((id) => {
+      const order = orderByIdAll.get(id);
+      return order ? linkDetailIdsOfOrder(order) : [];
+    }))];
+    const missingAfterSalesDetailIds = afterSalesDetailIds.filter((id) => !allDetailById.has(id));
+    const extraAfterSalesDetails = await timed('sales_detail_after_sales',
+      () => readReferenced('salesDetail', missingAfterSalesDetailIds));
+    for (const detail of extraAfterSalesDetails) allDetailById.set(detail.record_id, detail);
+    const afterSalesDetails = afterSalesDetailIds
+      .map((id) => allDetailById.get(id)).filter(Boolean)
+      .filter((detail) => textValue(detail.fields?.[detailFieldsForRefs.fulfillmentStatus])
+        === AFTER_SALES_FULFILLMENT.RETURNED);
+    const detailsForRefs = [...new Map([...detailsById.values(), ...deliveredDetailsRaw, ...afterSalesDetails]
+      .map((row) => [row.record_id, row])).values()];
     const productIds = idsOf(detailsForRefs, detailFieldsForRefs, 'product');
     const sizeIds = idsOf(detailsForRefs, detailFieldsForRefs, 'size');
     const [products, sizes] = await Promise.all([
@@ -242,7 +279,7 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     const senderById = new Map(orders.map((order) => [order.record_id, personText(order.fields?.[orderFields.sender])]));
     const afterSalesById = new Map(orders.map((order) => [order.record_id, personText(order.fields?.[orderFields.afterSalesBy])]));
     // ⭐ 2026-12-03：售后类型（多选）→ 去重后的字符串数组；卡片直接显示值（退货/换货/赔货）。
-    const afterSalesTypeById = new Map(orders.map((order) => {
+    const afterSalesTypeById = new Map([...orderByIdAll.values()].map((order) => {
       const cell = order.fields?.[orderFields.afterSalesType];
       const values = (Array.isArray(cell) ? cell : (cell == null ? [] : [cell]))
         .map((item) => textValue(item).trim())
@@ -377,10 +414,29 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
       const orderId = strictLinkedRecordIds(detail.fields?.[detailFields.salesEntry])[0] || '';
       return { ...detailRowOf(detail), recorded_at: recordedAtById.get(orderId) ?? null };
     }) : [];
+    const detailWithOrderMeta = (detail) => {
+      const orderId = strictLinkedRecordIds(detail.fields?.[detailFields.salesEntry])[0] || '';
+      const order = orderByIdAll.get(orderId);
+      const rawType = order?.fields?.[orderFields.afterSalesType];
+      const orderAfterSalesType = [...new Set((Array.isArray(rawType) ? rawType : (rawType == null ? [] : [rawType]))
+        .map((item) => textValue(item).trim()).filter(Boolean))];
+      return {
+        ...detailRowOf(detail),
+        order_id: orderId,
+        order_no: order ? textValue(order.fields?.[orderFields.orderNo]) : '',
+        order_recorded_at: order ? (order.fields?.[orderFields.recordedAt] ?? null) : null,
+        order_after_sales_type: orderAfterSalesType,
+      };
+    };
+    const deliveredDetails = query ? deliveredDetailsRaw.map(detailWithOrderMeta) : [];
+    const afterSalesDetailRows = query ? afterSalesDetails.map(detailWithOrderMeta) : [];
     return {
       methods: methodRows.map((item) => item.name),
       orders: result,
-      ...(query ? { all_payments: allPayments, all_details: allDetails } : {}),
+      ...(query ? {
+        all_payments: allPayments, all_details: allDetails,
+        delivered_details: deliveredDetails, after_sales_details: afterSalesDetailRows,
+      } : {}),
     };
   };
 

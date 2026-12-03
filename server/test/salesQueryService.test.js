@@ -142,3 +142,28 @@ test('AC-SQ7 营业净额 = 营业总额 − 退款；留存/未收款/待结算
     { method: '抖音团购券', amount: 50, count: 1 },
   ], '条形图保持毛额，不因退款变');
 });
+
+test('AC-SQ10 销售数量：已交付按交付日（含换货补发）+ 预定未交付按销售日', async () => {
+  const at2 = (monthDay, hour = 10) => Date.parse(`2026-12-03T${String(hour).padStart(2, '0')}:00:00+08:00`);
+  const data = fixture();
+  data.delivered_details = [
+    { record_id: 'd_new', fulfillment_status: '已交付', actual_amount: 100, sold_at: Date.parse('2026-11-18T09:00:00+08:00'), delivered_at: at2('12-03', 10), order_id: 'e1', order_recorded_at: Date.parse('2026-11-18T09:00:00+08:00'), order_after_sales_type: [] },
+    { record_id: 'd_ex', fulfillment_status: '已交付', actual_amount: 80, sold_at: at2('12-03', 11), delivered_at: at2('12-03', 11), order_id: 'e3', order_recorded_at: Date.parse('2026-11-27T09:00:00+08:00'), order_after_sales_type: ['换货'] },
+  ];
+  data.all_details = [
+    { record_id: 'd_reserved', fulfillment_status: '未交付', actual_amount: 60, sold_at: Date.parse('2026-12-03T09:30:00+08:00'), delivered_at: null },
+  ];
+  data.after_sales_details = [
+    { record_id: 'd_returned', fulfillment_status: '已退货', actual_amount: 40, sold_at: Date.parse('2026-11-18T09:00:00+08:00'), delivered_at: at2('12-03', 12), order_id: 'e1', order_recorded_at: Date.parse('2026-11-18T09:00:00+08:00'), order_after_sales_type: ['退货'] },
+  ];
+  data.all_payments = [
+    { record_id: 'p_refund', status: '已退款', amount: 40, method: '微信扫码', received_at: at2('12-03', 12), sales_entry_record_id: 'e1' },
+    { record_id: 'p_retained', status: '已留存', amount: 20, method: '现金', received_at: at2('12-03', 13), sales_entry_record_id: 'e1' },
+  ];
+  const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => data }, now: () => TODAY });
+  const result = await svc.getSalesQuery({ from: '2026-12-03', to: '2026-12-03' });
+  assert.deepEqual(result.summary.delivered, { count: 2, amount: 180, exchange_count: 1 });
+  assert.deepEqual(result.summary.undelivered, { count: 1, amount: 60 });
+  assert.deepEqual(result.summary.after_sales.returns, { orders: 1, items: 1, refund_amount: 40, retained_amount: 20 });
+  assert.deepEqual(result.summary.after_sales.exchanges, { orders: 1, items: 1 });
+});
