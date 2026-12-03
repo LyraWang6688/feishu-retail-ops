@@ -26,6 +26,8 @@ export const createApi = (config) => {
   const loadSubmittedDetail = async (batchNo) => api.get(`${config.endpoints.submitted}/${encodeURIComponent(batchNo)}`);
   const submit = async ({ submitKey, items }) => api.post(config.endpoints.submit, { submitKey, items });
   const modify = async ({ batchNo, submitKey, items }) => api.post(config.endpoints.modify, { batchNo, submitKey, items });
+  // ⭐ 2026-12-03：整批删除（同步；成功/失败都是当场结果）
+  const removeBatch = async ({ batchNo }) => api.post(config.endpoints.remove, { batchNo });
   const loadDraft = async () => api.get(config.endpoints.draft);
   const saveDraft = async (snapshot) => api.post(config.endpoints.draft, { snapshot });
   const deleteDraft = async () => api.delete(config.endpoints.draft);
@@ -37,6 +39,7 @@ export const createApi = (config) => {
     loadSubmittedDetail,
     submit,
     modify,
+    removeBatch,
     loadDraft,
     saveDraft,
     deleteDraft,

@@ -19,6 +19,7 @@
  * 🔴 布尔一律 `readFlag`（显式布尔，不用 `||` 兜底：清空变量 = 关掉）。
  */
 
+const path = require('node:path');
 const { readFlag, readInt, readString } = require('./envValue');
 const { MULTI_ITEM_ORDER } = require('./multiItemOrder');
 const { SIZE_SEGMENTS, expandRange } = require('./scanPage');
@@ -56,6 +57,8 @@ const buildProcurementPageConfig = (env = process.env) => {
       submit: '/procurement/submit',
       submitted: '/procurement/submitted',
       modify: '/procurement/modify',
+      // ⭐ 2026-12-03：已报货批次的整批删除（只删供应主表 + 采购明细）
+      remove: '/procurement/delete',
     }),
     // 时间窗口（业务负责人 2026-10-29 口径）：
     //   补货 = [今天 00:00 - days 天, **现在**]（含今天已发生的销售；例：10-29 00:57 ⇒ [10-26 00:00, 10-29 00:57]）
@@ -128,6 +131,51 @@ const buildProcurementPageConfig = (env = process.env) => {
         emptyBatch: '至少要保留一件货品',
         supplierMismatch: '修改批次不能加入其他供应商的货品',
         sizeMissing: '尺码不存在',
+      }),
+    }),
+    // ⭐ 2026-12-03（业务负责人）：已报货批次的**整批删除**（预览区那张卡上的「删除」）。
+    //   🔴 只动**两张表**：供应主表 + 采购明细（报货状态下 P交易明细 / 库存流水 / 实时库存都没有行）。
+    //   🔴 只删**本人报的、发生行为=报货**的批次；删除顺序固定：明细 → 主表。
+    //   🔴 配置先行：守卫 / 文案 / 快照目录 / 本地映射处理全在这里；service 里不写中文、不写死开关。
+    batchDelete: Object.freeze({
+      enabled: readFlag(env, 'PROCUREMENT_BATCH_DELETE_ENABLED', true),
+      guards: Object.freeze({
+        // 只能删自己报的（= 与已报货列表同一判据；服务端再核一遍，防旧页面/手工请求）
+        requireReporter: readFlag(env, 'PROCUREMENT_BATCH_DELETE_REQUIRE_REPORTER', true),
+        // 只删「发生行为 = 报货」的批次（验收后会变成入库、退货是退货 ⇒ 自动不可删）
+        requireOrderBehavior: readFlag(env, 'PROCUREMENT_BATCH_DELETE_REQUIRE_ORDER', true),
+        // 只读兜底：明细上的「已入库数量」> 0 ⇒ 拒（防"库存加了、发生行为还没改成入库"的异常半验收批）
+        requireNoInbound: readFlag(env, 'PROCUREMENT_BATCH_DELETE_REQUIRE_NO_INBOUND', true),
+        // 一次最多删多少条明细（与 gateway.deleteBatch 的单次 500 分片一致）
+        maxDetails: readInt(env, 'PROCUREMENT_BATCH_DELETE_MAX_DETAILS', 500, { min: 1, max: 500 }),
+      }),
+      // 删前把整批快照落本地（人工可恢复）；写失败只记 warn，不阻断删除。
+      snapshot: Object.freeze({
+        enabled: readFlag(env, 'PROCUREMENT_BATCH_DELETE_SNAPSHOT', true),
+        dir: readString(env, 'PROCUREMENT_BATCH_DELETE_SNAPSHOT_DIR',
+          path.join(__dirname, '../../data/procurement_delete_audit')).trim()
+          || path.join(__dirname, '../../data/procurement_delete_audit'),
+      }),
+      // 本地「群消息 ↔ 批次」映射标记 deleted（不物理删，留排查线索；9 点推送不会推已不存在的主表行）
+      markLocalMappingDeleted: readFlag(env, 'PROCUREMENT_BATCH_DELETE_MARK_MAPPING', true),
+      texts: Object.freeze({
+        button: '删除',
+        busy: '删除中…',
+        confirm: '确定删除采购批次 {batchNo}？共 {total} 双，删除后不可恢复。',
+        done: '已删除采购批次 {batchNo}',
+        batchMissing: '没拿到要删除的采购批次号，请刷新页面重试。',
+        batchNotFound: '这个采购批次已经找不到了（可能已被删除）。',
+        notOwner: '只能删除自己报的采购批次。',
+        notDeletable: '这一批已经不是「报货」状态了（可能已验收/已退货），不能删除。',
+        alreadyInbound: '这一批已经有入库记录，不能整批删除。',
+        tooMany: '这一批明细太多（{count} 条），请联系运营处理。',
+        failed: '删除没成功，请稍后再试。',
+      }),
+      events: Object.freeze({
+        requested: 'procurement.delete.requested',
+        deleted: 'procurement.delete.deleted',
+        rejected: 'procurement.delete.rejected',
+        failed: 'procurement.delete.failed',
       }),
     }),
     // 日志事件名（只报事实：数量 / 耗时 / 结果，不报 PII）
