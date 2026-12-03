@@ -270,8 +270,8 @@ test('AC-ID2 报货一次两双 ⇒ `-01` / `-02`（同一批次内递增且唯�
   // AC-ID6 回归：其余字段一字未变（数量 / 尺码 / 幂等键）+ 主表两列
   const rows = h.tables.purchaseRequest;
   const bySize = new Map(rows.map((record) => [String(record.fields['尺码']), record]));
-  assert.deepEqual(bySize.get('size_40').fields['数量'], 2);
-  assert.deepEqual(bySize.get('size_41').fields['数量'], 1);
+  assert.deepEqual(bySize.get('size_40').fields['报货数量'], 2);
+  assert.deepEqual(bySize.get('size_41').fields['报货数量'], 1);
   for (const record of rows) {
     assert.deepEqual(record.fields['编号'], ['prod_1']);
     assert.ok(record.fields['幂等键'], '幂等键照旧');

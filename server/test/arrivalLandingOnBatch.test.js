@@ -132,8 +132,8 @@ const baseRecords = () => ({
   }],
   product: [{ record_id: PRODUCT_1, fields: { 货号: 'XHB8095', 颜色: '黑' } }],
   purchaseRequest: [
-    { record_id: 'req_38', fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [PRODUCT_1], 尺码: sizeLink(38), 数量: 2, 供应商: '供应商A' } },
-    { record_id: 'req_39', fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [PRODUCT_1], 尺码: sizeLink(39), 数量: 2, 供应商: '供应商A' } },
+    { record_id: 'req_38', fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [PRODUCT_1], 尺码: sizeLink(38), 报货数量: 2, 供应商: '供应商A' } },
+    { record_id: 'req_39', fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [PRODUCT_1], 尺码: sizeLink(39), 报货数量: 2, 供应商: '供应商A' } },
   ],
 });
 
@@ -374,7 +374,7 @@ test('⑤ 12 件全链路：3 行实际 0 双 → 其余 9 行**加库存**，�
     product: products.map((id, index) => ({ record_id: id, fields: { 货号: `XHB809${index}`, 颜色: ['黑', '棕', '白'][index] } })),
     purchaseRequest: rows.map((row) => ({
       record_id: row.record_id,
-      fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [row.productId], 尺码: sizeLink(row.size), 数量: 1 },
+      fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [row.productId], 尺码: sizeLink(row.size), 报货数量: 1 },
     })),
   };
   const harness = makeHarness({ records });

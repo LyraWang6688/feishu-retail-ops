@@ -176,10 +176,10 @@ test('AC③：全部正确 ⇒ 每行 ok · 退出码 0', async () => {
         { table_id: 'tblC', name: '采购明细' },
       ],
     }),
-    gateway: fakeGateway({ fields: { product: ['货号', '颜色'], purchaseRequest: ['数量'] } }),
+    gateway: fakeGateway({ fields: { product: ['货号', '颜色'], purchaseRequest: ['报货数量'] } }),
     tables: [tableRow(), tableRow({
       key: 'purchaseRequest', envVar: 'FEISHU_V1_PURCHASE_REQUEST_TABLE_ID',
-      tableId: 'tblC', expectedName: '采购明细', fieldNames: ['数量'],
+      tableId: 'tblC', expectedName: '采购明细', fieldNames: ['报货数量'],
     })],
     env: { FEISHU_V1_PRODUCT_TABLE_ID: 'tblA', FEISHU_V1_PURCHASE_REQUEST_TABLE_ID: 'tblC' },
     inScopeKeys: ['product', 'purchaseRequest'],
