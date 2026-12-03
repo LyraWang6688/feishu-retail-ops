@@ -19,6 +19,8 @@ export const PROCUREMENT_UI = Object.freeze({
     submit: '/api/workbench/procurement/submit',
     submitted: '/api/workbench/procurement/submitted',
     modify: '/api/workbench/procurement/modify',
+    // ⭐ 2026-12-03：已报货批次的整批删除（只删供应主表 + 采购明细）
+    remove: '/api/workbench/procurement/delete',
     draft: '/api/workbench/procurement/draft',
   }),
   title: '采购',
@@ -81,6 +83,14 @@ export const PROCUREMENT_UI = Object.freeze({
     submittedSummary: '{products} 个货品 · {total} 双',
     modify: '修改',
     modifyEnabled: true,
+    // ⭐ 2026-12-03：整批删除（只在「报货」状态的已报货卡上出现）
+    deleteEnabled: true,
+    deleteBatch: '删除',
+    deleteBusy: '删除中…',
+    deleteConfirm: '确定删除采购批次 {batchNo}？共 {total} 双，删除后不可恢复。',
+    deleteDone: '已删除采购批次 {batchNo}',
+    deleteFailed: '删除没成功，请稍后再试。',
+    deleteModifyLocked: '正在修改这一批：先提交或清空修改，再删除。',
     modifyBanner: '正在修改 {batchNo}',
     modifySubmit: '提交修改',
     modifySubmitting: '提交修改中…',

@@ -61,6 +61,8 @@ const submittedBatchHtml = (batch, config, { expanded = false, loading = false }
   const batchNo = String(batch.batch_no || '');
   const isExpanded = expanded;
   const canModify = config.texts.modifyEnabled && batch.batch_no;
+  // ⭐ 2026-12-03：整批删除（只在已报货卡上；服务端还会再核报货人 + 报货状态）
+  const canDelete = config.texts.deleteEnabled !== false && batch.batch_no;
   const toggleText = isExpanded ? config.texts.collapse : config.texts.expand;
   return `<section class="pr-pending-submitted-batch" data-pr-submitted-batch="${escapeHtml(batchNo)}">
     <div class="pr-pending-submitted-head">
@@ -71,6 +73,7 @@ const submittedBatchHtml = (batch, config, { expanded = false, loading = false }
       <div class="pr-pending-actions">
         <button type="button" class="pr-pending-expand" data-pr-expand-batch="${escapeHtml(batchNo)}">${escapeHtml(toggleText)}</button>
         ${canModify ? `<button type="button" class="pr-pending-modify" data-pr-modify-batch="${escapeHtml(batchNo)}">${escapeHtml(config.texts.modify)}</button>` : ''}
+        ${canDelete ? `<button type="button" class="pr-pending-delete" data-pr-delete-batch="${escapeHtml(batchNo)}">${escapeHtml(config.texts.deleteBatch)}</button>` : ''}
       </div>
     </div>
     ${isExpanded ? (loading ? `<p class="hint">${escapeHtml(config.texts.detailLoading)}</p>` : batchProductsHtml(batch, config)) : ''}

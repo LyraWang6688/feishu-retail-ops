@@ -109,8 +109,11 @@
 .pr-pending-actions { display: flex; flex: none; gap: var(--space-1); }
 .pr-pending-batch-no { margin: 0; font-size: var(--font-size-md); overflow-wrap: anywhere; }
 .pr-pending-batch-meta, .pr-pending-batch-summary { margin: 4px 0 0; color: var(--text-secondary); font-size: var(--font-size-xs); }
-.pr-pending-modify, .pr-pending-expand, .pr-pending-more { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--primary); border-radius: var(--radius-pill); background: var(--surface); color: var(--primary); font-size: var(--font-size-sm); font-weight: var(--weight-bold); cursor: pointer; }
+.pr-pending-modify, .pr-pending-expand, .pr-pending-more, .pr-pending-delete { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--primary); border-radius: var(--radius-pill); background: var(--surface); color: var(--primary); font-size: var(--font-size-sm); font-weight: var(--weight-bold); cursor: pointer; }
 .pr-pending-expand { border-color: var(--border); color: var(--text-secondary); }
+/* 2026-12-03：整批删除 = 破坏性动作 ⇒ 用 danger 色，和「修改」区分开 */
+.pr-pending-delete { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
+.pr-pending-delete:disabled { opacity: .55; cursor: default; }
 .pr-pending-submitted-group { margin-top: var(--space-2); }
 .pr-pending-submitted-group > h3 { margin: 0 0 var(--space-2); color: var(--text-secondary); font-size: var(--font-size-xs); font-weight: var(--weight-bold); }
 .pr-pending-more { width: 100%; margin-top: var(--space-2); }
