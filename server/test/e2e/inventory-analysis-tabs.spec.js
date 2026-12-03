@@ -85,11 +85,13 @@ test('库存分析：总览（变动→现状）/ 流水标签，查询栏固定
 
   await expect(change).toContainText('库存变动');
   await expect(change).toContainText('统计区间 2026-11-25 · 按库存流水创建时间');
+  await expect(change).not.toContainText('笔');
   await expect(page.locator('[data-change-group="inbound"]')).toContainText('手工调增');
   await expect(page.locator('[data-change-group="inbound"]')).toContainText('3 双');
+  await expect(page.locator('[data-change-group="outbound"]')).toContainText('1 双');
   await expect(page.locator('[data-change-group="state"]')).toContainText('转样品');
   await expect(page.locator('[data-change-group="state"]')).toContainText('不影响库存总量');
-  await expect(page.locator('.ledger-metric--net')).toContainText('+2');
+  await expect(page.locator('.ledger-metric--net')).toContainText('+2 双');
 
   await expect(snapshot).toContainText('库存现状');
   await expect(snapshot).toContainText('实时快照，不受上方日期影响');
