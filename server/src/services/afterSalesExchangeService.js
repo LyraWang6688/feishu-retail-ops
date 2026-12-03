@@ -268,6 +268,8 @@ class AfterSalesExchangeService {
         size: relation(prepared.newSizeRecordId),
         actualAmount: prepared.newAmount,
         soldAt: this.now(),
+        // ⭐ 2026-12-03：换货的新鞋是当场交出去的 ⇒ 交付日 = 换货时刻（与销售日同刻）。
+        deliveredAt: this.now(),
         tradeType: relation(prepared.exchangeBehaviorRecordId),
         fulfillmentStatus: EX.newLine.fulfillmentStatus,
       }, { correlation: options.correlation });

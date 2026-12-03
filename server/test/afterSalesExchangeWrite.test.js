@@ -64,6 +64,7 @@ test('AC-EX1 换尺码：货/库存/主表都对，钱完全不动', async () =>
   assert.equal(created['实收金额'], 180, '换尺码 = 原明细金额');
   assert.equal(created['履约状态'], '已交付');
   assert.equal(created['销售日'], NOW, '销售日 = 点击当天');
+  assert.equal(created['交付日'], NOW, '交付日 = 换货当天（新鞋当场交出去）');
   assert.deepEqual(created['交易类型'], ['behavior_exchange']);
   assert.deepEqual(created['销售单号'], ['entry_1'], '新明细挂原主表');
 
