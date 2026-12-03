@@ -464,8 +464,6 @@ const EVENTS = Object.freeze([
   'voucher.settlement.tick',
   'voucher.settlement.tick_failed',
   'voucher.settlement.vouchers_unreadable',
-  'workbench.accessories.categories_failed',
-  'workbench.accessories.category_add_failed',
   'workbench.accessories.gift_options_failed',
   'workbench.accessories.gifts_failed',
   'workbench.accessories.list_failed',

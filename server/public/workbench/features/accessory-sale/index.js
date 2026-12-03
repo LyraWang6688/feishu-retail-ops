@@ -25,7 +25,7 @@ export function createAccessorySaleModule() {
     const rows = [...state.cart.values()];
     box.innerHTML = rows.length ? rows.map((item) => `
       <div class="as-line" data-as-line="${escapeHtml(item.recordId)}">
-        <div class="as-line-name">${escapeHtml(item.name)}<small>${escapeHtml(item.category || '')}</small></div>
+        <div class="as-line-name">${escapeHtml(item.name)}</div>
         <input class="as-qty" data-as-qty type="number" inputmode="numeric" min="1" step="1" value="${item.quantity}" aria-label="数量">
         <div class="as-line-amount">¥${money(Number(item.price || 0) * item.quantity)}</div>
         <button class="as-remove" type="button" data-as-remove>删除</button>
@@ -60,7 +60,7 @@ export function createAccessorySaleModule() {
           <div class="as-list" data-as-list>
             ${state.accessories.length ? state.accessories.map((item) => `
               <article class="as-item" data-as-item="${escapeHtml(item.recordId)}">
-                <div><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.category || '')}</small></div>
+                <div><strong>${escapeHtml(item.name)}</strong></div>
                 <span class="as-price">¥${money(item.price)}</span>
                 <button class="as-add" type="button" data-as-add>加入</button>
               </article>`).join('') : `<p class="as-empty">${escapeHtml(T.emptyAccessories)}</p>`}
@@ -74,7 +74,7 @@ export function createAccessorySaleModule() {
   const filtered = (query) => {
     const keyword = String(query || '').trim().toLowerCase();
     if (!keyword) return state.accessories;
-    return state.accessories.filter((item) => `${item.name || ''} ${item.category || ''}`.toLowerCase().includes(keyword));
+    return state.accessories.filter((item) => String(item.name || '').toLowerCase().includes(keyword));
   };
 
   const filterList = (query) => {
@@ -84,7 +84,7 @@ export function createAccessorySaleModule() {
     const rows = filtered(query);
     list.innerHTML = rows.length ? rows.map((item) => `
       <article class="as-item" data-as-item="${escapeHtml(item.recordId)}">
-        <div><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.category || '')}</small></div>
+        <div><strong>${escapeHtml(item.name)}</strong></div>
         <span class="as-price">¥${money(item.price)}</span>
         <button class="as-add" type="button" data-as-add>加入</button>
       </article>`).join('') : `<p class="as-empty">${escapeHtml(T.emptyAccessories)}</p>`;

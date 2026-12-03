@@ -179,7 +179,6 @@ test('AC-BF7 同一按钮补货品 + 配品：各自源串行处理', async () =
     record_id: 'a1',
     fields: {
       [V1_BITABLE_SCHEMA.tables.accessory.fields.name]: '39元腰带',
-      [V1_BITABLE_SCHEMA.tables.accessory.fields.category]: '腰带',
       [V1_BITABLE_SCHEMA.tables.accessory.fields.sampleImage]: [imageOf('aft')],
       [V1_BITABLE_SCHEMA.tables.accessory.fields.sampleImageSynced]: false,
     },

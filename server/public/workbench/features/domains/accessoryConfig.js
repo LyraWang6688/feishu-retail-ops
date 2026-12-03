@@ -6,19 +6,15 @@ import { compressImageFile } from '../shared/imageCompress.js';
 import { ACCESSORY_CONFIG_API as API, ACCESSORY_CONFIG_REDIRECT, ACCESSORY_CONFIG_TEXTS as T } from '../../config/accessoryConfig.js';
 
 const submitKey = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}_${Math.random().toString(16).slice(2)}`);
+const nameKey = (value) => String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('zh-CN');
 
 const fieldHtml = (label, input) => `<label class="ac-field"><span>${escapeHtml(label)}</span>${input}</label>`;
-
-const optionHtml = (categories = [], selected = '') => ['<option value="">' + escapeHtml(T.selectCategory) + '</option>']
-  .concat(categories.map((name) => `<option${name === selected ? ' selected' : ''}>${escapeHtml(name)}</option>`))
-  .join('');
 
 const formHtml = () => `
   <form class="ac-form" data-ac-form>
     <h2 data-ac-form-title>${escapeHtml(T.addTitle)}</h2>
     <div class="ac-grid">
       ${fieldHtml(T.name + ' *', '<input class="input" data-ac-name autocomplete="off">')}
-      ${fieldHtml(T.category, `<div class="ac-category-row"><select class="input" data-ac-category>${optionHtml()}</select><button class="mini" type="button" data-ac-manage-categories>${escapeHtml(T.manageCategories)}</button></div>`)}
       ${fieldHtml(T.price + ' *', '<input class="input" data-ac-price type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">')}
       ${fieldHtml(T.cost, '<input class="input" data-ac-cost type="number" min="0" step="0.01" inputmode="decimal" placeholder="选填">')}
       ${fieldHtml(T.stockQuantity, '<input class="input" data-ac-stock type="number" min="0" step="1" inputmode="numeric" placeholder="选填">')}
@@ -36,36 +32,18 @@ const imageModalHtml = () => `
     </div>
   </div>`;
 
-const categoryModalHtml = () => `
-  <div class="ac-modal" data-ac-category-modal hidden>
-    <div class="ac-modal-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(T.categoryManageTitle)}">
-      <div class="ac-modal-head"><h2>${escapeHtml(T.categoryManageTitle)}</h2><button class="mini" type="button" data-ac-category-close aria-label="${escapeHtml(T.close)}">×</button></div>
-      <p class="ac-hint">${escapeHtml(T.categoryManageHint)}</p>
-      <div class="ac-category-list" data-ac-category-list></div>
-      <form class="ac-category-add" data-ac-category-form>
-        <input class="input" data-ac-category-new autocomplete="off" placeholder="${escapeHtml(T.categoryAddPlaceholder)}">
-        <button class="btn primary" type="submit">${escapeHtml(T.categoryAdd)}</button>
-      </form>
-    </div>
-  </div>`;
 export function createAccessoryConfigModule() {
   return {
     mount(host) {
       if (!host) return;
-      host.innerHTML = `<div class="ac-page">${formHtml()}${categoryModalHtml()}${imageModalHtml()}<section class="ac-list" data-ac-list><p class="ac-empty">${escapeHtml(T.loading)}</p></section></div>`;
+      host.innerHTML = `<div class="ac-page">${formHtml()}${imageModalHtml()}<section class="ac-list" data-ac-list><p class="ac-empty">${escapeHtml(T.loading)}</p></section></div>`;
       const form = host.querySelector('[data-ac-form]');
       const list = host.querySelector('[data-ac-list]');
       const nameInput = form.querySelector('[data-ac-name]');
-      const categoryInput = form.querySelector('[data-ac-category]');
       const priceInput = form.querySelector('[data-ac-price]');
       const costInput = form.querySelector('[data-ac-cost]');
       const stockInput = form.querySelector('[data-ac-stock]');
       const giftInput = form.querySelector('[data-ac-gift]');
-      const manageCategoriesButton = form.querySelector('[data-ac-manage-categories]');
-      const categoryModal = host.querySelector('[data-ac-category-modal]');
-      const categoryList = host.querySelector('[data-ac-category-list]');
-      const categoryForm = host.querySelector('[data-ac-category-form]');
-      const categoryNewInput = host.querySelector('[data-ac-category-new]');
       const imageInput = form.querySelector('[data-ac-image]');
       const preview = form.querySelector('[data-ac-preview]');
       const uploadText = form.querySelector('[data-ac-upload-text]');
@@ -75,7 +53,6 @@ export function createAccessoryConfigModule() {
       const imageModal = host.querySelector('[data-ac-image-modal]');
       const imageLarge = host.querySelector('[data-ac-image-large]');
       let rows = [];
-      let categories = [];
       let editingId = '';
       let imageToken = '';
 
@@ -109,62 +86,17 @@ export function createAccessoryConfigModule() {
         setBusy(false);
         showError('');
       };
-      const categoryName = (row) => String(row.category || '').trim() || '未分类';
-      const renderCategoryOptions = (selected = categoryInput.value || '') => {
-        const names = [...categories];
-        if (selected && !names.includes(selected)) names.push(selected);
-        categoryInput.innerHTML = optionHtml(names, selected);
-      };
-      const renderCategoryManager = () => {
-        categoryList.innerHTML = categories.length
-          ? categories.map((name) => {
-            const count = rows.filter((row) => categoryName(row) === name).length;
-            return '<div class="ac-category-item"><span>' + escapeHtml(name) + '</span><small>' + count + ' 个配品</small></div>';
-          }).join('')
-          : '<p class="ac-empty">' + escapeHtml(T.categoryEmpty) + '</p>';
-      };
-      const loadCategories = async () => {
-        try {
-          const data = await api.get(API.categories);
-          categories = Array.isArray(data?.categories) ? data.categories : [];
-        } catch {
-          // 读不到就如实空着：不再用一份可能过期的内置清单冒充真实种类。
-          categories = [];
-          showToast(T.categoryLoadFailed);
-        }
-        renderCategoryOptions();
-        renderCategoryManager();
-      };
-      const openCategoryManager = () => {
-        if (!categoryModal) return;
-        renderCategoryManager();
-        categoryModal.hidden = false;
-        categoryNewInput?.focus();
-      };
-      const closeCategoryManager = () => {
-        if (categoryModal) categoryModal.hidden = true;
-      };
-
       const renderList = () => {
         if (!rows.length) {
           list.innerHTML = `<p class="ac-empty">${escapeHtml(T.empty)}</p>`;
           return;
         }
-        const groups = new Map();
-        for (const row of rows) {
-          const key = categoryName(row);
-          if (!groups.has(key)) groups.set(key, []);
-          groups.get(key).push(row);
-        }
-        list.innerHTML = [...groups.entries()].map(([category, items]) => `
-          <section class="ac-group"><h3>${escapeHtml(category)} <span>${items.length}</span></h3>
-            <div class="ac-cards">${items.map((row) => `
-              <article class="ac-card" data-ac-row="${escapeHtml(row.recordId)}">
-                <div class="ac-thumb">${row.hasSampleImage ? `<img src="${escapeHtml(row.sampleImageUrl)}" alt="" loading="lazy" data-ac-preview="${escapeHtml(row.sampleImageUrl)}">` : '<span>🛍️</span>'}</div>
-                <div class="ac-main"><strong>${escapeHtml(row.name)}${row.isGift ? ` <span class="ac-gift-tag">${escapeHtml(T.giftTag)}</span>` : ''}</strong><div class="ac-meta"><span>¥${escapeHtml(row.price ?? '—')}</span><span>${escapeHtml(T.stock.replace('{count}', row.stockQuantity ?? '—'))}</span></div></div>
-                <div class="ac-row-actions"><button class="mini" type="button" data-ac-edit="${escapeHtml(row.recordId)}">${escapeHtml(T.edit)}</button><button class="mini danger" type="button" data-ac-delete="${escapeHtml(row.recordId)}">${escapeHtml(T.remove)}</button></div>
-              </article>`).join('')}</div>
-          </section>`).join('');
+        list.innerHTML = `<div class="ac-cards">${rows.map((row) => `
+          <article class="ac-card" data-ac-row="${escapeHtml(row.recordId)}">
+            <div class="ac-thumb">${row.hasSampleImage ? `<img src="${escapeHtml(row.sampleImageUrl)}" alt="" loading="lazy" data-ac-preview="${escapeHtml(row.sampleImageUrl)}">` : '<span>🛍️</span>'}</div>
+            <div class="ac-main"><strong>${escapeHtml(row.name)}${row.isGift ? ` <span class="ac-gift-tag">${escapeHtml(T.giftTag)}</span>` : ''}</strong><div class="ac-meta"><span>¥${escapeHtml(row.price ?? '—')}</span><span>${escapeHtml(T.stock.replace('{count}', row.stockQuantity ?? '—'))}</span></div></div>
+            <div class="ac-row-actions"><button class="mini" type="button" data-ac-edit="${escapeHtml(row.recordId)}">${escapeHtml(T.edit)}</button><button class="mini danger" type="button" data-ac-delete="${escapeHtml(row.recordId)}">${escapeHtml(T.remove)}</button></div>
+          </article>`).join('')}</div>`;
       };
       const load = async () => {
         try {
@@ -192,7 +124,6 @@ export function createAccessoryConfigModule() {
         editingId = recordId;
         imageToken = '';
         nameInput.value = row.name || '';
-        renderCategoryOptions(row.category || '');
         priceInput.value = row.price ?? '';
         costInput.value = row.cost ?? '';
         stockInput.value = row.stockQuantity ?? '';
@@ -232,19 +163,16 @@ export function createAccessoryConfigModule() {
         event.preventDefault();
         const name = nameInput.value.trim();
         const price = Number(priceInput.value);
-        const category = categoryInput.value;
         if (!name) return showError(T.nameRequired);
         if (priceInput.value === '' || !Number.isFinite(price) || price < 0) return showError(T.priceRequired);
-        const duplicate = rows.find((row) => row.recordId !== editingId
-          && categoryName(row) === (category || '未分类')
-          && row.name.trim().toLowerCase() === name.toLowerCase());
+        // 名称全局唯一：与「产品特点配置」三个标签页同一套前端查重口径。
+        const duplicate = rows.find((row) => row.recordId !== editingId && nameKey(row.name) === nameKey(name));
         if (duplicate) return showError(T.duplicate);
         setBusy(true);
         showError('');
         try {
           const body = {
             name,
-            category,
             price,
             cost: costInput.value,
             stockQuantity: stockInput.value,
@@ -262,29 +190,9 @@ export function createAccessoryConfigModule() {
         }
       });
       cancelButton.addEventListener('click', () => resetForm());
-      manageCategoriesButton?.addEventListener('click', openCategoryManager);
-      categoryModal?.addEventListener('click', (event) => {
-        if (event.target === categoryModal || event.target.closest('[data-ac-category-close]')) closeCategoryManager();
-      });
-      categoryForm?.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const name = categoryNewInput.value.trim();
-        if (!name) return showError(T.categoryRequired);
-        if (categories.some((item) => item.trim().toLowerCase() === name.toLowerCase())) return showError(T.categoryExists);
-        const button = categoryForm.querySelector('button[type="submit"]');
-        button.disabled = true;
-        try {
-          await waitAccepted(await api.post(API.categories, { category: name, submitKey: submitKey() }));
-        } catch (error) {
-          showError(error?.message || T.saveFailed);
-        } finally {
-          button.disabled = false;
-        }
-      });
-
       host.addEventListener('click', async (event) => {
-        const preview = event.target.closest?.('[data-ac-preview]');
-        if (preview) { openImage(preview.dataset.acPreview); return; }
+        const previewEl = event.target.closest?.('[data-ac-preview]');
+        if (previewEl) { openImage(previewEl.dataset.acPreview); return; }
         if (event.target === imageModal || event.target.closest?.('[data-ac-image-close]')) { closeImage(); return; }
         const edit = event.target.closest?.('[data-ac-edit]');
         if (edit) { editRow(edit.dataset.acEdit); return; }
@@ -298,7 +206,6 @@ export function createAccessoryConfigModule() {
         }
       });
       void load();
-      void loadCategories();
     },
   };
 }

@@ -37,7 +37,6 @@ const CONFIG = Object.freeze({
     sampleImage: 'sampleImage',
     synced: 'sampleImageSynced',
     name: 'name',
-    category: 'category',
   }),
   naming: NAMING,
   overwrite: DESTINATION.overwrite,
@@ -53,10 +52,10 @@ const CONFIG = Object.freeze({
   }),
 });
 
-/** 配品文件名：种类_名称 + 原图片扩展名（种类防止跨种类同名撞文件）。 */
-const buildFileName = ({ name, category, sourceName, naming = NAMING }) => {
+/** 配品文件名：名称 + 原图片扩展名（名称已全局唯一）。 */
+const buildFileName = ({ name, sourceName, naming = NAMING }) => {
   const { sanitizeFileName, extensionOf } = require('../services/sampleImageDriveService');
-  const base = [category, name].map((value) => String(value || '').trim()).filter(Boolean).join('_');
+  const base = String(name || '').trim();
   if (!base) return '';
   return `${sanitizeFileName(base, naming)}${extensionOf(sourceName, naming)}`;
 };
