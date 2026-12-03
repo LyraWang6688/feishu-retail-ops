@@ -275,7 +275,12 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
       const recordId = String(req.params.recordId || '');
       const existing = await gateway.get('attendance', recordId);
       if (!existing) throw badRequest(STAFF_TEXTS.recordNotFound);
+      const todayStart = shanghaiDayStart(shanghaiDayOf(Date.now()));
+      if (mapAttendance(existing, attendanceFields()).date !== todayStart) {
+        throw badRequest(STAFF_TEXTS.onlyTodayEditable);
+      }
       const payload = readPayload(req.body);
+      if (payload.dateAt !== todayStart) throw badRequest(STAFF_TEXTS.onlyTodayEditable);
       const hasEndField = Object.prototype.hasOwnProperty.call(req.body || {}, 'end');
       const patch = { date: payload.dateAt, startAt: payload.startAt };
       if (payload.endAt) {
@@ -301,6 +306,12 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
   router.delete('/attendance/:recordId', requirePermission('attendance.write'), async (req, res) => {
     try {
       const recordId = String(req.params.recordId || '');
+      const existing = await gateway.get('attendance', recordId);
+      if (!existing) throw badRequest(STAFF_TEXTS.recordNotFound);
+      const todayStart = shanghaiDayStart(shanghaiDayOf(Date.now()));
+      if (mapAttendance(existing, attendanceFields()).date !== todayStart) {
+        throw badRequest(STAFF_TEXTS.onlyTodayEditable);
+      }
       await gateway.delete('attendance', recordId);
       logInfo('workbench.staff.attendance.deleted', { record_id: recordId });
       return res.json({ success: true });

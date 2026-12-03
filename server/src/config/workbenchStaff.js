@@ -21,6 +21,7 @@ const STAFF_TEXTS = Object.freeze({
   needStaff: '请选择人员',
   recordNotFound: '考勤记录不存在',
   hasAttendanceToday: '今天已有考勤记录，不能标记不上班',
+  onlyTodayEditable: '只能修改或删除今天的考勤记录',
 });
 
 // 18:00 考勤提醒卡片（用户可见文案；service 里不写中文）

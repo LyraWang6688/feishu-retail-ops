@@ -35,6 +35,8 @@ test('人员管理页面：按权限判断编辑，不写死角色', () => {
   assert.ok(page.includes("start: '', end: ''"), '自定义不预填时间');
   assert.equal(page.includes("end: '18:00'"), false, '不再有默认 18:00 下班时间');
   assert.ok(page.includes('dayText(record.date) === dayOf(0)'), '下班按钮只看今天');
+  assert.ok(page.includes('canWrite && isToday(record)'), '修改/删除只对今天显示');
+  assert.ok(page.includes("editing.recordId ? ' readonly'"), '编辑时日期锁定');
 });
 
 test('9 点考勤弹窗：主入口调用 + 代打卡权限 + 文案', () => {
