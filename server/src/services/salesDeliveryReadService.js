@@ -170,8 +170,6 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     }
     const idsOf = (records, fields, key) => [...new Set(records.flatMap((record) =>
       strictLinkedRecordIds(record.fields?.[fields[key]])))];
-    const productIds = idsOf(details, detailFieldsForRefs, 'product');
-    const sizeIds = idsOf(details, detailFieldsForRefs, 'size');
     // 只批量取被销售明细引用到的记录（不再整表拉 561 条货品）。
     const readReferenced = async (tableKey, ids) => {
       if (!ids.length) return [];
@@ -187,6 +185,27 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
       const wanted = new Set(ids);
       return all.filter((row) => wanted.has(row.record_id));
     };
+    // ⭐ 2026-12-03（业务负责人）：销售明细标签 =「录单日选单 → 主表关联的全部子行」。
+    //   子行**不再按销售日/收付日二次筛**：换货新行、退款、后补收款都要出现在卡片上。
+    //   ⚠️ 概览统计仍用上面按日期读到的 details / payments，口径不变。
+    const orderReadOnlyFields = gateway.table('salesEntry').readOnlyFields || {};
+    const linkedIdsOf = (fieldName) => [...new Set(orders.flatMap((order) =>
+      strictLinkedRecordIds(order.fields?.[fieldName])))];
+    const linkedDetailIds = linkedIdsOf(orderReadOnlyFields.salesDetails?.name);
+    const linkedPaymentIds = linkedIdsOf(orderReadOnlyFields.paymentRecords?.name);
+    const detailsById = new Map(details.map((row) => [row.record_id, row]));
+    const paymentsById = new Map(payments.map((row) => [row.record_id, row]));
+    const missingDetailIds = linkedDetailIds.filter((id) => !detailsById.has(id));
+    const missingPaymentIds = linkedPaymentIds.filter((id) => !paymentsById.has(id));
+    const [extraDetails, extraPayments] = await Promise.all([
+      timed('sales_detail_linked', () => readReferenced('salesDetail', missingDetailIds)),
+      timed('payment_record_linked', () => readReferenced('paymentRecord', missingPaymentIds)),
+    ]);
+    for (const row of extraDetails) detailsById.set(row.record_id, row);
+    for (const row of extraPayments) paymentsById.set(row.record_id, row);
+    const detailsForRefs = [...detailsById.values()];
+    const productIds = idsOf(detailsForRefs, detailFieldsForRefs, 'product');
+    const sizeIds = idsOf(detailsForRefs, detailFieldsForRefs, 'size');
     const [products, sizes] = await Promise.all([
       timed('product', () => readReferenced('product', productIds)),
       timed('size', () => readReferenced('sizeManagement', sizeIds)),
@@ -203,7 +222,6 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     });
 
     const orderFields = gateway.table('salesEntry').fields;
-    const orderReadOnlyFields = gateway.table('salesEntry').readOnlyFields || {};
     const detailFields = gateway.table('salesDetail').fields;
     const paymentFields = gateway.table('paymentRecord').fields;
     const productFields = gateway.table('product').fields;
@@ -263,6 +281,7 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
             return categoryTypeNameById.get(rawId) || rawId;
           })(),
           sold_at: detail.fields?.[detailFields.soldAt] ?? null,
+          delivered_at: detail.fields?.[detailFields.deliveredAt] ?? null,
         } : {}),
       };
     };
@@ -271,8 +290,6 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     if (query) {
       // 2026-11-18：销售查询的订单区块以**销售主表 record_id** 为唯一入口，
       // 明细 / 收款只取主表上的「销售明细 / 收款明细」关联，不再按销售单号合并、不再反向猜关联。
-      const detailById = new Map(details.map((detail) => [detail.record_id, detail]));
-      const paymentById = new Map(payments.map((payment) => [payment.record_id, payment]));
       for (const order of orders) {
         const detailIds = strictLinkedRecordIds(order.fields?.[orderReadOnlyFields.salesDetails?.name]);
         const paymentIds = strictLinkedRecordIds(order.fields?.[orderReadOnlyFields.paymentRecords?.name]);
@@ -281,8 +298,8 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
           orderNo: orderNoById.get(order.record_id) || order.record_id,
           recordedAt: recordedAtById.get(order.record_id) ?? null,
           totalAmount: totalAmountById.get(order.record_id) ?? null,
-          rawDetails: detailIds.map((id) => detailById.get(id)).filter(Boolean),
-          rawPayments: paymentIds.map((id) => paymentById.get(id)).filter(Boolean),
+          rawDetails: detailIds.map((id) => detailsById.get(id)).filter(Boolean),
+          rawPayments: paymentIds.map((id) => paymentsById.get(id)).filter(Boolean),
         });
       }
     } else {

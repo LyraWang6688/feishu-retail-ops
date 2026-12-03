@@ -16,7 +16,40 @@ const timeOnlyText = (value) => {
   return get('hour') + ':' + get('minute');
 };
 
-const statusClass = (status) => (status === TEXT.delivered ? 'ok' : (status === TEXT.undelivered ? 'wait' : 'back'));
+const STATUS_CLASSES = TEXT.statusClasses || {};
+const statusClass = (status) => {
+  const key = Object.keys(STATUS_CLASSES)
+    .find((name) => STATUS_CLASSES[name].text === String(status || '').trim());
+  return key ? STATUS_CLASSES[key].className : 'back';
+};
+
+// ⭐ 2026-12-03：交付日（上海时区）。卡头按 MM-DD / MM-DD HH:mm，明细行精确到分。
+const deliveryParts = (value) => {
+  const date = new Date(Number(value));
+  if (!Number.isFinite(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(date);
+  const get = (type) => (parts.find((part) => part.type === type) || {}).value || '';
+  return { month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute') };
+};
+const deliveryDateText = (value) => {
+  const parts = deliveryParts(value);
+  return parts ? parts.month + '-' + parts.day : '';
+};
+const deliveryTimeText = (value) => {
+  const parts = deliveryParts(value);
+  return parts ? parts.month + '-' + parts.day + ' ' + parts.hour + ':' + parts.minute : '';
+};
+/** 整单交付汇总：一个时刻 → 日期+时间；同一天多次 → 只列日期；跨天 → 日期用 / 连。 */
+const deliverySummary = (details = []) => {
+  const times = [...new Set(details.map((detail) => Number(detail?.delivered_at))
+    .filter((value) => Number.isFinite(value) && value > 0))].sort((a, b) => a - b);
+  if (!times.length) return '';
+  if (times.length === 1) return deliveryTimeText(times[0]);
+  const dates = [...new Set(times.map(deliveryDateText))];
+  return dates.length === 1 ? dates[0] : dates.join(' / ');
+};
 
 /** 销售明细订单卡：销售查询与售后扫一扫共用同一份 DOM。 */
 export const salesOrderCardHtml = (order, {
@@ -25,7 +58,13 @@ export const salesOrderCardHtml = (order, {
   showColor = false, summaryHtml = '',
 } = {}) => {
   const pays = (order.payments || []).length
-    ? order.payments.map((payment) => `<span class="sq-pay-tag">${escapeHtml(payment.method)} <b>${escapeHtml(amountText(payment.amount))}</b> · ${escapeHtml(payment.status)}</span>`).join('')
+    ? order.payments.map((payment) => {
+      // ⭐ 2026-12-03：退款显示负数（收支方向=退回；没方向时回退看钱款状态）。
+      const refund = String(payment.trade_direction || '').trim() === '退回'
+        || String(payment.status || '').trim() === '已退款';
+      const amount = (refund ? '−' : '') + amountText(payment.amount);
+      return `<span class="sq-pay-tag${refund ? ' sq-pay-tag--refund' : ''}">${escapeHtml(payment.method)} <b>${escapeHtml(amount)}</b> · ${escapeHtml(payment.status)}</span>`;
+    }).join('')
     : `<span class="sq-pay-tag">${TEXT.unpaid}</span>`;
   const gift = String(order.gift || '').trim();
   const accessory = String(order.accessory || '').trim();
@@ -40,10 +79,12 @@ export const salesOrderCardHtml = (order, {
   //   生产上「售后人」只有极少数单有值（3/122），整行空标签会把它变成噪音。
   const sender = String(order.sender || '').trim();
   const afterSales = String(order.after_sales_by || '').trim();
-  const people = (sender || afterSales)
+  const delivery = deliverySummary(order.details || []);
+  const people = (sender || afterSales || delivery)
     ? '<div class="sq-order-people">'
       + (sender ? '<span class="sq-person sq-person--sender"><span class="sq-person-label">' + escapeHtml(TEXT.sender) + '</span><span class="sq-person-value">' + escapeHtml(sender) + '</span></span>' : '')
       + (afterSales ? '<span class="sq-person sq-person--after"><span class="sq-person-label">' + escapeHtml(TEXT.afterSales) + '</span><span class="sq-person-value">' + escapeHtml(afterSales) + '</span></span>' : '')
+      + (delivery ? '<span class="sq-person sq-person--delivery"><span class="sq-person-label">' + escapeHtml(TEXT.delivery) + '</span><span class="sq-person-value">' + escapeHtml(delivery) + '</span></span>' : '')
       + '</div>'
     : '';
   const details = (order.details || []).map((detail) => {
@@ -55,7 +96,7 @@ export const salesOrderCardHtml = (order, {
       <td class="sq-detail-product${productClass}">${escapeHtml(detail.number || detail.product || '')}${showColor && detail.color ? `<span class="sq-detail-color"> · ${escapeHtml(detail.color)}</span>` : ''}</td>
       <td class="sq-detail-size">${escapeHtml(detail.size == null ? '' : detail.size)} ${TEXT.sizeSuffix}</td>
       <td class="sq-detail-amount">${escapeHtml(amountText(detail.actual_amount))}</td>
-      <td><span class="sq-status ${statusClass(detail.fulfillment_status)}">${escapeHtml(detail.fulfillment_status || '')}</span></td>
+      <td><span class="sq-status ${statusClass(detail.fulfillment_status)}">${escapeHtml(detail.fulfillment_status || '')}</span>${detail.delivered_at == null ? '' : '<small class="sq-detail-delivered-at">' + escapeHtml(deliveryTimeText(detail.delivered_at)) + '</small>'}</td>
     </tr>`;
     return row + (hasAction ? `<tr class="sq-detail-action-row"><td colspan="4">${actionHtml}</td></tr>` : '');
   }).join('');

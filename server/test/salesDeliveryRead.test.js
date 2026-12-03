@@ -323,3 +323,59 @@ test('AC-DR17 🔴 S交易明细字段白名单必须含 receiptId（再删掉 �
   assert.ok(TABLE_FIELD_KEYS.paymentRecord.includes('receiptId'));
   assert.ok(TABLE_FIELD_KEYS.paymentRecord.includes('createdTime'), '待平台结算还要按创建时间归区间');
 });
+
+test('AC-DR18 销售明细：录单日选单 → 主表关联的全部子行（换货新行/退款不因日期被丢）', async () => {
+  const records = baseRecords();
+  records.salesEntry = [{
+    record_id: 'order_2',
+    fields: {
+      销售单号: 'XSD-2',
+      录单日: '2026-11-27T09:00:00+08:00',
+      总金额: 1180,
+      销售明细: [{ record_ids: ['detail_old', 'detail_new'] }],
+      收款明细: [{ record_ids: ['pay_refund'] }],
+    },
+  }];
+  records.salesDetail = [
+    { record_id: 'detail_old', fields: {
+      销售单号: [{ record_ids: ['order_2'] }], 编号: [{ record_ids: ['product_1'] }],
+      尺码: [{ record_ids: ['size_41'] }], 履约状态: '已退货', 实收金额: 714,
+      销售日: '2026-11-27T09:00:00+08:00', 交付日: Date.parse('2026-11-27T15:02:00+08:00'),
+    } },
+    { record_id: 'detail_new', fields: {
+      销售单号: [{ record_ids: ['order_2'] }], 编号: [{ record_ids: ['product_1'] }],
+      尺码: [{ record_ids: ['size_41'] }], 履约状态: '已换货', 实收金额: 466,
+      销售日: '2026-12-03T14:20:00+08:00', 交付日: Date.parse('2026-12-03T14:20:00+08:00'),
+    } },
+  ];
+  records.paymentRecord = [{
+    record_id: 'pay_refund',
+    fields: {
+      关联销售单: [{ record_ids: ['order_2'] }], 支付方式: [{ record_ids: ['method_1'] }],
+      交易金额: 466, 钱款状态: '已退款', 收支方向: '退回', 收付日: '2026-12-03T14:20:00+08:00',
+    },
+  }];
+  const base = fakeGateway(records);
+  // 模拟飞书日期过滤：主表/明细只回区间内的行，交易区间内为 0
+  const gateway = {
+    ...base,
+    listByFilter: async (key) => {
+      if (key === 'salesEntry') return [records.salesEntry[0]];
+      if (key === 'salesDetail') return [records.salesDetail[0]];
+      return [];
+    },
+  };
+  const data = await createSalesDeliveryReadService({ gateway }).listDeliveryData({
+    query: true, from: '2026-11-27', to: '2026-11-27', today: '2026-12-03',
+  });
+  assert.equal(data.orders.length, 1);
+  assert.deepEqual(data.orders[0].details.map((detail) => detail.record_id).sort(),
+    ['detail_new', 'detail_old'], '关联里的换货新行必须出现');
+  assert.equal(data.orders[0].payments.length, 1, '关联里的退款必须出现');
+  assert.equal(data.orders[0].payments[0].trade_direction, '退回');
+  assert.equal(data.orders[0].details.find((detail) => detail.record_id === 'detail_new').delivered_at,
+    Date.parse('2026-12-03T14:20:00+08:00'), '交付日透传');
+  // 统计口径不动：all_details / all_payments 仍是日期过滤结果
+  assert.deepEqual(data.all_details.map((row) => row.record_id), ['detail_old']);
+  assert.equal(data.all_payments.length, 0);
+});

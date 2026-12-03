@@ -44,7 +44,7 @@ const TABLE_FIELD_KEYS = Object.freeze({
   ]),
   salesDetail: Object.freeze([
     'salesEntry', 'product', 'size', 'fulfillmentStatus', 'stockQuantity',
-    'actualAmount', 'soldAt', 'categoryName', 'categoryType',
+    'actualAmount', 'soldAt', 'deliveredAt', 'categoryName', 'categoryType',
   ]),
   // ⭐ 2026-12-03：`receiptId` 必须读 —— 销售分析「其中包括配品销售」要靠「交易明细ID」
   //   识别 `PX-` 开头的**独立配品单**（无关联销售单）。漏了它 ⇒ all_payments.receipt_id
