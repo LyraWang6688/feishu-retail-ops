@@ -6,6 +6,10 @@ const { createSalesDeliveryReadService } = require('../services/salesDeliveryRea
 const { createPaymentMethodsService } = require('../services/paymentMethodsService');
 const { createSalesDeliveryPaymentService } = require('../services/salesDeliveryPaymentService');
 const { createSalesDeliveryAsyncService } = require('../services/salesDeliveryAsyncService');
+const { RetainedDeductionService } = require('../services/retainedDeductionService');
+const { createRetainedDeductionAsyncService } = require('../services/retainedDeductionAsyncService');
+const { redirectWithSubmitToast } = require('../utils/submitToast');
+const { tapIdFromRequest } = require('../utils/correlationFields');
 const { getAsyncJobService } = require('../services/asyncJobRuntime');
 const { SUBMIT_TOAST } = require('../config/submitToast');
 const { ASYNC_JOBS } = require('../config/asyncJobs');
@@ -18,6 +22,7 @@ const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCach
   const read = createSalesDeliveryReadService({ gateway, paymentMethods });
   let pay = null;
   let async = null;
+  let retainedDeductionAsync = null;
 
   const getPay = () => {
     if (!pay) {
@@ -48,6 +53,42 @@ const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCach
     }
     return async;
   };
+
+  const getRetainedDeductionAsync = () => {
+    if (!retainedDeductionAsync) {
+      retainedDeductionAsync = createRetainedDeductionAsyncService({
+        deductionService: new RetainedDeductionService({ gateway }),
+        asyncJobs: options.asyncJobs || getAsyncJobService(),
+      });
+    }
+    return retainedDeductionAsync;
+  };
+
+  // 已留存抵扣：扫码页表单 POST → 本地形状校验 → 入队 → 303 统一 toast。
+  router.post('/sales/delivery/retained-deductions', async (req, res) => {
+    const body = req.body || {};
+    const payload = {
+      requestId: String(body.requestId || '').trim(),
+      retainedPaymentRecordId: String(body.retainedPaymentRecordId || '').trim(),
+      retainedSalesEntryRecordId: String(body.retainedSalesEntryRecordId || '').trim(),
+      newProductRecordId: String(body.newProductRecordId || '').trim(),
+      newSize: String(body.newSize || '').trim(),
+      newAmount: String(body.newAmount || '').trim(),
+      diffPaymentMethod: String(body.diffPaymentMethod || '').trim(),
+      remainderMode: String(body.remainderMode || '').trim(),
+      operatorOpenId: req.workbenchUser?.open_id || '',
+      correlation: tapIdFromRequest(req),
+    };
+    try {
+      await getRetainedDeductionAsync().submit(payload);
+      return redirectWithSubmitToast(res, {});
+    } catch (error) {
+      logWarn('workbench.sales.retained_deduction.submit_failed', {
+        request_id: req.requestId, error: error.message,
+      });
+      return res.redirect(303, req.get('referer') || '/workbench/');
+    }
+  });
 
   router.get('/sales/delivery', async (req, res) => {
     try {

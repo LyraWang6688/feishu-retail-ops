@@ -61,6 +61,7 @@ export const normalizeOrder = (order = {}, fields = {}) => {
     soldAtSource: soldAt.source,
     payableAmount: numberOrNull(order[fields.payableAmount]),
     pendingAmount: numberOrZero(order[fields.pendingAmount]),
+    retainedAmount: numberOrZero(order[fields.retainedAmount]),
     pendingDeliveryQuantity: numberOrZero(order[fields.pendingDeliveryQuantity]),
     details,
     payments,

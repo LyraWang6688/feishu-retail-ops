@@ -580,6 +580,8 @@ const EVENTS = Object.freeze([
   'workbench.sales.payment.failed',
   'workbench.sales.query.failed',
   'workbench.sales.query.filter_fallback',
+  'workbench.sales.retained_deduction.completed',
+  'workbench.sales.retained_deduction.submit_failed',
   'workbench.sales.size_groups.failed',
   'workbench.size.unresolved',
   'workbench.staff.attendance.create.failed',

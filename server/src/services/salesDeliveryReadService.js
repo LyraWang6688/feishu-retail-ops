@@ -16,7 +16,7 @@
  */
 const {textValue, personText} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
-const { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, SALES_DETAIL_STOCK_FIELD } = require('../config/salesDeliveryPage');
+const { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, SALES_DETAIL_STOCK_FIELD } = require('../config/salesDeliveryPage');
 const { createPaymentMethodsService } = require('./paymentMethodsService');
 const { SCAN_WRITE } = require('../config/scanWrite');
 const { resolveOrderReadRetryConfig, isRetriableOrderReadError } = require('../config/orderReadRetry');
@@ -359,8 +359,10 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
         if (orderId) groupOf(orderId).rawDetails.push(detail);
       }
       for (const payment of payments) {
-        const orderId = strictLinkedRecordIds(payment.fields?.[paymentFields.salesEntry])[0] || '';
-        if (orderId) groupOf(orderId).rawPayments.push(payment);
+        // 2026-12-03：抵扣后的原留存 S记录同时关联原单 + 新单 ⇒ 两张单都要能看到这笔钱。
+        for (const orderId of strictLinkedRecordIds(payment.fields?.[paymentFields.salesEntry])) {
+          if (orderId) groupOf(orderId).rawPayments.push(payment);
+        }
       }
     }
 
@@ -381,6 +383,10 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
       const pendingAmount = paymentRows
         .filter((payment) => payment.status === UNPAID_PAYMENT_STATUS)
         .reduce((total, payment) => total + payment.amount, 0);
+      // 2026-12-03：已留存是客户放在我们这里的抵扣余额，不是待收；单独给页面展示。
+      const retainedAmount = paymentRows
+        .filter((payment) => payment.status === RETAINED_PAYMENT_STATUS)
+        .reduce((total, payment) => total + payment.amount, 0);
       result.push({
         sales_entry_record_id: group.salesEntryRecordId,
         order_no: group.orderNo,
@@ -395,6 +401,7 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
         accessory: accessoryById.get(group.salesEntryRecordId) || '',
         accessory_amount: accessoryAmountById.get(group.salesEntryRecordId) || 0,
         pending_amount: pendingAmount,
+        retained_amount: retainedAmount,
       });
     }
 

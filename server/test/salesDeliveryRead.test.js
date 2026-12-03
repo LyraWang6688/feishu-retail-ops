@@ -83,6 +83,27 @@ test('AC-DR1 真实只读：销售明细 + 收款明细 → 页面订单形状�
   assert.equal(order.pending_amount, 60);
 });
 
+test('AC-DR1b 已留存单独汇总为 retained_amount，不混进 pending_amount', async () => {
+  const records = baseRecords();
+  records.paymentRecord.push({
+    record_id: 'pay_retained',
+    fields: { 关联销售单: [{ record_ids: ['order_1'] }], 交易金额: 30, 钱款状态: '已留存' },
+  });
+  const data = await createSalesDeliveryReadService({ gateway: fakeGateway(records) }).listDeliveryData();
+  assert.equal(data.orders[0].pending_amount, 60);
+  assert.equal(data.orders[0].retained_amount, 30);
+});
+
+test('AC-DR1c 同一条收款关联两张销售单：两张单都能读到这笔钱', async () => {
+  const records = baseRecords();
+  records.salesEntry.push({ record_id: 'order_2', fields: { 销售单号: 'XSD-2', 录单日: '2026-10-20T09:00:00+08:00', 总金额: 200 } });
+  records.salesDetail.push({ record_id: 'detail_2', fields: { 销售单号: [{ record_ids: ['order_2'] }], 编号: [{ record_ids: ['product_1'] }], 尺码: [{ record_ids: ['size_41'] }], 履约状态: '已交付', 实收金额: 200 } });
+  records.paymentRecord = [{ record_id: 'pay_both', fields: { 关联销售单: [{ record_ids: ['order_1', 'order_2'] }], 交易金额: 79, 钱款状态: '已收款' } }];
+  const data = await createSalesDeliveryReadService({ gateway: fakeGateway(records) }).listDeliveryData();
+  assert.equal(data.orders.length, 2);
+  assert.equal(data.orders.every((order) => order.payments.some((payment) => payment.record_id === 'pay_both')), true);
+});
+
 test('AC-DR2 同一销售单号（不同销售主表记录）合并成一组（业务口径）', async () => {
   const records = baseRecords();
   records.salesEntry = [

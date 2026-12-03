@@ -46,6 +46,24 @@ test('AC-FEP1 换款式货品页：要显示实收金额 / 无加一双 / 提交
   }
 });
 
+test('AC-FEP1b 已留存抵扣货品页：实收金额 / 无加一双 / 抵扣上下文 / 差额脚本', () => {
+  const flow = getFlow('retainedDeduction');
+  const html = render(flow, {
+    requestId: 'r1', retainedPaymentRecordId: 'rp1',
+    retainedSalesEntryRecordId: 'e1', retainedAmount: 79,
+  });
+  assert.match(html, /name="amount"/);
+  assert.equal(html.includes('value="add_line"'), false);
+  assert.match(html, /提交抵扣/);
+  assert.match(html, /已留存抵扣/);
+  assert.match(html, /data-exchange-form="1"/);
+  assert.match(html, /data-view="retained-deduction-diff"/);
+  assert.doesNotMatch(html, /data-view="exchange-diff"/);
+  for (const key of ['requestId', 'retainedPaymentRecordId', 'retainedSalesEntryRecordId', 'retainedAmount']) {
+    assert.match(html, new RegExp('name="ctx_' + key + '"'));
+  }
+});
+
 test('AC-FEP2 销售 flow 的货品页一个字都不变（金额输入 / 加一双 / 既有提交文案都在）', () => {
   const html = render(getFlow('sales'), {});
   assert.match(html, /name="amount"/, '销售页仍有"这一双的金额"输入');
@@ -87,6 +105,23 @@ test('AC-FEP4 原生 POST 带售后上下文时 303 回原页，绝不建普通�
   assert.equal(handled, true);
   assert.equal(status, 303);
   assert.match(location, /flow=afterSalesExchange/);
+});
+
+test('AC-FEP4b 已留存抵扣原生 POST 也 303 回原页，不落普通销售', () => {
+  let status = 0;
+  let location = '';
+  const handled = handlePendingExchangeSubmit({
+    req: {
+      query: { flow: 'retainedDeduction' },
+      body: { ctx_requestId: 'r1', ctx_retainedPaymentRecordId: 'rp1' },
+      originalUrl: '/r/rec1?from=sales&flow=retainedDeduction&requestId=r1',
+    },
+    res: { redirect(code, url) { status = code; location = url; } },
+    requestId: 'req1', action: 'submit_order', actions: { submitOrder: 'submit_order' },
+  });
+  assert.equal(handled, true);
+  assert.equal(status, 303);
+  assert.match(location, /flow=retainedDeduction/);
 });
 
 test('AC-FEP5 flow 上下文查询串只对非销售 flow 生成', () => {

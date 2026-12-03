@@ -52,9 +52,11 @@ export const SALES_DELIVERY_STATUSES = Object.freeze({
   /** 货没交清只认「未交付」；已换货/已退货/已赔货按售后已结清算（业务负责人 2026-10-29 定）。 */
   undelivered: '未交付',
   unpaid: '未收款',
+  retained: '已留存',
   paid: '已收款',
   platformPending: '待平台结算',
   unpaidStatuses: Object.freeze(['未收款']),
+  retainedStatuses: Object.freeze(['已留存']),
 });
 
 /** 读模型字段映射（归一化用；原型阶段输入是样例数据，字段名与只读接口同形）。 */
@@ -65,6 +67,7 @@ export const SALES_DELIVERY_FIELDS = Object.freeze({
   recordedAt: 'recorded_at',
   payableAmount: 'payable_amount',
   pendingAmount: 'pending_amount',
+  retainedAmount: 'retained_amount',
   pendingDeliveryQuantity: 'pending_delivery_quantity',
   details: 'details',
   payments: 'payments',
@@ -107,9 +110,14 @@ export const SALES_DELIVERY_TEXTS = Object.freeze({
   paymentsTitle: '收款情况',
   noDetails: '这一单没有销售明细',
   noPayments: '还没有收款记录',
-  headers: Object.freeze({ payable: '应付', pending: '待付', pendingDelivery: '待交付' }),
+  headers: Object.freeze({ payable: '应付', pending: '待付', retained: '留存', pendingDelivery: '待交付' }),
   noMethod: '未选收款方式',
-  buttons: Object.freeze({ delivery: '交付', payment: '付款' }),
+  buttons: Object.freeze({ delivery: '交付', payment: '付款', deduct: '抵扣' }),
+  retainedLabel: '留存',
+  moneyAreas: Object.freeze({ unpaid: '未收款', retained: '已留存' }),
+  deductRealm: 'retained_deduction',
+  deductFlow: 'retainedDeduction',
+  deductScanFailed: '扫一扫没有成功，请再试一次。',
   deliveryToast: '该产品已交付',
   paymentToast: '付款成功',
   stillWriting: '仍在写入，请稍后刷新',

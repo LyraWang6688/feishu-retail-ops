@@ -12,22 +12,24 @@
 
 import { escapeHtml } from '../../core/formatters.js';
 import { detailTextOf, formatMoneyCompact } from './format.js';
-import { deliveryButtonHtml, paymentButtonHtml } from './actions.js';
+import { deductButtonHtml, deliveryButtonHtml, paymentButtonHtml } from './actions.js';
 import { skuOfLine } from './sku-lock.js';
 
 const detailTextOfLine = (line, T) => detailTextOf(line) || T.forms.placeholderDash;
 
 const amountTextOf = (value, T) => (value == null ? T.forms.placeholderDash : formatMoneyCompact(value));
 
-const amountsHtml = (item, T) => (item.hasAmounts
-  ? `<span class="sd-amounts">${escapeHtml(T.amountsLine
-    .replace('{payableLabel}', T.headers.payable).replace('{payableAmount}', amountTextOf(item.payableAmount, T))
-    .replace('{pendingLabel}', T.headers.pending).replace('{pendingAmount}', formatMoneyCompact(item.pendingAmount)))}</span>`
-  : '');
+const amountsHtml = (item, T) => {
+  if (!item.hasAmounts) return '';
+  const parts = [T.headers.payable + amountTextOf(item.payableAmount, T)];
+  if (Number(item.pendingAmount || 0) > 0) parts.push(T.headers.pending + formatMoneyCompact(item.pendingAmount));
+  if (Number(item.retainedAmount || 0) > 0) parts.push(T.headers.retained + formatMoneyCompact(item.retainedAmount));
+  return `<span class="sd-amounts">${escapeHtml(parts.join(' · '))}</span>`;
+};
 
 /** 产品行：一行一条明细；未交付行行尾一个「交付」（不带表单）。 */
 const productRowHtml = (item, line, T, statuses) => {
-  const canDeliver = item.kind !== 'money' && line.fulfillmentStatus === statuses.undelivered;
+  const canDeliver = (item.kind === 'goods' || item.kind === 'both') && line.fulfillmentStatus === statuses.undelivered;
   const hasStock = Number(line.stockQuantity) > 0;
   const action = canDeliver
     ? (hasStock ? deliveryButtonHtml(line, T, skuOfLine(line)) : `<span class="sd-stock-short">${escapeHtml(T.stockShort)}</span>`)
@@ -46,9 +48,9 @@ const productRowsHtml = (item, T, statuses) => {
 
 /** 一张卡 = 一个销售单号：多行产品 +（钱相关）已付/待付 + 付款入口。 */
 const itemCardHtml = (item, T, statuses) => `
-  <article class="sd-card" data-sd-item data-sd-kind="${escapeHtml(item.kind)}" data-sd-order="${escapeHtml(item.orderNo)}" data-sd-entry="${escapeHtml(item.salesEntryRecordId || '')}" data-sd-pending="${escapeHtml(item.pendingAmount ?? '')}">
+  <article class="sd-card" data-sd-item data-sd-kind="${escapeHtml(item.kind)}" data-sd-money-kind="${escapeHtml(item.moneyKind || '')}" data-sd-order="${escapeHtml(item.orderNo)}" data-sd-entry="${escapeHtml(item.salesEntryRecordId || '')}" data-sd-pending="${escapeHtml(item.pendingAmount ?? '')}" data-sd-retained="${escapeHtml(item.retainedAmount ?? '')}">
     ${productRowsHtml(item, T, statuses)}
-    ${item.hasAmounts ? `<div class="sd-row-footer">${amountsHtml(item, T)}<div class="sd-actions">${paymentButtonHtml(item, T)}</div></div>` : ''}
+    ${item.hasAmounts ? `<div class="sd-row-footer">${amountsHtml(item, T)}<div class="sd-actions">${item.canPay ? paymentButtonHtml(item, T) : ''}${item.canDeduct ? (item.retainedPayments || []).map((payment) => deductButtonHtml(item, payment, T)).join('') : ''}</div></div>` : ''}
   </article>`;
 
 /** 付款确认弹窗（居中；金额/方式在这里收集；提交由 index.js 负责）。 */
@@ -116,7 +118,18 @@ const dayGroupsHtml = (groups, T, statuses) => groups.map((group) => `
 export const panelHtml = (state, activeTab, T, statuses) => {
   const status = statusHtml(state, activeTab, T);
   if (status) return status;
-  return dayGroupsHtml(state.groups, T, statuses);
+  if (activeTab?.key !== 'money') return dayGroupsHtml(state.groups, T, statuses);
+  const areas = [
+    { key: 'unpaid', label: T.moneyAreas.unpaid },
+    { key: 'retained', label: T.moneyAreas.retained },
+  ];
+  return areas.map((area) => {
+    const groups = state.groups
+      .map((group) => ({ ...group, items: group.items.filter((item) => item.moneyKind === area.key) }))
+      .filter((group) => group.items.length);
+    if (!groups.length) return '';
+    return `<section class="sd-money-area" data-sd-money-area="${escapeHtml(area.key)}"><h2 class="sd-money-area-title">${escapeHtml(area.label)}</h2>${dayGroupsHtml(groups, T, statuses)}</section>`;
+  }).join('');
 };
 
 /** 整页正文（三个子 tab + 货号筛选 + 按销售日分组的列表）。 */

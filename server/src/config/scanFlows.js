@@ -22,6 +22,7 @@ const STEP_TYPES = Object.freeze({
 const SUBMIT_HANDLERS = Object.freeze({
   SALES_WRITE: 'salesWrite',
   AFTER_SALES_EXCHANGE: 'afterSalesExchange',
+  RETAINED_DEDUCTION: 'retainedDeduction',
 });
 
 /** 声明式显示条件：{ field, op, value } —— 解释器统一处理，不在页面里写 if。 */
@@ -43,7 +44,59 @@ const SCAN_FLOWS = Object.freeze({
     entry: '/r/{number}?from=sales',
     context: Object.freeze([]),
   }),
-  // ② 售后·换款式：货品页选 1 双 →（有差价才出「价差方式」）→ 提交售后。
+  // ② 已留存抵扣：选 1 双新鞋 →（有差价/剩余才出处理步骤）→ 提交抵扣。
+  retainedDeduction: Object.freeze({
+    id: 'retainedDeduction',
+    label: '已留存抵扣',
+    realm: 'sales',
+    steps: Object.freeze([
+      Object.freeze({
+        type: STEP_TYPES.GOODS,
+        allowAddLine: false,
+        hideAmountInput: false,
+        submitLabel: '提交抵扣',
+        banner: '已留存抵扣：选 1 双新鞋，按差价处理',
+      }),
+      Object.freeze({ type: STEP_TYPES.DIFF, when: whenDiffNonZero, optionsFrom: 'paymentMethodConfig' }),
+      Object.freeze({
+        type: STEP_TYPES.SUBMIT,
+        handler: SUBMIT_HANDLERS.RETAINED_DEDUCTION,
+        endpoint: '/api/workbench/sales/delivery/retained-deductions',
+        payload: Object.freeze([
+          'requestId', 'retainedPaymentRecordId', 'retainedSalesEntryRecordId',
+          'newProductRecordId', 'newSize', 'newAmount', 'diffPaymentMethod', 'remainderMode',
+        ]),
+      }),
+    ]),
+    allowAddLine: false,
+    entry: '/r/{number}?from=sales&flow=retainedDeduction',
+    diff: Object.freeze({
+      submitEndpoint: '/api/workbench/sales/delivery/retained-deductions',
+      paymentMethodsPath: '/api/workbench/sales/after-sales/payment-methods',
+      texts: Object.freeze({
+        needAmount: '请先填这一双的实收金额',
+        needSize: '请先选新鞋的尺码',
+        needMethod: '有差价时要选差价方式',
+        needRemainderMode: '请选择剩余金额怎么处理',
+        collectTitle: '补差价',
+        refundTitle: '剩余金额',
+        collectHint: '新鞋比留存金额贵，差额要收回来',
+        refundHint: '新鞋比留存金额便宜，剩余金额可以退或继续留存',
+        diffAmountLabel: '差额：',
+        methodLabel: '收款/退款方式',
+        remainderLabel: '剩余金额处理',
+        refundOption: '退款',
+        retainOption: '继续留存',
+        confirm: '确认提交',
+        cancel: '取消',
+      }),
+    }),
+    context: Object.freeze([
+      'requestId', 'retainedPaymentRecordId', 'retainedSalesEntryRecordId', 'retainedAmount',
+    ]),
+  }),
+
+  // ③ 售后·换款式：货品页选 1 双 →（有差价才出「价差方式」）→ 提交售后。
   //    没有 funds 步骤 ⇒ 天然不跳资金页；allowAddLine=false ⇒ 不出现"加一双"。
   afterSalesExchange: Object.freeze({
     id: 'afterSalesExchange',
