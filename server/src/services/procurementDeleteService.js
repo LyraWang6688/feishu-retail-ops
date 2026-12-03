@@ -111,7 +111,7 @@ const createProcurementDeleteService = ({
     if (!wanted) return reject('batch_missing', texts.batchMissing);
     const batch = await orderBatches.findByBatchNo(wanted);
     // 找不到 = 已经删过了（幂等）；路由按"已删除"回执，不当失败。
-    if (!batch) return { ok: false, code: 'batch_not_found', message: texts.batchNotFound, alreadyDeleted: true };
+    if (!batch) return { ok: false, code: 'batch_not_found', message: texts.alreadyDeleted, alreadyDeleted: true };
     const reporter = String(openId || '').trim();
     if (guards.requireReporter !== false) {
       const reporters = personIdsOf(batch.fields?.[batchFields().reportedBy]);

@@ -119,6 +119,7 @@ test('AC-PD4 ⭐ 重复删幂等：主表已经不在 ⇒ ok + alreadyDeleted（
   const result = await h.service.remove({ openId: 'ou_a', batchNo: 'CGD-19990101-0001' });
   assert.equal(result.ok, true);
   assert.equal(result.alreadyDeleted, true);
+  assert.equal(result.message, PROCUREMENT_PAGE.batchDelete.texts.alreadyDeleted, '重复删的人话 = 「已经删过了」');
   assert.equal(h.calls.filter((c) => c.op === 'delete' || c.op === 'deleteBatch').length, 0);
 });
 
