@@ -66,7 +66,7 @@ const WRITE = {
   paymentMethods: ['微信'], defaultPaymentMethod: '微信', notice: '', acceptDefaultQuantity: 1,
 };
 
-test('AC-GL1 销售页这一列的标签 = 「赠品」（不再带「（可不填）」）；不再出现「备注」', () => {
+test('AC-GL1 销售页这一列的标签 = 「赠品」（不再带「（可不填）」）；备注是独立字段', () => {
   // 真渲染器 + 真配置：鞋表单与配品表单都在销售领域里 ⇒ 一次渲染覆盖两处 label。
   const html = renderScanPage(VIEW, SCAN_PAGE, WRITE, 'sales', {});
   // ⭐ 2026-10-13 改指向：赠品那一行**整块挪到第 2 步页**（能力去哪：renderSalePaymentStepPage）
@@ -74,7 +74,8 @@ test('AC-GL1 销售页这一列的标签 = 「赠品」（不再带「（可不�
   assert.ok(step2Of().includes('赠品'), '第 2 步页的标签要写「赠品」');
   assert.equal(step2Of().includes('（可不填）'), false, '赠品标签**不许**再带「（可不填）」✗');
   assert.equal(html.includes('赠品'), false, '录入页（第 1 步）仍然没有赠品那一行（它在第 2 步）');
-  assert.equal(html.includes('备注（可不填）'), false, '页面上**不许**再出现「备注（可不填）」');
+  assert.ok(html.includes('备注（可不填）'), '货品页新增的是**独立备注字段**（不是赠品改名）');
+  assert.ok(html.includes('name="remark"'), '备注字段名 = remark');
   // ⚠️ 2026-10-13 **改写**（能力退场，不是放宽断言）：改前渲染层有**两处**读 `t.giftLabel`
   //    （鞋表单 + **配品表单**）；她的口径是「扫码页里的**配品逻辑拿掉**」（配品改到工作台）
   //    ⇒ 配品表单整块退场 ⇒ 现在**只剩下鞋表单那一处** ✓。口径本身没变：
