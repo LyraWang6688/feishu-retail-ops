@@ -156,6 +156,7 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
         // 2026-11-25：卡片第二行「录单人 / 售后人」——只做透传，不参与任何统计口径。
         sender: order.sender || '',
         after_sales_by: order.after_sales_by || '',
+        after_sales_type: Array.isArray(order.after_sales_type) ? order.after_sales_type : [],
         accessory: order.accessory || '',
         accessory_amount: Number(order.accessory_amount || 0),
         payments: (order.payments || []).map((payment) => ({

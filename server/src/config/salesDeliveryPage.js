@@ -41,6 +41,8 @@ const TABLE_FIELD_KEYS = Object.freeze({
     'gift', 'accessory', 'accessoryAmount',
     // 订单卡第二行（2026-11-25 业务负责人定）：录单人 / 售后人。两列都是「人员」列。
     'sender', 'afterSalesBy',
+    // ⭐ 2026-12-03：售后类型（多选：退货 / 换货 / 赔货），卡片只显示值、不显示标签。
+    'afterSalesType',
   ]),
   salesDetail: Object.freeze([
     'salesEntry', 'product', 'size', 'fulfillmentStatus', 'stockQuantity',

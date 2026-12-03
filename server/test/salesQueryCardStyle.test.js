@@ -28,8 +28,8 @@ test('销售订单卡：录单人 / 售后人（方案 A：单独一行，空则
   assert.match(js, /sq-person--after/, '售后人要有个可区分的标签');
   assert.match(js, /order\.sender/, '必须读 sender');
   assert.match(js, /order\.after_sales_by/, '必须读 after_sales_by');
-  assert.match(js, /\(sender \|\| afterSales \|\| delivery\)/, '三者都没有时整行不渲染');
-  assert.match(js, /sq-person--delivery/, '交付日与录单人/售后人同一行');
+  assert.match(js, /\(sender \|\| afterSales \|\| afterTypeChip\)/, '三者都没有时整行不渲染');
+  assert.match(js, /sq-after-type/, '售后类型与录单人/售后人同一行');
   assert.match(css, /\.sq-order-head--people \{[^}]*grid-template-areas/, '有人员时用三行网格（方案 A）');
   assert.match(css, /\.sq-person--after \{[^}]*var\(--primary-soft\)/, '售后人用主色浅底');
   assert.match(cfg, /sender: '录单人'/);

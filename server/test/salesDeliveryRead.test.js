@@ -332,6 +332,7 @@ test('AC-DR18 销售明细：录单日选单 → 主表关联的全部子行（�
       销售单号: 'XSD-2',
       录单日: '2026-11-27T09:00:00+08:00',
       总金额: 1180,
+      售后类型: ['换货'],
       销售明细: [{ record_ids: ['detail_old', 'detail_new'] }],
       收款明细: [{ record_ids: ['pay_refund'] }],
     },
@@ -373,6 +374,7 @@ test('AC-DR18 销售明细：录单日选单 → 主表关联的全部子行（�
     ['detail_new', 'detail_old'], '关联里的换货新行必须出现');
   assert.equal(data.orders[0].payments.length, 1, '关联里的退款必须出现');
   assert.equal(data.orders[0].payments[0].trade_direction, '退回');
+  assert.deepEqual(data.orders[0].after_sales_type, ['换货'], '售后类型透传（只给值）');
   assert.equal(data.orders[0].details.find((detail) => detail.record_id === 'detail_new').delivered_at,
     Date.parse('2026-12-03T14:20:00+08:00'), '交付日透传');
   // 统计口径不动：all_details / all_payments 仍是日期过滤结果

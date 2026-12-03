@@ -108,14 +108,17 @@ test('AC-SQ5 订单卡透传「录单人 / 售后人」：没售后人的订单�
   const data = fixture();
   data.orders[0].sender = '赵瑞玲';
   data.orders[0].after_sales_by = '王颖、邯美皮鞋2号';
+  data.orders[0].after_sales_type = ['换货'];
   const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => data }, now: () => TODAY });
   const out = await svc.getSalesQuery({ from: '2026-11-17', to: '2026-11-18' });
   const withPeople = out.orders.find((order) => order.order_no === 'A-1');
   assert.equal(withPeople.sender, '赵瑞玲');
   assert.equal(withPeople.after_sales_by, '王颖、邯美皮鞋2号');
+  assert.deepEqual(withPeople.after_sales_type, ['换货'], '售后类型只透传值');
   const withoutPeople = out.orders.find((order) => order.order_no === 'A-2');
   assert.equal(withoutPeople.sender, '', '没录单人 ⇒ 空串，不拿别的补');
   assert.equal(withoutPeople.after_sales_by, '', '没售后人 ⇒ 空串，前端据此不渲染');
+  assert.deepEqual(withoutPeople.after_sales_type, [], '没售后类型 ⇒ 空数组，前端据此不渲染');
 });
 
 test('AC-SQ7 营业净额 = 营业总额 − 退款；留存/未收款/待结算只做说明', async () => {

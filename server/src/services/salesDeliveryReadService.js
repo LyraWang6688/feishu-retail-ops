@@ -241,6 +241,14 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     // ⭐ 2026-11-25：订单卡第二行的「录单人 / 售后人」（人员列，多人用「、」连；空 ⇒ ''）。
     const senderById = new Map(orders.map((order) => [order.record_id, personText(order.fields?.[orderFields.sender])]));
     const afterSalesById = new Map(orders.map((order) => [order.record_id, personText(order.fields?.[orderFields.afterSalesBy])]));
+    // ⭐ 2026-12-03：售后类型（多选）→ 去重后的字符串数组；卡片直接显示值（退货/换货/赔货）。
+    const afterSalesTypeById = new Map(orders.map((order) => {
+      const cell = order.fields?.[orderFields.afterSalesType];
+      const values = (Array.isArray(cell) ? cell : (cell == null ? [] : [cell]))
+        .map((item) => textValue(item).trim())
+        .filter(Boolean);
+      return [order.record_id, [...new Set(values)]];
+    }));
     const accessoryById = new Map(orders.map((order) => [order.record_id, textValue(order.fields?.[orderFields.accessory]).trim()]));
     const colorNameById = new Map(colors.map((item) => [item.record_id, textValue(item.fields?.[colorFields.name]).trim()]));
     const sizeValueById = new Map(sizes.map((item) => [item.record_id, textValue(item.fields?.[sizeFields.size]).trim()]));
@@ -346,6 +354,7 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
         gift: giftById.get(group.salesEntryRecordId) || '',
         sender: senderById.get(group.salesEntryRecordId) || '',
         after_sales_by: afterSalesById.get(group.salesEntryRecordId) || '',
+        after_sales_type: afterSalesTypeById.get(group.salesEntryRecordId) || [],
         accessory: accessoryById.get(group.salesEntryRecordId) || '',
         accessory_amount: accessoryAmountById.get(group.salesEntryRecordId) || 0,
         pending_amount: pendingAmount,

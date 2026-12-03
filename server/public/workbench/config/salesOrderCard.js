@@ -9,6 +9,8 @@ export const SALES_ORDER_CARD = Object.freeze({
   sender: '录单人',
   afterSales: '售后人',
   delivery: '交付',
+  // ⭐ 2026-12-03：售后类型（多选）只显示值、不加标签；单个值按类型着色。
+  afterSalesTypeClasses: Object.freeze({ 退货: 'return', 换货: 'exchange', 赔货: 'compensate' }),
   // ⭐ 2026-12-03：履约状态 → 卡片样式类（文案仍用后端原值，不另造词）。
   statusClasses: Object.freeze({
     delivered: { text: '已交付', className: 'ok' },
