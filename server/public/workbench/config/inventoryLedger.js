@@ -42,11 +42,9 @@ export const INVENTORY_LEDGER_PAGE = Object.freeze({
     pairsWord: '双',
     stylesWord: '款',
     pairsUnit: '{n} 双',
-    recordsUnit: '{n} 笔',
-    pairsRecords: '{pairs} 双 · {records} 笔',
     stateNoQuantity: '不影响库存总量',
-    stateAnomaly: '状态调整里有 {n} 笔数量不为 0，已按状态调整计数，未并进进出。',
-    truncated: '流水超过 {n} 条上限，仅统计前 {n} 条。',
+    stateAnomaly: '状态调整里有数量不为 0 的记录，已按状态调整处理，未并进进出。',
+    truncated: '流水超过统计上限，仅统计最近一部分。',
 
     // ── 库存总览：A 段（库存现状，实时快照）──
     snapshotTitle: '库存现状',

@@ -18,7 +18,6 @@ const pct = (share) => {
   return (Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)) + '%';
 };
 const pairsText = (value) => fill(T.pairsUnit, { n: num(value) });
-const recordsText = (value) => fill(T.recordsUnit, { n: num(value) });
 const stylesText = (value) => fill(T.stylesUnit, { n: num(value) });
 
 const metricHtml = (label, value, sub, modifier) => '<div class="ledger-metric' + (modifier ? ' ledger-metric--' + modifier : '') + '">'
@@ -32,11 +31,10 @@ const changeGroupHtml = (group) => {
   const behaviors = Array.isArray(group.behaviors) ? group.behaviors : [];
   const items = behaviors.map((item) => '<li>'
     + '<span class="ledger-behavior-name" title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</span>'
-    + '<b>' + (isState ? recordsText(item.records) : pairsText(item.pairs)) + '</b>'
-    + (isState ? '' : '<small>' + recordsText(item.records) + '</small>')
+    + (isState ? '' : '<b>' + pairsText(item.pairs) + '</b>')
     + '</li>').join('');
   return '<div class="ledger-change-group" data-change-group="' + escapeHtml(group.key) + '">'
-    + '<h3><span>' + escapeHtml(group.label) + '</span><small>' + recordsText(group.records) + '</small></h3>'
+    + '<h3><span>' + escapeHtml(group.label) + '</span>' + (isState ? '' : '<small>' + pairsText(group.pairs) + '</small>') + '</h3>'
     + (items ? '<ul>' + items + '</ul>' : '<p class="ledger-empty-inline">—</p>')
     + (isState ? '<p class="ledger-group-note">' + escapeHtml(T.stateNoQuantity) + '</p>' : '')
     + '</div>';
@@ -47,7 +45,6 @@ const changeHtml = (change = {}) => {
   const visible = groups.filter((group) => group.records > 0 || group.key !== 'unknown');
   const totalRecords = groups.reduce((sum, group) => sum + Number(group.records || 0), 0);
   const net = Number(change.net_pairs || 0);
-  const netText = (net > 0 ? '+' : '') + num(net);
   const sameDay = change.from && change.from === change.to;
   const hint = sameDay
     ? fill(T.changeHintSingle, { from: change.from })
@@ -56,17 +53,17 @@ const changeHtml = (change = {}) => {
     + '<div class="ledger-section-head"><h2>' + escapeHtml(T.changeTitle) + '</h2>'
     + '<span class="ledger-hint">' + escapeHtml(hint) + '</span></div>'
     + '<div class="ledger-metric-cards">'
-    + metricHtml(T.inbound, num(change.inbound && change.inbound.pairs), recordsText(change.inbound && change.inbound.records))
-    + metricHtml(T.outbound, num(change.outbound && change.outbound.pairs), recordsText(change.outbound && change.outbound.records))
-    + metricHtml(T.net, netText, T.netHint, 'net')
+    + metricHtml(T.inbound, pairsText(change.inbound && change.inbound.pairs), '')
+    + metricHtml(T.outbound, pairsText(change.outbound && change.outbound.pairs), '')
+    + metricHtml(T.net, (net > 0 ? '+' : '') + pairsText(net), T.netHint, 'net')
     + '</div>'
     + (totalRecords === 0
       ? '<p class="ledger-empty">' + escapeHtml(T.changeEmpty) + '</p>'
       : '<div class="ledger-change-groups">' + visible.map(changeGroupHtml).join('') + '</div>')
     + (Number(change.state_anomalies) > 0
-      ? '<p class="ledger-footnote">' + escapeHtml(fill(T.stateAnomaly, { n: num(change.state_anomalies) })) + '</p>'
+      ? '<p class="ledger-footnote">' + escapeHtml(T.stateAnomaly) + '</p>'
       : '')
-    + (change.truncated ? '<p class="ledger-footnote">' + escapeHtml(fill(T.truncated, { n: num(change.limit) })) + '</p>' : '')
+    + (change.truncated ? '<p class="ledger-footnote">' + escapeHtml(T.truncated) + '</p>' : '')
     + '</section>';
 };
 
