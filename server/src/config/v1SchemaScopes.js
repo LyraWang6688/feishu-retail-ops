@@ -41,7 +41,8 @@ const V1_SCHEMA_SCOPES = {
   labelPrint: ['labelPrintRequest'],
   // 2026-11-27：人员管理三表纳入闸门（花名册 / 角色管理 / 考勤记录）。
   //   ⚠️ 之前只在 schema 里登记、不在任何 scope ⇒ all 闸门不会问这三张表。
-  staff: ['staff', 'staffRole', 'attendance'],
+  // 2026-12-03：工资结算表纳入人员闸门（花名册 / 角色管理 / 考勤记录 / 工资结算）。
+  staff: ['staff', 'staffRole', 'attendance', 'salarySettlement'],
 };
 
 V1_SCHEMA_SCOPES.all = [...new Set(Object.values(V1_SCHEMA_SCOPES).flat())];

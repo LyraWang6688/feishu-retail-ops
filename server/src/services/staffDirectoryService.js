@@ -68,6 +68,7 @@ class StaffDirectoryService {
         roleNames,
         active: row.fields?.[fields.active] === true,
         attend: row.fields?.[fields.attendance] === true,
+        dailyWage: Number(row.fields?.[fields.dailyWage]) || 0,
       };
     }).filter((staff) => staff.recordId);
   }

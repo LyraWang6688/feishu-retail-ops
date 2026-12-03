@@ -472,3 +472,24 @@
 .cf-txn-customer input { width: 100%; min-height: var(--control-height); }
 .cf-txn-customer button { flex: none; min-height: var(--control-height); }
 @media (max-width: 520px) { .cf-card-head { padding: var(--space-2); } .cf-txn { padding: var(--space-2); } }
+
+/* 2026-12-03 人员管理 / 工资结算 */
+.salary-head{display:flex;align-items:center;gap:10px;margin:8px 0}
+.salary-head h2{margin:0;font-size:17px}
+.salary-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;border:1px solid var(--border-light);border-radius:12px;background:var(--surface);margin-bottom:12px}
+.salary-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-secondary);min-width:0}
+.salary-form select,.salary-form input{border:1px solid var(--control-border);border-radius:8px;padding:8px;font-size:14px;background:var(--surface);color:var(--text);min-width:0}
+.salary-form button{justify-self:start}
+.salary-preview{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px;border-radius:8px;background:var(--surface-soft);font-size:12px;color:var(--text-secondary)}
+.salary-preview div{display:flex;flex-direction:column;gap:2px}
+.salary-preview b{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums}
+.salary-muted{color:var(--text-secondary)}
+.salary-list{display:grid;gap:8px}
+.salary-row{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--border-light);border-radius:12px;background:var(--surface)}
+.salary-row-main{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--text-secondary)}
+.salary-row-main b{font-size:15px;color:var(--text)}
+.salary-row-money{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:var(--text-secondary)}
+.salary-row-money b{color:var(--success);font-size:15px;font-variant-numeric:tabular-nums}
+.salary-note{margin:0;font-size:12px;color:var(--text-secondary)}
+.salary-row-meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--text-secondary);border-top:1px solid var(--border-light);padding-top:6px}
+@media (max-width:520px){.salary-form{grid-template-columns:1fr}.salary-preview{grid-template-columns:repeat(2,minmax(0,1fr))}.salary-row-meta{flex-direction:column}}

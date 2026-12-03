@@ -19,6 +19,7 @@ const { createWorkbenchSalesRoutes } = require('./workbench/sales');
 const { createWorkbenchSalesCorrectionRoutes } = require('./workbench/salesCorrection');
 const { createWorkbenchCustomerFundsRoutes } = require('./workbench/customerFunds');
 const { createWorkbenchStaffRoutes } = require('./workbench/staff');
+const { createWorkbenchSalaryRoutes } = require('./workbench/salary');
 const { loadWorkbenchActor } = require('../services/authorizationService');
 const { createWorkbenchSalesDraftRoutes } = require('./workbench/salesDrafts');
 const { createWorkbenchDouyinRoutes } = require('./workbench/douyin');
@@ -96,6 +97,7 @@ const createWorkbenchRouter = (options = {}) => {
     router.use(loadWorkbenchActor({ gateway: options.gateway }));
   }
   router.use('/staff', createWorkbenchStaffRoutes({ options }));
+  router.use('/salary', createWorkbenchSalaryRoutes({ options }));
 
   /**
    * ⭐⭐ 2026-10-14 晚（埋点 P0 ⑤）：**工作台接同一套上报**。
