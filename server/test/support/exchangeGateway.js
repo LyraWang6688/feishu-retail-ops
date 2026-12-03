@@ -11,7 +11,8 @@ const TABLES = {
   salesDetail: {
     fields: {
       detailId: '销售明细ID', salesEntry: '销售单号', product: '编号', size: '尺码',
-      fulfillmentStatus: '履约状态', actualAmount: '实收金额', soldAt: '销售日', tradeType: '交易类型',
+      fulfillmentStatus: '履约状态', actualAmount: '实收金额', soldAt: '销售日', deliveredAt: '交付日',
+      tradeType: '交易类型',
     },
   },
   sizeManagement: { fields: { size: '尺码' } },

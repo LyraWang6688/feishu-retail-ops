@@ -358,10 +358,12 @@ const ledgerTotal = (harness) => rowsOf(harness, 'inventoryLedger')
 const snapshot = (harness) => {
   const out = {};
   for (const [key, tableId] of Object.entries(harness.schema.tables).map(([k, v]) => [k, v.tableId])) {
-    out[key] = (harness.store.get(tableId) || []).map((record) => ({
-      record_id: record.record_id,
-      fields: JSON.parse(JSON.stringify(record.fields || {})),
-    }));
+    out[key] = (harness.store.get(tableId) || []).map((record) => {
+      const fields = JSON.parse(JSON.stringify(record.fields || {}));
+      // 交付日是「交付那一刻」的运行时间（毫秒），两条路不可能同一毫秒 ⇒ 归一后再比。
+      if (typeof fields['交付日'] === 'number') fields['交付日'] = 0;
+      return { record_id: record.record_id, fields };
+    });
   }
   return out;
 };

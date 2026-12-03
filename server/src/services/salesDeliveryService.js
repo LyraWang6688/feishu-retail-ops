@@ -170,6 +170,8 @@ class SalesDeliveryService {
         product_record_id: entry.productRecordId, size: entry.size, quantity: entry.quantity,
         error: entry.error, ...correlation });
     };
+    // ⭐ 2026-12-03：一次交付只取一个时间戳（多行明细的交付日必须一致）。
+    const deliveredAtMs = Number(occurredAt || Date.now());
     // 按**明细原顺序**汇总 ⇒ results / failures 的次序与改动前逐条路径一致。
     for (const [index, id] of detailRecordIds.entries()) {
       const detail = byId.get(id);
@@ -199,7 +201,10 @@ class SalesDeliveryService {
         continue;
       }
       try {
-        await this.gateway.update('salesDetail', id, { fulfillmentStatus: '已交付' }, { correlation });
+        // ⭐ 2026-12-03：交付日 = 这一次交付发生的时刻（与库存流水用的 occurredAt 同一个值，
+        //   和「收付日」一样写 epoch 毫秒）；重复交付走上面的 duplicate 分支，不会覆盖原值。
+        await this.gateway.update('salesDetail', id,
+          { fulfillmentStatus: '已交付', deliveredAt: deliveredAtMs }, { correlation });
         detail.fields[fields.fulfillmentStatus] = '已交付';
         results.push({ detailRecordId: id, inventoryResult: outcome.result });
       } catch (error) {

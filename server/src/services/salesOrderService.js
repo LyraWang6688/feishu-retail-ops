@@ -379,6 +379,9 @@ class SalesOrderService {
           ...(row.item.sizeRecordId ? { size: relation(row.item.sizeRecordId) } : {}),
           ...(row.item.amountKnown ? { actualAmount: row.item.actualAmount } : {}),
           fulfillmentStatus: row.item.fulfillmentStatus,
+          // ⭐ 2026-12-03：现货单录单即「已交付」⇒ 交付日 = 录单这一刻（与收付日同样写 epoch 毫秒）；
+          //   预定单（未交付）不写，等工作台交付时再写。
+          ...(row.item.fulfillmentStatus === '已交付' ? { deliveredAt: Date.now() } : {}),
           ...(row.item.tradeTypeRecordId ? { tradeType: relation(row.item.tradeTypeRecordId) } : {}),
         };
       };
