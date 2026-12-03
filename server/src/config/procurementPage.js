@@ -164,7 +164,8 @@ const buildProcurementPageConfig = (env = process.env) => {
         confirm: '确定删除采购批次 {batchNo}？共 {total} 双，删除后不可恢复。',
         done: '已删除采购批次 {batchNo}',
         batchMissing: '没拿到要删除的采购批次号，请刷新页面重试。',
-        batchNotFound: '这个采购批次已经找不到了（可能已被删除）。',
+        // ⭐ 2026-12-03：重复删/已经删过时用它（比"找不到"更像人话）
+        alreadyDeleted: '这一批已经删过了（可能刚被同一个人删掉）。',
         notOwner: '只能删除自己报的采购批次。',
         notDeletable: '这一批已经不是「报货」状态了（可能已验收/已退货），不能删除。',
         alreadyInbound: '这一批已经有入库记录，不能整批删除。',

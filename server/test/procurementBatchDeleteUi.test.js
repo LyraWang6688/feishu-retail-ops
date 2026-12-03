@@ -40,8 +40,11 @@ test('AC-PDU3 🔴 先确认再发请求；带批次号与双数；失败恢复�
   assert.match(ctl, /deleteConfirm/, '确认文案来自 config');
   assert.match(ctl, /api\.removeBatch\(\{ batchNo \}\)/, '确认后才发请求');
   assert.match(ctl, /deleteModifyLocked/, '正在修改这一批时不许删');
-  assert.match(ctl, /button\.disabled = true/, '删除中禁用按钮');
-  assert.match(ctl, /button\.disabled = false/, '失败恢复可点');
+  // ⭐ 2026-12-03 提速：删除中**禁用全部按钮 + 遮罩**，并且 busy 兜底不再发请求
+  assert.match(ctl, /querySelectorAll\('\[data-pr-delete-batch\]'\)/, '删除中要禁用**所有**删除按钮（不只被点的那一个）');
+  assert.match(ctl, /pr-delete-mask/, '要有遮罩');
+  assert.match(ctl, /if \(busy\) return/, '遮罩之前的连点也要拦掉');
+  assert.match(ctl, /setBusy\(false\)/, '成功/失败都要撤掉遮罩');
   assert.match(ctl, /submittedCtl\.load\(\)/, '成功后刷新已报货列表');
 });
 
@@ -49,6 +52,7 @@ test('AC-PDU4 ⭐ 接线：卡片按钮 → deleteCtl；api 走 config 端点', 
   const index = read(`${PUBLIC}/features/procurement/index.js`);
   const api = read(`${PUBLIC}/features/procurement/api.js`);
   assert.match(index, /createDeleteController/, '入口要创建删除控制器');
+  assert.match(index, /host, config, api: remote/, '控制器要拿到 host（遮罩挂在页面上）');
   assert.match(index, /data-pr-delete-batch/, '入口要接住删除按钮');
   assert.match(index, /deleteCtl\.remove\(deleteButton\)/, '点击交给删除控制器');
   assert.match(api, /config\.endpoints\.remove/, 'api 必须走 config 的端点');
@@ -58,6 +62,7 @@ test('AC-PDU4 ⭐ 接线：卡片按钮 → deleteCtl；api 走 config 端点', 
 test('AC-PDU5 ⭐ 颜色只用 tokens（删除用 danger 语义色）', () => {
   const css = read(`${PUBLIC}/procurement.css`);
   assert.match(css, /\.pr-pending-delete/);
+  assert.match(css, /\.pr-delete-mask/, '遮罩样式要在');
   assert.match(css, /var\(--danger\)/);
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(css.split('.pr-pending-delete')[1] || ''), false, '删除按钮样式不许写 hex');
 });

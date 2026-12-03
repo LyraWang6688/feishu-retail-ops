@@ -51,3 +51,15 @@
 ## 6. 回滚
 
 删除功能是**新增**：把 batchDelete.enabled 配成 false ⇒ 端点不挂、按钮不画（不动代码即可下线）。
+
+## 7. 2026-12-03 真机后提速（业务负责人批准）
+
+真机第一次用：单次删除 **15~19 秒**，她在同一批上**连点了 3 次**。
+后两次是安全的（队列串行 + 幂等回 200），但体验不对，于是补了三刀：
+
+1. **前端**：删除进行中**禁用全部删除按钮 + 盖遮罩**（`pr-delete-mask`），控制器再用 `busy` 兜底；
+2. **后端**：`PurchaseOrderBatchService.findByBatchNo` 从**整表读**改成按「报货批次号」**过滤查询**
+   （文本列可 filter；过滤出错才回退整表读，过滤为空直接 null）；
+3. **文案**：重复删/已删过 ⇒ 「这一批已经删过了（可能刚被同一个人删掉）」。
+
+判据：`test/purchaseOrderBatchLookup.test.js`（AC-PBF1..3）＋ `procurementBatchDeleteUi` 的遮罩/全禁用断言。
