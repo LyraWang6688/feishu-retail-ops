@@ -9,6 +9,9 @@ require('./support/scanPageReadRedirect');   // ⭐ 拆分后：把'按旧路径
  *   「算了，这样吧，**实收金额的输入框用户必须填写**，只有用户填了**尺码和金额**，
  *     才可以点击提交跳转到资金页，**不用做那个为空去单价的功能了**」
  * ⇒ ① **补货不问金额**（去输入 ✓ 后端也不再要求 ✓）② **退货 + 验收仍要金额** ✓
+ * ⚠️ 2026-12-02：补货扫码写入口已删除（业务负责人批准）⇒ 本文件里"补货那条"的端到端判据
+ *   移到 `purchaseAmountRealmWiring.test.js` 的 AC-PAWIRE3（钉"收口：400 + 零写入"）；
+ *   这里只保留**退货 / 验收 / 配置**三块。
  * ⇒ 只读盘点见 `docs/purchase-amount-and-label-plan-2026-10-16.md`（PR #667 已合 ✓）
  *   ⭐ 关键发现：补货与退货**共用同一道闸门 + 同一套配置** ✗
  *     ⇒ **不能靠关开关** ✗（一关把退货也放开 ✗ 违背她 2026-10-14「退货整单金额（必填），与补货同一套配置」）
@@ -92,7 +95,6 @@ const createWriteSpy = () => {
   return {
     calls,
     sessions: { get: async () => null, submitKeyFor: () => 'scan_test:key:realm', setLastRealm: async () => {} },
-    submitReplenish: async (args) => { calls.push({ flow: 'replenish', args }); return { ok: true, reused: false, batch_no: 'CGD-20261016-0001', request_count: 1 }; },
     submitPurchaseReturn: async (args) => { calls.push({ flow: 'purchase_return', args }); return { ok: true, reused: false, batch_no: 'CGD-20261016-0001', request_count: 1 }; },
   };
 };
@@ -132,7 +134,6 @@ const observe = async () => {
     });
     return { status: status.code, body: status.text, wrote: write.calls.length > 0 };
   };
-  runs.replenishEmpty = await probe('replenish', SCAN_WRITE.actions?.replenish || 'replenish', null);
   runs.returnEmpty = await probe('purchase_return', SCAN_WRITE.actions?.purchaseReturn || 'purchase_return', null);
   runs.returnBad = await probe('purchase_return', SCAN_WRITE.actions?.purchaseReturn || 'purchase_return', 'abc');
   return runs;
@@ -253,35 +254,4 @@ test('AC-AR7 ⭐ 闸门**按链路分档的前提已经具备**：事件名在�
   assert.match(route, /purchaseAmountRequired/, '闸门引用配置里的事件名 ✓');
   assert.match(route, /realm/, '闸门按 `realm` 分辨链路 ✓（分档落地的前提 ✓）');
   // ⚠️ 如实说明：`config/**` / `routes/**` 本刀**一个字不改** ✗ ⇒ 上面两条只是**读** ✓
-});
-
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 待激活：补货不问金额（实现未落地 ⇒ 如实标 ✗ 不假装通过 ✓）
-// ═══════════════════════════════════════════════════════════════════════════
-
-test('AC-AR5 ⭐⭐ 补货：**不填金额 ⇒ 照样能提交**（分档落地前如实标 [待激活]）', async () => {
-  const runs = await observe();
-  if (runs.replenishEmpty.status === 200 && runs.replenishEmpty.wrote === true) {
-    // 真判据（分档已落 ✓）
-    assert.equal(runs.replenishEmpty.status, 200, '补货不填金额 ⇒ 必须能提交 ✓');
-    assert.equal(runs.replenishEmpty.wrote, true, '补货那条要真的进写入口 ✓');
-    return;
-  }
-  console.log('[AC-AR5] 待激活：补货不填金额**今天仍被拦住**（HTTP %s · 写入口进没进=%s）'
-    + ' ⇒ 这正是"补货/退货共用一道闸门"的现象 ✗ ⇒ `requiredByRealm` 那一刀落地后本段**自动开始真判** ✓',
-  runs.replenishEmpty.status, runs.replenishEmpty.wrote);
-  // 同时**如实钉住今天的事实**（这条是真判据：改回"不拦"就红 ✓）
-  assert.notEqual(runs.returnEmpty.status, 200, '退货那条今天必须是拦住的 ✓（分档落地前两条一样 ✓）');
-});
-
-test('AC-AR6 ⭐ 分档落地后：退货仍拦住（**实现一落就自动生效**的哨兵）', async () => {
-  const runs = await observe();
-  if (runs.replenishEmpty.status === 200 && runs.replenishEmpty.wrote === true) {
-    assert.notEqual(runs.returnEmpty.status, 200, '分档落地后**退货必须仍然拦住** ✗（不许连退货一起放开 ✗）');
-    assert.equal(runs.returnEmpty.wrote, false, '退货拦住时写入口一次都不许进 ✓');
-    return;
-  }
-  console.log('[AC-AR6] 待激活：分档未落 ⇒ 本段与 AC-AR1 同判（退货今天已拦住 ✓）'
-    + ' ⇒ 一旦补货放开，本段**自动改为真判**"退货仍拦住" ✓');
 });

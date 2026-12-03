@@ -78,5 +78,6 @@ export const createSubmittedController = ({ config, api, state, paint, toast }) 
     return state.submitted.find((row) => row.batch_no === batchNo) || null;
   };
 
-  return { load, toggle, prepareModify, view };
+  // ⭐ 2026-12-03：整批删除前要拿这一批的「共 N 双」⇒ 复用同一个懒加载口。
+  return { load, toggle, ensureDetail, prepareModify, view };
 };

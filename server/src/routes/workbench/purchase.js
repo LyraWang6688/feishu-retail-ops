@@ -44,6 +44,9 @@ const { createProcurementSubmittedService } = require('../../services/procuremen
 const { createProcurementModifyService } = require('../../services/procurementModifyService');
 const { createProcurementModifyDelivery } = require('../../services/procurementModifyDelivery');
 const { registerProcurementModifyRoute } = require('./procurementModify');
+// ⭐ 2026-12-03：已报货批次的整批删除（只删供应主表 + 采购明细）
+const { registerProcurementDeleteRoute, createProcurementDeleteResolver } = require('./procurementDelete');
+const { KeyedSerialQueue } = require('../../infrastructure/keyedSerialQueue');
 const { registerProcurementSubmittedRoutes } = require('./procurementSubmitted');
 const { createScanWriteService } = require('../../services/scanWriteService');
 const { uploadAcceptanceDocument, safeFileName } = require('../../services/acceptanceDocumentUploadService');
@@ -53,6 +56,8 @@ const { createSupplierBalanceService } = require('../../services/supplierBalance
 
 const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
   const router = express.Router();
+  // 同一批次的「修改 / 删除」共用一把串行队列键 ⇒ 改到一半不会被删掉（反之亦然）。
+  const procurementBatchQueue = new KeyedSerialQueue();
   // 采购/验收到货入口：挂既有鉴权，不新开入库路径；金额必填。
   let purchaseArrival = options.purchaseArrival || null;
   // ⭐ 2026-11-17：验收单（对方单据）要在**主体写完之后**再写这一批的附件 —— 必须与验收链路
@@ -697,10 +702,20 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
         orderBatches: webhooks.orderBatches,
         sizeReferences: new SizeReferenceService({ gateway }),
         deliverRevision: delivery.deliver,
+        // 与删除共用同一把队列 ⇒ 同一批次的改/删串行（2026-12-03）
+        queue: procurementBatchQueue,
       });
     }
     return procurementModify;
   };
+  // ⭐ 2026-12-03：整批删除（同步；只删供应主表 + 采购明细）；装配在 ./procurementDelete 里。
+  registerProcurementDeleteRoute({
+    router,
+    resolveDelete: createProcurementDeleteResolver({
+      options, queue: procurementBatchQueue, webhooksOf: resolveArrivalWebhooks,
+    }),
+    logError,
+  });
   registerProcurementSubmittedRoutes({
     router, endpoints: PROCUREMENT_PAGE.endpoints,
     resolveSubmitted: resolveProcurementSubmitted, texts: procurementTexts, logError,

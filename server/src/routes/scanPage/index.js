@@ -96,7 +96,7 @@ const { createMultiItemOrderService } = require('../../services/multiItemOrderSe
 const { REALM_SCAN, realmEntryParams } = require('../../config/realmScan');
 const { FUNNEL } = require('../../config/funnel');
 // 别名：聚合测试会把 handler 实现文本也并进来 ⇒ 顶层同名会重复声明
-const { handleReplenish: handleReplenishOf, handlePurchaseReturn: handlePurchaseReturnOf } = require('./handlers/purchase');
+const { handlePurchaseReturn: handlePurchaseReturnOf } = require('./handlers/purchase');
 const { handlePaymentPay: handlePaymentPayOf } = require('./handlers/payment');
 const { handleSubmitOrder: handleSubmitOrderOf } = require('./handlers/salesSubmit');
 const { handleAddLine: handleAddLineOf, handleClearDraft: handleClearDraftOf } = require('./handlers/smallActions');
@@ -137,7 +137,7 @@ const { logError, logInfo, logWarn } = require('../../utils/logger');
 // ⭐⭐ 2026-10-16 拆分（阶段二·纯搬运）：下面这几件已搬到同目录各文件 ✓ 形状/语义一字未改 ✓
 const { asList } = require('./shared');
 const { parsePaymentRows } = require('./payment');
-const { parseReplenishEntries, parseReturnEntries } = require('./posting');
+const { parseReturnEntries } = require('./posting');
 const { parseMultiItemGroups, mergeFirstItemEntries } = require('./multiItem');
 const { purchaseWriteDisabledError } = require('./multiItem');
 // ⭐⭐ 2026-10-14 晚（埋点 P0 ②④⑤）：点击埋点的**同一份实现**（与工作台共用；
@@ -163,7 +163,7 @@ const { createScanPageSetup } = require('./setup');
 const { createScanPageHelpers } = require('./helpers');
 
 const createScanPageRouter = (options = {}) => {
-  const deps = { COOKIE_NAME, DEFAULT_REALM, ENTRY_RULE_TEXTS, FUNNEL, PURCHASE_RETURN_REALM, REALM_SCAN, SCAN_AUTH_REDIRECT, SCAN_PAGE, SCAN_WRITE, SalesFollowupService, TICKET, V1BitableGateway, asList, buildLoginStartUrl, buildPaymentRows, createFirstVisitKeyAdopter, createLarkJsapiService, createLegacySessionProbe, createMultiItemOrderService, createMultiItemPendingOf, createPageContext, createPageTokenMiddleware, createPaymentMethodsService, createPurchaseSchedulerOf, createPurchaseWriteBackgroundService, createSalesAsyncRuntime, createScanPageRouter, createScanPageService, createScanWriteService, createVoucherPaymentService, encodeSession, express, feishuAuthEnabled, fillWriteText, getSessionUser, handleAddLineOf, handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit, handlePurchaseReturnOf, handleReplenishOf, handleSubmitOrderOf, handleUiTap, installScanPageRoutes, invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logWarn, markRealmUsedOf, markTapCode, mergeFirstItemEntries, mountedPathOf, pageSessionKey, pageSessionKeyOfRequest, parseMultiItemGroups, parseNumberSegments, parsePaymentRows, parseReplenishEntries, parseReturnEntries, pathWithoutTicket, purchaseAmountInvalidOf, purchaseAmountMissingOf, purchaseAmountRequiredForOf, purchaseEntryViolation, purchaseWriteDisabledError, realmEntryParams, realmOfActionOf, redeemSessionTicket, renderFlowOf, renderMinimalPage, renderSalePaymentStepPage, renderSalesHome, renderScanMessagePage, renderScanPage, renderScanSkeleton, requireWorkbenchAccess, resolveMultiItemOrderConfig, resolvePurchaseReturnImageOptions, resolveRealm, resolveScanNext, roleOf, sellableSizeTexts, sendHtml, setTraceFields, sizesForCategory, uiTapResultMiddleware, withPageSession };
+  const deps = { COOKIE_NAME, DEFAULT_REALM, ENTRY_RULE_TEXTS, FUNNEL, PURCHASE_RETURN_REALM, REALM_SCAN, SCAN_AUTH_REDIRECT, SCAN_PAGE, SCAN_WRITE, SalesFollowupService, TICKET, V1BitableGateway, asList, buildLoginStartUrl, buildPaymentRows, createFirstVisitKeyAdopter, createLarkJsapiService, createLegacySessionProbe, createMultiItemOrderService, createMultiItemPendingOf, createPageContext, createPageTokenMiddleware, createPaymentMethodsService, createPurchaseSchedulerOf, createPurchaseWriteBackgroundService, createSalesAsyncRuntime, createScanPageRouter, createScanPageService, createScanWriteService, createVoucherPaymentService, encodeSession, express, feishuAuthEnabled, fillWriteText, getSessionUser, handleAddLineOf, handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit, handlePurchaseReturnOf, handleSubmitOrderOf, handleUiTap, installScanPageRoutes, invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logWarn, markRealmUsedOf, markTapCode, mergeFirstItemEntries, mountedPathOf, pageSessionKey, pageSessionKeyOfRequest, parseMultiItemGroups, parseNumberSegments, parsePaymentRows, parseReturnEntries, pathWithoutTicket, purchaseAmountInvalidOf, purchaseAmountMissingOf, purchaseAmountRequiredForOf, purchaseEntryViolation, purchaseWriteDisabledError, realmEntryParams, realmOfActionOf, redeemSessionTicket, renderFlowOf, renderMinimalPage, renderSalePaymentStepPage, renderSalesHome, renderScanMessagePage, renderScanPage, renderScanSkeleton, requireWorkbenchAccess, resolveMultiItemOrderConfig, resolvePurchaseReturnImageOptions, resolveRealm, resolveScanNext, roleOf, sellableSizeTexts, sendHtml, setTraceFields, sizesForCategory, uiTapResultMiddleware, withPageSession };
   const setupCtx = createScanPageSetup({ options, deps });
   const { salesAsync, SUBMIT_TOAST, addBackPath, adoptFirstVisitSubmitKey, badNumberPage, candidatePaymentMethods, clearMultiItemPending, config, configuredPaymentMethods, gateway, larkJsapi, logFunnelPage, logRendered, multiItemChainOf, multiItemOrder, multiItemOrderConfig, multiItemOrderEngine, multiItemPendingKey, multiItemWire, notFoundPage, paymentMethodsService, purchaseAmountInvalidPage, purchaseAmountMissingPage, purchaseBackground, purchaseEntryInvalidPage, readMultiItemPending, realmScanActive, realmScanConfig, realmScanPageConfig, renderContext, renderMessage, renderScan, resolveLarkJsapi, respondFailure, respondSettlementBlock, respondWriteFailure, responses, salesRuntime, schedulePurchaseWrite, sendHuman, sendPaymentStep, service, setDraftOrderAmount, step2WriteOf, unknownActionFailure, voucherPayments, withoutRealmQuery, writeConfig, writeMultiItemPending, writeService } = setupCtx;
 
@@ -262,11 +262,11 @@ const createScanPageRouter = (options = {}) => {
     SUBMIT_TOAST, SalesFollowupService, addBackPath, arrival, asList, backTargetFor, badNumberPage,
     buildPaymentRows, candidatePaymentMethods, clearMultiItemPending, config, fillWriteText, gateway, handleAddLineOf,
     handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit,
-    handlePurchaseReturnOf, handleReplenishOf, handleSubmitOrderOf, handleUiTap,
+    handlePurchaseReturnOf, handleSubmitOrderOf, handleUiTap,
     invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logRendered, logWarn,
     lookupInputOf, markRealmUsed, markTapCode, mergeFirstItemEntries, multiItemOrder, multiItemOrderConfig,
     multiItemWire, notFoundPage, openIdOf, options, pageSessionKey, parseMultiItemGroups, parsePaymentRows,
-    parseReplenishEntries, parseReturnEntries, postActionFor, purchaseAmountInvalid,
+    parseReturnEntries, postActionFor, purchaseAmountInvalid,
     purchaseAmountInvalidPage, purchaseAmountMissing, purchaseAmountMissingPage, purchaseBackground,
     purchaseEntryInvalidPage, purchaseEntryViolation, purchaseWriteDisabledError, readMultiItemPending,
     realmOfAction, realmScanConfig, realmScanPageConfig, renderFlowOf,
@@ -281,7 +281,7 @@ const createScanPageRouter = (options = {}) => {
   return router;
 };
 module.exports = {
-  createScanPageRouter, isDataNotReady, parseReplenishEntries, parseReturnEntries, parsePaymentRows,
+  createScanPageRouter, isDataNotReady, parseReturnEntries, parsePaymentRows,
   // ⭐ 2026-10-16（task-59 · 路由半）：多货品那两个**纯函数**照上面几个的既有风格一起导出 ✓
   //   （用例直调它们钉"坏输入 ⇒ `[]`"与"只合并一次 ⇒ 数量不翻倍"✓）
   parseMultiItemGroups, mergeFirstItemEntries,

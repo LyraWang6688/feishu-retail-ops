@@ -14,7 +14,7 @@ import { restoreProcurementDraft, saveProcurementDraft } from './draftController
 import { createCustomSizeModal } from './customSizeModal.js';
 import { pendingListHtml, supplierNameMap } from './pending.js';
 import { createProcurementSearch, scrollGroupBelowHeader, highlightGroup } from './search.js';
-import { createModifyController } from './modify.js';
+import { createModifyController } from './modify.js'; import { createDeleteController } from './deleteBatch.js';
 import { createSubmittedController } from './submitted.js';
 import { buildSuggestedBody, suggestedHtml, rangeBarHtml } from './suggested.js';
 import { metaOf as metaOfState, spotSoldOf as spotSoldOfState, syncRow as syncRowState, quantityInput } from './rowHelpers.js';
@@ -23,8 +23,7 @@ const DATA_TABS = ['replenish', 'new']; const TABS = ['suggested', 'pending'];
 export function mountProcurementPage(host) {
   if (!host) return undefined;
   host.innerHTML = shellHtml(config);
-  const remote = createApi(config);
-  const panels = { replenish: createReplenishPanel(config), new: createNewProductsPanel(config) };
+  const remote = createApi(config); const panels = { replenish: createReplenishPanel(config), new: createNewProductsPanel(config) };
   const state = { tab: 'suggested', bodies: {}, errors: {}, loadedAt: {}, supplierId: '', todayOnly: false, submitted: [], submittedTotal: 0, submittedExpanded: new Set(), submittedDetailLoading: new Set(), submittedListLoading: false };
   let store = null; let draft = null;
   const submitCtl = createSubmitController({ config, api: remote, getStore: () => store }); const modal = createCustomSizeModal({ host, config });
@@ -90,13 +89,14 @@ export function mountProcurementPage(host) {
     if (!state.bodies.replenish || !state.bodies.new) await loadAll(options.force === true);
     else paint();
   };
-  const modifyCtl = createModifyController({ host, config, api: remote, getStore: () => store, getDraft: () => draft, setDraft, toast: submitCtl.toast, onDone: async () => { setDraft(store.ensure()); await submittedCtl.load(); await activate('pending'); } });
+  const modifyCtl = createModifyController({ host, config, api: remote, getStore: () => store, getDraft: () => draft, setDraft, toast: submitCtl.toast, onDone: async () => { setDraft(store.ensure()); await submittedCtl.load(); await activate('pending'); } }); const deleteCtl = createDeleteController({ config, api: remote, state, paint, toast: (message) => submitCtl.toast(host, message), submittedCtl, modifyCtl });
   host.addEventListener('click', async (event) => {
     const tabButton = event.target.closest('[data-pr-tab]');
     if (tabButton) { search.hide(); await activate(tabButton.dataset.prTab); return; }
     const expandButton = event.target.closest('[data-pr-expand-batch]');
     if (expandButton) { await submittedCtl.toggle(expandButton.dataset.prExpandBatch); return; }
     if (event.target.closest('[data-pr-more]')) { await submittedCtl.load({ append: true }); return; }
+    const deleteButton = event.target.closest('[data-pr-delete-batch]'); if (deleteButton) { await deleteCtl.remove(deleteButton); return; }
     const modifyButton = event.target.closest('[data-pr-modify-batch]');
     if (modifyButton) {
       const batchNo = modifyButton.dataset.prModifyBatch;

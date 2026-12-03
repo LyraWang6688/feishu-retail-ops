@@ -95,6 +95,15 @@ const CHAINS = Object.freeze({
     externalLanding: PRODUCT_FEATURE_DIMENSIONS.map((item) => ({ tableName: item.tableName, column: PRODUCT_FEATURE_TAG_FIELD })),
   },
 
+  // ⭐ 2026-12-03：采购「整批删除」—— 不是"写某列"，而是**整行删除**两张表：
+  //   采购明细（多条）+ 供应主表（那一行）。所以落点用 externalLanding 说清，不假装写列。
+  'config.endpoints.remove': {
+    fe: 'features/procurement/api.js', feKey: 'api.post(config.endpoints.remove',
+    route: 'src/routes/workbench/procurementDelete.js', routeKey: /router\.post\(config\.endpoints\.remove/,
+    service: 'src/services/procurementDeleteService.js', serviceKey: /gateway\.deleteBatch\('purchaseRequest'/,
+    externalLanding: [{ tableName: '供应主表 + 采购明细（整行删除，不写列）', column: '报货状态的本人批次：先删明细、再删主表' }],
+  },
+
   'config.endpoints.draft': {
     fe: 'features/procurement/api.js', feKey: 'api.post(config.endpoints.draft',
     route: 'src/routes/workbench/procurementDraft.js', routeKey: /router\.post\('\/procurement\/draft'/,

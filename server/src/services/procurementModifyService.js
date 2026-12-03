@@ -27,7 +27,7 @@ const personIdsOf = (value) => {
 
 const createProcurementModifyService = ({
   gateway, schema, config, purchaseQuery, orderBatches, sizeReferences,
-  deliverRevision, now = () => Date.now(), productEnricher, detailIds,
+  deliverRevision, now = () => Date.now(), productEnricher, detailIds, queue: sharedQueue,
 } = {}) => {
   if (!gateway) throw new Error('procurementModifyService 需要 gateway');
   if (!purchaseQuery || !orderBatches) throw new Error('procurementModifyService 缺少依赖');
@@ -36,7 +36,7 @@ const createProcurementModifyService = ({
   const texts = modifyConfig.texts || {};
   const products = productEnricher || createProductEnricher({ gateway, schema });
   const detailAllocator = detailIds || createPurchaseDetailIdAllocator({ gateway });
-  const queue = new KeyedSerialQueue();
+  const queue = sharedQueue || new KeyedSerialQueue();
 
   const modifyOnce = async ({ openId, batchNo, submitKey, items = [] } = {}) => {
     const wantedBatch = String(batchNo || '').trim();

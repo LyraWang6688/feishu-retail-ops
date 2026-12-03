@@ -239,13 +239,12 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
       // ⭐⭐ 2026-10-16（task-59 · **加/删货那一半**）：把草稿里**已经加进来的那几个货品**
       //   喂给渲染层（`view.multi_items`）—— 渲染层据此渲「已加货品」列表 **＋** 把它并进
       //   那个 hidden 字段（`[首件, ...已加]`）⇒ 她**点一下"加"、前面加的不丢** ✓。
-      //   🔴 **只在采购那两块**（补货 / 退货）读 —— 别的领域一次都不碰这段（她那句"一次扫码 0~1 次飞书"的同一条口径 ✓）。
+      //   🔴 **只在「退货」那一块**读（补货页 2026-11-27 退场）—— 别的领域一次都不碰这段（她那句"一次扫码 0~1 次飞书"的同一条口径 ✓）。
       //   🔴 **取不到 / 没有 ⇒ 就是今天的空态**（`view.multi_items` 一个字都不加 ⇒ 页面逐字不变 ✓）。
       //   ⚠️ **绝不含当前这一件**：当前这件是表单里那个**首件** ✓（含了 ⇒ 提交时用它那份旧 `entries`
       //     覆盖她刚填的 = **静默丢值** ✗）。
       //   ⚠️ 位置在**渲染之前**（`readMultiItemPending` 是工厂里上面的 `const` ⇒ 这里已初始化 ✓）。
-      const multiItemChain = realm === 'replenish' ? 'replenish'
-        : (realm === PURCHASE_RETURN_REALM ? 'return' : '');
+      const multiItemChain = realm === PURCHASE_RETURN_REALM ? 'return' : '';
       if (multiItemChain && writeService?.sessions) {
         const pending = await readMultiItemPending(sessionIdOf(req), multiItemChain).catch(() => ({ items: [] }));
         if (pending.items.length) view.multi_items = pending.items;
@@ -328,10 +327,10 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
    * **写入口**：页面上那两个表单都 POST 到同一个地址，靠 `action` 字段分派。
    *
    * 四个动作：
-   *   · `add_line`     —— 把这一双加进"本单"（**只写本地会话**，业务表一字不写）；
-   *   · `submit_order` —— 提交整单（**唯一的销售写库时机**）；
-   *   · `clear_draft`  —— 清空本单；
-   *   · `replenish`    —— 按勾选的尺码 + 数量生成采购申请。
+   *   · `add_line`         —— 把这一双加进"本单"（**只写本地会话**，业务表一字不写）；
+   *   · `submit_order`     —— 提交整单（**唯一的销售写库时机**）；
+   *   · `clear_draft`      —— 清空本单；
+   *   · `purchase_return` —— 按填的尺码 + 数量生成采购退货（补货那条 2026-12-02 已退场）。
    *
    * ⚠️ **成功的"加一双 / 清空"走 303 回原页**（Post-Redirect-Get）：
    *    刷新不会重复提交，页面上也会带上"本单现在几双"。**提交订单**直接渲染结果页。

@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **582** 个事件。按前缀分组：
+共 **587** 个事件。按前缀分组：
 
 ## accessory
 
@@ -301,6 +301,13 @@
 
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
+| `procurement.delete.deleted` | 1 | src/config/procurementPage.js |
+| `procurement.delete.failed` | 1 | src/config/procurementPage.js |
+| `procurement.delete.inbound_guard_unavailable` | 1 | src/services/procurementDeleteService.js |
+| `procurement.delete.mapping_mark_failed` | 1 | src/services/procurementDeleteService.js |
+| `procurement.delete.rejected` | 1 | src/config/procurementPage.js |
+| `procurement.delete.requested` | 1 | src/config/procurementPage.js |
+| `procurement.delete.snapshot_failed` | 1 | src/services/procurementDeleteService.js |
 | `procurement.page.new_products_loaded` | 1 | src/config/procurementPage.js |
 | `procurement.page.replenish_loaded` | 1 | src/config/procurementPage.js |
 | `procurement.page.submit_accepted` | 1 | src/config/procurementPage.js |
@@ -396,6 +403,7 @@
 | `purchase.group_notice.failed` | 1 | src/services/purchase/messaging.js |
 | `purchase.group_notice.sent` | 1 | src/services/purchase/messaging.js |
 | `purchase.group_notice.skipped` | 1 | src/services/purchase/messaging.js |
+| `purchase.group.message.marked_deleted` | 1 | src/services/purchaseBatchLocator.js |
 | `purchase.group.message.remembered` | 1 | src/services/purchaseBatchLocator.js |
 | `purchase.group.thread.bind_failed` | 1 | src/services/purchaseBatchLocator.js |
 | `purchase.group.thread.bound` | 1 | src/services/purchaseBatchLocator.js |
@@ -508,10 +516,6 @@
 | `scan.purchase.background_failed` | 3 | src/config/alerts.js<br>src/config/scanWrite.js |
 | `scan.purchase.background_mark_failed` | 3 | src/config/alerts.js<br>src/config/scanWrite.js |
 | `scan.purchase.background.timing` | 2 | src/config/alerts.js<br>src/config/scanWrite.js |
-| `scan.purchase.regenerated` | 1 | src/config/scanWrite.js |
-| `scan.purchase.reused` | 1 | src/config/scanWrite.js |
-| `scan.purchase.submitted` | 1 | src/config/scanWrite.js |
-| `scan.purchase.submitting` | 1 | src/config/scanWrite.js |
 | `scan.realm_scan.report` | 1 | src/routes/scanPage/public.js |
 | `scan.realm_scan.signature_failed` | 1 | src/routes/scanPage/public.js |
 | `scan.realm_scan.signature_ok` | 1 | src/routes/scanPage/public.js |
@@ -707,6 +711,7 @@
 | `workbench.procurement_draft.get_failed` | 1 | src/routes/workbench/procurementDraft.js |
 | `workbench.procurement_draft.remove_failed` | 1 | src/routes/workbench/procurementDraft.js |
 | `workbench.procurement_draft.save_failed` | 1 | src/routes/workbench/procurementDraft.js |
+| `workbench.procurement.delete.failed` | 1 | src/routes/workbench/procurementDelete.js |
 | `workbench.procurement.modify.failed` | 1 | src/routes/workbench/procurementModify.js |
 | `workbench.procurement.new_products.failed` | 1 | src/routes/workbench/purchase.js |
 | `workbench.procurement.replenish.failed` | 1 | src/routes/workbench/purchase.js |

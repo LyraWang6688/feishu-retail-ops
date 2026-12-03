@@ -202,9 +202,6 @@ const FIELDS = Object.freeze({
   paymentStatus: 'payment_status',
   //    ③ 「部分付」时资金区填的**实付多少**（单一数字输入框；「全付」/「未付」两档忽略它）。
   paidAmount: 'paid_amount',
-  // 补货：多选尺码的复选框名（同一批勾选的尺码）+ 每个尺码一个数量输入框（`qty_<尺码>`）。
-  replenishSizes: 'sizes',
-  replenishQuantityPrefix: 'qty_',
   // 退货：与补货**同形**，但字段名**各用各的** —— 两张表单在同一个页面（采购领域）上，
   //   `name` 分开之后，将来谁想加"两个表单同时提交"或做断言都不会互相串。
   returnQuantityPrefix: 'return_qty_',
@@ -378,14 +375,13 @@ const SALE = Object.freeze({
 });
 
 /**
- * 补货报单（扫码入口）。
+ * 采购「报货」这条链的参数（**扫码补货页已于 2026-12-02 删除**；现在只服务
+ * 工作台采购页 → 多货品引擎 → `purchaseWebhookService.publishPurchaseRequest` 这条路）。
  *
- * 走**现有采购链路**：`purchaseWebhookService.publishPurchaseRequest`（= 免确认那条；
- * 它原先也是「信息填写」表变更事件走的那条路，那条入口 2026-10-09 已退场，函数没变）。
- * 本配置只提供"这次要补什么"。
+ * ⚠️ 名字仍是 `replenish`：多货品引擎的链 id / 本地任务目录 / 行为编码都从这里取，
+ *    不要因为"扫码补货页没了"就把整块删掉（`config/multiItemOrder.js` 还在读它）。
  */
 const REPLENISH = Object.freeze({
-  enabled: readFlag(process.env, 'SCAN_REPLENISH_WRITE_ENABLED', true),
   // 「采购行为」的**行为编码**：采购申请那条（「行为管理」表里已核实的编码）。
   // 🔴🔴 2026-10-12 真机 bug（业务负责人的原话：「**为什么你选成了采购增加了呢？**」）：
   //    这里原来写的是 `STOCK_PURCHASE_INCREASE`（名字「采购增加」）—— 那是**库存环节**的行为 ✗
@@ -399,14 +395,14 @@ const REPLENISH = Object.freeze({
   behaviorCode: readString(process.env, 'SCAN_REPLENISH_BEHAVIOR_CODE', 'PURCHASE_ORDER'),
   // 本地采购任务的 task id 前缀（幂等键就是从这个 task id 推出来的，
   // 见 purchaseWebhookService.ensurePostingPlan：`purchase_request:<taskId>:<序号>`）。
+  // ⚠️ 多货品引擎（采购页）也读这一份。
   taskIdPrefix: readString(process.env, 'SCAN_REPLENISH_TASK_PREFIX', 'scan_replenish'),
-  // 扫码补货那一次的**本地采购任务**落在哪儿：与群聊入口的 `purchase_webhook_tasks`
-  // **分开**（入口隔离：两条入口的会话/任务互不关联），但走的是**同一个** service 与同一套幂等。
+  // 采购任务**本地记录**落在哪儿：与群聊入口的 `purchase_webhook_tasks`
+  // **分开**，但走的是**同一个** service 与同一套幂等。
   taskDir: readString(
     process.env, 'SCAN_REPLENISH_TASK_DIR', path.join(__dirname, '../../data/scan_replenish_tasks'),
   ),
-  // 单次补货最多勾几个尺码 / 单个尺码最多几双（防手滑输入 9999）。
-  maxSizes: readInt(process.env, 'SCAN_REPLENISH_MAX_SIZES', 30, { min: 1, max: 100 }),
+  // 单个尺码最多几双（防手滑输入 9999）—— 多货品引擎也用这一份。
   maxQuantity: readInt(process.env, 'SCAN_REPLENISH_MAX_QUANTITY', 99, { min: 1, max: 999 }),
   // 勾了尺码但没填数量 ⇒ 按 1 双算（"每条明细至少一双"）。
   defaultQuantity: readInt(process.env, 'SCAN_REPLENISH_DEFAULT_QUANTITY', 1, { min: 1, max: 99 }),
@@ -673,17 +669,8 @@ const TEXTS = Object.freeze({
   // **每个领域页顶部的本单条**里（见 `views/scanPageRenderer.js` 的 `draftBarHtml`），
   // 加完一双无论停在哪个领域都看得见。
   lineAddedBanner: '已加入本单（{count} 双）',
-  // ── 补货表单 ──────────────────────────────────────────────────────────────
+  // ── 采购数量输入框的标签（退货块复用；补货页 2026-12-02 已退场）────────────
   replenishQuantityLabel: '数量',
-  // ⭐ 2026-10-14 晚（她逐字）：「**生成采购申请的文字变为生成报货订单**」⇒ **只改文案** ✓
-  //   🔴 行为/接口/幂等/落表**一字不动** ✗
-  replenishButton: '生成报货订单',
-  replenishDoneTitle: '采购申请已生成',
-  replenishDoneBody: '批次号 {batchNo}，共 {count} 条明细。',
-  replenishBatchLine: '报货批次号：{batchNo}',
-  replenishDetailLine: '采购申请：{count} 条',
-  replenishAgainTitle: '这次补货已经提交过了',
-  replenishAgainBody: '批次号 {batchNo}，没有重复写入。',
   // ── 退货表单（与补货同形；只留能点、能做的事）──────────────────────────────
   returnButton: '生成采购退货',
   returnDoneTitle: '采购退货已生成',
@@ -811,9 +798,6 @@ const TEXTS = Object.freeze({
   //      （同一个字段、同一个说法；不为第二个入口再抄一句）。
   paymentAmountInvalidBody: '这次收款金额要填数字（例：100 或 100.5）。',
   quantityInvalidBody: '数量要填 1 ~ {max} 之间的整数。',
-  replenishNoneBody: '至少要勾一个要补的尺码。',
-  replenishTooManyBody: '一次最多勾 {max} 个尺码，请分两次提交。',
-  replenishAgainBody: '这一页已经提交过了：刷新这一页可以再补一次。',
   // 动作名不认识（老页面 / 手改表单）：也要给她一句人话，不静默。
   unknownActionBody: '这一页上的按钮我认不出来：请刷新这一页再操作。',
   // ⭐ 那句「可能放太久了」在她真机上**误导**（页面只渲染了 41 秒 ✗）⇒ 缺/空 action 单独一句更准的。
@@ -874,11 +858,6 @@ const EVENTS = Object.freeze({
   // ⭐ 2026-10-11（A）：现货行"提交即交付 + 扣库存"**没扣成**的如实记录
   //    （页面上同时会告诉她一句人话；这条日志是排查口）。
   stockFailed: 'scan.sale.stock_failed',
-  replenishSubmitting: 'scan.purchase.submitting',
-  replenishSubmitted: 'scan.purchase.submitted',
-  // ⭐ 2026-10-12：她换了货号后用旧键提交 ⇒ **不当重放**（日志要能看出这次是新提交）
-  replenishRegenerated: 'scan.purchase.regenerated',
-  replenishReused: 'scan.purchase.reused',
   // ⭐ 退货（与补货同形的三条 + 差额与库存侧两条正向证据）
   returnSubmitting: 'scan.purchase_return.submitting',
   returnSubmitted: 'scan.purchase_return.submitted',

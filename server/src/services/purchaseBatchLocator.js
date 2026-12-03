@@ -153,6 +153,29 @@ class PurchaseBatchLocator {
     return this.store.list();
   }
 
+  /**
+   * ⭐ 2026-12-03：整批删除（`procurementDeleteService`）之后，把这一批的本地映射标记 `deleted`。
+   *
+   * 为什么标记而不是物理删：这条映射是机器人的路由信息，删掉就查不了"这份单当年发到哪个话题"；
+   * 标记之后（a）9 点推送按主表读，本来就不会再推；（b）排查时仍能看到它属于哪一批、什么时候删的。
+   */
+  async markBatchDeleted(batchNo) {
+    const wanted = String(batchNo || '').trim();
+    if (!wanted) return { updated: 0 };
+    const all = await this.store.list();
+    let updated = 0;
+    for (const record of all) {
+      if (String(record?.batch_no || '') !== wanted) continue;
+      if (record.status === 'deleted') continue;
+      await this.store.update(record.task_id, {
+        status: 'deleted', deleted_at: new Date().toISOString(),
+      });
+      updated += 1;
+    }
+    if (updated) logInfo('purchase.group.message.marked_deleted', { batch_no: wanted, updated });
+    return { updated };
+  }
+
   // ⚠️⚠️ 2026-10-12（清群聊入口 C2）：这里原先还有**入站定位**的主入口 `resolve`
   //    （话题 → 引用 → 正文批次号，回答"这条群消息说的是哪一批"）。
   //    它只被**群采购入站**（已随 C2 整体删除）调用 ⇒ 一起退场。
