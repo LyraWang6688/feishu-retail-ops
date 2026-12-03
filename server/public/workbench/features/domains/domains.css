@@ -436,6 +436,15 @@
 .cf-status { margin: 0; color: var(--text-secondary); font-size: var(--font-size-sm); }
 .cf-status.error { color: var(--danger); }
 .cf-list { display: grid; gap: var(--space-2); }
+.cf-section { display: grid; gap: var(--space-2); }
+.cf-section-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-1); }
+.cf-section-head h2 { margin: 0; font-size: var(--font-size-lg); }
+.cf-section-hint, .cf-section-count { color: var(--text-secondary); font-size: var(--font-size-xs); }
+.cf-section-head .cf-section-count { margin-left: auto; }
+.cf-bucket { display: grid; gap: var(--space-2); }
+.cf-bucket-head { display: flex; align-items: baseline; gap: var(--space-2); padding: 0 var(--space-1); }
+.cf-bucket-head h3 { margin: 0; font-size: var(--font-size-md); }
+.cf-bucket-head span { color: var(--text-secondary); font-size: var(--font-size-xs); }
 .cf-row { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
 .cf-row-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .cf-row-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }

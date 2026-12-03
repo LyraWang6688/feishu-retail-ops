@@ -44,19 +44,41 @@ export function createCustomerFundsModule() {
       <div class="cf-summary-card is-deposit"><span>${esc(T.weOwe)}</span><strong>${money(state.totals.depositAmount)}</strong></div>
       <div class="cf-summary-card"><span>${esc(T.net)}</span><strong>${money(state.totals.balanceImpact)}</strong></div>`;
   };
+  const isSettled = (row) => row.settleStatus === '已结清';
+  const windowMs = number(T.settledWindowDays) * 24 * 60 * 60 * 1000;
+  const visibleAt = (row, now) => {
+    if (!isSettled(row)) return true;
+    const settledAt = number(row.settledAt);
+    return settledAt > 0 && settledAt >= now - windowMs;
+  };
+  const visibleRows = (now = Date.now(), applyFilter = true) => state.rows.filter((row) => (
+    (!applyFilter || !state.filter || row.customerKey === state.filter) && visibleAt(row, now)
+  ));
+  const customersOf = (rows) => {
+    const map = new Map();
+    for (const row of rows) {
+      if (!map.has(row.customerKey)) map.set(row.customerKey, { key: row.customerKey, label: row.customerLabel });
+    }
+    return [...map.values()].sort((a, b) => {
+      if (a.key === '__unassigned__') return 1;
+      if (b.key === '__unassigned__') return -1;
+      return a.label.localeCompare(b.label, 'zh-CN');
+    });
+  };
   const renderFilter = () => {
     const select = host?.querySelector('[data-cf-filter]');
     if (!select) return;
+    const customers = customersOf(visibleRows(Date.now(), false));
+    if (state.filter && !customers.some((item) => item.key === state.filter)) state.filter = '';
     const options = ['<option value="">' + esc(T.allCustomers) + '</option>'].concat(
-      state.customers.map((item) => '<option value="' + esc(item.key) + '">' + esc(item.label) + '</option>'),
+      customers.map((item) => '<option value="' + esc(item.key) + '">' + esc(item.label) + '</option>'),
     );
     select.innerHTML = options.join('');
     select.value = state.filter;
   };
-  const groupsOf = () => {
+  const groupsOf = (rows) => {
     const map = new Map();
-    for (const row of state.rows) {
-      if (state.filter && row.customerKey !== state.filter) continue;
+    for (const row of rows) {
       const group = map.get(row.customerKey) || {
         key: row.customerKey, label: row.customerLabel, customer: row.customer,
         unpaidAmount: 0, depositAmount: 0, balanceImpact: 0, rows: [],
@@ -114,14 +136,46 @@ export function createCustomerFundsModule() {
       <div class="cf-card-balance ${group.balanceImpact > 0 ? 'is-positive' : group.balanceImpact < 0 ? 'is-negative' : ''}"><strong>${money(group.balanceImpact)}</strong></div></div>
     <div class="cf-txns">${group.rows.map(rowHtml).join('')}</div>
   </article>`;
+  const sectionsOf = () => {
+    const rows = visibleRows();
+    const open = rows.filter((row) => !isSettled(row));
+    const settled = rows.filter(isSettled);
+    return [
+      { key: 'open', label: T.unsettledSection, hint: '', rows: open },
+      { key: 'settled', label: T.settledSection, hint: T.settledHint, rows: settled },
+    ].filter((section) => section.rows.length);
+  };
+  const openBucket = (row) => {
+    if (row.businessType === T.weOwe) return 'deposit';
+    if (row.businessType === T.customerOwes) return 'unpaid';
+    return row.direction === T.weOwe ? 'deposit' : 'unpaid';
+  };
+  const bucketHtml = (bucket) => `<div class="cf-bucket" data-cf-bucket="${esc(bucket.key)}">
+      <div class="cf-bucket-head"><h3>${esc(bucket.label)}</h3><span>${esc(T.count.replace('{count}', String(bucket.rows.length)))}</span></div>
+      <div class="cf-list">${groupsOf(bucket.rows).map(cardHtml).join('')}</div>
+    </div>`;
+  const sectionHtml = (section) => {
+    const content = section.key === 'open'
+      ? [
+        { key: 'unpaid', label: T.customerOwes, rows: section.rows.filter((row) => openBucket(row) === 'unpaid') },
+        { key: 'deposit', label: T.weOwe, rows: section.rows.filter((row) => openBucket(row) === 'deposit') },
+      ].filter((bucket) => bucket.rows.length).map(bucketHtml).join('')
+      : `<div class="cf-list">${groupsOf(section.rows).map(cardHtml).join('')}</div>`;
+    return `<section class="cf-section" data-cf-section="${esc(section.key)}">
+    <div class="cf-section-head"><h2>${esc(section.label)}</h2>${section.hint ? `<span class="cf-section-hint">${esc(section.hint)}</span>` : ''}<span class="cf-section-count">${esc(T.count.replace('{count}', String(section.rows.length)))}</span></div>
+    ${content}
+  </section>`;
+  };
   const renderList = () => {
     const node = host?.querySelector('[data-cf-list]');
     const count = host?.querySelector('[data-cf-count]');
     if (!node) return;
-    const groups = groupsOf();
-    const total = groups.reduce((sum, group) => sum + group.rows.length, 0);
+    const sections = sectionsOf();
+    const total = sections.reduce((sum, section) => sum + section.rows.length, 0);
     if (count) count.textContent = T.count.replace('{count}', String(total));
-    node.innerHTML = groups.length ? groups.map(cardHtml).join('') : '<p class="cf-empty">' + esc(T.noMatch) + '</p>';
+    node.innerHTML = sections.length
+      ? sections.map(sectionHtml).join('')
+      : '<p class="cf-empty">' + esc(state.filter ? T.noMatch : T.noVisible) + '</p>';
   };
   const render = () => {
     if (!root()) return;
