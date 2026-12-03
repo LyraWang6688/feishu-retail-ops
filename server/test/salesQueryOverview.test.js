@@ -1,0 +1,47 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const ROOT = path.resolve(__dirname, '..');
+const load = () => import(pathToFileURL(path.join(ROOT, 'public/workbench/features/sales-query/index.js')).href);
+
+const summary = (overrides = {}) => ({
+  revenue: 13358.7,
+  net_revenue: 13030.7,
+  refund_amount: 328,
+  retained: { amount: 377, count: 2 },
+  unpaid: { amount: 160, count: 2 },
+  pending: { amount: 0, count: 0 },
+  accessory_sales: { amount: 143.9 },
+  payment_methods: [{ method: '微信扫码', amount: 8912.9, count: 57 }],
+  delivered: { count: 75, amount: 12159 },
+  undelivered: { count: 0, amount: 0 },
+  by_category: [],
+  by_type: [],
+  ...overrides,
+});
+
+test('AC-SQ8 销售金额卡：大字营业净额 + 公式 + 配品/留存/未计入', async () => {
+  const { overviewHtml } = await load();
+  const html = overviewHtml({ summary: summary() });
+  assert.match(html, /营业净额/);
+  assert.match(html, /¥13,030\.7/, '大字是净额');
+  assert.match(html, /营业总额 ¥13,358\.7 − 退款 ¥328/, '公式行');
+  assert.match(html, /其中包括配品销售：¥143\.9/, '配品销售永远显示');
+  assert.match(html, /留存款 ¥377（未退，已含在净额里）/, '留存说明');
+  assert.match(html, /未计入：未收款 ¥160/, '未收款提示；待结算 0 不出现');
+  assert.doesNotMatch(html, /待结算 ¥0/);
+  assert.match(html, /微信扫码/, '交易方式条形图仍在（毛额）');
+});
+
+test('AC-SQ9 留存/未计入为 0 时隐藏这两行，配品销售仍显示', async () => {
+  const { overviewHtml } = await load();
+  const html = overviewHtml({ summary: summary({ retained: { amount: 0, count: 0 }, unpaid: { amount: 0, count: 0 }, pending: { amount: 0, count: 0 }, refund_amount: 0, net_revenue: 13358.7 }) });
+  assert.doesNotMatch(html, /留存款/);
+  assert.doesNotMatch(html, /未计入/);
+  assert.match(html, /其中包括配品销售：¥143\.9/);
+  assert.match(html, /¥13,358\.7/);
+});

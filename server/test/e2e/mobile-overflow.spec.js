@@ -13,6 +13,11 @@ test('360px 销售查询 / 库存流水不撑出页面', async ({ page }) => {
         success: true,
         summary: {
           revenue: 1880,
+          net_revenue: 1880,
+          refund_amount: 0,
+          retained: { amount: 0, count: 0 },
+          unpaid: { amount: 0, count: 0 },
+          pending: { amount: 256.2, count: 1 },
           accessory_sales: { amount: 5 },
           delivered: { count: 2, amount: 1880 },
           undelivered: { count: 0, amount: 0 },
@@ -48,7 +53,7 @@ test('360px 销售查询 / 库存流水不撑出页面', async ({ page }) => {
       await expect(page.locator('.sq-filters .date-control__value').first()).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
       await expect(page.locator('.sq-revenue')).toContainText('其中包括配品销售：¥5');
       await expect(page.locator('.sq-bar-row').first()).toContainText('3 笔');
-      await expect(page.locator('.sq-pending-row')).toContainText('1 笔');
+      await expect(page.locator('.sq-revenue')).toContainText('未计入：待结算 ¥256.2');
       await page.locator('[data-sq-tab="details"]').click();
       await expect(page.locator('.sq-order-head').first()).toBeVisible();
     }
