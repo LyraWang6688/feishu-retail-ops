@@ -17,7 +17,7 @@ const { getConfigRows, invalidateConfigTable } = require('./configTableCache');
 const userError = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
 const fieldsOf = () => V1_BITABLE_SCHEMA.tables.accessory.fields;
-const salesQuantityField = () => V1_BITABLE_SCHEMA.tables.accessory.readOnlyFields?.salesQuantity?.name || '销售数量';
+const salesQuantityField = () => V1_BITABLE_SCHEMA.tables.accessory.readOnlyFields?.salesQuantity?.name || '';
 const normalizeName = (value) => String(value || '').trim().replace(/\s+/g, ' ');
 const nameKey = (value) => normalizeName(value).toLocaleLowerCase('zh-CN');
 const numberOrNull = (value) => {

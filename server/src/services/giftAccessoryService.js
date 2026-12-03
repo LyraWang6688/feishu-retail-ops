@@ -18,7 +18,7 @@ const createGiftAccessoryService = ({ gateway, table: tableOverride } = {}) => {
   if (!gateway) throw new Error('giftAccessoryService 需要 gateway');
   const table = tableOverride || V1_BITABLE_SCHEMA.tables.accessory;
   const enabled = Boolean(table?.tableId && table?.fields?.isGift);
-  const salesQuantityField = table?.readOnlyFields?.salesQuantity?.name || '销售数量';
+  const salesQuantityField = table?.readOnlyFields?.salesQuantity?.name || '';
   const salesQuantityOf = (record) => {
     const value = Number(textValue(record?.fields?.[salesQuantityField]).replace(/,/g, '').trim());
     return Number.isFinite(value) ? value : 0;
