@@ -150,6 +150,7 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
           size: detail.size,
           actual_amount: Number(detail.actual_amount || 0),
           fulfillment_status: detail.fulfillment_status || '',
+          delivered_at: detail.delivered_at ?? null,
         })),
       }));
 

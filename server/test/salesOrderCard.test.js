@@ -46,3 +46,29 @@ test('共享订单卡：售后高亮/操作只落在命中明细，其他明细�
   assert.match(second, /sq-detail-highlight/);
   assert.doesNotMatch(second, /data-action="return"/);
 });
+
+test('共享订单卡：交付日（卡头汇总 + 明细行）/ 退款负数 / 换货状态样式', async () => {
+  const { salesOrderCardHtml } = await import(pathToFileURL(path.join(PUBLIC, 'features/shared/salesOrderCard.js')).href);
+  const html = salesOrderCardHtml({
+    order_no: 'XSD-20261127-0006',
+    recorded_at: Date.parse('2026-11-27T14:32:00+08:00'),
+    total_amount: 1180,
+    payments: [
+      { method: '微信扫码', amount: 714, status: '已收款', trade_direction: '收入' },
+      { method: '微信扫码', amount: 466, status: '已退款', trade_direction: '退回' },
+    ],
+    details: [
+      { record_id: 'd_old', number: 'A123', size: 40, actual_amount: 714, fulfillment_status: '已退货', delivered_at: Date.parse('2026-11-27T15:02:00+08:00') },
+      { record_id: 'd_new', number: 'A123', size: 40, actual_amount: 466, fulfillment_status: '已换货', delivered_at: Date.parse('2026-12-03T14:20:00+08:00') },
+    ],
+  });
+  assert.match(html, /sq-person--delivery/, '卡头要有交付日');
+  assert.match(html, /11-27 \/ 12-03/, '跨天交付汇总用 / 连');
+  assert.match(html, /sq-detail-delivered-at/, '明细行要有自己的交付时刻');
+  assert.match(html, /11-27 15:02/);
+  assert.match(html, /12-03 14:20/);
+  assert.match(html, /sq-pay-tag--refund/, '退款标签单独样式');
+  assert.match(html, /−¥466/, '退款显示负数');
+  assert.match(html, /sq-status back/, '已退货红');
+  assert.match(html, /sq-status exchange/, '已换货单独样式');
+});

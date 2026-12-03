@@ -56,6 +56,12 @@
 .sq-person-value { color:var(--text); font-weight:var(--weight-medium); overflow-wrap:anywhere; }
 .sq-person--after { padding:1px 6px; border-radius:6px; background:var(--primary-soft); }
 .sq-person--after .sq-person-label, .sq-person--after .sq-person-value { color:var(--primary); }
+/* ⭐ 2026-12-03：交付日 chip（与录单人/售后人同一行，整单汇总）。 */
+.sq-person--delivery { padding:1px 6px; border-radius:6px; background:var(--success-soft); }
+.sq-person--delivery .sq-person-label, .sq-person--delivery .sq-person-value { color:var(--success); }
+/* 退款：负数 + danger 语义色 */
+.sq-pay-tag--refund { background:var(--danger-soft); }
+.sq-pay-tag--refund, .sq-pay-tag--refund b { color:var(--danger); }
 .sq-order-title { grid-area:title; display:flex; align-items:baseline; gap:8px; min-width:0; white-space:nowrap; }
 .sq-order-title b { color:var(--text-muted); font-size:var(--font-size-xs); font-weight:var(--weight-normal); white-space:nowrap; }
 .sq-detail-highlight { background: var(--primary-soft); }
@@ -84,6 +90,10 @@
 .sq-status.ok { color:var(--success); background:var(--success-soft); }
 .sq-status.wait { color:var(--warning); background:var(--warning-soft); }
 .sq-status.back { color:var(--danger); background:var(--danger-soft); }
+.sq-status.exchange { color:var(--primary); background:var(--primary-soft); }
+.sq-status.compensate { color:var(--warning); background:var(--warning-soft); }
+/* 明细行交付日：状态下面一行小字（每行自己的时刻；不加列，保持卡头/主体同一容器横向滚动）。 */
+.sq-detail-delivered-at { display:block; margin-top:2px; color:var(--text-muted); font-size:10px; font-weight:var(--weight-normal); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .sq-empty { margin:0; padding:12px; color:var(--text-muted); font-size:var(--font-size-sm); }
 @media (min-width:760px) {
   .sq-filters { grid-template-columns:repeat(4,minmax(0,1fr)); }
