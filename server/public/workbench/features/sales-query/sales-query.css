@@ -56,9 +56,11 @@
 .sq-person-value { color:var(--text); font-weight:var(--weight-medium); overflow-wrap:anywhere; }
 .sq-person--after { padding:1px 6px; border-radius:6px; background:var(--primary-soft); }
 .sq-person--after .sq-person-label, .sq-person--after .sq-person-value { color:var(--primary); }
-/* ⭐ 2026-12-03：交付日 chip（与录单人/售后人同一行，整单汇总）。 */
-.sq-person--delivery { padding:1px 6px; border-radius:6px; background:var(--success-soft); }
-.sq-person--delivery .sq-person-label, .sq-person--delivery .sq-person-value { color:var(--success); }
+/* ⭐ 2026-12-03：售后类型（只显示值：退货/换货/赔货；与录单人/售后人同一行）。 */
+.sq-after-type { display:inline-flex; align-items:center; padding:1px 6px; border-radius:6px; background:var(--surface-soft); color:var(--text-secondary); font-size:var(--font-size-xs); white-space:nowrap; }
+.sq-after-type--return { background:var(--danger-soft); color:var(--danger); }
+.sq-after-type--exchange { background:var(--primary-soft); color:var(--primary); }
+.sq-after-type--compensate { background:var(--warning-soft); color:var(--warning); }
 /* 退款：负数 + danger 语义色 */
 .sq-pay-tag--refund { background:var(--danger-soft); }
 .sq-pay-tag--refund, .sq-pay-tag--refund b { color:var(--danger); }

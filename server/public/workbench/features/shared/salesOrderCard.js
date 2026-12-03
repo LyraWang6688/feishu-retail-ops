@@ -33,22 +33,9 @@ const deliveryParts = (value) => {
   const get = (type) => (parts.find((part) => part.type === type) || {}).value || '';
   return { month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute') };
 };
-const deliveryDateText = (value) => {
-  const parts = deliveryParts(value);
-  return parts ? parts.month + '-' + parts.day : '';
-};
 const deliveryTimeText = (value) => {
   const parts = deliveryParts(value);
   return parts ? parts.month + '-' + parts.day + ' ' + parts.hour + ':' + parts.minute : '';
-};
-/** 整单交付汇总：一个时刻 → 日期+时间；同一天多次 → 只列日期；跨天 → 日期用 / 连。 */
-const deliverySummary = (details = []) => {
-  const times = [...new Set(details.map((detail) => Number(detail?.delivered_at))
-    .filter((value) => Number.isFinite(value) && value > 0))].sort((a, b) => a - b);
-  if (!times.length) return '';
-  if (times.length === 1) return deliveryTimeText(times[0]);
-  const dates = [...new Set(times.map(deliveryDateText))];
-  return dates.length === 1 ? dates[0] : dates.join(' / ');
 };
 
 /** 销售明细订单卡：销售查询与售后扫一扫共用同一份 DOM。 */
@@ -79,12 +66,18 @@ export const salesOrderCardHtml = (order, {
   //   生产上「售后人」只有极少数单有值（3/122），整行空标签会把它变成噪音。
   const sender = String(order.sender || '').trim();
   const afterSales = String(order.after_sales_by || '').trim();
-  const delivery = deliverySummary(order.details || []);
-  const people = (sender || afterSales || delivery)
+  const afterTypes = (Array.isArray(order.after_sales_type) ? order.after_sales_type : [])
+    .map((value) => String(value || '').trim()).filter(Boolean);
+  const afterTypeClass = afterTypes.length === 1
+    ? ((TEXT.afterSalesTypeClasses || {})[afterTypes[0]] || '') : '';
+  const afterTypeChip = afterTypes.length
+    ? '<span class="sq-after-type' + (afterTypeClass ? ' sq-after-type--' + afterTypeClass : '') + '">' + escapeHtml(afterTypes.join('、')) + '</span>'
+    : '';
+  const people = (sender || afterSales || afterTypeChip)
     ? '<div class="sq-order-people">'
       + (sender ? '<span class="sq-person sq-person--sender"><span class="sq-person-label">' + escapeHtml(TEXT.sender) + '</span><span class="sq-person-value">' + escapeHtml(sender) + '</span></span>' : '')
       + (afterSales ? '<span class="sq-person sq-person--after"><span class="sq-person-label">' + escapeHtml(TEXT.afterSales) + '</span><span class="sq-person-value">' + escapeHtml(afterSales) + '</span></span>' : '')
-      + (delivery ? '<span class="sq-person sq-person--delivery"><span class="sq-person-label">' + escapeHtml(TEXT.delivery) + '</span><span class="sq-person-value">' + escapeHtml(delivery) + '</span></span>' : '')
+      + afterTypeChip
       + '</div>'
     : '';
   const details = (order.details || []).map((detail) => {
