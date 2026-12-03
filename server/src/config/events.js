@@ -262,6 +262,7 @@ const EVENTS = Object.freeze([
   'purchase.batch.arrived.written',
   'purchase.batch.document.exists',
   'purchase.batch.document.no_record',
+  'purchase.batch.find_by_filter_failed',
   'purchase.batch.order_amount.no_record',
   'purchase.batch.order_amount.not_a_number',
   'purchase.batch.order_amount.update_failed',

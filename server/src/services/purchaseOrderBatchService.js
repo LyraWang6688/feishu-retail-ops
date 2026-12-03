@@ -1,4 +1,5 @@
 const { textValue } = require('./v1BitableGateway');
+const { equalsFormula } = require('./bitableFilterFormula');
 const { IDEMPOTENCY_KEY_FIELD, createOnceByKey } = require('../infrastructure/idempotencyKey');
 const { relation } = require('./v1ReferenceResolver');
 const { personPatch } = require('./personFieldService');
@@ -76,8 +77,13 @@ class PurchaseOrderBatchService {
   /**
    * 按「报货批次号」找那一行。
    *
-   * 为什么整表读而不是按某列查：飞书的 `appTableRecord.search` 需要额外的
-   * "字段索引"配置，而这张表是**每天几十行**量级的小表 —— 整表读一次既简单又稳。
+   * ⭐ 2026-12-03（业务负责人 · 删除提速）：原来**整表读**（生产实测 8~10 秒/次，
+   *   删除一次要 15~19 秒，她会连点好几次）⇒ 改成按「报货批次号」**过滤查询**。
+   *   · 报货批次号是**文本列**（不是关联列）—— 关联列拼 filter 会被飞书忽略/报 1254018，
+   *     文本列没有这个问题（见 `bitableFilterFormula.js` 文件头的实测记录）；
+   *   · 过滤结果仍然**逐条精确比对**（`=== wanted`），不把"包含"当成命中；
+   *   · 过滤查询**出错**（网络/权限/公式）⇒ **回退整表读**：宁可慢一次，也不改变语义；
+   *   · 过滤**返回空** ⇒ 直接 null（不再回退整表读）—— 那正是提速要走的那条路。
    * 找不到就返回 null（调用方各自决定是 warn 还是抛）。
    */
   async findByBatchNo(batchNo) {
@@ -86,6 +92,20 @@ class PurchaseOrderBatchService {
     const table = this.gateway.table('purchaseOrderBatch');
     const field = table?.fields?.batchNo;
     if (!field) return null;
+    const formula = equalsFormula(field, wanted);
+    if (formula && typeof this.gateway.listByFilter === 'function') {
+      try {
+        const records = await this.gateway.listByFilter('purchaseOrderBatch', formula);
+        return (records || []).find(
+          (record) => textValue(record?.fields?.[field]).trim() === wanted,
+        ) || null;
+      } catch (error) {
+        logWarn('purchase.batch.find_by_filter_failed', {
+          batch_no: wanted, error: String(error?.message || error).slice(0, 300),
+          hint: '过滤查询失败 ⇒ 回退整表读（语义不变，只是慢）',
+        });
+      }
+    }
     const records = await this.gateway.listAll('purchaseOrderBatch');
     return (records || []).find(
       (record) => textValue(record?.fields?.[field]).trim() === wanted,

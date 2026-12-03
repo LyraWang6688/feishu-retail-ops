@@ -89,7 +89,7 @@ export function mountProcurementPage(host) {
     if (!state.bodies.replenish || !state.bodies.new) await loadAll(options.force === true);
     else paint();
   };
-  const modifyCtl = createModifyController({ host, config, api: remote, getStore: () => store, getDraft: () => draft, setDraft, toast: submitCtl.toast, onDone: async () => { setDraft(store.ensure()); await submittedCtl.load(); await activate('pending'); } }); const deleteCtl = createDeleteController({ config, api: remote, state, paint, toast: (message) => submitCtl.toast(host, message), submittedCtl, modifyCtl });
+  const modifyCtl = createModifyController({ host, config, api: remote, getStore: () => store, getDraft: () => draft, setDraft, toast: submitCtl.toast, onDone: async () => { setDraft(store.ensure()); await submittedCtl.load(); await activate('pending'); } }); const deleteCtl = createDeleteController({ host, config, api: remote, state, paint, toast: (message) => submitCtl.toast(host, message), submittedCtl, modifyCtl });
   host.addEventListener('click', async (event) => {
     const tabButton = event.target.closest('[data-pr-tab]');
     if (tabButton) { search.hide(); await activate(tabButton.dataset.prTab); return; }
