@@ -69,6 +69,27 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
       .map(([method, bucket]) => ({ method, amount: Math.round(bucket.amount * 100) / 100, count: bucket.count }))
       .sort((a, b) => b.amount - a.amount || a.method.localeCompare(b.method));
 
+    // ⭐ 2026-12-03（业务负责人）：销售金额卡改成「净额 = 营业总额 − 退款」；
+    //   留存款只做说明（钱没退，已含在净额里）；未收款 / 无收付日的待结算只提示「未计入」。
+    //   ⚠️ 这些行本来就不在 `payments`（营业总额）里，必须从 all_payments 按各自日期单独取。
+    const round2 = (value) => Math.round(value * 100) / 100;
+    const sumRows = (rows) => round2(rows.reduce((sum, row) => sum + Number(row.amount || 0), 0));
+    const allRows = data.all_payments || [];
+    const refundRows = allRows.filter((row) => row.status === SALES_QUERY.refundStatus
+      && row.received_at != null && inRange(row.received_at, fromText, toText));
+    const retainedRows = allRows.filter((row) => row.status === SALES_QUERY.retainedStatus
+      && row.received_at != null && inRange(row.received_at, fromText, toText));
+    const unpaidRows = allRows.filter((row) => row.status === SALES_QUERY.unpaidStatus
+      && row.created_at != null && inRange(row.created_at, fromText, toText));
+    const refundAmount = sumRows(refundRows);
+    const netRevenue = round2(revenue - refundAmount);
+    const retained = { amount: sumRows(retainedRows), count: retainedRows.length };
+    const unpaid = { amount: sumRows(unpaidRows), count: unpaidRows.length };
+    const pending = {
+      amount: round2(pendingMethods.reduce((sum, item) => sum + Number(item.amount || 0), 0)),
+      count: pendingMethods.reduce((sum, item) => sum + Number(item.count || 0), 0),
+    };
+
     const allDetailRows = Array.isArray(data.all_details)
       ? data.all_details
       : (data.orders || []).flatMap((order) => (order.details || []).map((detail) => ({
@@ -158,6 +179,11 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
       range: { from: fromText, to: toText },
       summary: {
         revenue,
+        net_revenue: netRevenue,
+        refund_amount: refundAmount,
+        retained,
+        unpaid,
+        pending,
         accessory_sales: { amount: accessorySalesAmount },
         payment_methods: paymentMethods,
         pending_methods: pendingMethods,

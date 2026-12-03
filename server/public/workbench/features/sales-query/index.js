@@ -43,19 +43,34 @@ function ordersHtml(orders) {
   return orders.map((order) => salesOrderCardHtml(order, { strikeDelisted: true })).join('');
 }
 
-function overviewHtml(data) {
+export function overviewHtml(data) {
   const summary = data?.summary || {};
   const revenue = Number(summary.revenue || 0);
+  const netRevenue = Number(summary.net_revenue ?? revenue);
+  const refundAmount = Number(summary.refund_amount || 0);
+  const retained = summary.retained || { amount: 0, count: 0 };
+  const unpaid = summary.unpaid || { amount: 0, count: 0 };
+  const pending = summary.pending || { amount: 0, count: 0 };
   const accessorySales = Number(summary.accessory_sales?.amount || 0);
   const methods = Array.isArray(summary.payment_methods) ? summary.payment_methods : [];
-  const pendingMethods = Array.isArray(summary.pending_methods) ? summary.pending_methods : [];
   const delivered = summary.delivered || { count: 0, amount: 0 };
   const undelivered = summary.undelivered || { count: 0, amount: 0 };
+  const excluded = [];
+  if (Number(pending.amount || 0) > 0) excluded.push(PAGE.texts.pendingLabel + ' ' + amountText(pending.amount));
+  if (Number(unpaid.amount || 0) > 0) excluded.push(PAGE.texts.unpaidLabel + ' ' + amountText(unpaid.amount));
+  const formula = PAGE.texts.revenue + ' ' + amountText(revenue) + ' − ' + PAGE.texts.refundLabel + ' ' + amountText(refundAmount);
   return `
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.amountTitle)}</h2></div>
     <div class="sq-top">
-      <div class="sq-revenue"><span>${escapeHtml(PAGE.texts.revenue)}</span><b>${escapeHtml(amountText(revenue))}</b><small>${escapeHtml(PAGE.texts.accessoryIncluded)}${escapeHtml(amountText(accessorySales))}</small></div>
-      <div class="sq-card"><div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.methods)}</h2></div>${methodsHtml(methods, pendingMethods, revenue)}</div>
+      <div class="sq-revenue">
+        <span>${escapeHtml(PAGE.texts.netRevenue)}</span>
+        <b>${escapeHtml(amountText(netRevenue))}</b>
+        <small>${escapeHtml(formula)}</small>
+        <small>${escapeHtml(PAGE.texts.accessoryIncluded)}${escapeHtml(amountText(accessorySales))}</small>
+        ${Number(retained.amount || 0) > 0 ? `<small>${escapeHtml(PAGE.texts.retainedLabel)} ${escapeHtml(amountText(retained.amount))}${escapeHtml(PAGE.texts.retainedHint)}</small>` : ''}
+        ${excluded.length ? `<small>${escapeHtml(PAGE.texts.excludedLabel)}${escapeHtml(excluded.join(' · '))}</small>` : ''}
+      </div>
+      <div class="sq-card"><div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.methods)}</h2></div>${methodsHtml(methods, [], revenue)}</div>
     </div>
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.volumeTitle)}</h2></div>
     <div class="sq-volume-cards">

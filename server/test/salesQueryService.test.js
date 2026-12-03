@@ -117,3 +117,25 @@ test('AC-SQ5 订单卡透传「录单人 / 售后人」：没售后人的订单�
   assert.equal(withoutPeople.sender, '', '没录单人 ⇒ 空串，不拿别的补');
   assert.equal(withoutPeople.after_sales_by, '', '没售后人 ⇒ 空串，前端据此不渲染');
 });
+
+test('AC-SQ7 营业净额 = 营业总额 − 退款；留存/未收款/待结算只做说明', async () => {
+  const data = fixture();
+  data.all_payments.push(
+    { record_id: 'p_refund', status: '已退款', amount: 40, method: '微信扫码', received_at: at(18, 15), sales_entry_record_id: 'e1' },
+    { record_id: 'p_retained', status: '已留存', amount: 20, method: '现金', received_at: at(18, 16), sales_entry_record_id: 'e1' },
+    { record_id: 'p_unpaid2', status: '未收款', amount: 60, method: '现金', created_at: at(18, 17), sales_entry_record_id: 'e1' },
+  );
+  const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => data }, now: () => TODAY });
+  const result = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
+  const s = result.summary;
+  assert.equal(s.revenue, 169, '营业总额仍是毛额（条形图按它）');
+  assert.equal(s.refund_amount, 40, '退款按收付日归区间');
+  assert.equal(s.net_revenue, 129, '净额 = 毛额 − 退款');
+  assert.deepEqual(s.retained, { amount: 20, count: 1 }, '留存款只做说明');
+  assert.deepEqual(s.pending, { amount: 30, count: 1 }, '无收付日的待结算');
+  assert.deepEqual(s.unpaid, { amount: 60, count: 1 }, '未收款按创建时间归区间');
+  assert.deepEqual(s.payment_methods, [
+    { method: '微信扫码', amount: 119, count: 2 },
+    { method: '抖音团购券', amount: 50, count: 1 },
+  ], '条形图保持毛额，不因退款变');
+});
