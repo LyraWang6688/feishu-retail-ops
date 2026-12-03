@@ -246,6 +246,39 @@ test('AC-SD-M9 一单一卡：同一销售单号两双未交付只出一张卡�
   assert.equal(itemsByTab.both[0].details.length, 2, 'both 卡里两行未交付明细');
 });
 
+test('AC-SD-R1 只有钱未清认已留存：未收款/已留存分卡，货未清与钱货都不认已留存', async () => {
+  const { data, filter, items, config } = await loadPureModules();
+  const orders = data.normalizeOrders([
+    {
+      order_no: 'XSD-RETAIN-1', record_id: 'o-r1', recorded_at: '2026-12-01T10:00:00+08:00',
+      details: [{ record_id: 'd-r1', product: 'R1', color: '黑', size: 40, fulfillment_status: '已退货', actual_amount: 0 }],
+      payments: [{ record_id: 'p-r1', method: '', amount: 79, status: '已留存' }],
+    },
+    {
+      order_no: 'XSD-RETAIN-2', record_id: 'o-r2', recorded_at: '2026-12-02T10:00:00+08:00',
+      details: [{ record_id: 'd-r2', product: 'R2', color: '黑', size: 41, fulfillment_status: '未交付', actual_amount: 100 }],
+      payments: [{ record_id: 'p-r2', method: '', amount: 50, status: '已留存' }],
+    },
+    {
+      order_no: 'XSD-RETAIN-3', record_id: 'o-r3', recorded_at: '2026-12-03T10:00:00+08:00', pending_amount: 40,
+      details: [{ record_id: 'd-r3', product: 'R3', color: '黑', size: 42, fulfillment_status: '已交付', actual_amount: 100 }],
+      payments: [
+        { record_id: 'p-r3', method: '', amount: 40, status: '未收款' },
+        { record_id: 'p-r4', method: '', amount: 60, status: '已留存' },
+      ],
+    },
+  ], config.SALES_DELIVERY_FIELDS);
+  const groups = filter.buildDeliveryGroups(orders, config.SALES_DELIVERY_STATUSES);
+  const itemsByTab = items.buildTabItems(groups, config.SALES_DELIVERY_STATUSES, config.SALES_DELIVERY_TABS);
+  assert.deepEqual(itemsByTab.money.map((item) => [item.orderNo, item.moneyKind, item.pendingAmount, item.retainedAmount, item.canPay, item.canDeduct]), [
+    ['XSD-RETAIN-1', 'retained', 0, 79, false, true],
+    ['XSD-RETAIN-3', 'unpaid', 40, 0, true, false],
+    ['XSD-RETAIN-3', 'retained', 0, 60, false, true],
+  ]);
+  assert.deepEqual(itemsByTab.goods.map((item) => item.orderNo), ['XSD-RETAIN-2']);
+  assert.equal(itemsByTab.both.length, 0, '货+留存不进钱货都未清');
+});
+
 test('AC-SD-M10 库存数量只控制行按钮，不再把货未清拆区域/拆卡', async () => {
   const { data, filter, items, config } = await loadPureModules();
   const orders = data.normalizeOrders([{

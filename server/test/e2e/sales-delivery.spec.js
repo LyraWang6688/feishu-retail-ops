@@ -82,6 +82,7 @@ const DELIVERY_FIXTURE = {
 
 const mockDeliveryApi = async (page, options = {}) => {
   const state = JSON.parse(JSON.stringify(DELIVERY_FIXTURE));
+  if (Array.isArray(options.extraOrders)) state.orders.push(...options.extraOrders);
   await page.route('**/api/workbench/**', async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -149,6 +150,28 @@ const openPage = async (page, options = {}) => {
 
 const orderNos = (page) => page.locator('[data-sd-item]')
   .evaluateAll((nodes) => nodes.map((node) => node.dataset.sdOrder));
+
+test('AC-RETAIN1 钱未清分未收款/已留存两区；已留存只有抵扣、没有付款；其他 tab 不认', async ({ page }) => {
+  await mockDeliveryApi(page, {
+    extraOrders: [{
+      order_no: 'XSD-RETAIN-E2E', sales_entry_record_id: 'se-retain', recorded_at: '2026-12-03T10:00:00+08:00',
+      payable_amount: 0, pending_amount: 0, retained_amount: 79,
+      details: [{ record_id: 'd-retain', product: 'RETAIN1', color: '黑色', size: 40, fulfillment_status: '已退货', actual_amount: 0 }],
+      payments: [{ record_id: 'p-retain', method: '', amount: 79, status: '已留存' }],
+    }],
+  });
+  await page.goto(PAGE);
+  await page.locator('[data-sd-tab="money"]').click();
+  await expect(page.locator('[data-sd-money-area="unpaid"]')).toBeVisible();
+  await expect(page.locator('[data-sd-money-area="retained"]')).toContainText('已留存');
+  const retained = page.locator('[data-sd-order="XSD-RETAIN-E2E"]');
+  await expect(retained).toHaveCount(1);
+  await expect(retained).toContainText('留存');
+  await expect(retained.locator('[data-sd-deduct]')).toHaveCount(1);
+  await expect(retained.locator('[data-sd-toggle="payment"]')).toHaveCount(0);
+  await page.locator('[data-sd-tab="both"]').click();
+  await expect(page.locator('[data-sd-order="XSD-RETAIN-E2E"]')).toHaveCount(0);
+});
 
 test('AC-TITLE 飞书容器标题仍是「邯美工作台」，不是「交割单」', async ({ page }) => {
   await openPage(page);

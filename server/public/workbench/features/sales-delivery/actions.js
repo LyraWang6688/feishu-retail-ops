@@ -10,3 +10,6 @@ export const deliveryButtonHtml = (line, T, sku = '') => `<button class="sd-acti
 
 /** 付款入口（一张卡一个；点开居中弹窗，提交在弹窗里）。 */
 export const paymentButtonHtml = (item, T) => `<button class="sd-action-btn" type="button" data-sd-toggle="payment">${escapeHtml(T.buttons.payment)}</button>`;
+
+/** 抵扣入口：按每一条「已留存」S交易明细各给一个按钮。 */
+export const deductButtonHtml = (item, payment, T) => `<button class="sd-action-btn" type="button" data-sd-deduct="${escapeHtml(payment.recordId || '')}" data-sd-deduct-amount="${escapeHtml(payment.amount ?? '')}" data-sd-deduct-entry="${escapeHtml(item.salesEntryRecordId || '')}">${escapeHtml(T.buttons.deduct)}</button>`;

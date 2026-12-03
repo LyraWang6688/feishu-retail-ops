@@ -10,23 +10,34 @@
  *   · 销售单号只作内部聚合键，**不渲染**。
  */
 
-import { isMoneyNotClear, tabKeyOf } from './filter.js';
+import { tabKeyOf } from './filter.js';
 
 const undeliveredDetailsOf = (group, statuses) => (group.details || [])
   // 只认「未交付」；售后状态（已换货/已退货/已赔货）按已结清算，不算货没交清。
   .filter((line) => line.fulfillmentStatus === statuses.undelivered);
 
 /** 一张卡（一个销售单号）。 */
-const cardOf = ({ kind, group, details, hasAmounts = false }) => ({
+const cardOf = ({
+  kind, group, details, hasAmounts = false, moneyKind = '',
+  pendingAmount = group.pendingAmount, retainedAmount = group.retainedAmount,
+  canPay = false, canDeduct = false,
+}) => ({
   kind,
+  moneyKind,
   // ⚠️ `orderNo` 只作内部排序 / 测试定位，**不渲染**（业务负责人：不显示销售单号）。
   orderNo: group.orderNo,
   salesEntryRecordId: group.salesEntryRecordId || '',
   soldAt: group.soldAt,
   details,
   payableAmount: group.payableAmount,
-  pendingAmount: group.pendingAmount,
+  pendingAmount,
+  retainedAmount,
   hasAmounts,
+  canPay,
+  canDeduct,
+  retainedPayments: (group.payments || []).filter((payment) => (
+    payment.status === '已留存' && Number(payment.amount || 0) > 0
+  )),
 });
 
 /**
@@ -45,15 +56,25 @@ export const buildTabItems = (groups = [], statuses = {}, tabs = []) => {
       }));
       continue;
     }
-    out[tab.key].push(cardOf({
-      kind: tab.match === 'both' ? 'both' : 'money',
-      group,
-      details: tab.match === 'both' ? undeliveredDetailsOf(group, statuses) : (group.details || []),
-      hasAmounts: true,
-    }));
-    // 钱没清但收款行状态异常时，tabKeyOf 不会把它归进钱 tab；这里保留显式守卫，
-    // 防止以后扩展 unpaidStatuses 时出现"有卡无付款入口"的静默问题。
-    if (tab.match !== 'both' && !isMoneyNotClear(group, statuses)) out[tab.key].pop();
+    if (tab.match === 'both') {
+      out[tab.key].push(cardOf({
+        kind: 'both', group, details: undeliveredDetailsOf(group, statuses), hasAmounts: true, pendingAmount: group.pendingAmount, retainedAmount: 0, canPay: true,
+      }));
+      continue;
+    }
+    // 钱未清 tab 分两个区域：未收款 / 已留存；同一单两边都有时各出一张卡。
+    if (Number(group.pendingAmount || 0) > 0) {
+      out[tab.key].push(cardOf({
+        kind: 'money', moneyKind: 'unpaid', group, details: group.details || [],
+        hasAmounts: true, pendingAmount: group.pendingAmount, retainedAmount: 0, canPay: true,
+      }));
+    }
+    if (Number(group.retainedAmount || 0) > 0) {
+      out[tab.key].push(cardOf({
+        kind: 'retained', moneyKind: 'retained', group, details: group.details || [],
+        hasAmounts: true, pendingAmount: 0, retainedAmount: group.retainedAmount, canDeduct: true,
+      }));
+    }
   }
   return out;
 };

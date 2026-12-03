@@ -11,12 +11,20 @@ export const isGoodsNotClear = (order = {}, statuses = {}) => (Array.isArray(ord
   // 业务负责人 2026-10-29：货没交清 = **只认「未交付」**；已换货/已退货/已赔货算售后已结清。
   .some((line) => line.fulfillmentStatus === statuses.undelivered);
 
-export const isMoneyNotClear = (order = {}, statuses = {}) => {
-  const unpaid = Array.isArray(statuses.unpaidStatuses) ? statuses.unpaidStatuses : [];
+const hasMoneyStatus = (order = {}, statuses = [], key = '') => {
+  const wanted = Array.isArray(statuses[key]) ? statuses[key] : [];
   return (Array.isArray(order.payments) ? order.payments : [])
     // 0 元未收款只是售后冲销后的占位行，不构成真实欠款（例：已退货主表总额=0）。
-    .some((payment) => unpaid.includes(payment.status) && Number(payment.amount || 0) > 0);
+    .some((payment) => wanted.includes(payment.status) && Number(payment.amount || 0) > 0);
 };
+
+export const isUnpaidNotClear = (order = {}, statuses = {}) => hasMoneyStatus(order, statuses, 'unpaidStatuses');
+export const isRetainedNotClear = (order = {}, statuses = {}) => hasMoneyStatus(order, statuses, 'retainedStatuses');
+
+/** 钱未清（页面口径）：未收款或已留存，金额都 > 0。 */
+export const isMoneyNotClear = (order = {}, statuses = {}) => (
+  isUnpaidNotClear(order, statuses) || isRetainedNotClear(order, statuses)
+);
 
 const emptyGroup = (orderNo) => ({
   orderNo,
@@ -26,6 +34,7 @@ const emptyGroup = (orderNo) => ({
   payments: [],
   payableAmount: null,
   pendingAmount: 0,
+  retainedAmount: 0,
   pendingDeliveryQuantity: 0,
   soldAt: null,
   soldAtSource: 'missing',
@@ -43,6 +52,9 @@ export const buildDeliveryGroups = (orders = [], statuses = {}) => {
     group.payments.push(...order.payments);
     if (order.payableAmount != null) group.payableAmount = (group.payableAmount ?? 0) + order.payableAmount;
     group.pendingAmount += order.pendingAmount;
+    group.retainedAmount += Number(order.retainedAmount || 0) || (Array.isArray(order.payments) ? order.payments : [])
+      .filter((payment) => (statuses.retainedStatuses || []).includes(payment.status))
+      .reduce((total, payment) => total + Number(payment.amount || 0), 0);
     group.pendingDeliveryQuantity += order.pendingDeliveryQuantity;
     if (order.soldAt != null && (group.soldAt == null || order.soldAt < group.soldAt)) {
       group.soldAt = order.soldAt;
@@ -54,8 +66,10 @@ export const buildDeliveryGroups = (orders = [], statuses = {}) => {
   return [...byOrderNo.values()]
     .map((group) => {
       const goodsNotClear = isGoodsNotClear(group, statuses);
-      const moneyNotClear = isMoneyNotClear(group, statuses);
-      return { ...group, goodsNotClear, moneyNotClear };
+      const unpaidNotClear = isUnpaidNotClear(group, statuses);
+      const retainedNotClear = isRetainedNotClear(group, statuses);
+      const moneyNotClear = unpaidNotClear || retainedNotClear;
+      return { ...group, goodsNotClear, unpaidNotClear, retainedNotClear, moneyNotClear };
     })
     .filter((group) => group.goodsNotClear || group.moneyNotClear);
 };
@@ -63,9 +77,10 @@ export const buildDeliveryGroups = (orders = [], statuses = {}) => {
 
 /** 一个分组的归类判据（key 来自 config 的 `tabs[*].match`；不写死 tab key）。 */
 const MATCHERS = {
-  goodsOnly: (group) => group.goodsNotClear && !group.moneyNotClear,
+  // 2026-12-03：只有「钱未清」tab 认已留存；货未清 / 钱货都未清仍只按未收款判断。
+  goodsOnly: (group) => group.goodsNotClear && !group.unpaidNotClear,
   moneyOnly: (group) => !group.goodsNotClear && group.moneyNotClear,
-  both: (group) => group.goodsNotClear && group.moneyNotClear,
+  both: (group) => group.goodsNotClear && group.unpaidNotClear,
 };
 
 /** 这个分组属于哪个 tab（认不出 ⇒ `null`，不硬塞进任何 tab）。 */

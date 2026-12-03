@@ -5,6 +5,7 @@ const { escapeHtml } = require('./fields');
 const { delistConfirmHtml } = require('./delistConfirm');
 const { submitFeedbackAttrs, submitSubmittingElapsedText, submitSubmittingText } = require('./script');
 const { exchangeDiffBlock } = require('./exchangeDiff');
+const { retainedDeductionDiffBlock } = require('./retainedDeductionDiff');
 const { samplePromotionHtml } = require('./samplePromotion');
 const { SAMPLE_PROMOTION } = require('../../config/samplePromotion');
 const { SALES_DRAFT } = require('../../config/salesDraft');
@@ -182,6 +183,7 @@ const saleFormHtml = (view, write, page = {}, config = SCAN_PAGE) => {
   //   · 提交按钮文案 / 顶部提示可由 flow 配置覆盖；
   //   · flow.context 声明的上下文用隐藏字段原样带进 POST。
   const flow = page?.flow || null;
+  const isDiffFlow = flow?.id === 'afterSalesExchange' || flow?.id === 'retainedDeduction';
   const goodsStep = (flow?.steps || []).find((step) => step.type === 'goods') || null;
   const hideAmountInput = goodsStep?.hideAmountInput === true;
   const hideAddLine = flow?.allowAddLine === false;
@@ -304,12 +306,12 @@ const saleFormHtml = (view, write, page = {}, config = SCAN_PAGE) => {
       : ''),
     scanNow: page.realmScan?.scanNow === true,
   });
-  const progressSubmitAttrs = flow?.id === 'afterSalesExchange'
+  const progressSubmitAttrs = isDiffFlow
     ? ''
     : ` data-progress-submit="1" data-submit-feedback="${escapeHtml(submitSubmittingText(write))}" data-submitting-elapsed="${escapeHtml(submitSubmittingElapsedText(write))}"`;
   return `<section class="card">${flowBanner ? `<p class="flow-banner">${escapeHtml(flowBanner)}</p>` : ''}
 <p class="draft-count">${escapeHtml(fillText(t.draftHeading, { count: lines.length }))}</p>
-<form id="${SALE_FORM_ID}" method="post" action="${escapeHtml(write.postAction)}" class="write-form" data-sample-candidates="${escapeHtml(JSON.stringify(sampleCandidates))}"${flow?.id === 'afterSalesExchange' ? ' data-exchange-form="1"' : ''}>
+<form id="${SALE_FORM_ID}" method="post" action="${escapeHtml(write.postAction)}" class="write-form" data-sample-candidates="${escapeHtml(JSON.stringify(sampleCandidates))}"${isDiffFlow ? ' data-exchange-form="1"' : ''}>
 ${hiddenField(write.fields.submitKey, write.saleKey)}${pageBuildField()}
 ${hiddenField(write.fields.stockSnapshot, Number.isFinite(stockTotal) ? String(stockTotal) : '')}
 ${hiddenField(SALES_DRAFT.hiddenFields?.number, view?.number || '')}${hiddenField(SALES_DRAFT.hiddenFields?.itemNo, view?.item_no || '')}${hiddenField(SALES_DRAFT.hiddenFields?.color, view?.color || '')}${hiddenField(SALES_DRAFT.hiddenFields?.productRecordId, view?.product_record_id || '')}
@@ -317,7 +319,7 @@ ${hiddenField(write.fields.delistProductIds, '')}
 ${samplePromotionHtml()}
 ${sizeInput}
 ${hideAmountInput ? '' : `<div class="form-row"><label>${escapeHtml(t.amountLabel)}</label><input name="${escapeHtml(fields.amount)}" inputmode="decimal" required placeholder="${escapeHtml(t.amountPlaceholder)}"${amountValueAttr}></div>`}
-${flow?.id === 'afterSalesExchange' ? '' : `<style>${REMARK_STYLE}</style><div class="form-row form-row--remark"><label>${escapeHtml(t.remarkLabel || '')}</label><textarea name="${escapeHtml(fields.remark || 'remark')}" maxlength="${Number(write.remarkMaxLength) || 200}" rows="2" placeholder="${escapeHtml(t.remarkPlaceholder || '')}">${escapeHtml(write.remarkValue || '')}</textarea></div>`}
+${isDiffFlow ? '' : `<style>${REMARK_STYLE}</style><div class="form-row form-row--remark"><label>${escapeHtml(t.remarkLabel || '')}</label><textarea name="${escapeHtml(fields.remark || 'remark')}" maxlength="${Number(write.remarkMaxLength) || 200}" rows="2" placeholder="${escapeHtml(t.remarkPlaceholder || '')}">${escapeHtml(write.remarkValue || '')}</textarea></div>`}
 ${alert}
 ${draftLinesInForm}
 ${String(write.errorText || '').trim() ? `${paymentRowsHtml(write)}` : ''}
@@ -328,7 +330,7 @@ ${String(write.errorText || '').trim() ? `${paymentRowsHtml(write)}` : ''}
      先弹全屏遮罩再 fetch，响应回来 document.write 整页（成功页 / 资金页 / 400 提示页都照原样）。
      ⚠️ 只加**这一个属性**（按钮 name/value/文案一个字未动 ✓）；老环境没有 JS 照样走原生提交。
      ⚠️ 【再加一双】/【清空本单】那颗**不带**这个钩子 ⇒ 照旧是原来的 303 跳转（很快、不用遮罩）✓ -->
-${flowContextHtml}${exchangeDiffBlock(flow)}<button type="button" class="btn" data-save-draft data-draft-step="goods" data-draft-saved="${escapeHtml(SALES_DRAFT.texts.saved)}" data-draft-failed="${escapeHtml(SALES_DRAFT.texts.failed)}" data-draft-empty="${escapeHtml(SALES_DRAFT.texts.empty)}">${escapeHtml(SALES_DRAFT.texts.save)}</button><span class="hint" data-draft-status></span>
+${flowContextHtml}${exchangeDiffBlock(flow)}${retainedDeductionDiffBlock(flow)}<button type="button" class="btn" data-save-draft data-draft-step="goods" data-draft-saved="${escapeHtml(SALES_DRAFT.texts.saved)}" data-draft-failed="${escapeHtml(SALES_DRAFT.texts.failed)}" data-draft-empty="${escapeHtml(SALES_DRAFT.texts.empty)}">${escapeHtml(SALES_DRAFT.texts.save)}</button><span class="hint" data-draft-status></span>
 <button type="submit" class="btn btn--primary" name="${escapeHtml(fields.action)}" value="${escapeHtml(write.actions.submitOrder)}"${progressSubmitAttrs}>${escapeHtml(submitLabel || countLabel)}</button>
 ${hideAddLine ? '' : `<button${multiItemAdd ? ' data-multi-add' : ''} type="submit" class="btn" name="${escapeHtml(fields.action)}" value="${escapeHtml(write.actions.addLine)}"${submitFeedbackAttrs(write)}>${escapeHtml(addLineLabel)}</button>`}
 </form>

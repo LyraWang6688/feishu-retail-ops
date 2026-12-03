@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **598** 个事件。按前缀分组：
+共 **600** 个事件。按前缀分组：
 
 ## accessory
 
@@ -774,6 +774,8 @@
 | `workbench.sales.payment.failed` | 2 | src/routes/workbenchSalesDelivery.js<br>src/services/salesDeliveryPaymentService.js |
 | `workbench.sales.query.failed` | 1 | src/routes/workbench/sales.js |
 | `workbench.sales.query.filter_fallback` | 1 | src/services/salesDeliveryReadService.js |
+| `workbench.sales.retained_deduction.completed` | 1 | src/services/retainedDeductionService.js |
+| `workbench.sales.retained_deduction.submit_failed` | 1 | src/routes/workbenchSalesDelivery.js |
 | `workbench.sales.size_groups.failed` | 1 | src/routes/workbench/salesCorrection.js |
 | `workbench.size.unresolved` | 1 | src/services/v1WorkbenchService.js |
 | `workbench.staff.attendance.create.failed` | 1 | src/routes/workbench/staff.js |

@@ -43,6 +43,8 @@ const ASYNC_JOB_TYPES = Object.freeze({
   SALES_CORRECTION: 'sales_correction',
   // 2026-11-29：客户往来客户姓名保存（异步写库）
   CUSTOMER_FUNDS: 'customer_funds',
+  // 2026-12-03：已留存抵扣新建销售单（异步写库）
+  RETAINED_DEDUCTION: 'retained_deduction',
 });
 
 /** 状态值域（#948 第 3.1 节）。`failed` 是唯一会触发群通知的终态（文档 6.1）。 */
@@ -87,6 +89,7 @@ const JOB_ID_PREFIX = Object.freeze({
   [ASYNC_JOB_TYPES.SALES_DAILY_CASH]: 'sales_daily_cash_job',
   [ASYNC_JOB_TYPES.SALES_CORRECTION]: 'sales_correction_job',
   [ASYNC_JOB_TYPES.CUSTOMER_FUNDS]: 'customer_funds_job',
+  [ASYNC_JOB_TYPES.RETAINED_DEDUCTION]: 'retained_deduction_job',
 });
 
 const DEFAULT_TEXTS = Object.freeze({
@@ -118,6 +121,7 @@ const DEFAULT_TEXTS = Object.freeze({
     [ASYNC_JOB_TYPES.SALES_DAILY_CASH]: '每日现金',
     [ASYNC_JOB_TYPES.SALES_CORRECTION]: '确认单修改',
     [ASYNC_JOB_TYPES.CUSTOMER_FUNDS]: '客户姓名保存',
+    [ASYNC_JOB_TYPES.RETAINED_DEDUCTION]: '留存抵扣',
   }),
   unknownType: '未知任务',
   defaultStep: '后台写库',
@@ -142,6 +146,7 @@ const DEFAULT_TEXTS = Object.freeze({
     salesDailyCash: '每日现金写库',
     salesCorrection: '确认单修改写库',
     customerFunds: '客户姓名保存写库',
+    retainedDeduction: '留存抵扣写库',
   }),
   // 排查提示（日志字段，不是群消息正文；同样不许散写在 service 里 ✗）
   hints: Object.freeze({

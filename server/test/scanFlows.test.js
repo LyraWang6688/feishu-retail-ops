@@ -46,6 +46,17 @@ test('AC-FLOW2 afterSalesExchange flow：无资金页、不加一双、差价步
   assert.deepEqual(flow.context, ['requestId', 'salesEntryRecordId', 'detailRecordId', 'originalAmount', 'productRecordId']);
 });
 
+test('AC-FLOW2b retainedDeduction flow：选鞋 → 差额 → 提交抵扣，无资金页/不加一双', () => {
+  const flow = getFlow('retainedDeduction');
+  assert.deepEqual(stepsOf(flow).map((step) => step.type), [STEP_TYPES.GOODS, STEP_TYPES.DIFF, STEP_TYPES.SUBMIT]);
+  assert.equal(allowsAddLine(flow), false);
+  assert.equal(hasStep(flow, STEP_TYPES.FUNDS), false);
+  assert.equal(submitHandlerOf(flow), SUBMIT_HANDLERS.RETAINED_DEDUCTION);
+  assert.equal(submitEndpointOf(flow), '/api/workbench/sales/delivery/retained-deductions');
+  assert.deepEqual(flow.context, ['requestId', 'retainedPaymentRecordId', 'retainedSalesEntryRecordId', 'retainedAmount']);
+  assert.ok(flow.diff?.texts?.retainOption);
+});
+
 test('AC-FLOW3 解释器纯查表：认不出的 flow ⇒ 400；缺省 ⇒ sales', () => {
   assert.equal(getFlow('sales').id, 'sales');
   assert.equal(resolveFlowFromQuery({}).id, 'sales');
@@ -54,7 +65,7 @@ test('AC-FLOW3 解释器纯查表：认不出的 flow ⇒ 400；缺省 ⇒ sales
     && /未声明的扫码流程/.test(error.message));
   assert.throws(() => resolveFlowFromQuery({ flow: 'nope' }), (error) => error.statusCode === 400);
   // 配置表里两条 flow 都在（以后加新流程只加配置）
-  assert.deepEqual(Object.keys(SCAN_FLOWS).sort(), ['afterSalesExchange', 'sales']);
+  assert.deepEqual(Object.keys(SCAN_FLOWS).sort(), ['afterSalesExchange', 'retainedDeduction', 'sales']);
 });
 
 test('AC-FLOW4 shouldShowStep：差价 0 不显示、非 0 显示（页面不写 if）', () => {
