@@ -220,7 +220,7 @@ test('AC-DR11 销售查询把日期下推：主表/明细/收款走 listByFilter
   });
   const keys = calls.map((call) => call.key);
   assert.equal(keys.filter((key) => key === 'salesEntry').length, 1);
-  assert.equal(keys.filter((key) => key === 'salesDetail').length, 1);
+  assert.equal(keys.filter((key) => key === 'salesDetail').length, 2, '销售日 + 交付日两路明细（销售数量按交付日）');
   assert.equal(keys.filter((key) => key === 'paymentRecord').length, 2, '收付日 + 创建时间两路收款');
   for (const call of calls) {
     assert.match(call.filter, /^AND\(CurrentValue\.\[/);
