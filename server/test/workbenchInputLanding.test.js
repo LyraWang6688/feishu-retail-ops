@@ -141,6 +141,16 @@ const CHAINS = Object.freeze({
     ],
   },
 
+  'T.api.notWorking': {
+    fe: 'features/domains/attendancePrompt.js', feKey: 'api.post(T.api.notWorking',
+    route: 'src/routes/workbench/staff.js', routeKey: /router\.post\('\/attendance\/not-working'/,
+    service: 'src/routes/workbench/staff.js', serviceKey: /gateway\.create\('attendance'/,
+    landing: [
+      ['attendance', 'date'], ['attendance', 'startAt'], ['attendance', 'endAt'],
+      ['attendance', 'hours'], ['attendance', 'staff'], ['attendance', 'staffUser'],
+    ],
+  },
+
   'T.api.clockOut': {
     fe: 'features/domains/staff.js', feKey: 'api.post(T.api.clockOut',
     route: 'src/routes/workbench/staff.js', routeKey: /router\.post\('\/attendance\/clock-out'/,

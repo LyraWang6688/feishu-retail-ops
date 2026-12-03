@@ -22,7 +22,10 @@ const { loadWorkbenchActor, requirePermission } = require('../../services/author
 const { canAny, ROLES } = require('../../config/permissions');
 const { ATTENDANCE_PROMPT } = require('../../config/attendancePrompt');
 const { evaluateAttendancePrompt, shanghaiHour } = require('../../services/attendancePromptService');
-const { mapAttendance, todayOpenOf, clockOutToday } = require('../../services/attendanceClockService');
+const {
+  mapAttendance, todayOpenOf, clockOutToday,
+  todayRecordsOf, isNotWorkingRecord, clearNotWorkingToday,
+} = require('../../services/attendanceClockService');
 const { STAFF_TEXTS } = require('../../config/workbenchStaff');
 const { shanghaiDayOf, shanghaiDayStart, addDays } = require('../../utils/shanghaiDay');
 const { logInfo, logError } = require('../../utils/logger');
@@ -174,6 +177,8 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
       const now = Date.now();
       const todayStart = shanghaiDayStart(shanghaiDayOf(now));
       if (await todayOpenOf(gateway, staff.recordId, now)) throw badRequest(STAFF_TEXTS.alreadyClockedIn);
+      // 如果今天先被标了“不上班”，本人后来真来上班，先清掉哨兵再建正常记录。
+      await clearNotWorkingToday({ gateway, staffRecordId: staff.recordId, now });
       const actor = req.workbenchActor;
       const created = await gateway.create('attendance', {
         staff: relation(staff.recordId),
@@ -206,6 +211,39 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
       return res.json({ success: true, recordId: result.recordId, endAt: result.endAt, hours: result.hours });
     } catch (error) {
       logError('workbench.staff.clock.out.failed', { error: error.message });
+      return res.status(error.statusCode || 502).json({ success: false, error: error.message });
+    }
+  });
+
+  // 「今天不上班」= 请假：写一条零时长哨兵（开始=结束=当天 00:00、工时 0），
+  // 不写正常上下班时间；本人/考勤人都可以点，重复点幂等。
+  router.post('/attendance/not-working', requirePermission('attendance.clock.self'), async (req, res) => {
+    try {
+      const staff = await targetStaffOf(req, req.body?.staffRecordId);
+      const now = Date.now();
+      const todayStart = shanghaiDayStart(shanghaiDayOf(now));
+      const existing = await todayRecordsOf(gateway, staff.recordId, now);
+      const normal = existing.filter((row) => !isNotWorkingRecord(row));
+      if (normal.length) throw badRequest(STAFF_TEXTS.hasAttendanceToday);
+      const sentinel = existing.find(isNotWorkingRecord);
+      if (sentinel) {
+        return res.json({ success: true, recordId: sentinel.recordId, reused: true });
+      }
+      const actor = req.workbenchActor;
+      const created = await gateway.create('attendance', {
+        staff: relation(staff.recordId),
+        staffUser: [{ id: actor.openId }],
+        date: todayStart,
+        startAt: todayStart,
+        endAt: todayStart,
+        hours: 0,
+      });
+      logInfo('workbench.staff.attendance.not_working', {
+        record_id: created.recordId, staff_record_id: staff.recordId, operator_open_id: actor.openId,
+      });
+      return res.status(201).json({ success: true, recordId: created.recordId, reused: false });
+    } catch (error) {
+      logError('workbench.staff.attendance.not_working.failed', { error: error.message });
       return res.status(error.statusCode || 502).json({ success: false, error: error.message });
     }
   });
