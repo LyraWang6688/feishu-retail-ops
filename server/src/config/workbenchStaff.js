@@ -4,6 +4,7 @@ const STAFF_API = Object.freeze({
   me: '/api/workbench/staff/me',
   roster: '/api/workbench/staff',
   attendance: '/api/workbench/staff/attendance',
+  notWorking: '/api/workbench/staff/attendance/not-working',
 });
 
 const STAFF_TEXTS = Object.freeze({
@@ -19,6 +20,7 @@ const STAFF_TEXTS = Object.freeze({
   badTime: '开始/结束时间不对',
   needStaff: '请选择人员',
   recordNotFound: '考勤记录不存在',
+  hasAttendanceToday: '今天已有考勤记录，不能标记不上班',
 });
 
 // 18:00 考勤提醒卡片（用户可见文案；service 里不写中文）

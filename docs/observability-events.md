@@ -653,8 +653,6 @@
 
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
-| `workbench.accessories.categories_failed` | 1 | src/routes/workbench/accessoryConfig.js |
-| `workbench.accessories.category_add_failed` | 1 | src/routes/workbench/accessoryConfig.js |
 | `workbench.accessories.gift_options_failed` | 1 | src/services/giftAccessoryService.js |
 | `workbench.accessories.gifts_failed` | 1 | src/routes/workbench/accessories.js |
 | `workbench.accessories.list_failed` | 1 | src/routes/workbench/accessoryConfig.js |
@@ -762,6 +760,8 @@
 | `workbench.staff.attendance.delete.failed` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.attendance.deleted` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.attendance.list.failed` | 1 | src/routes/workbench/staff.js |
+| `workbench.staff.attendance.not_working` | 1 | src/routes/workbench/staff.js |
+| `workbench.staff.attendance.not_working.failed` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.attendance.update.failed` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.attendance.updated` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.clock.in` | 1 | src/routes/workbench/staff.js |

@@ -27,7 +27,6 @@ const createAccessorySampleImageDriveService = ({
   const sampleImageField = fields[config.fields.sampleImage];
   const syncedField = fields[config.fields.synced];
   const nameField = fields[config.fields.name];
-  const categoryField = fields[config.fields.category];
   if (!sampleImageField || !syncedField || !nameField) {
     throw new Error('「其他配品」schema 缺少样例图 / 同步云盘 / 名称 字段映射');
   }
@@ -72,11 +71,10 @@ const createAccessorySampleImageDriveService = ({
       const images = imagesOf(recordFields);
       if (!images.length) return skip(id, 'no_sample_image');
       const name = textOf(recordFields?.[nameField]);
-      const category = textOf(recordFields?.[categoryField]);
       if (!name) return skip(id, 'name_missing');
       const attachment = images[0];
       const fileName = buildAccessoryFileName({
-        name, category, sourceName: attachment.name, naming: config.naming,
+        name, sourceName: attachment.name, naming: config.naming,
       });
       if (!fileName) return skip(id, 'file_name_missing');
       const existingFiles = await driveFiles.listFolder(folderToken, config.operations);
@@ -96,7 +94,7 @@ const createAccessorySampleImageDriveService = ({
       }
       await gateway.update('accessory', id, { [config.fields.synced]: true });
       logInfo('accessory.sample_image.drive.synced', {
-        record_id: id, file_name: fileName, file_token: result.fileToken, category,
+        record_id: id, file_name: fileName, file_token: result.fileToken,
       });
       return { record_id: id, status: 'synced', uploaded: 1 };
     } catch (error) {

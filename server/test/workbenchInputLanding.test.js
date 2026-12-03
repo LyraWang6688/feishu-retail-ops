@@ -118,7 +118,7 @@ const CHAINS = Object.freeze({
     fe: 'features/domains/accessoryConfig.js', feKey: 'api.post(API.create',
     route: 'src/routes/workbench/accessoryConfig.js', routeKey: /router\.post\('\/products\/accessories'/,
     service: 'src/services/accessoryConfigService.js', serviceKey: /gateway\.create\('accessory'/,
-    landing: [['accessory', 'name'], ['accessory', 'category'], ['accessory', 'price'],
+    landing: [['accessory', 'name'], ['accessory', 'price'],
       ['accessory', 'cost'], ['accessory', 'stockQuantity'], ['accessory', 'isGift']],
   },
 
@@ -141,18 +141,21 @@ const CHAINS = Object.freeze({
     ],
   },
 
+  'T.api.notWorking': {
+    fe: 'features/domains/attendancePrompt.js', feKey: 'api.post(T.api.notWorking',
+    route: 'src/routes/workbench/staff.js', routeKey: /router\.post\('\/attendance\/not-working'/,
+    service: 'src/routes/workbench/staff.js', serviceKey: /gateway\.create\('attendance'/,
+    landing: [
+      ['attendance', 'date'], ['attendance', 'startAt'], ['attendance', 'endAt'],
+      ['attendance', 'hours'], ['attendance', 'staff'], ['attendance', 'staffUser'],
+    ],
+  },
+
   'T.api.clockOut': {
     fe: 'features/domains/staff.js', feKey: 'api.post(T.api.clockOut',
     route: 'src/routes/workbench/staff.js', routeKey: /router\.post\('\/attendance\/clock-out'/,
     service: 'src/routes/workbench/staff.js', serviceKey: /gateway\.update\('attendance'/,
     landing: [['attendance', 'endAt'], ['attendance', 'hours']],
-  },
-
-  'API.categories': {
-    fe: 'features/domains/accessoryConfig.js', feKey: 'api.post(API.categories',
-    route: 'src/routes/workbench/accessoryConfig.js', routeKey: /router\.post\('\/products\/accessories\/categories'/,
-    service: 'src/services/accessoryCategoryService.js', serviceKey: /create\('accessoryCategory'/,
-    externalLanding: [{ tableName: '其他配品种类', column: '种类' }],
   },
 
   'DATA_CONFIG_API.sampleImageSync': {

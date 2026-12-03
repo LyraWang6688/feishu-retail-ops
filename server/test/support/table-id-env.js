@@ -49,7 +49,6 @@ const TEST_TABLE_IDS = Object.freeze({
   FEISHU_V1_SALES_DETAIL_TABLE_ID: 'tbl_test_sales_detail',
   FEISHU_V1_PAYMENT_RECORD_TABLE_ID: 'tbl_test_payment_record',
   FEISHU_V1_ACCESSORY_SALE_TABLE_ID: 'tbl_test_accessory_sale',
-  FEISHU_V1_ACCESSORY_CATEGORY_TABLE_ID: 'tbl_test_accessory_category',
   FEISHU_V1_STAFF_TABLE_ID: 'tbl_test_staff',
   FEISHU_V1_STAFF_ROLE_TABLE_ID: 'tbl_test_staff_role',
   FEISHU_V1_ATTENDANCE_TABLE_ID: 'tbl_test_attendance',

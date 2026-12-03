@@ -252,13 +252,30 @@ test('AC-SAMPLE-BATCH1 指定样品尺码：该尺码第一双样品，其余门
   assert.deepEqual(states, ['样品', '门盒', '门盒'].sort());
 });
 
-test('AC-SAMPLE-BATCH2 没有样品且没指定尺码 ⇒ 整批拒绝，不静默写门盒', async () => {
+test('AC-SAMPLE-BATCH2 没有样品且没指定尺码 ⇒ 允许，本次全写门盒、不建样品', async () => {
   const fake = makeFake();
   const inventory = makeService(fake);
   const items = batchItems([39]).map(({ sampleSize, ...rest }) => rest);
-  await assert.rejects(inventory.applyPurchaseBatch(items), /purchase_sample_choice_required/);
-  assert.equal(fake.data.inventoryLedger.length, 0);
-  assert.equal(fake.data.liveInventory.length, 0);
+  await inventory.applyPurchaseBatch(items);
+  assert.equal(fake.data.inventoryLedger.length, 1, '库存流水照写');
+  assert.equal(fake.data.liveInventory.length, 1, '实时库存照建');
+  const stateField = F('liveInventory').state;
+  assert.equal(fake.data.liveInventory[0].fields[stateField], '门盒', '没选样品 ⇒ 全门盒');
+});
+
+test('AC-SAMPLE-BATCH3 两个货品只给其中一个指定样品 ⇒ 只建一个样品，另一个全门盒', async () => {
+  const fake = makeFake({ sizes: [40, 41] });
+  const inventory = makeService(fake);
+  const first = batchItems([40])[0];
+  first.productRecordId = 'prod_1';
+  first.sampleSize = 40;
+  const second = batchItems([41])[0];
+  second.productRecordId = 'prod_2';
+  delete second.sampleSize;
+  await inventory.applyPurchaseBatch([first, second]);
+  const stateField = F('liveInventory').state;
+  const states = fake.data.liveInventory.map((row) => row.fields[stateField]).sort();
+  assert.deepEqual(states, ['样品', '门盒'].sort(), '一个货品选样品、另一个不选 ⇒ 一个样品 + 一个门盒');
 });
 
 test('人员字段：采购批量入库同时写流水操作人 + 实时库存仓库员', async () => {

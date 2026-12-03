@@ -101,8 +101,8 @@ test('真 schema 源码：每张表都能解析到它读的环境变量名（新
 
 test('单行表登记也能解析出环境变量名（2026-11-25）', async () => {
   const { parseTableEnvVars } = await load();
-  const parsed = parseTableEnvVars("    accessoryCategory: { tableName: '其他配品种类', tableId: getEnv('FEISHU_V1_ACCESSORY_CATEGORY_TABLE_ID'), fields: { name: '种类' } },\n");
-  assert.equal(parsed.get('accessoryCategory'), 'FEISHU_V1_ACCESSORY_CATEGORY_TABLE_ID');
+  const parsed = parseTableEnvVars("    productGroup: { tableName: '货品组', tableId: getEnv('FEISHU_V1_PRODUCT_GROUP_TABLE_ID'), fields: { name: '货品组' } },\n");
+  assert.equal(parsed.get('productGroup'), 'FEISHU_V1_PRODUCT_GROUP_TABLE_ID');
 });
 
 test('AC①：表 ID 过期 ⇒ 该行 stale_id · 计入退出码 ⇒ 退出码非零', async () => {

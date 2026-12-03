@@ -13,9 +13,8 @@ const { listProductFeatures, addProductFeatureTag, updateProductFeatureTag, dele
 const {
   listAccessories, createAccessory, updateAccessory, deleteAccessory, nameKey,
 } = require('./accessoryConfigService');
-const { addAccessoryCategory, listAccessoryCategories } = require('./accessoryCategoryService');
 
-const RESOURCES = Object.freeze({ feature: 'feature', accessory: 'accessory', accessoryCategory: 'accessoryCategory' });
+const RESOURCES = Object.freeze({ feature: 'feature', accessory: 'accessory' });
 const ACTIONS = Object.freeze({ create: 'create', update: 'update', delete: 'delete' });
 const userError = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
@@ -34,15 +33,6 @@ const validateBeforeEnqueue = async (gateway, payload) => {
     if (duplicate) throw userError('这个标签已经存在，不要重复添加');
     return;
   }
-  if (data.resource === RESOURCES.accessoryCategory) {
-    if (data.action !== 'create') throw userError('种类只支持新增');
-    const value = String(data.category || '').trim();
-    if (!value) throw userError('种类名称不能为空');
-    if (value.length > 50) throw userError('种类名称不能超过 50 个字');
-    const listed = await listAccessoryCategories(gateway);
-    if (listed.some((item) => featureKey(item) === featureKey(value))) throw userError('这个种类已经存在');
-    return;
-  }
   if (data.action === 'delete') return;
   const value = String(data.name || '').trim();
   const price = Number(data.price);
@@ -51,11 +41,9 @@ const validateBeforeEnqueue = async (gateway, payload) => {
     throw userError('单价必须是非负数字');
   }
   const rows = await listAccessories(gateway);
-  const category = String(data.category || '').trim();
   const duplicate = rows.find((item) => item.recordId !== data.recordId
-    && item.category === category
     && nameKey(item.name) === nameKey(value));
-  if (duplicate) throw userError('同一种类下已经有同名配品');
+  if (duplicate) throw userError('已经有同名配品，不要重复添加');
 };
 
 
@@ -78,7 +66,6 @@ const createProductConfigWriteService = ({ gateway, asyncJobs } = {}) => {
       if (data.action === ACTIONS.update) return updateProductFeatureTag(gateway, data.dimension, data.recordId, data.tag);
       return deleteProductFeatureTag(gateway, data.dimension, data.recordId);
     }
-    if (data.resource === RESOURCES.accessoryCategory) return addAccessoryCategory(gateway, data.category);
     if (data.action === ACTIONS.create) return createAccessory(gateway, { ...data, operatorOpenId: meta.ownerOpenId || '' });
     if (data.action === ACTIONS.update) return updateAccessory(gateway, data.recordId, data);
     return deleteAccessory(gateway, data.recordId);
