@@ -571,6 +571,8 @@ const EVENTS = Object.freeze([
   'workbench.staff.attendance.delete.failed',
   'workbench.staff.attendance.deleted',
   'workbench.staff.attendance.list.failed',
+  'workbench.staff.attendance.not_working',
+  'workbench.staff.attendance.not_working.failed',
   'workbench.staff.attendance.update.failed',
   'workbench.staff.attendance.updated',
   'workbench.staff.clock.in',

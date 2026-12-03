@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **580** 个事件。按前缀分组：
+共 **582** 个事件。按前缀分组：
 
 ## accessory
 
@@ -760,6 +760,8 @@
 | `workbench.staff.attendance.delete.failed` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.attendance.deleted` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.attendance.list.failed` | 1 | src/routes/workbench/staff.js |
+| `workbench.staff.attendance.not_working` | 1 | src/routes/workbench/staff.js |
+| `workbench.staff.attendance.not_working.failed` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.attendance.update.failed` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.attendance.updated` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.clock.in` | 1 | src/routes/workbench/staff.js |

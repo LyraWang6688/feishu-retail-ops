@@ -44,3 +44,16 @@ test('9 点考勤弹窗：主入口调用 + 代打卡权限 + 文案', () => {
   const page = read('features/domains/staff.js');
   assert.ok(page.includes("'attendance.clock.any'"), '代打卡权限也能显示上下班按钮');
 });
+
+test('今天不上班：走服务端状态，不再只写本机 localStorage', () => {
+  const prompt = read('features/domains/attendancePrompt.js');
+  const config = read('config/staffPage.js');
+  const page = read('features/domains/staff.js');
+  assert.ok(prompt.includes('api.post(T.api.notWorking'), '点不上班要写服务端');
+  assert.equal(prompt.includes('localStorage'), false, '不再只写本机 localStorage');
+  assert.ok(config.includes("notWorking: '/api/workbench/staff/attendance/not-working'"), '新接口');
+  assert.ok(config.includes("notWorking: '今天不上班'"), '列表显示文案');
+  assert.ok(config.includes('notWorkingDone') && config.includes('proxyNotWorkingDone'), '本人/代打卡提示');
+  assert.ok(page.includes('isNotWorking'), '人员管理识别零时长哨兵');
+  assert.ok(page.includes('T.notWorking'), '人员管理显示今天不上班');
+});
