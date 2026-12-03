@@ -110,7 +110,8 @@ const createCustomerFundsSyncService = ({ gateway } = {}) => {
     const amount = numberOrZero(fields[payment.fields.amount]);
     const transactionId = textOf(fields[payment.fields.receiptId]);
     const entryIds = strictLinkedRecordIds(fields[payment.fields.salesEntry]);
-    const occurredAt = dateValue(fields[payment.fields.receivedAt]) || dateValue(fields[payment.fields.createdAt]);
+    // 只读「收付日」；创建时间是飞书自动时间列，按项目纪律代码不读也不写。
+    const occurredAt = dateValue(fields[payment.fields.receivedAt]);
     const open = syncConfig.openStatuses.includes(status);
     const settled = syncConfig.settledStatuses.includes(status);
     if (!open && !settled) return null;
