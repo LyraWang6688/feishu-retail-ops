@@ -23,7 +23,7 @@ test('销售 tab：客户往来替换占位页，页面模块读取客户资金�
 test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () => {
   const js = read('features/domains/customerFunds.js');
   const cfg = read('config/customerFunds.js');
-  for (const marker of ['data-cf-summary', 'data-cf-customer', 'data-cf-contact', 'data-cf-filter', 'data-cf-save', 'data-cf-list', 'salesOrderCardHtml']) {
+  for (const marker of ['data-cf-summary', 'data-cf-customer', 'data-cf-contact', 'data-cf-filter', 'data-cf-save', 'data-cf-list', 'data-cf-section', 'data-cf-bucket', 'salesOrderCardHtml']) {
     assert.ok(js.includes(marker), '页面缺少 ' + marker);
   }
   assert.match(js, /api\.post\(A\.customer/);

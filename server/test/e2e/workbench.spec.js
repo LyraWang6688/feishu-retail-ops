@@ -50,9 +50,27 @@ const mockApi = async (page, {
           salesOrder: 'XSD-1', sTransaction: 'sd1', paymentStatus: '未收款', originalAmount: 100,
           openAmount: 100, openingBalance: 0, settleStatus: '未结清', settledAt: 0,
           businessType: '客户未付款', purchaseContent: '283-35|黑色|女|40', note: '', unpaidAmount: 100, depositAmount: 0, balanceImpact: -100, direction: '客户未付款',
+        }, {
+          recordId: 'cf4', customer: '小美', contact: '', customerKey: '小美', customerLabel: '小美',
+          transactionId: 'XSD-4-留存-02', source: 'S交易明细', occurredAt: Date.now() - 2 * 86400000,
+          salesOrder: 'XSD-4', sTransaction: 'sd4', paymentStatus: '已留存', originalAmount: 50,
+          openAmount: 50, openingBalance: 0, settleStatus: '未结清', settledAt: 0,
+          businessType: '客户留存款', purchaseContent: '283-35|黑色|女|40', note: '', unpaidAmount: 0, depositAmount: 50, balanceImpact: 50, direction: '客户留存款',
+        }, {
+          recordId: 'cf2', customer: '宁宁', contact: '', customerKey: '宁宁', customerLabel: '宁宁',
+          transactionId: 'XSD-2-收款-02', source: 'S交易明细', occurredAt: Date.now() - 86400000,
+          salesOrder: 'XSD-2', sTransaction: 'sd2', paymentStatus: '已收款', originalAmount: 100,
+          openAmount: 0, openingBalance: 0, settleStatus: '已结清', settledAt: Date.now() - 86400000,
+          businessType: '客户未付款', purchaseContent: '283-35|黑色|女|40', note: '', unpaidAmount: 0, depositAmount: 0, balanceImpact: 0, direction: '已结清',
+        }, {
+          recordId: 'cf3', customer: '旧客户', contact: '', customerKey: '旧客户', customerLabel: '旧客户',
+          transactionId: 'XSD-3-收款-02', source: 'S交易明细', occurredAt: Date.now() - 40 * 86400000,
+          salesOrder: 'XSD-3', sTransaction: 'sd3', paymentStatus: '已收款', originalAmount: 100,
+          openAmount: 0, openingBalance: 0, settleStatus: '已结清', settledAt: Date.now() - 40 * 86400000,
+          businessType: '客户未付款', purchaseContent: '283-35|黑色|女|40', note: '', unpaidAmount: 0, depositAmount: 0, balanceImpact: 0, direction: '已结清',
         }],
         customers: [{ key: '__unassigned__', customer: '', label: '未填写客户', unpaidAmount: 100, depositAmount: 0, balanceImpact: -100, count: 1 }],
-        totals: { unpaidAmount: 100, depositAmount: 0, balanceImpact: -100 },
+        totals: { unpaidAmount: 100, depositAmount: 50, balanceImpact: -50 },
       }));
     }
     if (path.startsWith('/api/workbench/customer-funds/') && route.request().method() === 'POST') {
@@ -335,10 +353,17 @@ test('销售子 tab：客户往来是真实页面', async ({ page }) => {
   await page.getByRole('button', { name: '客户往来', exact: true }).click();
   await expect(page.locator('[data-page-kind="customer-funds"]')).toBeVisible();
   await expect(page.locator('.cf-summary-card').filter({ hasText: '客户未付款' })).toBeVisible();
+  await expect(page.locator('[data-cf-section="open"]')).toBeVisible();
+  await expect(page.locator('[data-cf-section="open"]')).toContainText('未结清');
+  await expect(page.locator('[data-cf-bucket="unpaid"]')).toContainText('客户未付款');
+  await expect(page.locator('[data-cf-bucket="deposit"]')).toContainText('客户留存款');
+  await expect(page.locator('[data-cf-section="settled"]')).toBeVisible();
+  await expect(page.locator('[data-cf-section="settled"]')).toContainText('近 30 天结清');
   await expect(page.getByRole('heading', { name: '未填写客户', exact: true })).toBeVisible();
-  await expect(page.locator('[data-cf-contact]')).toBeVisible();
-  await expect(page.locator('.sq-order')).toBeVisible();
-  await expect(page.locator('.sq-detail-product').filter({ hasText: '283-35' })).toBeVisible();
+  await expect(page.locator('[data-cf-contact]').first()).toBeVisible();
+  await expect(page.locator('[data-cf-section="open"] .sq-order').first()).toBeVisible();
+  await expect(page.locator('[data-cf-section="open"] .sq-detail-product').filter({ hasText: '283-35' }).first()).toBeVisible();
+  await expect(page.locator('[data-cf-card="旧客户"]')).toHaveCount(0);
 });
 
 test('供应分析：交易流水 / 供应总览，默认交易流水', async ({ page }) => {
