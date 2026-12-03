@@ -342,14 +342,14 @@ class InventoryService {
           if (explicitState) {
             createdStates = explicitInboundStates(state, quantity);
           } else if (input.kind === MOVEMENT_PURCHASE_INCREASE) {
-            // 2026-11-18：采购验收没有样品时必须显式指定样品尺码；不再自动第一双。
+            // 2026-11-18：采购验收可显式指定样品尺码；不再自动第一双。
+            // 2026-12-03：选样品改为可选 —— 没指定 ⇒ 本次全部门盒（不建样品）。
             const sampleSize = Number(input.sampleSize);
             const hasSample = allLiveRecords.some((record) =>
               textValue(record?.fields?.[stateField]).trim() === '样品');
-            if (!hasSample && !(Number.isSafeInteger(sampleSize) && sampleSize > 0)) {
-              throw new Error('purchase_sample_choice_required');
-            }
-            createdStates = !hasSample && Number(size) === sampleSize
+            const makeSample = !hasSample && Number.isSafeInteger(sampleSize)
+              && sampleSize > 0 && Number(size) === sampleSize;
+            createdStates = makeSample
               ? ['样品', ...Array.from({ length: Math.max(0, quantity - 1) }, () => '门盒')]
               : Array.from({ length: quantity }, () => '门盒');
           } else {

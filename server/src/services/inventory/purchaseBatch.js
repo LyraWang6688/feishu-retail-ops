@@ -102,8 +102,9 @@ async function applyPurchaseBatch(items = [], options = {}) {
             strictLinkedRecordIds(record.fields?.[liveFields.product]).includes(id)),
         })),
       });
-      // 2026-11-18：验收必须显式指定「哪个入库尺码做样品」；不再有“合计 0 自动第一双”。
-      //   已有样品 ⇒ 不需要指定，本次全部门盒；没有样品且没指定 ⇒ 整批拒绝（不静默写错）。
+      // 2026-11-18：验收可显式指定「哪个入库尺码做样品」；不再有“合计 0 自动第一双”。
+      // 2026-12-03：选样品改为**可选** —— 没指定 ⇒ 该货品本次全部门盒（不建样品）；
+      //   指定了但不在本次入库明细里 ⇒ 仍是 invalid（防错）。
       const chosenByProduct = new Map();
       for (const item of prepared) {
         const chosen = Number(item.input.sampleSize);
@@ -122,7 +123,8 @@ async function applyPurchaseBatch(items = [], options = {}) {
       for (const productRecordId of new Set(prepared.map((item) => item.input.productRecordId))) {
         if (hasSampleOf(productRecordId)) continue;
         const chosen = chosenByProduct.get(productRecordId);
-        if (!chosen) throw new Error('purchase_sample_choice_required');
+        // 没选 = 允许（本次全门盒）；选了但不在本次入库明细 ⇒ 仍拒绝（防错）。
+        if (!chosen) continue;
         if (!prepared.some((item) => item.input.productRecordId === productRecordId
           && Number(item.size) === chosen)) {
           throw new Error('purchase_sample_choice_invalid');
