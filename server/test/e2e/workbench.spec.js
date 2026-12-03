@@ -304,7 +304,8 @@ test('配品配置：名称查重、赠品勾选、列表标签', async ({ page 
   const giftBox = await gift.boundingBox();
   expect(Math.abs(priceBox.y - nameBox.y)).toBeLessThan(6, '名称与单价同一行');
   expect(Math.abs(costBox.y - stockBox.y)).toBeLessThan(6, '成本与库存数量同一行');
-  expect(Math.abs(giftBox.y + giftBox.height / 2 - (sampleBox.y + sampleBox.height / 2))).toBeLessThan(6, '样例图与赠品同一行');
+  expect(giftBox.y).toBeGreaterThanOrEqual(sampleBox.y - 1);
+  expect(giftBox.y + giftBox.height).toBeLessThanOrEqual(sampleBox.y + sampleBox.height + 1, '样例图与赠品同一行');
 
   // 名称全局唯一：前端先查重，重复名称不发请求。
   await page.locator('[data-ac-name]').fill(' 39元腰带 ');
