@@ -317,6 +317,7 @@ ${hiddenField(write.fields.delistProductIds, '')}
 ${samplePromotionHtml()}
 ${sizeInput}
 ${hideAmountInput ? '' : `<div class="form-row"><label>${escapeHtml(t.amountLabel)}</label><input name="${escapeHtml(fields.amount)}" inputmode="decimal" required placeholder="${escapeHtml(t.amountPlaceholder)}"${amountValueAttr}></div>`}
+${flow?.id === 'afterSalesExchange' ? '' : `<style>${REMARK_STYLE}</style><div class="form-row form-row--remark"><label>${escapeHtml(t.remarkLabel || '')}</label><textarea name="${escapeHtml(fields.remark || 'remark')}" maxlength="${Number(write.remarkMaxLength) || 200}" rows="2" placeholder="${escapeHtml(t.remarkPlaceholder || '')}">${escapeHtml(write.remarkValue || '')}</textarea></div>`}
 ${alert}
 ${draftLinesInForm}
 ${String(write.errorText || '').trim() ? `${paymentRowsHtml(write)}` : ''}
@@ -468,6 +469,8 @@ const sizeGroupsHtml = (view, selectedSize = '') => {
  *     ⚠️ **不是放宽**：这个函数**本身一个字没改**（退货的字段名/标签/占位逐字不变 ✓）。
  */
 
+
+const REMARK_STYLE = '.form-row--remark { align-items: flex-start; } .form-row--remark textarea { flex: 1 1 auto; min-width: 0; min-height: calc(var(--control-height) * 2); padding: var(--space-2) var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-sm); font-size: var(--font-size-base); font-family: inherit; background: var(--surface); resize: vertical; }';
 
 const GIFT_ROW_STYLE = `/* gift rows: block section; one row = select + quantity + remove; empty by default */
 .form-row--gift { display: block; }

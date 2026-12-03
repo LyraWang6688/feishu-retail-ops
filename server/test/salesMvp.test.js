@@ -848,3 +848,12 @@ test('④ ledger_ids 为空 ≠ 没扣库存：重复交付已交付的明细时
   assert.equal(gateway.records.get('inventoryLedger').length, 1);
   assert.equal(logs.logs('inventory.change.applied').length, 1);
 });
+
+test('销售备注：货品页填的备注写进销售主表「备注」；不填则不写', async () => {
+  const gateway = fake();
+  const service = new SalesOrderService({ gateway, references });
+  await service.confirm({ salesEntryRecordId: 'order_1',
+    items: [{ itemNo: 'A100', size: 38, quantity: 1, actualAmount: 100 }],
+    payments: [{ method: '微信', amount: 100 }], remark: '放门口' });
+  assert.equal((await gateway.get('salesEntry', 'order_1')).fields['备注'], '放门口');
+});

@@ -107,6 +107,8 @@ const normalize = (text) => String(text).split(SCAN_PAGE.pageBuild).join(PAGE_BU
   .replace(/\n<input type="hidden" name="draft_[^"]*"[^\n]*/g, '')
   .replace(/ data-draft-empty="[^"]*"/g, '')
   .replace(/(data-save-draft[^>]*) disabled/g, '$1')
+  // 2026-12-03：货品页新增「备注」多行输入（独立字段，不属于旧库存状态视觉快照）。
+  .replace(/\n[^\n]*form-row--remark[^\n]*/g, '')
   // 2026-11-27：退货页新增「退货 / 预览」双区；逐字快照只保护原退货表单，
   // 预览相关 DOM 不进历史快照（表单本身仍逐字比）。
   .replace(/\n<div class="return-tabs"[\s\S]*?<\/div>\n/, '\n')

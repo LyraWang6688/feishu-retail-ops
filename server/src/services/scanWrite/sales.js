@@ -31,6 +31,8 @@ const createScanWriteSales = ({
     openId, operatorOpenId = '', submitKey, payments: paymentRows = [], lineAmounts = [],
     paymentStatus = '', paidAmount = '', requestId = '', pendingLine = null, timing = null,
     orderGift = '',
+    // ⭐ 2026-12-03：货品页整单备注（非必填）。
+    orderRemark = '',
     orderAccessory = '',
     orderAccessoryTotalCents = 0,
     noDefer = false,
@@ -49,6 +51,7 @@ const createScanWriteSales = ({
     const saleRestInput = {
       openId, submitKey, payments: paymentRows, lineAmounts, paymentStatus, paidAmount, sessionKey,
       ...(String(orderGift || '').trim() ? { orderGift: String(orderGift).trim() } : {}),
+      ...(String(orderRemark || '').trim() ? { orderRemark: String(orderRemark).trim() } : {}),
       ...(String(orderAccessory || '').trim() ? { orderAccessory: String(orderAccessory).trim() } : {}),
       ...(Number(orderAccessoryTotalCents) > 0 ? { orderAccessoryTotalCents: Number(orderAccessoryTotalCents) } : {}),
       ...(fundsDeferred ? { deferFunds: true } : {}),
@@ -343,6 +346,7 @@ const createScanWriteSales = ({
         // ⭐⭐ 2026-10-18（第 4 步提速）：一次跑完那支（显式布尔；不传 ⇒ 入参逐字同今天 ✓）
         ...(singlePass ? oneShotPlan.confirmArgs : {}),
         ...(String(orderGift || '').trim() ? { giftOverride: true } : {}),
+        ...(String(orderRemark || '').trim() ? { remark: String(orderRemark).trim() } : {}),
         ...(String(orderAccessory || '').trim() ? { orderAccessory: String(orderAccessory).trim() } : {}),
         ...(Number(orderAccessoryTotalCents) > 0 ? { orderAccessoryTotalCents: Number(orderAccessoryTotalCents) } : {}),
         ...(owedCents > 0 ? { owed: owedCents / 100 } : {}),
@@ -438,7 +442,7 @@ const createScanWriteSales = ({
           ? await finalizeSaleOnceWith({
             salesService: sales(), salesEntryRecordId, result,
             writeStatus: WRITE.writeStatus.partial, correlation, timing,
-            accessory: orderAccessory, accessoryTotalCents: orderAccessoryTotalCents,
+            accessory: orderAccessory, accessoryTotalCents: orderAccessoryTotalCents, remark: orderRemark,
           })
           : false;
         if (!finalizedPartial) {
@@ -473,7 +477,7 @@ const createScanWriteSales = ({
         ? await finalizeSaleOnceWith({
           salesService: sales(), salesEntryRecordId, result,
           writeStatus: WRITE.writeStatus.done, correlation, timing,
-          accessory: orderAccessory, accessoryTotalCents: orderAccessoryTotalCents,
+          accessory: orderAccessory, accessoryTotalCents: orderAccessoryTotalCents, remark: orderRemark,
         })
         : false;
       await sessions.completeSale(sessionId, { key, result: summary });

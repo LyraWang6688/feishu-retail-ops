@@ -65,6 +65,9 @@ const finalizeSalesEntryOnce = async (gateway, input = {}, options = {}) => {
   const declared = TABLE_FIELDS.salesEntry.final || [];
   const values = {};
   if (declared.includes('gift')) values.gift = String(input.gift ?? '');
+  if (declared.includes('remark') && String(input.remark ?? '').trim()) {
+    values.remark = String(input.remark).trim();
+  }
   if (declared.includes('accessory')) values.accessory = String(input.accessory ?? '');
   if (declared.includes('accessoryAmount')) values.accessoryAmount = Number(input.accessoryAmount || 0);
   if (declared.includes('totalAmount') && input.totalAmountKnown === true
@@ -104,7 +107,7 @@ const finalizeSalesEntryOnce = async (gateway, input = {}, options = {}) => {
  */
 const finalizeSaleOnce = async ({
   salesService, salesEntryRecordId, result, writeStatus, correlation, timing,
-  accessory = '', accessoryTotalCents = 0,
+  accessory = '', accessoryTotalCents = 0, remark = '',
 }) => {
   if (typeof salesService?.finalizeOneShot !== 'function') return false;
   const startedAt = Date.now();
@@ -113,6 +116,7 @@ const finalizeSaleOnce = async ({
     gift: String(result?.giftText ?? ''),
     accessory: String(accessory || result?.accessoryText || ''),
     accessoryAmount: Number(accessoryTotalCents || result?.accessoryTotalCents || 0) / 100,
+    remark: String(remark || ''),
     totalAmountKnown: result?.orderAmountsKnown === true,
     totalAmount: Number(result?.totalCents || 0) / 100,
     writeStatus,

@@ -347,6 +347,7 @@ return sendPaymentStep(res, req, {
             submitKey: String(body[fields.submitKey] || ''),
             orderNo: goodsOrderNo,
             gift: body[fields.gift],
+            remark: String(body[fields.remark] ?? '').trim(),
             lines: payloadLines,
             // 0 元单：不写任何收款明细 ⇒ S交易明细 0 条。
             payments: [],

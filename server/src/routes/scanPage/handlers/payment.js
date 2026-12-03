@@ -22,6 +22,8 @@ async function handlePaymentPay(ctx) {
         //      ⇒ 拒了 ⇒ ⭐ **原地重渲染资金页 + 那句人话** ✓ **一个字都不写表** ✗（不会假成功 ✓）
         const paySession = await writeService?.sessions?.get?.(openIdOf(req)).catch(() => null);
         const payPending = (paySession?.sale?.paymentStep || paySession?.paymentStep) === 'pending';
+        // ⭐ 2026-12-03：货品页填的整单备注（非必填）；资金页不再显示，但提交时要带上。
+        const payRemark = String(paySession?.sale?.remark || '').trim();
         let createdResult = null;
         // ⭐ 2026-11-17：本单鞋类货品（提交成功后拿来做「是否打印」页；配品不进来）。
         let salePrintProducts = [];
@@ -148,6 +150,7 @@ async function handlePaymentPay(ctx) {
               submitKey: String(body[fields.submitKey] || ''),
               orderNo,
               gift: body[fields.gift],
+              remark: payRemark,
               accessory: payAccessory,
               accessoryTotalCents: payAccessoryTotalCents,
               lines: payloadLines,
@@ -280,6 +283,7 @@ async function handlePaymentPay(ctx) {
             paidAmount: effectivePaidAmount,
             // 资金页赠品（非空时覆盖本单赠品；空则保留销售页填的那份）
             ...(payGift ? { orderGift: payGift } : {}),
+            ...(payRemark ? { orderRemark: payRemark } : {}),
             ...(payAccessory ? { orderAccessory: payAccessory } : {}),
             ...(payAccessoryTotalCents > 0 ? { orderAccessoryTotalCents: payAccessoryTotalCents } : {}),
             timing: payStepTiming,

@@ -246,6 +246,10 @@ const createFlowHelpers = ({
         //   渲染层有它就画确认层、没有就一个字都不多。
         delistConfirm: extra.delistConfirm || null,
         draftForm: showSaleDraft ? (session?.sale?.draft_form || null) : null,
+        // ⭐ 2026-12-03：货品页整单备注（非必填）；重渲染/刷草稿时回填。
+        remarkValue: showSaleDraft ? String(extra.remark ?? session?.sale?.remark
+          ?? session?.sale?.draft_form?.remark ?? '').slice(0, Number(writeConfig.sale?.remarkMaxLength) || 200) : '',
+        remarkMaxLength: Number(writeConfig.sale?.remarkMaxLength) || 200,
         saleKey: writeService.sessions.submitKeyFor(openId, session, 'sale'),
         // ⭐ 退货那把键（第三条链；与销售 / 补货**互不覆盖** —— 会话语义见 scanSessionService）
         returnKey: writeService.sessions.submitKeyFor(openId, session, 'purchase_return'),

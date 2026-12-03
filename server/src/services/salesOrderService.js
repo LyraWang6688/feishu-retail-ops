@@ -338,6 +338,7 @@ class SalesOrderService {
       if (!oneShot) {
         await this.gateway.update('salesEntry', salesEntryRecordId, {
           gift: orderGift,
+          ...(String(input.remark || '').trim() ? { remark: String(input.remark).trim() } : {}),
           accessory: orderAccessory,
           accessoryAmount: orderAccessoryAmount,
           ...(orderAmountsKnown ? { totalAmount: totalCents / 100 } : {}),
