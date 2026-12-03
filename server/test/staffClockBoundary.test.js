@@ -9,6 +9,15 @@ const post = (base, path, openId, body) => fetch(base + path, {
   headers: { 'x-test-openid': openId, 'content-type': 'application/json' },
   body: JSON.stringify(body || {}),
 });
+const patch = (base, path, openId, body) => fetch(base + path, {
+  method: 'PATCH',
+  headers: { 'x-test-openid': openId, 'content-type': 'application/json' },
+  body: JSON.stringify(body || {}),
+});
+const del = (base, path, openId) => fetch(base + path, {
+  method: 'DELETE',
+  headers: { 'x-test-openid': openId },
+});
 
 test('纯考勤人可代打卡：写被考勤人的记录，考勤人字段写操作人', async () => {
   const gateway = makeGateway();
@@ -154,6 +163,50 @@ test('今天不上班后本人又来上班：先清哨兵，再建正常上班�
     assert.equal(gateway.calls.create.length, 1);
     assert.equal(gateway.calls.create[0].fields.startAt > todayStart(), true);
     assert.equal(gateway.calls.create[0].fields.endAt, undefined);
+  });
+});
+
+test('考勤编辑/删除窗口：只有今天可改，历史只读，且不能把今天改成历史日期', async () => {
+  const gateway = makeGateway();
+  gateway.attendance.push({
+    record_id: 'att_yesterday',
+    fields: {
+      姓名: [{ record_ids: ['staff_emp'] }], 考勤人: [{ id: 'ou_admin' }],
+      出勤日: yesterdayStart(), 开始时间: yesterdayStart() + 9 * 3600000,
+      结束时间: yesterdayStart() + 18 * 3600000, 工时: 9,
+    },
+  });
+  gateway.attendance.push({
+    record_id: 'att_today',
+    fields: {
+      姓名: [{ record_ids: ['staff_emp'] }], 考勤人: [{ id: 'ou_admin' }],
+      出勤日: todayStart(), 开始时间: todayStart() + 9 * 3600000,
+      结束时间: todayStart() + 18 * 3600000, 工时: 9,
+    },
+  });
+  await withServer(makeApp(gateway), async (base) => {
+    const oldEdit = await patch(base, '/staff/attendance/att_yesterday', 'ou_admin', {
+      staffRecordId: 'staff_emp', date: todayKey(), start: '09:00', end: '18:00',
+    });
+    assert.equal(oldEdit.status, 400);
+    assert.match((await oldEdit.json()).error, /只能修改或删除今天/);
+
+    const oldDelete = await del(base, '/staff/attendance/att_yesterday', 'ou_admin');
+    assert.equal(oldDelete.status, 400);
+
+    const moveToday = await patch(base, '/staff/attendance/att_today', 'ou_admin', {
+      staffRecordId: 'staff_emp', date: todayKey().replace(/\d{2}$/, '01'), start: '09:00', end: '18:00',
+    });
+    assert.equal(moveToday.status, 400, '不能把今天的记录改成历史日期');
+
+    const todayEdit = await patch(base, '/staff/attendance/att_today', 'ou_admin', {
+      staffRecordId: 'staff_emp', date: todayKey(), start: '10:00', end: '19:00',
+    });
+    assert.equal(todayEdit.status, 200);
+
+    const todayDelete = await del(base, '/staff/attendance/att_today', 'ou_admin');
+    assert.equal(todayDelete.status, 200);
+    assert.ok(gateway.calls.delete.some((item) => item.id === 'att_today'));
   });
 });
 

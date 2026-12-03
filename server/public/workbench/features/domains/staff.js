@@ -19,9 +19,12 @@ const isNotWorking = (record) => Number(record?.hours) === 0
   && Number(record?.startAt) > 0
   && Number(record?.startAt) === Number(record?.endAt);
 
+const isToday = (record) => dayText(record.date) === dayOf(0);
+
 const recordHtml = (record, canWrite) => {
   const notWorking = isNotWorking(record);
-  const actions = canWrite
+  const editable = canWrite && isToday(record);
+  const actions = editable
     ? (notWorking ? '' : '<button class="staff-mini" type="button" data-staff-edit="' + escapeHtml(record.recordId) + '">' + escapeHtml(T.edit) + '</button>')
       + '<button class="staff-mini danger" type="button" data-staff-delete="' + escapeHtml(record.recordId) + '">' + escapeHtml(T.remove) + '</button>'
     : '';
@@ -38,7 +41,7 @@ const recordHtml = (record, canWrite) => {
 };
 
 const formHtml = (editing) => '<form class="staff-form" data-staff-form data-staff-id="' + escapeHtml(editing.staffRecordId) + '" data-record-id="' + escapeHtml(editing.recordId || '') + '">'
-  + '<input type="date" name="date" value="' + escapeHtml(editing.date) + '" required>'
+  + '<input type="date" name="date" value="' + escapeHtml(editing.date) + '" required' + (editing.recordId ? ' readonly' : '') + '>'
   + '<input type="time" name="start" value="' + escapeHtml(editing.start) + '" required>'
   + '<input type="time" name="end" value="' + escapeHtml(editing.end) + '">'
   + '<button class="btn small primary" type="submit">' + escapeHtml(T.save) + '</button>'
