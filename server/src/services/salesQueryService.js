@@ -95,28 +95,38 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
       : (data.orders || []).flatMap((order) => (order.details || []).map((detail) => ({
         ...detail, recorded_at: order.recorded_at, order_no: order.order_no,
       })));
-    const salesDetails = [];
-    for (const detail of allDetailRows) {
-      if (!SALES_QUERY.fulfillmentStatuses.includes(detail.fulfillment_status)) continue;
-      if (!inRange(detail.sold_at ?? detail.recorded_at, fromText, toText)) continue;
-      salesDetails.push(detail);
-    }
+    const afterSalesDetails = Array.isArray(data.after_sales_details) ? data.after_sales_details : [];
+    const isDelivered = (row) => row.fulfillment_status === SALES_QUERY.deliveredStatus;
+    const isUndelivered = (row) => row.fulfillment_status === SALES_QUERY.undeliveredStatus;
+    const dayOf = (value) => {
+      const date = toDate(value);
+      return date ? dayKey(date) : '';
+    };
+    // ⭐ 2026-12-03：已交付按**交付日**（预订单落在交付那天）；旧调用/旧替身没有 delivered_details 时退回销售日。
+    const deliveredSource = Array.isArray(data.delivered_details)
+      ? data.delivered_details
+      : allDetailRows.filter(isDelivered)
+        .filter((row) => inRange(row.sold_at ?? row.recorded_at, fromText, toText));
+    const deliveredRows = deliveredSource.filter(isDelivered);
+    // 预定未交付 = 销售日在区间、且没有交付日。
+    const reservedRows = allDetailRows.filter((row) => isUndelivered(row)
+      && row.delivered_at == null && inRange(row.sold_at ?? row.recorded_at, fromText, toText));
+    // 换货补发：订单售后类型含「换货」，且这一行的销售日 ≠ 录单日（换货新行）。
+    const exchangeRows = deliveredRows.filter((row) => (Array.isArray(row.order_after_sales_type)
+      ? row.order_after_sales_type : []).includes(SALES_QUERY.exchangeType)
+      && dayOf(row.sold_at) !== dayOf(row.order_recorded_at));
     const emptyBucket = (name) => ({ name, delivered_count: 0, undelivered_count: 0, delivered_amount: 0, undelivered_amount: 0 });
     const groupDetails = (key) => {
       const map = new Map();
-      for (const row of salesDetails) {
+      const add = (row, bucketKey) => {
         const name = String(row[key] || '').trim() || SALES_QUERY.unknownGroup;
         if (!map.has(name)) map.set(name, emptyBucket(name));
         const bucket = map.get(name);
-        const amount = Number(row.actual_amount || 0);
-        if (row.fulfillment_status === SALES_QUERY.deliveredStatus) {
-          bucket.delivered_count += 1;
-          bucket.delivered_amount += amount;
-        } else {
-          bucket.undelivered_count += 1;
-          bucket.undelivered_amount += amount;
-        }
-      }
+        bucket[bucketKey + '_count'] += 1;
+        bucket[bucketKey + '_amount'] += Number(row.actual_amount || 0);
+      };
+      for (const row of deliveredRows) add(row, 'delivered');
+      for (const row of reservedRows) add(row, 'undelivered');
       return [...map.values()]
         .map((item) => ({
           ...item,
@@ -126,9 +136,40 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
         .sort((a, b) => b.delivered_count + b.undelivered_count - (a.delivered_count + a.undelivered_count)
           || a.name.localeCompare(b.name));
     };
-    const delivered = salesDetails.filter((row) => row.fulfillment_status === SALES_QUERY.deliveredStatus);
-    const undelivered = salesDetails.filter((row) => row.fulfillment_status === SALES_QUERY.undeliveredStatus);
     const sumAmount = (rows) => Math.round(rows.reduce((sum, row) => sum + Number(row.actual_amount || 0), 0) * 100) / 100;
+    const delivered = { count: deliveredRows.length, amount: sumAmount(deliveredRows), exchange_count: exchangeRows.length };
+    const undelivered = { count: reservedRows.length, amount: sumAmount(reservedRows) };
+
+    // ⭐ 2026-12-03：售后情况（只做总数）。
+    const orderTypeById = new Map();
+    for (const row of [...deliveredRows, ...afterSalesDetails]) {
+      if (row.order_id && Array.isArray(row.order_after_sales_type)) {
+        orderTypeById.set(row.order_id, row.order_after_sales_type);
+      }
+    }
+    const typeOf = (orderId) => orderTypeById.get(orderId) || [];
+    const returnOrders = new Set();
+    const returnItems = [];
+    const moneyOrderIds = new Set([...refundRows, ...retainedRows]
+      .map((row) => row.sales_entry_record_id));
+    for (const row of afterSalesDetails) {
+      if (row.fulfillment_status !== SALES_QUERY.returnedFulfillment) continue;
+      if (!moneyOrderIds.has(row.order_id)) continue;
+      if (!typeOf(row.order_id).includes(SALES_QUERY.returnType)) continue;
+      returnOrders.add(row.order_id);
+      returnItems.push(row);
+    }
+    const moneyOfOrder = (rows, orderIds) => round2(rows
+      .filter((row) => orderIds.has(row.sales_entry_record_id))
+      .reduce((sum, row) => sum + Number(row.amount || 0), 0));
+    const returns = {
+      orders: returnOrders.size,
+      items: returnItems.length,
+      refund_amount: moneyOfOrder(refundRows, returnOrders),
+      retained_amount: moneyOfOrder(retainedRows, returnOrders),
+    };
+    const exchangeOrders = new Set(exchangeRows.map((row) => row.order_id).filter(Boolean));
+    const exchanges = { orders: exchangeOrders.size, items: exchangeRows.length };
 
     const productId = String(productRecordId || '').trim();
     const ordersInRange = (data.orders || [])
@@ -188,8 +229,9 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
         accessory_sales: { amount: accessorySalesAmount },
         payment_methods: paymentMethods,
         pending_methods: pendingMethods,
-        delivered: { count: delivered.length, amount: sumAmount(delivered) },
-        undelivered: { count: undelivered.length, amount: sumAmount(undelivered) },
+        delivered,
+        undelivered,
+        after_sales: { returns, exchanges },
         by_category: groupDetails('category_type'),
         by_type: groupDetails('category_name'),
       },

@@ -13,6 +13,10 @@ const SALES_QUERY = Object.freeze({
   refundStatus: '已退款',
   retainedStatus: '已留存',
   unpaidStatus: '未收款',
+  // 售后情况用到的字面量（售后类型 / 明细状态）
+  returnType: '退货',
+  exchangeType: '换货',
+  returnedFulfillment: '已退货',
   unknownGroup: '未分类',
   unknownMethod: '未标注方式',
   invalidRangeMessage: '日期范围不合法',
