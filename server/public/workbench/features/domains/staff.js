@@ -14,13 +14,23 @@ const dayText = (ms) => (ms ? new Intl.DateTimeFormat('en-CA', {
 }).format(new Date(ms)) : '');
 const hoursText = (value) => Number(value || 0).toFixed(1) + ' ' + T.hoursUnit;
 
+// “今天不上班”哨兵：开始=结束、工时 0；不显示成 00:00 - 00:00。
+const isNotWorking = (record) => Number(record?.hours) === 0
+  && Number(record?.startAt) > 0
+  && Number(record?.startAt) === Number(record?.endAt);
+
 const recordHtml = (record, canWrite) => {
+  const notWorking = isNotWorking(record);
   const actions = canWrite
-    ? '<button class="staff-mini" type="button" data-staff-edit="' + escapeHtml(record.recordId) + '">' + escapeHtml(T.edit) + '</button>'
+    ? (notWorking ? '' : '<button class="staff-mini" type="button" data-staff-edit="' + escapeHtml(record.recordId) + '">' + escapeHtml(T.edit) + '</button>')
       + '<button class="staff-mini danger" type="button" data-staff-delete="' + escapeHtml(record.recordId) + '">' + escapeHtml(T.remove) + '</button>'
     : '';
-  const range = timeText(record.startAt) + ' - ' + (record.endAt ? timeText(record.endAt) : T.ongoing);
-  const hours = record.endAt ? '<span class="staff-hours">' + escapeHtml(hoursText(record.hours)) + '</span>' : '';
+  const range = notWorking
+    ? T.notWorking
+    : timeText(record.startAt) + ' - ' + (record.endAt ? timeText(record.endAt) : T.ongoing);
+  const hours = record.endAt && !notWorking
+    ? '<span class="staff-hours">' + escapeHtml(hoursText(record.hours)) + '</span>'
+    : '';
   return '<div class="staff-row">'
     + '<span class="staff-day">' + escapeHtml(dayText(record.date)) + '</span>'
     + '<span class="staff-range">' + escapeHtml(range) + '</span>'

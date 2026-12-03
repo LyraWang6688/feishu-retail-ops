@@ -47,6 +47,35 @@ const todayOpenOf = async (gateway, staffRecordId, now = Date.now()) => {
   return (await openRecordsOf(gateway, staffRecordId, todayStart))[0] || null;
 };
 
+/** 今天的全部记录（含已结束、含“今天不上班”哨兵）。 */
+const todayRecordsOf = async (gateway, staffRecordId, now = Date.now()) => {
+  const fields = gateway.table('attendance').fields;
+  const todayStart = shanghaiDayStart(shanghaiDayOf(now));
+  const rows = await gateway.listAll('attendance');
+  return (rows || [])
+    .map((row) => mapAttendance(row, fields))
+    .filter((row) => row.staffRecordId === staffRecordId && row.date === todayStart)
+    .sort((left, right) => left.startAt - right.startAt);
+};
+
+/** “今天不上班”哨兵：开始=结束=当天 00:00、工时 0，不占用正常上下班。 */
+const isNotWorkingRecord = (row) => Boolean(row)
+  && Number(row.hours) === 0
+  && Number(row.startAt) > 0
+  && Number(row.startAt) === Number(row.endAt);
+
+/** 本人后来又上班时，清掉当天的“不上班”哨兵。 */
+const clearNotWorkingToday = async ({ gateway, staffRecordId, now = Date.now() } = {}) => {
+  const todayStart = shanghaiDayStart(shanghaiDayOf(now));
+  const fields = gateway.table('attendance').fields;
+  const rows = await gateway.listAll('attendance');
+  const sentinels = (rows || [])
+    .map((row) => mapAttendance(row, fields))
+    .filter((row) => row.staffRecordId === staffRecordId && row.date === todayStart && isNotWorkingRecord(row));
+  for (const row of sentinels) await gateway.delete('attendance', row.recordId);
+  return sentinels.map((row) => row.recordId);
+};
+
 const latestOpenOf = async (gateway, staffRecordId) => (
   (await openRecordsOf(gateway, staffRecordId, null))[0] || null
 );
@@ -67,4 +96,7 @@ const clockOutToday = async ({ gateway, staffRecordId, now = Date.now() } = {}) 
   return { ok: true, recordId: open.recordId, endAt: now, hours };
 };
 
-module.exports = { mapAttendance, openRecordsOf, todayOpenOf, latestOpenOf, clockOutToday };
+module.exports = {
+  mapAttendance, openRecordsOf, todayOpenOf, latestOpenOf, clockOutToday,
+  todayRecordsOf, isNotWorkingRecord, clearNotWorkingToday,
+};
