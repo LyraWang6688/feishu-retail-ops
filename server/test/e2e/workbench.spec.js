@@ -252,15 +252,13 @@ test('货品 → 货品资料：五张卡 + 货品完善分组', async ({ page }
   await expect(page.locator('[data-pp-complete-tabs]')).toBeVisible();
 });
 
-test('配品配置：赠品勾选、列表标签、种类动态新增', async ({ page }) => {
+test('配品配置：名称查重、赠品勾选、列表标签', async ({ page }) => {
   await mockApi(page);
-  const categories = ['腰带', '鞋油'];
   const rows = [
-    { recordId: 'a1', name: '39元腰带', category: '腰带', price: 39, cost: null, stockQuantity: 4, isGift: true, hasSampleImage: true, sampleImageUrl: '/api/workbench/products/accessories/a1/sample-image' },
-    { recordId: 'a2', name: '鞋油', category: '鞋油', price: 15, cost: null, stockQuantity: 8, isGift: false, hasSampleImage: false },
+    { recordId: 'a1', name: '39元腰带', price: 39, cost: null, stockQuantity: 4, isGift: true, hasSampleImage: true, sampleImageUrl: '/api/workbench/products/accessories/a1/sample-image' },
+    { recordId: 'a2', name: '鞋油', price: 15, cost: null, stockQuantity: 8, isGift: false, hasSampleImage: false },
   ];
   let submitted = null;
-  let categorySubmitted = null;
   await page.route('**/api/workbench/products/accessories**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -271,20 +269,12 @@ test('配品配置：赠品勾选、列表标签、种类动态新增', async ({
         body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
       });
     }
-    if (url.pathname === '/api/workbench/products/accessories/categories') {
-      if (request.method() === 'POST') {
-        categorySubmitted = JSON.parse(request.postData() || '{}');
-        if (!categories.includes(categorySubmitted.category)) categories.push(categorySubmitted.category);
-        return route.fulfill(json({ success: true, accepted: true, job_id: 'job_cat', toast: '数据提交成功，后台自动写入' }, 202));
-      }
-      return route.fulfill(json({ success: true, categories }));
-    }
     if (url.pathname === '/api/workbench/products/accessories' && request.method() === 'GET') {
       return route.fulfill(json({ success: true, rows }));
     }
     if (url.pathname === '/api/workbench/products/accessories' && request.method() === 'POST') {
       submitted = JSON.parse(request.postData() || '{}');
-      rows.push({ recordId: 'a3', name: submitted.name, category: submitted.category, price: submitted.price, cost: null, stockQuantity: null, isGift: submitted.isGift, hasSampleImage: false });
+      rows.push({ recordId: 'a3', name: submitted.name, price: submitted.price, cost: null, stockQuantity: null, isGift: submitted.isGift, hasSampleImage: false });
       return route.fulfill(json({ success: true, accepted: true, job_id: 'job_acc', toast: '数据提交成功，后台自动写入' }, 202));
     }
     return route.fallback();
@@ -309,29 +299,25 @@ test('配品配置：赠品勾选、列表标签、种类动态新增', async ({
   const stockBox = await page.locator('[data-ac-stock]').boundingBox();
   const giftBox = await gift.boundingBox();
   expect(Math.abs(giftBox.y - stockBox.y)).toBeLessThan(6, '赠品复选框与库存数量同一行');
-  await page.locator('[data-ac-name]').fill('新腰带');
-  await page.locator('[data-ac-category]').selectOption('腰带');
+
+  // 名称全局唯一：前端先查重，重复名称不发请求。
+  await page.locator('[data-ac-name]').fill(' 39元腰带 ');
   await page.locator('[data-ac-price]').fill('49');
   await gift.check();
+  await page.getByRole('button', { name: '确认新增' }).click();
+  await expect(page.getByText('已经有同名配品，不要重复添加')).toBeVisible();
+  expect(submitted).toBeNull();
+
+  await page.locator('[data-ac-name]').fill('新腰带');
   await page.getByRole('button', { name: '确认新增' }).click();
   // 2026-11-27：配品配置提交后统一回工作台并带 toast（与配品销售同一条回执）。
   await page.waitForURL(/\/workbench\/\?toast=/, { timeout: 8000 });
   expect(submitted.isGift).toBe(true);
+  expect(submitted).not.toHaveProperty('category');
   await page.getByRole('button', { name: '配置', exact: true }).click();
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
   await page.getByRole('button', { name: /配品配置/ }).click();
   await expect(page.locator('.ac-card').filter({ hasText: '新腰带' })).toContainText('赠品');
-
-  await page.getByRole('button', { name: '管理种类' }).click();
-  await expect(page.locator('[data-ac-category-modal]')).toBeVisible();
-  await page.locator('[data-ac-category-new]').fill('新种类');
-  await page.getByRole('button', { name: '添加', exact: true }).click();
-  await page.waitForURL(/\/workbench\/\?toast=/, { timeout: 8000 });
-  expect(categorySubmitted.category).toBe('新种类');
-  await page.getByRole('button', { name: '配置', exact: true }).click();
-  await page.getByRole('button', { name: '货品资料', exact: true }).click();
-  await page.getByRole('button', { name: /配品配置/ }).click();
-  await expect(page.locator('[data-ac-category]')).toContainText('新种类');
 });
 
 test('销售子 tab：客户往来是真实页面', async ({ page }) => {

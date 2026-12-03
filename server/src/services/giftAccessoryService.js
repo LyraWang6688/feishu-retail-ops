@@ -33,7 +33,6 @@ const createGiftAccessoryService = ({ gateway, table: tableOverride } = {}) => {
       return (records || []).map((record) => ({
         record_id: record.record_id,
         name: textValue(record.fields?.[table.fields.name]).trim(),
-        category: textValue(record.fields?.[table.fields.category]).trim(),
       })).filter((item) => item.name);
     } catch (error) {
       logWarn('workbench.accessories.gift_options_failed', {
@@ -49,7 +48,6 @@ const createGiftAccessoryService = ({ gateway, table: tableOverride } = {}) => {
       return (records || []).map((record) => ({
         record_id: record.record_id,
         name: textValue(record.fields?.[table.fields.name]).trim(),
-        category: textValue(record.fields?.[table.fields.category]).trim(),
       })).filter((item) => item.name);
     } catch (error) {
       logWarn('workbench.accessories.options_failed', {

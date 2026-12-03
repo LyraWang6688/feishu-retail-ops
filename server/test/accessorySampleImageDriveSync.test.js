@@ -9,7 +9,7 @@ const { createAccessorySampleImageDriveService } = require('../src/services/acce
 const F = V1_BITABLE_SCHEMA.tables.accessory.fields;
 const record = ({ id = 'a1', synced = false, images = [{ file_token: 'ft1', name: 'x.jpg', type: 'image/jpeg' }] } = {}) => ({
   record_id: id,
-  fields: { [F.name]: '39元腰带', [F.category]: '腰带', [F.sampleImage]: images, [F.sampleImageSynced]: synced },
+  fields: { [F.name]: '39元腰带', [F.sampleImage]: images, [F.sampleImageSynced]: synced },
 });
 
 const make = ({ rows = [record()], uploadFails = false } = {}) => {
@@ -34,7 +34,7 @@ test('配品新增有图 ⇒ 上传到配品云盘并勾同步云盘', async () 
   const { service, updates, uploads } = make();
   const result = await service.syncRecord('a1');
   assert.equal(result.status, 'synced');
-  assert.deepEqual(uploads, ['腰带_39元腰带.jpg']);
+  assert.deepEqual(uploads, ['39元腰带.jpg']);
   assert.equal(updates[0][1].sampleImageSynced, true);
 });
 
@@ -62,5 +62,5 @@ test('事件只处理新增', async () => {
     { record_id: 'a1', action: 'record_added' },
   ]);
   assert.equal(result.results.length, 1);
-  assert.deepEqual(uploads, ['腰带_39元腰带.jpg']);
+  assert.deepEqual(uploads, ['39元腰带.jpg']);
 });

@@ -21,24 +21,14 @@ const fakeAsyncJobs = () => ({
   run: async ({ run }) => run(),
 });
 
-const categoryFields = V1_BITABLE_SCHEMA.tables.accessoryCategory.fields;
 const makeGateway = () => {
-  const rows = [{ record_id: 'a1', fields: { [fields.name]: '39元腰带', [fields.category]: '腰带', [fields.price]: 39, [fields.sampleImage]: [{ file_token: 'img_1' }] } }];
-  const categories = ['腰带', '鞋油', '鞋垫'].map((name, index) => ({
-    record_id: 'c' + (index + 1),
-    fields: { [categoryFields.name]: name },
-  }));
+  const rows = [{ record_id: 'a1', fields: { [fields.name]: '39元腰带', [fields.price]: 39, [fields.sampleImage]: [{ file_token: 'img_1' }] } }];
   let seq = 0;
   return {
-    async listAll(tableKey) { return tableKey === 'accessoryCategory' ? categories : rows; },
+    async listAll() { return rows; },
     async get(_table, id) { return rows.find((row) => row.record_id === id) || null; },
-    async create(tableKey, patch) {
+    async create(_table, patch) {
       seq += 1;
-      if (tableKey === 'accessoryCategory') {
-        const row = { record_id: 'cn_' + seq, fields: { [categoryFields.name]: patch.name } };
-        categories.push(row);
-        return { recordId: row.record_id, record: row };
-      }
       const row = { record_id: 'a2_' + seq, fields: physical(patch) };
       rows.push(row);
       return { recordId: row.record_id, record: row };
@@ -46,7 +36,6 @@ const makeGateway = () => {
     async update(_table, id, patch) { const row = rows.find((item) => item.record_id === id); Object.assign(row.fields, physical(patch)); return row; },
     async delete(_table, id) { const i = rows.findIndex((row) => row.record_id === id); if (i >= 0) rows.splice(i, 1); },
     rows,
-    categories,
   };
 };
 
@@ -63,19 +52,10 @@ test('配品 API：列表同步读，新增/修改/删除返回 202 + job_id', a
   try {
     const list = await (await fetch(`http://127.0.0.1:${port}/products/accessories`)).json();
     assert.equal(list.rows.length, 1);
-    const categoriesBefore = await (await fetch(`http://127.0.0.1:${port}/products/accessories/categories`)).json();
-    assert.deepEqual(categoriesBefore.categories, ['腰带', '鞋油', '鞋垫']);
-    const categoryAdded = await fetch(`http://127.0.0.1:${port}/products/accessories/categories`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ category: '新种类', submitKey: 'cat1' }),
-    });
-    assert.equal(categoryAdded.status, 202);
-    await settle();
-    const categoriesAfter = await (await fetch(`http://127.0.0.1:${port}/products/accessories/categories`)).json();
-    assert.ok(categoriesAfter.categories.includes('新种类'));
+    assert.equal(Object.prototype.hasOwnProperty.call(list.rows[0], 'category'), false);
     const created = await fetch(`http://127.0.0.1:${port}/products/accessories`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: '鞋垫', category: '鞋垫', price: 18, stockQuantity: 3, isGift: true, submitKey: 'k1' }),
+      body: JSON.stringify({ name: '鞋垫', price: 18, stockQuantity: 3, isGift: true, submitKey: 'k1' }),
     });
     const body = await created.json();
     assert.equal(created.status, 202);
@@ -83,16 +63,16 @@ test('配品 API：列表同步读，新增/修改/删除返回 202 + job_id', a
     await settle();
     const createdRow = gateway.rows.find((row) => row.fields[fields.name] === '鞋垫');
     assert.equal(createdRow.fields[fields.isGift], true, '赠品复选框必须透传到写链');
-    assert.deepEqual(createdRow.fields[fields.category], ['c3'], '种类按关联 record_id 写入');
+    assert.equal(Object.prototype.hasOwnProperty.call(createdRow.fields, fields.category), false);
     const duplicate = await fetch(`http://127.0.0.1:${port}/products/accessories`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: '39元腰带', category: '腰带', price: 49, submitKey: 'k2' }),
+      body: JSON.stringify({ name: '39元腰带', price: 49, submitKey: 'k2' }),
     });
     assert.equal(duplicate.status, 400);
     const patched = await fetch(`http://127.0.0.1:${port}/products/accessories/a1`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: '39元腰带', category: '腰带', price: 42, submitKey: 'u1' }),
+      body: JSON.stringify({ name: '39元腰带', price: 42, submitKey: 'u1' }),
     });
     assert.equal(patched.status, 202);
     await settle();

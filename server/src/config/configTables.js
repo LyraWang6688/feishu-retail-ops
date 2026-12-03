@@ -33,8 +33,6 @@ const CONFIG_TABLES = Object.freeze({
   liveInventory: Object.freeze({ ttlMs: 5 * MINUTE, label: '实时库存' }),
   // 「其他配品明细」整表：配品配置页 / 资金页「添加配品」候选共用。
   accessory: Object.freeze({ ttlMs: CONFIG_TTL_MS, label: '其他配品明细' }),
-  // 「其他配品种类」字典表：配品配置页「管理种类」的唯一数据源（2026-11-25）。
-  accessoryCategory: Object.freeze({ ttlMs: CONFIG_TTL_MS, label: '其他配品种类' }),
   // 2026-11-26：花名册 + 角色管理是全工作台统一的人员/角色来源（考勤等板块共用）。
   staff: Object.freeze({ ttlMs: CONFIG_TTL_MS, label: '花名册' }),
   staffRole: Object.freeze({ ttlMs: CONFIG_TTL_MS, label: '角色管理' }),
