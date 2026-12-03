@@ -1,2 +1,4 @@
 allowBuilds:
   protobufjs: true
+overrides:
+  ws: ^8.23.0
