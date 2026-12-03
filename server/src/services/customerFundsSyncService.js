@@ -33,7 +33,7 @@ const dateValue = (value) => {
   const raw = textValue(value).trim();
   if (!raw) return '';
   const number = Number(raw);
-  if (Number.isFinite(number) && number > 0) return number;
+  if (Number.isFinite(number)) return number > 0 ? number : '';
   const parsed = Date.parse(raw);
   return Number.isFinite(parsed) ? parsed : '';
 };
@@ -121,13 +121,17 @@ const createCustomerFundsSyncService = ({ gateway } = {}) => {
       transactionId,
       sTransaction: relation(paymentRecord.record_id),
       source: syncConfig.sourceLabel,
-      occurredAt,
       paymentStatus: status,
       originalAmount: amount,
       openAmount: open ? amount : 0,
       settleStatus: open ? syncConfig.openStatus : syncConfig.settledStatus,
-      settledAt: settled ? (dateValue(fields[payment.fields.receivedAt]) || '') : '',
     };
+    // 飞书日期列不接受空字符串；没有值就不写，已有值保持不动。
+    if (occurredAt) patch.occurredAt = occurredAt;
+    if (settled) {
+      const settledAt = dateValue(fields[payment.fields.receivedAt]);
+      if (settledAt) patch.settledAt = settledAt;
+    }
     if (entryIds[0]) patch.salesEntry = relation(entryIds[0]);
     if (open) {
       patch.businessType = status === syncConfig.statuses.retained ? syncConfig.types.retained : syncConfig.types.unpaid;
