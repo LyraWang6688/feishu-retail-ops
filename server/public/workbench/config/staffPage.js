@@ -1,5 +1,5 @@
 export const STAFF_PAGE = Object.freeze({
-  title: '人员管理',
+  title: '考勤管理',
   api: Object.freeze({
     me: '/api/workbench/staff/me',
     roster: '/api/workbench/staff',

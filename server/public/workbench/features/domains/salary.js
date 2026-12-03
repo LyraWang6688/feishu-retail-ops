@@ -55,6 +55,10 @@ const formHtml = (state) => {
 export function openSalaryPanel(host) {
   if (!host) return;
   host.querySelectorAll('[data-view="staff-attendance"], [data-view="salary-settlement"]').forEach((node) => node.remove());
+  const cards = host.querySelector('.domain-cards');
+  if (cards) cards.classList.add('hidden');
+  const note = host.querySelector('.placeholder-note');
+  if (note) note.classList.add('hidden');
   const panel = document.createElement('div');
   panel.dataset.view = 'salary-settlement';
   host.append(panel);

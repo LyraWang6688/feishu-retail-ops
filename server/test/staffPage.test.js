@@ -19,6 +19,11 @@ test('人员管理是配置子 tab，内含考勤管理/工资结算两张卡', 
   assert.ok(action.includes('openStaffPanel(host)') && action.includes('openSalaryPanel(host)'));
   assert.ok(fs.existsSync(path.join(ROOT, 'features/domains/staff.js')));
   assert.ok(fs.existsSync(path.join(ROOT, 'features/domains/salary.js')));
+  const staff = read('features/domains/staff.js');
+  const salary = read('features/domains/salary.js');
+  assert.ok(staff.includes("cards.classList.add('hidden')"), '打开考勤管理时隐藏卡片');
+  assert.ok(salary.includes("cards.classList.add('hidden')"), '打开工资结算时隐藏卡片');
+  assert.ok(read('config/staffPage.js').includes("title: '考勤管理'"), '考勤面板标题是考勤管理');
 });
 
 test('人员管理页面：按权限判断编辑，不写死角色', () => {
