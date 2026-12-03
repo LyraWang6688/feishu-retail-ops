@@ -60,8 +60,6 @@
 .sq-person { display:inline-flex; align-items:baseline; gap:4px; min-width:0; }
 .sq-person-label { color:var(--text-muted); }
 .sq-person-value { color:var(--text); font-weight:var(--weight-medium); overflow-wrap:anywhere; }
-.sq-person--after { padding:1px 6px; border-radius:6px; background:var(--primary-soft); }
-.sq-person--after .sq-person-label, .sq-person--after .sq-person-value { color:var(--primary); }
 /* ⭐ 2026-12-03：售后类型（只显示值：退货/换货/赔货；与录单人/售后人同一行）。 */
 .sq-after-type { display:inline-flex; align-items:center; padding:1px 6px; border-radius:6px; background:var(--surface-soft); color:var(--text-secondary); font-size:var(--font-size-xs); white-space:nowrap; }
 .sq-after-type--return { background:var(--danger-soft); color:var(--danger); }
