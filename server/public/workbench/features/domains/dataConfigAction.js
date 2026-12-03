@@ -14,6 +14,7 @@ import { DATA_CONFIG_API, DATA_CONFIG_TEXTS } from '../../config/dataConfig.js';
 import { showToast } from '../shared/toast.js';
 import { openProductFeatureConfig } from './productFeatureConfig.js';
 import { openStaffPanel } from './staff.js';
+import { openSalaryPanel } from './salary.js';
 
 const fill = (template, values = {}) => String(template || '')
   .replace(/\{(\w+)\}/g, (match, key) => (values[key] === undefined || values[key] === null ? '' : String(values[key])));
@@ -66,6 +67,10 @@ export function bindDomainAction(host) {
     }
     if (event.target.closest?.('[data-domain-action="staff-attendance"]')) {
       openStaffPanel(host);
+      return;
+    }
+    if (event.target.closest?.('[data-domain-action="salary-settlement"]')) {
+      openSalaryPanel(host);
       return;
     }
     const voucherButton = event.target.closest?.('[data-domain-action="voucher-catalog-sync"]');

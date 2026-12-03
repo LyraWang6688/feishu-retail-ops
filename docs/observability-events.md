@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **588** 个事件。按前缀分组：
+共 **595** 个事件。按前缀分组：
 
 ## accessory
 
@@ -437,6 +437,13 @@
 | `push.transient_retry.skipped` | 2 | src/config/pushRetry.js |
 | `push.transient_retry.waiting` | 2 | src/config/pushRetry.js |
 
+## salary
+
+| 事件 | 次数 | 文件 |
+| --- | --- | --- |
+| `salary.read.all` | 1 | src/config/permissions.js |
+| `salary.read.self` | 1 | src/config/permissions.js |
+
 ## sales
 
 | 事件 | 次数 | 文件 |
@@ -740,6 +747,11 @@
 | `workbench.purchase.requests.failed` | 1 | src/routes/purchaseQuery.js |
 | `workbench.purchase.supplier_balances.failed` | 1 | src/routes/workbench/purchase.js |
 | `workbench.query.retry` | 2 | src/services/v1WorkbenchService.js |
+| `workbench.salary.employees.failed` | 1 | src/routes/workbench/salary.js |
+| `workbench.salary.list.failed` | 1 | src/routes/workbench/salary.js |
+| `workbench.salary.preview.failed` | 1 | src/routes/workbench/salary.js |
+| `workbench.salary.settlement.created` | 1 | src/routes/workbench/salary.js |
+| `workbench.salary.settlement.failed` | 1 | src/routes/workbench/salary.js |
 | `workbench.sales_drafts.list_failed` | 1 | src/routes/workbench/salesDrafts.js |
 | `workbench.sales_drafts.save_failed` | 1 | src/routes/workbench/salesDrafts.js |
 | `workbench.sales.after_sales.candidates.failed` | 3 | src/routes/workbenchOrderActions.js |

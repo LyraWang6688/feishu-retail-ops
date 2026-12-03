@@ -160,6 +160,19 @@ const CHAINS = Object.freeze({
     ],
   },
 
+  'T.api.settlements': {
+    fe: 'features/domains/salary.js', feKey: 'api.post(T.api.settlements',
+    route: 'src/routes/workbench/salary.js', routeKey: /router\.post\('\/settlements'/,
+    service: 'src/services/salarySettlementService.js', serviceKey: /gateway\.create\('salarySettlement'/,
+    landing: [
+      ['salarySettlement', 'settlementDate'], ['salarySettlement', 'periodStart'],
+      ['salarySettlement', 'periodEnd'], ['salarySettlement', 'grossAmount'],
+      ['salarySettlement', 'nextPayDate'], ['salarySettlement', 'staff'],
+      ['salarySettlement', 'deduction'], ['salarySettlement', 'netAmount'],
+      ['salarySettlement', 'deductionNote'],
+    ],
+  },
+
   'T.api.clockOut': {
     fe: 'features/domains/staff.js', feKey: 'api.post(T.api.clockOut',
     route: 'src/routes/workbench/staff.js', routeKey: /router\.post\('\/attendance\/clock-out'/,

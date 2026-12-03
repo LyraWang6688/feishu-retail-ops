@@ -93,15 +93,10 @@ const panelHtml = (state) => {
 
 export function openStaffPanel(host) {
   if (!host) return;
-  const cards = host.querySelector('.domain-cards');
-  const note = host.querySelector('.placeholder-note');
-  const old = host.querySelector('[data-view="staff-attendance"]');
-  if (old) old.remove();
+  host.querySelectorAll('[data-view="staff-attendance"], [data-view="salary-settlement"]').forEach((node) => node.remove());
   const panel = document.createElement('div');
   panel.dataset.view = 'staff-attendance';
   host.append(panel);
-  if (cards) cards.classList.add('hidden');
-  if (note) note.classList.add('hidden');
   panel.hidden = false;
   panel.innerHTML = '<p class="staff-empty">' + escapeHtml(T.loading) + '</p>';
 

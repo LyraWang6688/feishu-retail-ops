@@ -8,13 +8,17 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..', 'public', 'workbench');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
-test('人员管理卡片在配置审计 tab，点击打开 staff 页面', () => {
+test('人员管理是配置子 tab，内含考勤管理/工资结算两张卡', () => {
   const domains = read('config/domains.js');
-  assert.ok(domains.includes("action: 'staff-attendance'"), '配置审计要有人员管理卡片');
+  assert.ok(domains.includes("id: 'product-personnel'"), '配置下要有人力管理子 tab');
+  assert.ok(domains.includes("action: 'staff-attendance'"));
+  assert.ok(domains.includes("action: 'salary-settlement'"));
   const action = read('features/domains/dataConfigAction.js');
-  assert.ok(action.includes("data-domain-action=\"staff-attendance\""), '点击分发到人员管理');
-  assert.ok(action.includes('openStaffPanel(host)'), '打开人员管理面板');
+  assert.ok(action.includes("data-domain-action=\"staff-attendance\""), '点击分发到考勤管理');
+  assert.ok(action.includes("data-domain-action=\"salary-settlement\""), '点击分发到工资结算');
+  assert.ok(action.includes('openStaffPanel(host)') && action.includes('openSalaryPanel(host)'));
   assert.ok(fs.existsSync(path.join(ROOT, 'features/domains/staff.js')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'features/domains/salary.js')));
 });
 
 test('人员管理页面：按权限判断编辑，不写死角色', () => {
