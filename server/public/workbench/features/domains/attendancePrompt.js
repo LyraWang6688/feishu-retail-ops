@@ -4,15 +4,6 @@ import { STAFF_PAGE as T } from '../../config/staffPage.js';
 import { showToast } from '../shared/toast.js';
 
 const MODAL_ID = 'staff-attendance-prompt';
-const DISMISS_PREFIX = 'attendancePrompt.dismissed.';
-
-const dismissKey = (date, kind, recordId) => DISMISS_PREFIX + date + '.' + kind + '.' + recordId;
-const isDismissed = (key) => {
-  try { return window.localStorage.getItem(key) === '1'; } catch { return false; }
-};
-const markDismissed = (key) => {
-  try { window.localStorage.setItem(key, '1'); } catch { /* 隐私模式忽略 */ }
-};
 
 const rowHtml = (person) => '<div class="staff-prompt-row" data-prompt-staff="' + escapeHtml(person.recordId) + '">'
   + '<b>' + escapeHtml(person.name || '-') + '</b>'
@@ -95,6 +86,21 @@ function mount({ date, self, managed }) {
     }
   };
 
+  const markNotWorking = async (staffRecordId) => {
+    if (state.busy) return false;
+    setBusy(true);
+    showError('');
+    try {
+      await api.post(T.api.notWorking, staffRecordId ? { staffRecordId } : {});
+      return true;
+    } catch (error) {
+      showError(error?.message || T.promptFailed);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   root.addEventListener('click', async (event) => {
     if (event.target.closest('[data-prompt-later]')) { close(); return; }
     if (event.target.closest('[data-prompt-self-clock]')) {
@@ -107,10 +113,12 @@ function mount({ date, self, managed }) {
       return;
     }
     if (event.target.closest('[data-prompt-self-off]')) {
-      const recordId = state.self?.recordId;
-      if (recordId) markDismissed(dismissKey(state.date, 'self', recordId));
-      state.self = null;
-      render();
+      const ok = await markNotWorking('');
+      if (ok) {
+        showToast(T.notWorkingDone);
+        state.self = null;
+        render();
+      }
       return;
     }
     const clock = event.target.closest('[data-prompt-clock]');
@@ -127,9 +135,12 @@ function mount({ date, self, managed }) {
     const off = event.target.closest('[data-prompt-off]');
     if (off) {
       const recordId = off.dataset.promptOff;
-      markDismissed(dismissKey(state.date, 'staff', recordId));
-      state.managed = state.managed.filter((person) => person.recordId !== recordId);
-      render();
+      const ok = await markNotWorking(recordId);
+      if (ok) {
+        showToast(T.proxyNotWorkingDone);
+        state.managed = state.managed.filter((person) => person.recordId !== recordId);
+        render();
+      }
     }
   });
 
@@ -143,10 +154,9 @@ export async function maybeShowAttendancePrompt() {
     if (!data?.success) return;
     const date = String(data.date || '');
     if (!date) return;
-    const self = data.self?.shouldPrompt && data.self.recordId
-      && !isDismissed(dismissKey(date, 'self', data.self.recordId)) ? data.self : null;
+    const self = data.self?.shouldPrompt && data.self.recordId ? data.self : null;
     const managed = (Array.isArray(data.managed) ? data.managed : [])
-      .filter((person) => person?.recordId && !isDismissed(dismissKey(date, 'staff', person.recordId)));
+      .filter((person) => person?.recordId);
     if (!self && !managed.length) return;
     mount({ date, self, managed });
   } catch (error) {

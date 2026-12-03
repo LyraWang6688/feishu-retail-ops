@@ -72,6 +72,91 @@ test('编辑清空结束时间 => 真正改回进行中（endAt/hours 置空）'
   });
 });
 
+
+test('今天不上班：本人写零时长哨兵（开始=结束=当天 00:00、工时 0）', async () => {
+  const gateway = makeGateway();
+  await withServer(makeApp(gateway), async (base) => {
+    const created = await post(base, '/staff/attendance/not-working', 'ou_emp', {});
+    assert.equal(created.status, 201);
+    assert.equal(gateway.calls.create.length, 1);
+    const fields = gateway.calls.create[0].fields;
+    assert.equal(fields.staff[0], 'staff_emp');
+    assert.equal(fields.staffUser[0].id, 'ou_emp');
+    assert.equal(fields.date, todayStart());
+    assert.equal(fields.startAt, todayStart());
+    assert.equal(fields.endAt, todayStart());
+    assert.equal(fields.hours, 0);
+  });
+});
+
+test('今天不上班：代打卡人给被考勤人写，考勤人字段写操作人', async () => {
+  const gateway = makeGateway();
+  await withServer(makeApp(gateway), async (base) => {
+    const created = await post(base, '/staff/attendance/not-working', 'ou_att_only', { staffRecordId: 'staff_emp' });
+    assert.equal(created.status, 201);
+    assert.equal(gateway.calls.create[0].fields.staff[0], 'staff_emp');
+    assert.equal(gateway.calls.create[0].fields.staffUser[0].id, 'ou_att_only');
+  });
+});
+
+test('今天不上班：重复点幂等；已有正常考勤则拒绝', async () => {
+  const gateway = makeGateway();
+  gateway.attendance.push({
+    record_id: 'att_leave',
+    fields: {
+      姓名: [{ record_ids: ['staff_emp'] }],
+      考勤人: [{ id: 'ou_emp' }],
+      出勤日: todayStart(),
+      开始时间: todayStart(),
+      结束时间: todayStart(),
+      工时: 0,
+    },
+  });
+  await withServer(makeApp(gateway), async (base) => {
+    const reused = await post(base, '/staff/attendance/not-working', 'ou_emp', {});
+    assert.equal(reused.status, 200);
+    assert.equal((await reused.json()).reused, true);
+    assert.equal(gateway.calls.create.length, 0);
+
+    gateway.attendance.push({
+      record_id: 'att_normal',
+      fields: {
+        姓名: [{ record_ids: ['staff_emp'] }],
+        考勤人: [{ id: 'ou_emp' }],
+        出勤日: todayStart(),
+        开始时间: todayStart() + 9 * 3600000,
+      },
+    });
+    const denied = await post(base, '/staff/attendance/not-working', 'ou_emp', {});
+    assert.equal(denied.status, 400);
+    assert.match((await denied.json()).error, /已有考勤记录/);
+    assert.equal(gateway.calls.create.length, 0);
+  });
+});
+
+test('今天不上班后本人又来上班：先清哨兵，再建正常上班记录', async () => {
+  const gateway = makeGateway();
+  gateway.attendance.push({
+    record_id: 'att_leave',
+    fields: {
+      姓名: [{ record_ids: ['staff_emp'] }],
+      考勤人: [{ id: 'ou_emp' }],
+      出勤日: todayStart(),
+      开始时间: todayStart(),
+      结束时间: todayStart(),
+      工时: 0,
+    },
+  });
+  await withServer(makeApp(gateway), async (base) => {
+    const created = await post(base, '/staff/attendance/clock-in', 'ou_emp', {});
+    assert.equal(created.status, 201);
+    assert.deepEqual(gateway.calls.delete, [{ key: 'attendance', id: 'att_leave' }]);
+    assert.equal(gateway.calls.create.length, 1);
+    assert.equal(gateway.calls.create[0].fields.startAt > todayStart(), true);
+    assert.equal(gateway.calls.create[0].fields.endAt, undefined);
+  });
+});
+
 test('昨天有未下班记录不挡今天上班；下班只收今天', async () => {
   const gateway = makeGateway();
   gateway.attendance.push({
