@@ -44,6 +44,7 @@ const createWorkbenchCustomerFundsRoutes = ({ options = {} } = {}) => {
       const result = await resolveAsyncService().submit({
         recordId: req.params.recordId,
         customer: req.body?.customer,
+        contact: req.body?.contact,
         submitKey: req.body?.submitKey,
         correlation: { request_id: req.requestId },
       });

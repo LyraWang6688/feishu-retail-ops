@@ -15,6 +15,8 @@ export const CUSTOMER_FUNDS_TEXTS = Object.freeze({
   allCustomers: '全部客户',
   unassigned: '未填写客户',
   customerPlaceholder: '填写客户姓名',
+  contactLabel: '联系方式',
+  contactPlaceholder: '填写联系方式',
   save: '保存',
   saving: '保存中…',
   saved: '客户姓名已保存',

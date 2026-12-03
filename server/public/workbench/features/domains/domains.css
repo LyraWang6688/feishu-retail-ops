@@ -467,11 +467,11 @@
 .cf-txn { display: grid; gap: var(--space-1); padding: var(--space-3); border-bottom: 1px solid var(--surface-sunken); }
 .cf-txn:last-child { border-bottom: 0; }
 .cf-txn-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.cf-txn-customer { display: flex; align-items: end; gap: var(--space-2); }
-.cf-txn-customer label { display: grid; gap: var(--space-1); flex: 1 1 auto; min-width: 0; font-size: var(--font-size-xs); color: var(--text-secondary); }
+.cf-txn-customer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
+.cf-txn-customer label { display: grid; gap: var(--space-1); min-width: 0; font-size: var(--font-size-xs); color: var(--text-secondary); }
 .cf-txn-customer input { width: 100%; min-height: var(--control-height); }
 .cf-txn-customer button { flex: none; min-height: var(--control-height); }
-@media (max-width: 520px) { .cf-card-head { padding: var(--space-2); } .cf-txn { padding: var(--space-2); } }
+@media (max-width: 520px) { .cf-card-head { padding: var(--space-2); } .cf-txn { padding: var(--space-2); } .cf-txn-customer { grid-template-columns: 1fr; } .cf-txn-customer button { justify-self: start; } }
 
 /* 2026-12-03 人员管理 / 工资结算 */
 .salary-head{display:flex;align-items:center;gap:10px;margin:8px 0}

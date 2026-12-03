@@ -64,7 +64,7 @@ const CHAINS = Object.freeze({
     fe: 'features/domains/customerFunds.js', feKey: 'api.post(A.customer(recordId)',
     route: 'src/routes/workbench/customerFunds.js', routeKey: /router\.post\('\/customer-funds\/:recordId\/customer'/,
     service: 'src/services/customerFundsAsyncService.js', serviceKey: /fundsService\.updateCustomer/,
-    landing: [['customerFunds', 'customer']],
+    landing: [['customerFunds', 'customer'], ['customerFunds', 'contact']],
   },
 
   'SALES_CORRECTION_API.save': {

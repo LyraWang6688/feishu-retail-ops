@@ -10,25 +10,30 @@
  */
 const { ASYNC_JOBS, ASYNC_JOB_TYPES } = require('../config/asyncJobs');
 const { SUBMIT_TOAST } = require('../config/submitToast');
+const { CUSTOMER_FUNDS_TABLE } = require('../config/customerFunds');
 const { submitToastUrl } = require('../utils/submitToast');
 
 const createCustomerFundsAsyncService = ({ fundsService, asyncJobs } = {}) => {
   if (!fundsService) throw new Error('CustomerFundsAsyncService requires fundsService');
   if (!asyncJobs) throw new Error('CustomerFundsAsyncService requires asyncJobs');
 
-  const submit = async ({ recordId, customer, submitKey, correlation = {} } = {}) => {
+  const submit = async ({ recordId, customer, contact, submitKey, correlation = {} } = {}) => {
     const id = String(recordId || '').trim();
     const key = String(submitKey || '').trim();
     if (!id) throw Object.assign(new Error('缺少客户往来记录'), { statusCode: 400 });
     if (!key) throw Object.assign(new Error('缺少 submitKey'), { statusCode: 400 });
     const name = String(customer == null ? '' : customer).trim();
     if (name.length > 50) throw Object.assign(new Error('客户姓名不能超过 50 个字'), { statusCode: 400 });
+    const contactValue = contact === undefined ? undefined : String(contact == null ? '' : contact).trim();
+    if (contactValue !== undefined && contactValue.length > 50) {
+      throw Object.assign(new Error(CUSTOMER_FUNDS_TABLE.texts.contactTooLong), { statusCode: 400 });
+    }
 
     const jobId = asyncJobs.jobIdFor(ASYNC_JOB_TYPES.CUSTOMER_FUNDS, key);
     const { job, created } = await asyncJobs.enqueue({
       jobId,
       type: ASYNC_JOB_TYPES.CUSTOMER_FUNDS,
-      payload: { recordId: id, customer: name },
+      payload: { recordId: id, customer: name, ...(contactValue !== undefined ? { contact: contactValue } : {}) },
       meta: { correlation, step: ASYNC_JOBS.texts.stepLabels.customerFunds },
     });
     if (!job) throw new Error('异步任务创建失败');
@@ -36,7 +41,7 @@ const createCustomerFundsAsyncService = ({ fundsService, asyncJobs } = {}) => {
       setImmediate(() => {
         void asyncJobs.run({
           jobId,
-          run: async () => ({ ok: true, ...(await fundsService.updateCustomer(id, name)) }),
+          run: async () => ({ ok: true, ...(await fundsService.updateCustomer(id, name, contactValue)) }),
           // 单字段更新天然幂等；但失败后由她重新点，避免同一 key 自动重放成“已保存”假象。
           classifyError: (error) => ({
             retryable: false,

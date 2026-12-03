@@ -14,6 +14,7 @@ const { createLabelPrintFormIntakeService } = require('../services/labelPrintFor
 const { createAttendanceCardActionService } = require('../services/attendanceCardActionService');
 const { ATTENDANCE_CARD_TEXTS } = require('../config/workbenchStaff');
 const { invalidateProductSearchSnapshot } = require('../services/productSearchSnapshot');
+const { createCustomerFundsSyncService } = require('../services/customerFundsSyncService');
 
 // 事件入口的「最后一次收到事件」心跳（记录器见 infrastructure/larkEventHeartbeat）：
 // · 最外层 `recordEvent()`            —— 任何到达的请求（含飞书 URL 验证 challenge）；
@@ -50,6 +51,15 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
     if (!gateway) throw new Error('考勤卡片回调缺少 gateway');
     attendanceCardAction = createAttendanceCardActionService({ gateway, notifications: options.notifications });
     return attendanceCardAction;
+  };
+  // S交易明细 → 客户资金往来：按事件懒构造，避免只 require 路由的用例被迫建网关。
+  let customerFundsSync = options.customerFundsSync || null;
+  const customerFundsSyncOf = () => {
+    if (customerFundsSync) return customerFundsSync;
+    const gateway = options.gateway || service?.gateway;
+    if (!gateway) return null;
+    customerFundsSync = createCustomerFundsSyncService({ gateway });
+    return customerFundsSync;
   };
   return {
   'im.message.receive_v1': (event) => {
@@ -261,6 +271,25 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
         });
       } else {
         logWarn('accessory.sample_image.drive.not_wired', { table_id: tableId, action_count: actionList.length });
+      }
+    }
+
+    // ── S交易明细 → 客户资金往来（2026-12-03）────────────────────────────
+    //   只做**单向汇总**：S交易明细是钱的唯一事实源；客户姓名 / 联系方式由客户往来页面补录，
+    //   同步不会覆盖它们。按 table_id 分派，只处理本次变更的 record_id，不整表扫描。
+    const paymentTableId = V1_BITABLE_SCHEMA.tables.paymentRecord?.tableId;
+    if (paymentTableId && tableId === paymentTableId) {
+      const sync = customerFundsSyncOf();
+      if (sync && typeof sync.handleTableChanges === 'function') {
+        setImmediate(() => {
+          sync.handleTableChanges(actionList).catch((error) => {
+            logError('workbench.customer_funds.sync.dispatch_failed', {
+              table_id: tableId, error: error?.message || String(error),
+            });
+          });
+        });
+      } else {
+        logWarn('workbench.customer_funds.sync.not_wired', { table_id: tableId, action_count: actionList.length });
       }
     }
 
