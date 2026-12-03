@@ -480,8 +480,9 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
         }
         submittedLines.push({ product_record_id: productRecordId, size, quantity });
       }
-      // ⭐ 2026-11-18：没有库存 / 已有库存但没有样品 ⇒ 必须为每个编号选一个本次入库尺码做样品。
-      //   前端弹窗只负责交互；这里按实时库存再校验一次（防旧页面/手工请求/选择过期）。
+      // 2026-12-03：选样品改为**可选** —— 可以只选一部分，也可以一个都不选；
+      //   没选的货品本次到货全部按门盒入库。前端弹窗只负责交互；这里仍按**本次提交的入库尺码**
+      //   做一次“提供了但不在本次入库尺码”的防错（防旧页面/手工请求/选择过期）。
       const rawSampleChoices = req.body?.[arrivalTab.fields.sampleChoices];
       const requestedSampleChoices = {};
       if (rawSampleChoices && typeof rawSampleChoices === 'object' && !Array.isArray(rawSampleChoices)) {
@@ -491,22 +492,23 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
           if (product && Number.isSafeInteger(wanted) && wanted > 0) requestedSampleChoices[product] = wanted;
         }
       }
-      const submittedProductIds = [...new Set(submittedLines
-        .map((line) => String(line.product_record_id || '').trim()).filter(Boolean))];
-      const sampleStates = await arrivalSampleStatesOf(submittedProductIds);
       const sizesByProduct = new Map();
       for (const line of submittedLines) {
         const product = String(line.product_record_id || '').trim();
         if (!sizesByProduct.has(product)) sizesByProduct.set(product, new Set());
         sizesByProduct.get(product).add(Number(line.size));
       }
+      // 只校验**提供了**的尺码：对本次提交的货品，选了但不在本次入库尺码 ⇒ 400；
+      //   没选 = 允许（该货品本次全门盒）。不读实时库存 ⇒ 选样品不依赖“当前有没有样品”。
+      for (const [product, chosen] of Object.entries(requestedSampleChoices)) {
+        if (!sizesByProduct.has(product)) continue;
+        if (!sizesByProduct.get(product).has(chosen)) {
+          return res.status(400).json({ success: false, error: arrivalTab.texts.sampleChoiceInvalid });
+        }
+      }
       const sampleChoices = {};
-      for (const product of submittedProductIds) {
-        const state = sampleStates.get(product);
-        // 读不到实时库存 ⇒ 不假装知道；其余“没有样品”必须选。
-        if (state.unavailable === true || state.needsSampleChoice !== true) continue;
-        const chosen = requestedSampleChoices[product];
-        if (chosen && sizesByProduct.get(product)?.has(chosen)) sampleChoices[product] = chosen;
+      for (const [product, chosen] of Object.entries(requestedSampleChoices)) {
+        if (sizesByProduct.has(product)) sampleChoices[product] = chosen;
       }
       // ⭐ 2026-11-17：验收提交成功后「是否打印」页的候选货品（只列本次实际到货 >0 的款）。
       const infoByProduct = new Map();
@@ -557,18 +559,7 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
           error: amount.reason === 'amount_missing' ? pageMessages.m2 : pageMessages.m3,
         });
       }
-      // 2026-11-18：金额是既有第一道闸门；金额通过后再校验“必须选样品尺码”。
-      for (const product of submittedProductIds) {
-        const state = sampleStates.get(product);
-        if (state.unavailable === true || state.needsSampleChoice !== true) continue;
-        const chosen = requestedSampleChoices[product];
-        if (!chosen) {
-          return res.status(400).json({ success: false, error: arrivalTab.texts.sampleChoiceRequired });
-        }
-        if (!sizesByProduct.get(product)?.has(chosen)) {
-          return res.status(400).json({ success: false, error: arrivalTab.texts.sampleChoiceInvalid });
-        }
-      }
+      // 2026-12-03：金额通过后不再校验“必须选样品尺码”——没选 = 允许（该货品本次全门盒）。
       // ④ 幂等键：**服务端算**（既有 `submitKeyOf(session)` ✓ 不取表单里的键 ✗）——
       //    ⚠️ 它**只在这里算一次**，原样交给后台那一跑（同一把键 ⇒ 幂等第一层仍在 ✓）。
       const submitKey = arrivalService.submitKeyOf(session);

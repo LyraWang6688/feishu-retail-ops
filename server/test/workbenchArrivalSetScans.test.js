@@ -495,7 +495,7 @@ test('AC-SS12 ⭐ 自定义尺码从会话一路传到 finish 的 scanLines（�
     );
   } finally { rmDir(sessionDir); }
 });
-test('AC-SAMPLE-ROUTE1 无库存 ⇒ 没选样品尺码 400 且不排后台；选了才排', async () => {
+test('AC-SAMPLE-ROUTE1 选样品改为可选：不选 / 只选一部分都能提交；选了不在本次入库尺码仍 400', async () => {
   const h = makeHarness();
   const scheduled = [];
   const gateway = {
@@ -513,24 +513,70 @@ test('AC-SAMPLE-ROUTE1 无库存 ⇒ 没选样品尺码 400 且不排后台；�
       const noField = await postAccept(base, {
         batchNo: BATCH, actualAmount: 100, lines,
       });
-      assert.equal(noField.status, 400, '旧页面不带 sampleChoices ⇒ 也不再自动第一双');
-      assert.equal(noField.body.error, arrivalTab.texts.sampleChoiceRequired);
-      const missing = await postAccept(base, {
+      assert.equal(noField.status, 200, '旧页面不带 sampleChoices ⇒ 允许，按全门盒提交');
+      assert.equal(scheduled.length, 1, '不选样品 ⇒ 也排一次后台');
+      let session = await h.arrival.get(OPEN_ID);
+      assert.deepEqual(session.sample_choices, {}, '没选 = 空选择，不是拒绝');
+
+      scheduled.length = 0;
+      const empty = await postAccept(base, {
         batchNo: BATCH, actualAmount: 100, lines,
         [arrivalTab.fields.sampleChoices]: {},
       });
-      assert.equal(missing.status, 400);
-      assert.equal(missing.body.error, arrivalTab.texts.sampleChoiceRequired);
-      assert.equal(scheduled.length, 0, '缺样品选择 ⇒ 不排后台');
+      assert.equal(empty.status, 200);
+      assert.equal(scheduled.length, 1);
+      session = await h.arrival.get(OPEN_ID);
+      assert.deepEqual(session.sample_choices, {});
 
+      scheduled.length = 0;
       const ok = await postAccept(base, {
         batchNo: BATCH, actualAmount: 100, lines,
         [arrivalTab.fields.sampleChoices]: { p1: 41 },
       });
       assert.equal(ok.status, 200);
-      assert.equal(scheduled.length, 1, '选择齐全 ⇒ 排一次后台');
-      const session = await h.arrival.get(OPEN_ID);
+      assert.equal(scheduled.length, 1);
+      session = await h.arrival.get(OPEN_ID);
       assert.deepEqual(session.sample_choices, { p1: 41 });
+
+      scheduled.length = 0;
+      const bad = await postAccept(base, {
+        batchNo: BATCH, actualAmount: 100, lines,
+        [arrivalTab.fields.sampleChoices]: { p1: 99 },
+      });
+      assert.equal(bad.status, 400, '选了不在本次入库尺码 ⇒ 仍拦住');
+      assert.equal(bad.body.error, arrivalTab.texts.sampleChoiceInvalid);
+      assert.equal(scheduled.length, 0, '防错失败 ⇒ 不排后台');
+    });
+  } finally { h.cleanup(); }
+});
+test('AC-SAMPLE-ROUTE2 两个货品只选其中一个的样品 ⇒ 能提交；另一个本次全门盒', async () => {
+  const rows = [
+    { record_id: 'pr_p1', product_record_id: 'p1', item_no: 'A1', size: 40, quantity: 1 },
+    { record_id: 'pr_p2', product_record_id: 'p2', item_no: 'B2', size: 41, quantity: 1 },
+  ];
+  const h = makeHarness({ rows });
+  const scheduled = [];
+  const gateway = {
+    table: (key) => key === 'liveInventory' ? { fields: { product: '货品', state: '所属状态' } } : { fields: {} },
+    listAll: async () => [],
+  };
+  try {
+    await startSession(h);
+    const app = appFor({ ...h, scheduled, gateway });
+    await withServer(app, async (base) => {
+      const res = await postAccept(base, {
+        batchNo: BATCH,
+        actualAmount: 100,
+        lines: [
+          { productRecordId: 'p1', size: 40, quantity: 1 },
+          { productRecordId: 'p2', size: 41, quantity: 1 },
+        ],
+        [arrivalTab.fields.sampleChoices]: { p1: 40 },
+      });
+      assert.equal(res.status, 200, '只选 p1 的样品 ⇒ 允许提交');
+      assert.equal(scheduled.length, 1);
+      const session = await h.arrival.get(OPEN_ID);
+      assert.deepEqual(session.sample_choices, { p1: 40 }, 'p2 不选 ⇒ 不写进 sample_choices');
     });
   } finally { h.cleanup(); }
 });
