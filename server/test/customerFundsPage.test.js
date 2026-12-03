@@ -35,8 +35,8 @@ test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () =>
 });
 
 test('S交易明细同步已接线，联系方式字段已映射', () => {
-  assert.match(readServer('src/routes/larkEvents.js'), /customerFundsSync\.handleTableChanges/);
-  assert.match(readServer('src/services/larkMvpService.js'), /createCustomerFundsSyncService/);
+  assert.match(readServer('src/routes/larkEvents.js'), /customerFundsSyncOf/);
+  assert.match(readServer('src/routes/larkEvents.js'), /createCustomerFundsSyncService/);
   assert.match(readServer('src/config/customerFunds.js'), /contact: '联系方式'/);
 });
 
