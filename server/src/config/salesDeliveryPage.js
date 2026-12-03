@@ -46,7 +46,10 @@ const TABLE_FIELD_KEYS = Object.freeze({
     'salesEntry', 'product', 'size', 'fulfillmentStatus', 'stockQuantity',
     'actualAmount', 'soldAt', 'categoryName', 'categoryType',
   ]),
-  paymentRecord: Object.freeze(['salesEntry', 'method', 'amount', 'status', 'tradeDirection', 'receivedAt', 'createdTime']),
+  // ⭐ 2026-12-03：`receiptId` 必须读 —— 销售分析「其中包括配品销售」要靠「交易明细ID」
+  //   识别 `PX-` 开头的**独立配品单**（无关联销售单）。漏了它 ⇒ all_payments.receipt_id
+  //   全是空串 ⇒ 独立配品单永远不算（生产实测近 7 天漏 ¥123.9）。
+  paymentRecord: Object.freeze(['salesEntry', 'method', 'amount', 'status', 'tradeDirection', 'receivedAt', 'createdTime', 'receiptId']),
   product: Object.freeze(['itemNo', 'color', 'number']),
   color: Object.freeze(['name']),
   sizeManagement: Object.freeze(['size']),
