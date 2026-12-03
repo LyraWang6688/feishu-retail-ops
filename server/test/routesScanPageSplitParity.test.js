@@ -15,7 +15,7 @@
  *     **有一批用例会把读到的源码拿去 require/eval** ✗ ⇒ 若聚合不是**合法 JS**（例：重复声明 ✗）
  *     它们会**整片崩**（那次的现场：**31 红 ＋ 用例数 2899 → 2579** ✗）⇒ 本判据用
  *     `new vm.Script(聚合)` **只解析、不执行** ✓ ⇒ **秒级**就能拦住它 ✗（不必等 48 分钟全量 ✓）。
- *   **AC-SP-R3（导出符号原样）**：`module.exports` 的 **7 个**符号一个不换 ✓（75 个测试 + `app.js` 零改动 ✓）。
+ *   **AC-SP-R3（导出符号原样）**：`module.exports` 的符号一个不换 ✓（2026-12-02 起 6 个：补货的 `parseReplenishEntries` 已退场）。
  *   **AC-SP-R4（路由注册顺序）**：六个注册**相对顺序**不变 ✓（Express 先匹配先处理 ⇒ 顺序 = 语义 ✗）。
  */
 
@@ -48,14 +48,14 @@ test('AC-SP-R2 ⭐⭐ 被搬走的函数体：逐字（sha 基线）＋ 恰好�
   assert.deepEqual(bad, [], '有函数体不符（' + bad.length + ' 条）：' + String.fromCharCode(10)
     + bad.map((r) => '· ' + r.name + '（基线 ' + r.baseline + '）⇒ ' + r.why).join(String.fromCharCode(10)));
 });
-test('AC-SP-R3 ⭐ 导出符号原样（7 个 · 一个不换）', () => {
+test('AC-SP-R3 ⭐ 导出符号原样（6 个 · 一个不换）', () => {
   // ⚠️ 读**真身 index.js**（聚合里每个子文件都有自己的 `module.exports` ✗ 用 lastIndexOf 会切错 ✓）
   const realIndex = require('node:fs').readFileSync(
     require('./support/scanPageSource').SCAN_PAGE_DIR + '/index.js', 'utf8',
   );
   const source = realIndex;
   const tail = source.slice(source.lastIndexOf('module.exports'));
-  for (const name of ['createScanPageRouter', 'isDataNotReady', 'parseReplenishEntries',
+  for (const name of ['createScanPageRouter', 'isDataNotReady',
     'parseReturnEntries', 'parsePaymentRows', 'parseMultiItemGroups', 'mergeFirstItemEntries']) {
     assert.ok(tail.includes(name), `导出符号 ${name} 必须在 ✓（75 个测试 + app.js 都按它 require ✓）`);
   }

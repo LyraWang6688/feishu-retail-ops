@@ -102,7 +102,6 @@ const createWriteSpy = ({ delayMs = 25 } = {}) => {
   return {
     calls,
     sessions: { get: async () => null, submitKeyFor: () => 'scan_test:key:sv', setLastRealm: async () => {} },
-    submitReplenish: record('replenish'),
     submitPurchaseReturn: record('purchase_return'),
   };
 };
@@ -133,33 +132,6 @@ const A = SCAN_WRITE.actions;
 // ─────────────────────────────────────────────────────────────────────────
 // 三类坏输入（补货 / 退货**各一套**，字段名走配置 ✓ 不写死 ✗）
 // ─────────────────────────────────────────────────────────────────────────
-
-const replenishCases = () => ([
-  {
-    // ⚠️ 表单里的"尺码"是一个**认不出的值**（`abc` ⇒ 落成 `entry.size = 'abc'`）——
-    //    若**整格不勾 / 空串**，`parseReplenishEntries` 会给出**空数组** ⇒ 那是"空单"那一条，
-    //    走 `replenish_empty`（两条都在本文件判 ✓ 但**不是同一个错** —— 别混 ✗）。
-    why: '尺码空 / 认不出',
-    body: { action: A.replenish, submit_key: 'k', [`${F.replenishSizes}`]: 'abc' },
-    code: ENTRY_RULE_CODES.sizeUnknown,
-    said: TEXTS.sizeUnknownBody,
-  },
-  {
-    why: '数量非法（认不出）',
-    body: {
-      action: A.replenish, submit_key: 'k', [`${F.replenishSizes}`]: '41',
-      [`${F.replenishQuantityPrefix}41`]: 'abc',
-    },
-    code: ENTRY_RULE_CODES.quantityInvalid,
-    said: '数量要填 1 ~ 99',
-  },
-  {
-    why: '空单（没有任何明细）',
-    body: { action: A.replenish, submit_key: 'k' },
-    code: ENTRY_RULE_CODES.replenishEmpty,
-    said: TEXTS.replenishNoneBody,
-  },
-]);
 
 const returnCases = () => ([
   {
@@ -226,13 +198,6 @@ const assertBlocked = async ({ realm, kase }) => {
 };
 
 // ── AC-SV1 / AC-SV2：三条坏输入，补货 / 退货各一遍 ────────────────────────────
-test('AC-SV1 🔴 补货：尺码空 / 数量非法 / 空单 ⇒ **当场 400 + 写层那一句人话 + 零写入 + 不调度后台** ✗', async () => {
-  login();
-  for (const kase of replenishCases()) {
-    await assertBlocked({ realm: 'replenish', kase });
-  }
-});
-
 test('AC-SV2 🔴 退货：尺码空 / 数量非法 / 空单 ⇒ **当场 400 + 写层那一句人话 + 零写入 + 不调度后台** ✗', async () => {
   login();
   for (const kase of returnCases()) {
@@ -243,11 +208,8 @@ test('AC-SV2 🔴 退货：尺码空 / 数量非法 / 空单 ⇒ **当场 400 + 
 // ── AC-SV3：⭐ 反例（防删过头）**填对了** ⇒ 200 ＋ 后台被调度一次 ＋ 统一文案 ────────────
 test('AC-SV3 ⭐ 反例：**填对了** ⇒ 200 成功页（统一那一句）＋ **后台被调度一次**（真写入口进过一次 ✓）', async () => {
   login();
+  // 2026-12-02：补货扫码链已退场 ⇒ 反例只剩退货（补货的"填对了"由工作台采购页那组用例覆盖 ✓）。
   const LEGAL = [
-    {
-      chain: 'replenish', realm: 'replenish',
-      body: { action: A.replenish, submit_key: 'k', [`${F.replenishSizes}`]: '41', [`${F.replenishQuantityPrefix}41`]: '2' },
-    },
     {
       chain: 'purchase_return', realm: 'purchase_return',
       body: {
@@ -278,7 +240,6 @@ test('AC-SV3 ⭐ 反例：**填对了** ⇒ 200 成功页（统一那一句）�
 test('AC-SV4a 🔴 同源哨兵：路由**调的是那一份纯函数**（唯一真源）—— 手抄 if-else 版 ⇒ 红 ✗', () => {
   // ① 真源件在（判据 + 出处行号）
   assert.equal(typeof purchaseEntryViolation, 'function', '纯函数必须在（唯一真源 ✓）');
-  assert.equal(RULES_SOURCE.replenish, 'services/scanWriteService.js:1397-1426');
   assert.equal(RULES_SOURCE.purchaseReturn, 'services/scanWriteService.js:1556-1585');
   // ② 路由**import 的就是它**（不是自己再写一份 ✗）
   assert.ok(ROUTE_SRC.includes("require('../config/scanPurchaseEntryRules')"),
@@ -287,22 +248,19 @@ test('AC-SV4a 🔴 同源哨兵：路由**调的是那一份纯函数**（唯一
     '路由必须**调** `purchaseEntryViolation(…)`（唯一真源 ✓）');
   // ③ **手抄签名**一件都不许出现在路由里（塞回手抄版 ⇒ 这几条红 ✓）
   //    ⚠️ 签名取"抄一份就必须重写一遍"的那些：四个错误码 ＋ 写层那**四句人话**
-  //       （`sizeUnknownBody` / `quantityInvalidBody` / `replenishNoneBody` / `returnNoneBody`）。
+  //       （`sizeUnknownBody` / `quantityInvalidBody` / `returnNoneBody` —— 补货那两句随入口退场）。
   //    ⚠️ **刻意不含**两个"路由本来就有"的东西（避免误报 —— 扫全文件必然命中 ✗）：
   //       · `^[1-9]\d*$`：既有 `positiveSize`（`:2563`，与这三类校验**无关**）；
-  //       · `replenish.defaultQuantity` / `purchaseReturn.defaultQuantity`：既有
-  //         `parseReplenishEntries` / `parseReturnEntries`（`:2534` / `:2548`）里的
+  //       · `purchaseReturn.defaultQuantity`：既有 `parseReturnEntries` 里的
   //         "勾了不填数量 ⇒ 交给写服务按默认值算" —— 那是**形状转换**、不是校验 ✓。
   //       ⇒ 判"路由有没有自己判"看 ① ②（**它调没调那份纯函数** ✓）；
   //         手抄版会**自带**下面这几个**只属于这三类校验**的标记 ✓。
   const handCopiedSignatures = [
     ENTRY_RULE_CODES.sizeUnknown,        // 'size_unknown'（写层 :1404 / :1563）
     ENTRY_RULE_CODES.quantityInvalid,    // 'quantity_invalid'（写层 :1412 / :1571）
-    ENTRY_RULE_CODES.replenishEmpty,     // 'replenish_empty'（写层 :1419）
     ENTRY_RULE_CODES.returnEmpty,        // 'return_empty'（写层 :1578）
     TEXTS.sizeUnknownBody,               // 写层 :1402 / :1561 那一句
     TEXTS.quantityInvalidBody,           // 写层 :1409 / :1568 那一句（模板）
-    TEXTS.replenishNoneBody,             // 写层 :1418 那一句
     TEXTS.returnNoneBody,                // 写层 :1576 那一句
   ];
   for (const signature of handCopiedSignatures) {
@@ -315,43 +273,36 @@ test('AC-SV4b ⭐ 同源哨兵（真源侧）：纯函数的错误码 / 人话 /
   // 错误码逐字（写层 `fail({ code: … })` 的那几个）
   assert.equal(ENTRY_RULE_CODES.sizeUnknown, 'size_unknown');
   assert.equal(ENTRY_RULE_CODES.quantityInvalid, 'quantity_invalid');
-  assert.equal(ENTRY_RULE_CODES.replenishEmpty, 'replenish_empty');
   assert.equal(ENTRY_RULE_CODES.returnEmpty, 'return_empty');
   // 人话逐字（= 写层用的那几个 `texts.*`；本件只读配置、不抄第二句 ✓）
-  assert.equal(ENTRY_RULE_CHAINS.replenish, 'replenish');
   assert.equal(ENTRY_RULE_CHAINS.purchaseReturn, 'purchase_return');
-  assert.equal(purchaseEntryViolation({ chain: 'replenish', entries: [] }).message, TEXTS.replenishNoneBody);
   assert.equal(purchaseEntryViolation({ chain: 'purchase_return', entries: [] }).message, TEXTS.returnNoneBody);
   assert.equal(
-    purchaseEntryViolation({ chain: 'replenish', entries: [{ size: '', quantity: '1' }] }).message,
+    purchaseEntryViolation({ chain: 'purchase_return', entries: [{ size: '', quantity: '1' }] }).message,
     TEXTS.sizeUnknownBody,
   );
   assert.equal(
-    purchaseEntryViolation({ chain: 'replenish', entries: [{ size: '41', quantity: 'x' }] }).message,
-    `数量要填 1 ~ ${SCAN_WRITE.replenish.maxQuantity} 之间的整数。`,
+    purchaseEntryViolation({ chain: 'purchase_return', entries: [{ size: '41', quantity: 'x' }] }).message,
+    `数量要填 1 ~ ${SCAN_WRITE.purchaseReturn.maxQuantity} 之间的整数。`,
   );
   // 通过（含"勾了不填数量 ⇒ 走该链路的默认值"这条既有语义 ✓）
-  assert.equal(purchaseEntryViolation({ chain: 'replenish', entries: [{ size: '41', quantity: '2' }] }), null);
-  assert.equal(purchaseEntryViolation({ chain: 'replenish', entries: [{ size: '41', quantity: '' }] }), null);
   assert.equal(purchaseEntryViolation({ chain: 'purchase_return', entries: [{ size: 41, quantity: 1 }] }), null);
   // ③ **出处标记**：每个拦截都带"抄自写层哪一段"（塞回手抄版 ⇒ 标不出来 ⇒ 红 ✓）
-  const v = purchaseEntryViolation({ chain: 'replenish', entries: [] });
-  assert.equal(v.rulesTag, RULES_SOURCE.replenish, '补货那条的判据出处 === 写层补货段 ✓');
   const r = purchaseEntryViolation({ chain: 'purchase_return', entries: [] });
   assert.equal(r.rulesTag, RULES_SOURCE.purchaseReturn, '退货那条的判据出处 === 写层退货段 ✓');
 });
 
 // ── AC-SV5：真红（可复现）—— 同一份配置改 `maxQuantity` ⇒ 人话跟着变（硬编码 ⇒ 红 ✗）──────
-test('AC-SV5 ⭐ 真红：`SCAN_REPLENISH_MAX_QUANTITY` 改一个值 ⇒ 人话里的上限**跟着变**（硬编码 ⇒ 红 ✗）', () => {
+test('AC-SV5 ⭐ 真红：`SCAN_RETURN_MAX_QUANTITY` 改一个值 ⇒ 人话里的上限**跟着变**（硬编码 ⇒ 红 ✗）', () => {
   const { execFileSync } = require('node:child_process');
   const probe = (env) => JSON.parse(execFileSync(process.execPath, ['-e',
     "const {purchaseEntryViolation} = require('./src/config/scanPurchaseEntryRules');"
     + 'process.stdout.write(JSON.stringify(purchaseEntryViolation('
-    + "{ chain: 'replenish', entries: [{ size: '41', quantity: '9999' }] })));",
+    + "{ chain: 'purchase_return', entries: [{ size: '41', quantity: '9999' }] })));",
   ], { cwd: SERVER_DIR, env: { ...process.env, ...env }, encoding: 'utf8' }));
   // 默认 99
   assert.equal(probe({}).message, '数量要填 1 ~ 99 之间的整数。');
   // 改配置 ⇒ **人话跟着变**（证明它读的是**同一份配置**，不是路由/写层里的硬编码 ✓）
-  assert.equal(probe({ SCAN_REPLENISH_MAX_QUANTITY: '150' }).message, '数量要填 1 ~ 150 之间的整数。',
+  assert.equal(probe({ SCAN_RETURN_MAX_QUANTITY: '150' }).message, '数量要填 1 ~ 150 之间的整数。',
     '上限改了 ⇒ 人话必须跟着改（这才是"配置先行"；硬编码那句话这里会红 ✗）');
 });

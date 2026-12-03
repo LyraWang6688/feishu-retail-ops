@@ -45,7 +45,7 @@ const bodyOf = (text, name) => {
 /** ⭐ 登记表：**已搬走**的函数体 → 应在哪个子文件 ✓ ＋ **基线 sha**（基线提交逐字写明 ✓）。 */
 const MOVED_BODIES = [
   // ── 第 1 轮搬走的 7 个（基线 = `3d97bfa:src/routes/scanPage.js` ✓ 已按修正后的规则逐字核对 ✓）──
-  { name: 'parseReplenishEntries', file: 'posting.js', baseline: '3d97bfa', sha: 'd313e5985645251ee3700ddddf11fed69b1d9746720fa6b9e5bd2669186e9e88' },
+  // ⚠️ 2026-12-02：`parseReplenishEntries` 随补货扫码链退场删除（本表不再登记它）。
   // ⭐ 2026-10-29（业务负责人退货页 HTML 批注「这里的框是干啥用的呀？」）**有意变更**：
   //   退货改成“数量输入即选择”（不填 / 填 0 = 不退）⇒ `parseReturnEntries` 多了一条
   //   “从 return_qty_ 前缀解析”的主路径；2026-11-08 业务负责人「不需要做兼容」后
