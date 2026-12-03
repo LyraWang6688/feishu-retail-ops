@@ -23,10 +23,10 @@ require('./support/scanPageReadRedirect');   // ⭐ 拆分后：把'按旧路径
  *   AC-PAWIRE1 🔴 源码哨兵：闸门**按链路**取档 —— 路由里真的读 `requiredByRealm`、
  *             "按链路取档"的 helper **恰一处**实现、且里面**没有** `|| true/false` 兜底
  *             （`||` 正是"清空变量却关不掉"的形状 ✗）。
- *   AC-PAWIRE2 🔴 源码哨兵：**两个调用点各自逐字**传**自己那条链路**的档位键
- *             （补货 `'replenish'` / 退货 `'return'`）—— 传错 / 不传 / 传页面领域 id
- *             （`'purchase_return'`）都**报红** ✓。
- *   AC-PAWIRE3 🔴 行为：**补货**不填金额 ⇒ **照样能提交**（200 + **真的**进写入口）；
+ *   AC-PAWIRE2 🔴 源码哨兵：**退货那一处调用点逐字**传自己那条链路的档位键 `'return'`；
+ *             **补货那条已退场** ⇒ 它的调用点 / 分派一个都不许回来（塞回即红 ✓）。
+ *   AC-PAWIRE3 🔴 行为：**补货那条已收口** —— `action=replenish` ⇒ 400「认不出的动作」＋**零写入**
+ *             （2026-12-02 业务负责人批准删除；原来这里钉的是"补货不填金额也能提交"）；
  *             同一轮里**退货**不填 ⇒ **拦住 + 配置人话 + 零写入**（一个人字都没放宽 ✓）。
  *   AC-PAWIRE4 🔴 行为：退货填了**非数字** ⇒ **仍**拦住 + 零写入（2026-10-15 那条收紧不许被接线碰掉 ✗）。
  *   AC-PAWIRE5 ⭐ **验收不受影响**：`requiredByRealm.accept` 仍是显式 `true`
@@ -111,7 +111,7 @@ const callRealmViolations = (src) => {
   const ret = count(/purchaseAmount(?:Missing|Invalid)\(body, 'return'\)/g);
   const bare = count(/purchaseAmount(?:Missing|Invalid)\(body\)/g);
   const wrongId = count(/purchaseAmount(?:Missing|Invalid)\(body, 'purchase_return'\)/g);
-  if (replenish !== 2) out.push(`补货那两处调用点没逐字传档位键 'replenish'（实际 ${replenish} 处 ✗）`);
+  if (replenish !== 0) out.push(`补货那条已退场，调用点不许回来（实际 ${replenish} 处 ✗）`);
   if (ret !== 2) out.push(`退货那两处调用点没逐字传档位键 'return'（实际 ${ret} 处 ✗）`);
   if (bare !== 0) out.push(`${bare} 处调用**没带链路**（会退化回"一个开关管两条链路" ✗）`);
   if (wrongId !== 0) out.push(`${wrongId} 处把**页面领域 id** 'purchase_return' 当档位键传（拿错档位 ✗）`);
@@ -135,13 +135,12 @@ test('AC-PAWIRE0 ⭐ 探针：两个检测器**真能红**（喂坏样本 ⇒ �
   ).length, 1, '注释里有 `requiredByRealm` 但**函数体里没有** ⇒ 必须报红（假绿是我实测踩过的坑 ✗）');
   // ② 调用点检测器
   assert.deepEqual(callRealmViolations(
-    "purchaseAmountMissing(body, 'replenish');\npurchaseAmountInvalid(body, 'replenish');\n"
-    + "purchaseAmountMissing(body, 'return');\npurchaseAmountInvalid(body, 'return');",
-  ), [], '两处各传对的档位键 ⇒ 不报 ✓');
+    "purchaseAmountMissing(body, 'return');\npurchaseAmountInvalid(body, 'return');",
+  ), [], '退货两处都传对档位键、补货一处不剩 ⇒ 不报 ✓');
   const bad = callRealmViolations(
     "purchaseAmountMissing(body);\npurchaseAmountInvalid(body, 'purchase_return');",
   );
-  assert.equal(bad.length, 4, `坏样本（不带链路 + 传领域 id）⇒ 四条全报 ✓（实际 ${JSON.stringify(bad)}）`);
+  assert.ok(bad.length >= 3, `坏样本（不带链路 + 传领域 id + 退货缺一处）⇒ 至少要报三条 ✓（实际 ${JSON.stringify(bad)}）`);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -157,7 +156,7 @@ test('AC-PAWIRE1 🔴 源码哨兵：闸门**按链路取档**（`requiredByReal
     + '依据：业务负责人 2026-10-16 逐字「补货不问金额」＋ 2026-10-14「退货整单金额（必填），与补货同一套配置」');
 });
 
-test('AC-PAWIRE2 🔴 源码哨兵：两处调用点**逐字**传自己那条链路的档位键', () => {
+test('AC-PAWIRE2 🔴 源码哨兵：退货那处**逐字**传档位键；补货那条调用点**不许回来**', () => {
   assert.deepEqual(callRealmViolations(ROUTE_CODE), [],
     "改前逐字：`if (purchaseAmountMissing(body)) return purchaseAmountMissingPage(…)`（两处**都不带链路**）\n"
     + "改后逐字：`if (purchaseAmountMissing(body, 'replenish')) …`（补货）／"
@@ -215,10 +214,6 @@ const createWriteSpy = () => {
   return {
     calls,
     sessions: { get: async () => null, submitKeyFor: () => 'scan_test:key:wiring', setLastRealm: async () => {} },
-    submitReplenish: async (args) => {
-      calls.push({ flow: 'replenish', args });
-      return { ok: true, reused: false, batch_no: 'CGD-20261016-0001', request_count: 1 };
-    },
     submitPurchaseReturn: async (args) => {
       calls.push({ flow: 'purchase_return', args });
       return { ok: true, reused: false, batch_no: 'CGD-20261016-0001', request_count: 1 };
@@ -250,24 +245,21 @@ const postAction = async (base, realm, action, amount) => {
   });
 };
 
-test('AC-PAWIRE3 🔴 补货不填金额 ⇒ **照样能提交**；同一轮里退货不填 ⇒ **拦住 + 人话 + 零写入**', async () => {
+test('AC-PAWIRE3 🔴 补货那条已收口：`action=replenish` ⇒ 400 + 零写入；退货不填金额 ⇒ 拦住 + 人话 + 零写入', async () => {
   login();
 
-  // ① 补货：她**一个字都没填** ⇒ 必须照旧提交（200）＋ **真的**进写入口
+  // ① 补货：写入口已删除（2026-12-02 业务负责人批准）⇒ 这个动作**认不出来**（400 + 人话），
+  //    写入口一次都不许进。⚠️ 删之前它会**真的**建一张采购申请 —— 这一条就是"收口"的正向证据。
   const replenishWrite = createWriteSpy();
   await withServer(appWith(replenishWrite), async (base) => {
-    const res = await postAction(base, 'replenish', SCAN_WRITE.actions.replenish, null);
-    // ⭐ 2026-10-29：回执 = 303 + 统一 toast（成功页退场）；"补货不问金额"那条判据不变 ✓
-    assertSubmitToast(res, '补货不填金额 ⇒ 照样交出去（她 2026-10-16「补货不问金额」✓）');
-    assert.equal(replenishWrite.calls.length, 1, '补货那条要**真的**进写入口一次 ✓（不是被别的东西拦下）');
-    assert.equal(replenishWrite.calls[0].flow, 'replenish');
-    assert.equal('orderAmount' in replenishWrite.calls[0].args, false,
-      '补货**仍然不写金额** ✓（她 2026-10-15 的裁决：补货不写、只有到货才写「发生金额」✓）');
+    const res = await postAction(base, 'replenish', 'replenish', null);
+    assert.equal(res.status, 400, `补货写入口已删除 ⇒ 必须 400（实际 HTTP ${res.status}）✗`);
+    assert.deepEqual(replenishWrite.calls, [], '补货动作已收口 ⇒ 写入口一次都不许进 ✓');
     assert.equal(SCAN_WRITE.texts.purchaseAmountMissingTitle.length > 0, true,
       '（保留那条人话配置：它仍用于退货那条同步闸门 ✓）');
   });
 
-  // ② 退货：同一轮里**照旧拦住**（一个人字都没放宽 ✓）
+  // ② 退货：同一轮里**照旧拦住**（一个字都没放宽 ✓）
   const returnWrite = createWriteSpy();
   await withServer(appWith(returnWrite), async (base) => {
     const res = await postAction(base, 'purchase_return', SCAN_WRITE.actions.purchaseReturn, null);

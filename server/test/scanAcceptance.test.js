@@ -393,22 +393,20 @@ test('AC-A7 幂等：同一批再点一次【完成验收】⇒ 不重复入库�
 // AC-A8 四条会话互不覆盖
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-A8 会话互不覆盖：销售本单 / 补货 / 退货 / 验收 四条链各写各的', async () => {
+test('AC-A8 会话互不覆盖：销售本单 / 采购退货 / 验收 三条链各写各的（补货链 2026-12-02 已退场）', async () => {
   const h = createHarness();
   try {
     const openId = 'ou_accept_8';
     // 验收会话（独立 store + 独立键）
     await startBatch(h, openId);
     await h.arrival.addScan({ openId, productRecordId: 'prod_1', size: 38, quantity: 1 });
-    // 扫码页那三条链的键各是各的
+    // 扫码页那两条链的键各是各的（补货链已删除）；验收会话是第三份、独立 store
     const saleKey = h.scanSessions.submitKeyFor(openId, await h.scanSessions.get(openId), 'sale');
-    const replenishKey = h.scanSessions.submitKeyFor(openId, await h.scanSessions.get(openId), 'replenish');
     const returnKey = h.scanSessions.submitKeyFor(openId, await h.scanSessions.get(openId), 'purchase_return');
-    const useKeys = [saleKey, replenishKey, returnKey];
-    assert.equal(new Set(useKeys).size, 3, '三条键互不相同');
+    const useKeys = [saleKey, returnKey];
+    assert.equal(new Set(useKeys).size, 2, '两条键互不相同');
     assert.ok(useKeys.every((key) => key.startsWith('scan_')));
     assert.ok(saleKey.startsWith('scan_sale:'));
-    assert.ok(replenishKey.startsWith('scan_replenish:'));
     assert.ok(returnKey.startsWith('scan_return:'));
     // 验收会话不被前三条影响（它有自己的 store）
     const session = await h.arrival.get(openId);

@@ -21,7 +21,7 @@ require('./support/scanPageReadRedirect');   // ⭐ 拆分后：把'按旧路径
  *        接线后走后台：登记簿里有在飞的一跑 ⇒ `await` **真等到**它跑完 ⇒ 仍绿 ✓
  *      🔴 所以这条**既不 skip、也不放宽** ✓（她就是"先回成功页 ⇒ 数据最终真落库"✓）
  *
- *  **AC-ASY2**（今天就是真判据 ✓）**校验仍当场同步拦** ✗
+ *  **AC-ASY2**（今天就是真判据 ✓）**校验仍当场同步拦** ✗（补货那条 2026-12-02 已退场，收口判据在 AC-PAWIRE3）
  *      金额**非法**（非数字）⇒ **当场 400 + 人话 + 写入口零调用**（补货 / 退货**两条都判** ✓）
  *      ＋ 源码哨兵：**校验与写库仍在"成功响应之前"的同步路径上** ✗
  *      （把写库那一步挪进后台 ⇒ 红 ✓ —— 那会把"填错了"变成"看起来成功其实没写"✗ 她最恨 ✓）
@@ -119,7 +119,6 @@ const createWriteSpy = ({ ok = true, message = '' } = {}) => {
       submitKeyFor: () => 'scan_test:key:async',
       setLastRealm: async () => {},
     },
-    submitReplenish: record('replenish'),
     submitPurchaseReturn: record('purchase_return'),
     acceptFinish: record('accept'),
   };
@@ -158,11 +157,10 @@ const postForm = async (url, cookie, body) => fetch(url, {
  *     `… extra: { [`${SCAN_WRITE.fields.purchaseAmount}`]: '800', [`${SCAN_WRITE.fields.returnQuantityPrefix}41`]: '1' } },`
  *   依据：业务负责人 2026-10-16 逐字「**异步只针对"写库"**；**校验必须当场同步拦**」
  *     ⇒ `sizes` 空 = "一句明细都没有" = **空单** ⇒ 当场 400（本来就不该是"合法请求"✗）。
- *   ⚠️ 这不是"放宽判据"：**AC-ASY1 / AC-ASY2-补货 的断言一行未动**（本条只是把
+ *   ⚠️ 这不是"放宽判据"：**AC-ASY1 的断言一行未动**（补货那条 2026-12-02 已退场，
  *     "她填好了"那份输入**真的填好** ✓ —— 改前它是"没填尺码"的数据 ✗）。
  */
 const legalCases = () => ([
-  { chain: 'replenish', realm: 'replenish', action: SCAN_WRITE.actions.replenish, extra: { [`${SCAN_WRITE.fields.purchaseAmount}`]: '1200', [`${SCAN_WRITE.fields.replenishSizes}`]: '41', qty_41: '2' } },
   { chain: 'purchase_return', realm: 'purchase_return', action: SCAN_WRITE.actions.purchaseReturn, extra: { [`${SCAN_WRITE.fields.purchaseAmount}`]: '800', [`${SCAN_WRITE.fields.returnQuantityPrefix}41`]: '1' } },
   { chain: 'accept', realm: 'accept', action: SCAN_WRITE.actions.acceptFinish, extra: { accept_41: '2' } },
 ]);
@@ -251,39 +249,6 @@ test('AC-ASY2 🔴 金额非法/空 ⇒ **当场 400 + 人话 + 写入口零调�
   }
 });
 
-// ── AC-ASY2-补货：⭐ 2026-10-16 新口径「补货不问金额」⇒ 金额**空 / 非数字都不再拦** ────────────
-test('AC-ASY2-补货 ⭐⭐ 补货不问金额：金额空 / 非数字**都不再拦**（照样 200 + 后台真写一次 ✓）', async () => {
-  login();
-  // 依据 = 她 2026-10-16 逐字「**补货不问金额**」＋「不用做那个为空去单价的功能了」
-  //   ⇒ 补货这条链路上**没有**金额校验（填了也不看、不落表 —— 那是到货核对那一列的事 ✓）。
-  //   ⚠️ 这条**不是** AC-ASY2 的放宽：退货那两条照旧 400 + 零写入（上面那条 ✓）；
-  //     补货这一侧的期望值只是**跟着业务口径反向**了（旧"必须 400"已不再是正确行为 ✗）。
-  // ⭐⭐ 2026-10-16（口子收尾 · **最小必要补齐输入数据**，断言**一个字都没改** ✗）：
-  //   改前逐字（`body` 只有 `action` / `submit_key` / 金额 —— **没有尺码**）：
-  //     `action: SCAN_WRITE.actions.replenish, submit_key: 'scan_test:key:async', [SCAN_WRITE.fields.purchaseAmount]: amount,`
-  //   改后逐字（补上"她确实勾了一个尺码"那一格）：
-  //     `action: SCAN_WRITE.actions.replenish, submit_key: 'scan_test:key:async', [`${SCAN_WRITE.fields.replenishSizes}`]: '41', qty_41: '2', [SCAN_WRITE.fields.purchaseAmount]: amount,`
-  //   依据：本用例测的是"**补货不问金额**"（金额空 / 非数字 ⇒ 照样 200）——
-  //     它**不是**在测"空单也放行" ✗；尺码空 = 空单 ⇒ 按她 2026-10-16 的
-  //     「**异步只针对"写库"**；校验必须**当场同步拦**」**理应 400** ✓（不是这条用例的题 ✗）。
-  for (const amount of ['abc', '']) {
-    const write = createWriteSpy();
-    await withServer(appWith(write), async (base) => {
-      const res = await postForm(pageUrl(base, 'replenish'), sessionCookie(), {
-        action: SCAN_WRITE.actions.replenish, submit_key: 'scan_test:key:async',
-        [`${SCAN_WRITE.fields.replenishSizes}`]: '41', qty_41: '2',
-        [SCAN_WRITE.fields.purchaseAmount]: amount,
-      });
-      assertSubmitToast(res, `补货填「${amount || '(空)'}」⇒ 照样交出去 ✓（她 2026-10-16：「补货不问金额」）`);
-      await waitForPendingPurchaseBackgrounds();
-      assert.equal(write.calls.length, 1, '补货那条要**真的**走完写入口一次 ✓（不是被别的东西拦下 ✗）');
-      assert.equal(write.calls[0].flow, 'replenish');
-      assert.equal('orderAmount' in write.calls[0].args, false,
-        '补货**仍然不写金额** ✓（她 2026-10-15 的裁决：补货不写、只有到货才写「发生金额」✓）');
-    });
-  }
-});
-
 test('AC-ASY2b 🔴 源码哨兵：**校验与写库仍在"成功响应之前"的同步路径上**（挪进后台 ⇒ 红 ✗）', () => {
   // ⭐ 2026-10-18 成对迁移（拆分第 1 刀：动作分派搬进 `routes/scanPage/actions.js`）：
   //   改前逐字：只看聚合后的 `routes/scanPage.js` 文本。
@@ -292,7 +257,7 @@ test('AC-ASY2b 🔴 源码哨兵：**校验与写库仍在"成功响应之前"�
   const source = fs.readFileSync(path.join(SERVER_DIR, 'src', 'routes', 'scanPage.js'), 'utf8')
     + '\n' + fs.readFileSync(path.join(SERVER_DIR, 'src', 'routes', 'scanPage', 'actions.js'), 'utf8');
   // ① 三条链路的写入口调用必须在路由里（不是"只在后台件里"✗）
-  for (const fn of ['submitReplenish', 'submitPurchaseReturn', 'acceptFinish']) {
+  for (const fn of ['submitPurchaseReturn', 'acceptFinish']) {
     assert.ok(source.includes(fn), `路由里必须仍能看见 \`${fn}\`（写库那一步 ✗ 不许只活在后台件里）`);
   }
   // ② 后台件**只接"写库那一步"**：它不该出现任何"校验"字样（金额 / 尺码 / 库存）
@@ -320,10 +285,10 @@ test('AC-ASY3 ⭐⭐ 后台失败（`ok:false` / 抛异常）⇒ `markFailed` �
       purchaseAsync: { backgroundTimeoutMs: 5000 },
       config: { events: { restTiming: 'purchase.write.rest.timing', restFailed: 'purchase.write.rest.failed' } },
     });
-    const result = await svc.schedulePurchaseRest({ chain: 'replenish', requestId: 'req_async', submitKey: 'scan_test:key:async' });
+    const result = await svc.schedulePurchaseRest({ chain: 'purchase_return', requestId: 'req_async', submitKey: 'scan_test:key:async' });
     assert.equal(result?.ok, false, `${s.why} ⇒ **返回 ok:false**（绝不假装成功 ✗）`);
     assert.equal(failed.length, 1, `${s.why} ⇒ **markFailed 被调用一次**（状态可查、可重试 ✓）`);
-    assert.equal(failed[0].chain, 'replenish', 'markFailed 拿到链路名 ✓（谁失败看得出 ✓）');
+    assert.equal(failed[0].chain, 'purchase_return', 'markFailed 拿到链路名 ✓（谁失败看得出 ✓）');
     assert.equal(failed[0].submitKey, 'scan_test:key:async', 'markFailed 拿到**同一把** submitKey ✓（重试走同一把 ✓）');
   }
 });
@@ -349,9 +314,9 @@ test('AC-ASY4 ⭐ 幂等：同一把 `submitKey` 连点两次 ⇒ 本件**原样
     config: { events: {} },
   });
   const key = 'scan_test:key:same';
-  await svc.schedulePurchaseRest({ chain: 'replenish', requestId: 'r1', submitKey: key, context: { a: 1 } });
-  await svc.schedulePurchaseRest({ chain: 'replenish', requestId: 'r2', submitKey: key, context: { a: 1 } });
+  await svc.schedulePurchaseRest({ chain: 'purchase_return', requestId: 'r1', submitKey: key, context: { a: 1 } });
+  await svc.schedulePurchaseRest({ chain: 'purchase_return', requestId: 'r2', submitKey: key, context: { a: 1 } });
   assert.equal(seen.length, 2, '两次都真的排了下去 ✓（本件不做去重 ✗ —— 幂等由**写层**用这同一把键保证 ✓）');
   assert.deepEqual(seen.map((s) => s.submitKey), [key, key], '两次拿到的都是**同一把原样**键 ✓（没有加后缀/时间戳 ✗）');
-  assert.deepEqual(seen.map((s) => s.chain), ['replenish', 'replenish'], '链路名原样 ✓');
+  assert.deepEqual(seen.map((s) => s.chain), ['purchase_return', 'purchase_return'], '链路名原样 ✓');
 });

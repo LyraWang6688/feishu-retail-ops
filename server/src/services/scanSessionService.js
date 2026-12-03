@@ -57,7 +57,7 @@ const createScanSessionService = (options = {}) => {
     return expiresAt > 0 && now() > expiresAt;
   };
 
-  /** 新建一份会话（全新的一轮：销售 / 补货 / 退货**各一把键**，都从第 1 轮开始）。 */
+  /** 新建一份会话（全新的一轮：销售 / 采购退货**各一把键**，都从第 1 轮开始）。 */
   const freshSession = (openId) => {
     const sessionId = idOf(openId);
     return {
@@ -84,13 +84,6 @@ const createScanSessionService = (options = {}) => {
         last_error: '',
         // 已经提交过的那些单（按幂等键回查）：连点两次时**从这一份里把结果还给她**，
         // 而不是再写一次（也不会因为"轮次已经 +1"就把她当成过期页面）。
-        completed: [],
-      },
-      replenish: {
-        key: keyFor(sessionConfig.replenishKeyPrefix, sessionId, 1),
-        seq: 1,
-        status: sessionConfig.statuses.draft,
-        last_error: '',
         completed: [],
       },
       // ⭐ 2026-10-11：**采购退货**（扫码页采购领域第二个动作）—— 第三条链，
@@ -145,14 +138,11 @@ const createScanSessionService = (options = {}) => {
 
   const FLOW_KEY_PREFIX = Object.freeze({
     sale: sessionConfig.saleKeyPrefix,
-    replenish: sessionConfig.replenishKeyPrefix,
     purchase_return: sessionConfig.returnKeyPrefix,
   });
   const submitKeyFor = (openId, session, flow = 'sale') => {
     const name = Object.prototype.hasOwnProperty.call(FLOW_KEY_PREFIX, flow) ? flow : 'sale';
-    const block = name === 'replenish'
-      ? session?.replenish
-      : (name === 'purchase_return' ? session?.purchaseReturn : session?.sale);
+    const block = name === 'purchase_return' ? session?.purchaseReturn : session?.sale;
     if (block?.key) return block.key;
     return keyFor(FLOW_KEY_PREFIX[name], idOf(openId), 1);
   };
@@ -195,11 +185,11 @@ const createScanSessionService = (options = {}) => {
     // ⭐ 2026-10-18：**续期 = 新的一轮提交窗口** ⇒ 轮换代次（跨天/过期后绝不复用历史幂等键）。
     //   同一窗口内的重试不会再走 revive（会话已续期、未过期）⇒ 代次保持 ⇒ 仍幂等。
     raw.generation = newGeneration();
-    // 只有属于这一条链的键才采纳（别把销售的键塞进补货那一块）
+    // 只有属于这一条链的键才采纳（别把销售的键塞进退货那一块）
     const prefix = FLOW_KEY_PREFIX[flow] || FLOW_KEY_PREFIX.sale;
     const adopted = String(submitKey || '').trim();
     const adoptable = adopted.startsWith(`${prefix}:`);
-    const blockName = flow === 'replenish' ? 'replenish' : (flow === 'purchase_return' ? 'purchaseReturn' : 'sale');
+    const blockName = flow === 'purchase_return' ? 'purchaseReturn' : 'sale';
     const block = raw[blockName] || {};
     // ⭐ 2026-10-26 串单修复：过期很久的**纯草稿**（没有任何写库进度）不允许被续命带出；
     //   否则上次（甚至 8 天前）没提交的那双会在下一次扫码时被当成"本单"提交。
@@ -456,39 +446,10 @@ const createScanSessionService = (options = {}) => {
     return next;
   };
 
-  /** 补货提交成功：同样**只轮换补货那一把键** + 留档结果。 */
-  const completeReplenish = async (openId, { key, result, fingerprint = '' }) => {
-    const session = await ensure(openId);
-    const replenish = session.replenish || {};
-    // ⭐ 2026-10-12：连"这一单的草稿指纹"一起留档 —— 下一次只看键会把"换了货号的那一次"吸收掉 ✗，
-    //    有指纹才能分清"同一份草稿连点"与"草稿变了的新一次" ✓。
-    const completed = [...(replenish.completed || []), { key, fingerprint: String(fingerprint || ''), ...result }].slice(-5);
-    const next = await store.update(session[sessionConfig.idField], touch({
-      replenish: {
-        ...replenish,
-        key: keyFor(
-          sessionConfig.replenishKeyPrefix, session[sessionConfig.idField], (replenish.seq || 1) + 1,
-        ),
-        seq: (replenish.seq || 1) + 1,
-        status: sessionConfig.statuses.submitted,
-        last_error: '',
-        completed,
-      },
-    }));
-    return next;
-  };
-
   const markSaleFailed = async (openId, message) => {
     const session = await ensure(openId);
     return store.update(session[sessionConfig.idField], touch({
       sale: { ...(session.sale || {}), last_error: String(message || '') },
-    }));
-  };
-
-  const markReplenishFailed = async (openId, message) => {
-    const session = await ensure(openId);
-    return store.update(session[sessionConfig.idField], touch({
-      replenish: { ...(session.replenish || {}), last_error: String(message || '') },
     }));
   };
 
@@ -566,7 +527,7 @@ const createScanSessionService = (options = {}) => {
    *   （与 `ensure()` 建出来的那一把**逐字一致** ⇒ "先看后点"不会对不上）。
    * ⚠️ 渲染页面时**绝不**因为这一下就建会话文件：会话在第一次「加入本单」时才落盘。
    *
-   * ⭐ 2026-10-11：**三条链各一把键**（`sale` / `replenish` / `purchase_return`）——
+   * ⭐ 2026-10-11：**两条链各一把键**（`sale` / `purchase_return`；补货那条 2026-12-02 退场）——
    *   前缀与所在块都由**配置**给；认不出的 flow 一律回落到销售（与改动前逐字一致），
    *   绝不"猜成某一条新链"。
    */
@@ -587,11 +548,9 @@ const createScanSessionService = (options = {}) => {
     clearSale,
     saveSaleProgress,
     completeSale,
-    completeReplenish,
     beginPurchaseReturn,
     completePurchaseReturn,
     markSaleFailed,
-    markReplenishFailed,
     markPurchaseReturnFailed,
     store,
   };

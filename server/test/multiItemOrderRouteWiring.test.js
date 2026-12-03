@@ -118,7 +118,7 @@ const makeWriteService = ({ withWriters = true } = {}) => {
   const write = {
     records,
     idOf,
-    sessions: { idOf, store, get: store.get, setLastRealm: async () => {} },
+    sessions: { idOf, store, get: store.get, submitKeyFor: () => 'scan_test:key:mirw', setLastRealm: async () => {} },
   };
   if (withWriters) {
     write.multiItemWriters = () => ({
@@ -213,13 +213,16 @@ const postForm = (base, body) => fetch(`${base}${SCAN_PAGE.route.recordBasePath}
 });
 
 /** 补货表单（`multi_items` 由**渲染半那个序列化器**产出 ✓ 不手拼形状 ✗） */
-const replenishBody = ({ items, sizes = ['40'], quantity = '2', key = 'scan_replenish:scan_session_mirw:1' }) => {
+// ⚠️ 2026-12-02：补货扫码链退场 ⇒ 本文件的多货品夹具迁到**采购退货**（同一个引擎 / 同一套接线）。
+const purchaseReturnBody = ({ items, sizes = ['41'], quantity = '1', key = 'scan_return:scan_session_mirw:1' }) => {
   const params = new URLSearchParams();
-  params.append(SCAN_WRITE.fields.action, SCAN_WRITE.actions.replenish);
+  params.append(SCAN_WRITE.fields.action, SCAN_WRITE.actions.purchaseReturn);
   params.append(SCAN_WRITE.fields.submitKey, key);
-  for (const size of sizes) params.append(SCAN_WRITE.fields.replenishSizes, size);
-  params.append(`${SCAN_WRITE.fields.replenishQuantityPrefix}${sizes[0]}`, quantity);
-  if (items) params.append('multi_items', multiItemPayloadJson(items));
+  for (const size of sizes) params.append(`${SCAN_WRITE.fields.returnQuantityPrefix}${size}`, quantity);
+  params.append(SCAN_WRITE.fields.purchaseAmount, '399');
+  // 退货有"卖完下架"确认层：夹具显式"已确认"，否则会拿到那张 200 确认页（不是提交回执）。
+  params.append(SCAN_WRITE.fields.delistConfirmed, '1');
+  if (items) params.append('multi_items', multiItemPayloadJson(items, 'return'));
   return params;
 };
 
@@ -247,7 +250,11 @@ test('AC-MIRW-1 ⭐⭐ 分组 = 2 ⇒ 引擎被调，且**首件**拿到了本�
   const background = makeBackground();
 
   await withServer(formApp({ writeService, engine, background }), async (base) => {
-    const response = await postForm(base, replenishBody({ items: [FIRST, SECOND] }));
+    // ⚠️ 退货 2026-11-27 起"按供应商拆独立草稿" ⇒ 同供应商才落在**一个**草稿里
+    //    （跨供应商的拆分由 AC-MIRW-5 单独判 ✓）
+    const response = await postForm(base, purchaseReturnBody({
+      items: [FIRST, { ...SECOND, supplier_record_id: FIRST.supplier_record_id }],
+    }));
     assertSubmitToast(response, '引擎那一路的成功回执（统一 toast ✓）');
 
     assert.deepEqual(callsOf(engine, 'openDraft').length, 1, '引擎：开草稿 **1** 次 ✓');
@@ -256,7 +263,7 @@ test('AC-MIRW-1 ⭐⭐ 分组 = 2 ⇒ 引擎被调，且**首件**拿到了本�
     assert.equal(callsOf(engine, 'submitDraft').length, 1, '引擎：提交 **1** 次 ✓');
 
     // 🔴 这条就是"必须合并首件"的判据：**去掉 `mergeFirstItemEntries(…)` ⇒ 这里红**（会是 `[]` ✗）
-    assert.deepEqual(added[0].item.entries, [{ size: '40', quantity: '2' }],
+    assert.deepEqual(added[0].item.entries, [{ size: '41', quantity: '1' }],
       '🔴 首件必须带上**本次表单**的尺码/数量（渲染半留空、由路由在提交时合并 ✓）');
     assert.deepEqual(added[1].item.entries, [], '第二个货品**原样透传**（本函数不碰它 ✗）');
     assert.deepEqual(added[0].item.product_record_id, 'rec_K1', '首件 = 她当前扫的这一款 ✓');
@@ -276,10 +283,10 @@ test('AC-MIRW-2 ⭐⭐ 单货品（没有 `multi_items` / 只有 1 组）⇒ 老
 
   await withServer(formApp({ writeService, engine, background }), async (base) => {
     // ① 页面上**根本没有**那个字段（开关关 / 她只扫一款就是今天这个样子 ✓）
-    const withoutField = await postForm(base, replenishBody({ items: null }));
+    const withoutField = await postForm(base, purchaseReturnBody({ items: null }));
     assertSubmitToast(withoutField, '没有多货品字段 ⇒ 老路径回执');
     // ② 旧页面残留的那个字段**只有首件**（渲染半逐字就是这么渲的 ✓）
-    const withOneGroup = await postForm(base, replenishBody({ items: [FIRST] }));
+    const withOneGroup = await postForm(base, purchaseReturnBody({ items: [FIRST] }));
     assertSubmitToast(withOneGroup, '只有首件 ⇒ 老路径回执');
 
     assert.deepEqual(engine.calls, [], '🔴 `≤1` 组 ⇒ 引擎 **0 次**（分流写成 `>= 1` ⇒ 这里红 ✓）');
@@ -287,15 +294,17 @@ test('AC-MIRW-2 ⭐⭐ 单货品（没有 `multi_items` / 只有 1 组）⇒ 老
 
     const [first, second] = background.calls;
     for (const call of [first, second]) {
-      assert.equal(call.chain, 'replenish', '链名逐字 ✓');
-      assert.deepEqual(Object.keys(call.restInput).sort(), ['entries', 'number', 'openId', 'productRecordId'],
-        '🔴 老路径的**实参清单逐字不变**（`RT2-static` 那 6 个键由 `runRest` 原样转给写层 ✓）');
-      assert.deepEqual(call.restInput.entries, [{ size: '40', quantity: '2' }],
+      assert.equal(call.chain, 'purchase_return', '链名逐字 ✓');
+      assert.deepEqual(Object.keys(call.restInput).sort(),
+        ['delistProductIds', 'entries', 'number', 'openId', 'orderAmount', 'productRecordId'],
+        '🔴 老路径的**实参清单逐字不变**（由 `runRest` 原样转给写层 ✓）');
+      assert.deepEqual(call.restInput.entries, [{ size: '41', quantity: '1' }],
         '表单解析结果**原样**（路由**不**合并 / 不改写 ✓）');
       assert.equal(call.restInput.productRecordId, 'rec_K1');
       assert.equal(call.restInput.number, NUMBER);
       assert.equal(call.restInput.openId, OPEN_ID);
-      assert.equal(call.submitKey, 'scan_replenish:scan_session_mirw:1', '同一把 `submitKey` **原样透传** ✓');
+      assert.equal(call.restInput.orderAmount, '399');
+      assert.equal(call.submitKey, 'scan_return:scan_session_mirw:1', '同一把 `submitKey` **原样透传** ✓');
     }
   });
 });
@@ -310,7 +319,7 @@ test('AC-MIRW-4 🔴 引擎拒单（重复行）⇒ 400 + 那句人话；引擎�
   const write1 = makeWriteService();
   const bg1 = makeBackground();
   await withServer(formApp({ writeService: write1, engine: rejecting, background: bg1 }), async (base) => {
-    const response = await postForm(base, replenishBody({ items: [FIRST, SECOND] }));
+    const response = await postForm(base, purchaseReturnBody({ items: [FIRST, SECOND] }));
     assert.equal(response.status, 400, '她填错了 ⇒ **400**（不是 5xx ✓）');
     const html = await response.text();
     assert.match(html, /ERR /, '有人话页 ✓');
@@ -322,7 +331,7 @@ test('AC-MIRW-4 🔴 引擎拒单（重复行）⇒ 400 + 那句人话；引擎�
   const write2 = makeWriteService({ withWriters: false });
   const bg2 = makeBackground();
   await withServer(formApp({ writeService: write2, engine: null, background: bg2 }), async (base) => {
-    const response = await postForm(base, replenishBody({ items: [FIRST, SECOND] }));
+    const response = await postForm(base, purchaseReturnBody({ items: [FIRST, SECOND] }));
     assert.equal(response.status, 400, '引擎不可用 ⇒ 人话 + 400 ✓');
     assert.deepEqual(bg2.calls, [],
       '🔴 **绝不静默只写第一件**：其余货品一个字都没写 ⇒ 宁可当场告诉她（这条是"假成功"的反向哨兵 ✓）');

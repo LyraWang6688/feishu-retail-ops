@@ -32,6 +32,10 @@
 | **R-05** | 「输入框里说『**留空按货品单价**』，这个**是真的吗**？**需要这个功能**！」 | **2026-10-16 00:01** | **未开始** | 待派（Lead） | **留空 ⇒ 真的取「货品信息.单价」**；若原本就实现了 ⇒ 给出**哪一行**的证据；两种都要**文案与行为一致**（能真红） | 任务：**task-50 P1-②**；相关：`server/src/config/scanWrite.js`（实收金额文案）·`v1BitableSchema.js`（货品「单价」列） |
 | **R-06** | 架构口径：「**补货 / 销售 / 退货都是异步**」＋「前端先提示『单号已创建』，后端写表异步进行」 | **2026-10-15**（她口述架构时） | **未开始**（**只有销售**是异步 ✓） | 待派（Lead） | 补货 / 退货也走异步闸门（前端先出单号、后台写、失败如实）⇒ 能真红 | 口径原文：`docs/scan-page-architecture-2026-10-15.md:56`；现状对照：同文件 `:76`（只有 `SCAN_SALE_ASYNC_WRITE_ENABLED`，`server/src/config/scanWrite.js:336`）；任务：**task-50 P2-⑦** |
 
+| **R-52** | 「现在还是按照货品弹，不用按照货品组」＋「并不是弹窗里的每一个都必须要选样品……选不选样品不是必填项。比方说给我 5 个货品，我可以只选其中 4 个的样品，另一个不选，这样也是能提交的」＋「我只对其中一个货品选样品，另一个不做操作，那它就是入门盒，对不对？」 | **2026-12-03** | **已上线（未部署）** | Lead | 弹窗触发不变（按货品，`needs_sample_choice=true` 才弹；已有样品不弹）；弹窗内每个货品**可选可不选**，只选一部分 / 一个都不选都能提交；没选的货品本次到货**全部按门盒入库、不建样品**；已选的第一双样品、其余门盒；提供了尺码但不在本次入库尺码 ⇒ 仍 400 `sampleChoiceInvalid`；**不做货品组判断/映射**，组问题用「只选组内一个、另一个不选」解决；后端不再 400 `sampleChoiceRequired`，`purchaseBatch` 不再抛 `purchase_sample_choice_required` | 口径落点：`docs/acceptance-sample-choice-2026-11-18.md`；拟改：`public/workbench/features/orders/sampleChoice.js` · `public/workbench/config/orders.js` · `routes/workbench/purchase.js` · `services/inventory/purchaseBatch.js` · `config/workbenchArrival.js` · 相关测试 |
+
+> **R-52 实施记录（2026-12-03）**：改动完成（前端可选 / 接口缺选允许 / 写库缺选全门盒）；相关 35/35 条样品测试、56/56 条验收回归过。独立 PR：**#1669**（`feat/acceptance-sample-optional`，基于 `origin/main`；干净 worktree 全量 2853/2854 pass / 0 fail / 1 skip；CI 全绿：test / e2e / file-size / CodeQL；已合并 `afdb8745`（2026-12-03 10:11 +8）；未部署）。
+
 ## B. `在做`
 
 | # | 她的原话（逐字） | 日期（上海） | 状态 | owner | 判据（能真红） | 落点（文件:行 / PR） |
