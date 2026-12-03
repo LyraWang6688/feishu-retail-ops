@@ -63,7 +63,7 @@ const normalizePayment = (row = {}, index) => {
  * @returns {{ok:boolean, errors:Array, payload?:object}}
  */
 const buildSalePayload = ({
-  openId, orderNo = '', gift = '', accessory = '', accessoryTotalCents = 0, lines = [], payments = [],
+  openId, orderNo = '', gift = '', remark = '', accessory = '', accessoryTotalCents = 0, lines = [], payments = [],
 } = {}) => {
   const errors = [];
   if (!asText(openId)) errors.push({ code: 'open_id_missing' });
@@ -93,6 +93,7 @@ const buildSalePayload = ({
       open_id: asText(openId),
       order_no: asText(orderNo),
       gift: asText(gift),
+      remark: asText(remark),
       accessory: asText(accessory),
       accessory_total: centsToYuan(accessoryCents),
       lines: normalizedLines.map(({ actual_amount_cents, ...line }) => line),

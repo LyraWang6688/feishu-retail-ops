@@ -27,7 +27,7 @@ const SALES_DRAFT = Object.freeze({
     productRecordId: 'draft_product_record_id',
   }),
   // 当前页面表单里要快照的语义字段（实际字段名从 SCAN_WRITE.fields / SAMPLE_PROMOTION.field 取）。
-  formFields: Object.freeze(['size', 'amount', 'gift', 'samplePromotionSize']),
+  formFields: Object.freeze(['size', 'amount', 'gift', 'remark', 'samplePromotionSize']),
   texts: Object.freeze({
     save: '保存草稿',
     saved: '草稿已保存',

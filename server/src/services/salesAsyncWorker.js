@@ -129,6 +129,7 @@ const createSalesAsyncWorker = ({
       paymentStatus: paymentStatusOf(payload.derived),
       paidAmount: String(payload.derived?.paid_amount ?? ''),
       orderGift: payload.gift || '',
+      orderRemark: payload.remark || '',
       orderAccessory: payload.accessory || '',
       orderAccessoryTotalCents: Math.max(0, Math.round(Number(payload.accessory_total || 0) * 100)),
       oneShot: true,
@@ -325,6 +326,7 @@ const createSalesAsyncWorker = ({
   const enqueue = async ({ submitKey, payload, tapId = '', operatorName = '' }) => {
     const built = buildSalePayload({
       openId: payload.open_id, orderNo: payload.order_no, gift: payload.gift,
+      remark: payload.remark || '',
       accessory: payload.accessory || '',
       accessoryTotalCents: Math.max(0, Math.round(Number(payload.accessory_total || 0) * 100)),
       lines: payload.lines, payments: payload.payments,

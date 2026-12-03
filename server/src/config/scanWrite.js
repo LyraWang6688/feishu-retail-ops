@@ -186,6 +186,8 @@ const FIELDS = Object.freeze({
   //    填了 ⇒ 必须 > 0（0 / 非数字照旧拦住，见 `line_amount_invalid`）。
   amount: 'amount',
   gift: 'gift',
+  // ⭐ 2026-12-03：货品页整单备注（非必填）。
+  remark: 'remark',
   // 资金页配品：文本（名称×数量）＋ 金额合计。
   accessory: 'accessory',
   accessoryTotal: 'accessory_total',
@@ -339,6 +341,8 @@ const SALE = Object.freeze({
     process.env, 'SCAN_SALE_ORIGINAL_TEXT', '扫码建单（{count} 双）：{products}',
   ),
   giftMaxLength: readInt(process.env, 'SCAN_SALE_GIFT_MAX_LENGTH', 100, { min: 1, max: 500 }),
+  // ⭐ 2026-12-03：货品页「备注」（非必填）最长 200 字。
+  remarkMaxLength: readInt(process.env, 'SCAN_SALE_REMARK_MAX_LENGTH', 200, { min: 1, max: 500 }),
   // 金额文本框允许的小数位（两位 = 分）。
   amountDecimals: readInt(process.env, 'SCAN_SALE_AMOUNT_DECIMALS', 2, { min: 0, max: 2 }),
   // ⭐⭐ 2026-10-15（⑰ B 异步 · 她逐字）：
@@ -529,6 +533,9 @@ const TEXTS = Object.freeze({
   //   ⇒ ①标签去掉「（可不填）」（**必填** ✓）；②placeholder **删掉"留空按货品单价"那个承诺** ✗
   //     （那条兜底**不做了** ⇒ 不给一个不会发生的提示 ✓）。依据 = 她 2026-10-16 逐字 ✓
   amountPlaceholder: '',
+  // ⭐ 2026-12-03：货品页整单备注（非必填，不拦提交）。
+  remarkLabel: '备注（可不填）',
+  remarkPlaceholder: '选填',
   // ⚠️ 2026-10-16：跳资金页前置判定**按她授权拆到第二刀（task-53）** ⇒ 当时加的两句文案
   //   一并**摘掉**（不许留孤儿 ✗；也不许再把旧列名字面量带回 config ✗ 见 `scanSaleTwoLayerMoney.test.js` 的 AC-11）
   // 2026-10-12：页面标签与表列名统一叫「赠品」（语义键仍是 gift）。

@@ -76,6 +76,8 @@ const prepareSubmitDraft = async ({
     paymentStep: 'pending',
     status: writeConfig.session.statuses.draft,
     submitPending: buildSubmitPending({ body, fields, parsePaymentRows }),
+    // ⭐ 2026-12-03：货品页整单备注（非必填）；资金页提交时再取出来写主表。
+    remark: String(body[fields.remark] ?? '').trim().slice(0, Number(writeConfig.sale?.remarkMaxLength) || 200),
   });
   return { submitSession, pendingDraftLines, bodyLineAmounts, lineAmounts, payments };
 };
