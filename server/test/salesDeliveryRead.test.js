@@ -288,3 +288,38 @@ test('AC-DR15 没有售后人的订单：after_sales_by 是空串（前端据此
   assert.equal(data.orders[0].sender, '赵瑞鹏');
   assert.equal(data.orders[0].after_sales_by, '');
 });
+
+test('AC-DR16 销售查询读 S交易明细必须带「交易明细ID」（独立配品单只认它）', async () => {
+  const records = baseRecords();
+  records.salesEntry[0].fields['销售明细'] = [{ record_ids: ['detail_1'] }];
+  records.salesEntry[0].fields['收款明细'] = [{ record_ids: ['pay_1'] }];
+  records.paymentRecord.push({
+    record_id: 'pay_px',
+    fields: { 交易金额: 19, 钱款状态: '已收款', 交易明细ID: 'PX-20261018-0001', 收付日: '2026-10-18T12:00:00+08:00' },
+  });
+  const calls = [];
+  const gateway = {
+    ...fakeGateway(records),
+    listByFilter: async (key, filter, options = {}) => {
+      calls.push({ key, fields: options.fieldNames || [] });
+      return (records[key] || []).map((row) => ({ record_id: row.record_id, fields: normalizeLinkFields(row.fields) }));
+    },
+  };
+  const data = await createSalesDeliveryReadService({ gateway }).listDeliveryData({
+    query: true, from: '2026-10-18', to: '2026-10-19', today: '2026-10-19',
+  });
+  const paymentCalls = calls.filter((call) => call.key === 'paymentRecord');
+  assert.ok(paymentCalls.length > 0, 'S交易明细必须走过滤读');
+  for (const call of paymentCalls) {
+    assert.ok(call.fields.includes('交易明细ID'), 'S交易明细 fieldNames 缺少「交易明细ID」');
+  }
+  const px = data.all_payments.find((payment) => payment.receipt_id === 'PX-20261018-0001');
+  assert.ok(px, 'all_payments 要带出交易明细ID（独立配品单靠它识别）');
+  assert.equal(px.sales_entry_record_id, '', '独立配品单没有关联销售单');
+});
+
+test('AC-DR17 🔴 S交易明细字段白名单必须含 receiptId（再删掉 ⇒ 独立配品单永远不算）', () => {
+  const { TABLE_FIELD_KEYS } = require('../src/config/salesDeliveryPage');
+  assert.ok(TABLE_FIELD_KEYS.paymentRecord.includes('receiptId'));
+  assert.ok(TABLE_FIELD_KEYS.paymentRecord.includes('createdTime'), '待平台结算还要按创建时间归区间');
+});
