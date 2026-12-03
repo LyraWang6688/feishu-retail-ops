@@ -69,8 +69,8 @@ const SESSION_SECRET_ENV = 'LARK_WEB_SESSION_SECRET';
 const BATCH = 'CGD-20261011-0001';
 const BATCH_RECORD_ID = 'batch_rec_1';
 const rowsOf = () => [
-  { record_id: 'pr_38', fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [{ record_ids: ['prod_1'] }], 尺码: [{ record_ids: ['size_38'] }], 数量: 2 } },
-  { record_id: 'pr_39', fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [{ record_ids: ['prod_1'] }], 尺码: [{ record_ids: ['size_39'] }], 数量: 1 } },
+  { record_id: 'pr_38', fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [{ record_ids: ['prod_1'] }], 尺码: [{ record_ids: ['size_38'] }], 报货数量: 2 } },
+  { record_id: 'pr_39', fields: { 报货批次号: [BATCH_RECORD_ID], 编号: [{ record_ids: ['prod_1'] }], 尺码: [{ record_ids: ['size_39'] }], 报货数量: 1 } },
 ];
 const seedTables = (overrides = {}) => ({
   purchaseRequest: rowsOf(),

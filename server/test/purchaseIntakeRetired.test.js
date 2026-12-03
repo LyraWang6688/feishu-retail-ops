@@ -250,7 +250,7 @@ test('④ ⭐ 生成采购申请仍在：写「报货批次」＋「报货信息
   assert.equal(requests[0].fields['报货批次号'][0], batches[0].record_id);
   assert.equal(requests[0].fields['编号'][0], 'prod_1');
   assert.equal(requests[0].fields['尺码'][0], 'size_36');
-  assert.equal(requests[0].fields['数量'], 2);
+  assert.equal(requests[0].fields['报货数量'], 2);
   assert.ok(requests[0].fields['幂等键']);
   // c. 一个业务表都没多写：只碰这两张（＋出图那条 IM 调用）。
   const touched = [...new Set(gateway.writes.map((write) => write.tableKey))].sort();

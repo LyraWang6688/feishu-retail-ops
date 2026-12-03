@@ -23,8 +23,8 @@ test('listPurchaseRequests maps fields and filters by batchNo', async () => {
   // 「到货状态」挂在**批次记录**上 —— 断言口径没变（行上显示的就是这一批的到货状态）。
   const gateway = makeGateway({
     purchaseRequest: [
-      { record_id: 'req_1', fields: { 报货批次号: ['batch_1'], 编号: [{ record_ids: ['prod_1'] }], 尺码: sizeLink(36), 数量: 2, 报单时间: 1758844800000 } },
-      { record_id: 'req_2', fields: { 报货批次号: ['batch_2'], 编号: [{ record_ids: ['prod_2'] }], 尺码: sizeLink(37), 数量: 1, 报单时间: 1758931200000 } },
+      { record_id: 'req_1', fields: { 报货批次号: ['batch_1'], 编号: [{ record_ids: ['prod_1'] }], 尺码: sizeLink(36), 报货数量: 2, 报单时间: 1758844800000 } },
+      { record_id: 'req_2', fields: { 报货批次号: ['batch_2'], 编号: [{ record_ids: ['prod_2'] }], 尺码: sizeLink(37), 报货数量: 1, 报单时间: 1758931200000 } },
     ],
     product: [
       { record_id: 'prod_1', fields: { 编号: '8088灰', 供应商: [{ record_ids: ['sup_1'] }] } },
@@ -65,7 +65,7 @@ test('AC-BATCH2 验收读 purchaseOrderBatch 必须挂 CRITICAL_READ_RETRY（125
   const calls = [];
   const gateway = makeGateway({
     purchaseOrderBatch: [{ record_id: 'batch_1', fields: { 报货批次号: 'BH-001', 采购明细: [{ record_ids: ['req_1'] }] } }],
-    purchaseRequest: [{ record_id: 'req_1', fields: { 报货批次号: [{ record_ids: ['batch_1'] }], 尺码: sizeLink(36), 数量: 1 } }],
+    purchaseRequest: [{ record_id: 'req_1', fields: { 报货批次号: [{ record_ids: ['batch_1'] }], 尺码: sizeLink(36), 报货数量: 1 } }],
   }, calls);
   const service = createPurchaseQueryService(gateway);
   await service.listPurchaseRequestsForBatch({ batchNo: 'BH-001' });
@@ -77,7 +77,7 @@ test('AC-BATCH2 验收读 purchaseOrderBatch 必须挂 CRITICAL_READ_RETRY（125
 test('AC-BATCH1 按批次读：走「供应主表.采购明细」link + getBatch，不整表读 purchaseRequest', async () => {
   const records = {
     purchaseRequest: [
-      { record_id: 'req_1', fields: { 报货批次号: [{ record_ids: ['batch_1'] }], 编号: [{ record_ids: ['prod_1'] }], 尺码: sizeLink(36), 数量: 2 } },
+      { record_id: 'req_1', fields: { 报货批次号: [{ record_ids: ['batch_1'] }], 编号: [{ record_ids: ['prod_1'] }], 尺码: sizeLink(36), 报货数量: 2 } },
     ],
     product: [{ record_id: 'prod_1', fields: { 编号: '8088灰', 供应商: [{ record_ids: ['sup_1'] }] } }],
     purchaseOrderBatch: [{
