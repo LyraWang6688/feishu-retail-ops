@@ -8,14 +8,15 @@ const {
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 
 const fields = V1_BITABLE_SCHEMA.tables.accessory.fields;
+const salesField = V1_BITABLE_SCHEMA.tables.accessory.readOnlyFields.salesQuantity.name;
 const physical = (patch) => Object.fromEntries(Object.entries(patch).map(([key, value]) => [fields[key] || key, value]));
 const make = () => {
   const tables = [{
     record_id: 'a1',
-    fields: { [fields.name]: '39元腰带', [fields.price]: 39, [fields.cost]: null, [fields.stockQuantity]: 4, [fields.isGift]: true, [fields.sampleImage]: [{ file_token: 'img_1', name: 'a.jpg' }] },
+    fields: { [fields.name]: '39元腰带', [fields.price]: 39, [fields.cost]: null, [fields.stockQuantity]: 4, [salesField]: 2, [fields.isGift]: true, [fields.sampleImage]: [{ file_token: 'img_1', name: 'a.jpg' }] },
   }, {
     record_id: 'a2',
-    fields: { [fields.name]: '鞋油', [fields.price]: 15, [fields.cost]: 8, [fields.stockQuantity]: 12, [fields.isGift]: true },
+    fields: { [fields.name]: '鞋油', [fields.price]: 15, [fields.cost]: 8, [fields.stockQuantity]: 12, [salesField]: 9, [fields.isGift]: true },
   }];
   let seq = 0;
   const gateway = {
@@ -40,10 +41,11 @@ const make = () => {
   return { gateway, tables };
 };
 
-test('配品列表只按名称读取，不再有种类字段', async () => {
+test('配品列表按销售数量倒序；同销量再按名称', async () => {
   const { gateway } = make();
   const rows = await listAccessories(gateway);
-  assert.deepEqual(rows.map((row) => row.name), ['39元腰带', '鞋油'].sort((a, b) => a.localeCompare(b, 'zh-CN')));
+  assert.deepEqual(rows.map((row) => row.name), ['鞋油', '39元腰带']);
+  assert.deepEqual(rows.map((row) => row.salesQuantity), [9, 2]);
   assert.equal(rows.some((row) => Object.prototype.hasOwnProperty.call(row, 'category')), false);
 });
 

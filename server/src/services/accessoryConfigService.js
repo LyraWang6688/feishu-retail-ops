@@ -17,6 +17,7 @@ const { getConfigRows, invalidateConfigTable } = require('./configTableCache');
 const userError = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
 const fieldsOf = () => V1_BITABLE_SCHEMA.tables.accessory.fields;
+const salesQuantityField = () => V1_BITABLE_SCHEMA.tables.accessory.readOnlyFields?.salesQuantity?.name || '销售数量';
 const normalizeName = (value) => String(value || '').trim().replace(/\s+/g, ' ');
 const nameKey = (value) => normalizeName(value).toLocaleLowerCase('zh-CN');
 const numberOrNull = (value) => {
@@ -36,6 +37,8 @@ const mapAccessory = (record) => {
     price: numberOrNull(row[fields.price]),
     cost: numberOrNull(row[fields.cost]),
     stockQuantity: numberOrNull(row[fields.stockQuantity]),
+    // 飞书 Lookup 汇总（配品销售.数量 SUM），只读；只用于排序，不参与写库。
+    salesQuantity: numberOrNull(row[salesQuantityField()]) || 0,
     isGift: row[fields.isGift] === true,
     hasSampleImage: images.some((item) => item?.file_token || item?.fileToken),
     sampleImageUrl: record?.record_id ? `/api/workbench/products/accessories/${encodeURIComponent(record.record_id)}/sample-image` : '',
@@ -47,7 +50,7 @@ const listAccessories = async (gateway) => {
   return (Array.isArray(records) ? records : [])
     .map(mapAccessory)
     .filter((item) => item.recordId && item.name)
-    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+    .sort((a, b) => b.salesQuantity - a.salesQuantity || a.name.localeCompare(b.name, 'zh-CN'));
 };
 
 /** 名称全局唯一（规范化：trim + 连续空白折叠 + 忽略大小写）。 */
