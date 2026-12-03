@@ -25,6 +25,7 @@ const { TAG_QR_CODE } = require('../config/tagQrCode');
 //   「货品信息.样例图 → 云盘文件夹」同步 service（与标签二维码**两条独立链路**，同一个事件入口各分派一次）。
 const { createSampleImageDriveService } = require('./sampleImageDriveService');
 const { createAccessorySampleImageDriveService } = require('./accessorySampleImageDriveService');
+const { createCustomerFundsSyncService } = require('./customerFundsSyncService');
 const { SAMPLE_IMAGE_DRIVE } = require('../config/sampleImageDrive');
 // `normalizeText`：新增的「货号有没有建档」判据必须与解析 A 用**同一套**货号归一
 // （大小写 / 空格 / 分隔符），否则会出现「A 认得出来、判据说没有」这种自相矛盾。
@@ -212,6 +213,8 @@ class LarkMvpService {
       config: SAMPLE_IMAGE_DRIVE,
     });
     this.accessorySampleImageDrive = options.accessorySampleImageDrive || createAccessorySampleImageDriveService({ gateway: this.gateway });
+    // S交易明细 → 客户资金往来（单向汇总；客户/联系方式由页面补录，不被覆盖）。
+    this.customerFundsSync = options.customerFundsSync || createCustomerFundsSyncService({ gateway: this.gateway });
     this.store =
       options.store ||
       new JsonTaskStore({ dir: path.join(__dirname, '../../data/lark_mvp_tasks'), idField: 'task_id' });

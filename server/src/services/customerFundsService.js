@@ -43,6 +43,7 @@ const createCustomerFundsService = ({ gateway } = {}) => {
     return {
       recordId: String(record?.record_id || ''),
       customer,
+      contact: textOf(fields[f.contact]).trim(),
       customerKey: customer || UNASSIGNED,
       customerLabel: customer || UNASSIGNED_LABEL,
       transactionId: textOf(fields[f.transactionId]).trim(),
@@ -95,15 +96,21 @@ const createCustomerFundsService = ({ gateway } = {}) => {
     return { rows, customers, totals };
   };
 
-  const updateCustomer = async (recordId, customer) => {
+  const updateCustomer = async (recordId, customer, contact) => {
     const id = String(recordId || '').trim();
     if (!id) throw Object.assign(new Error('缺少客户往来记录'), { statusCode: 400 });
     const name = String(customer == null ? '' : customer).trim();
     if (name.length > 50) throw Object.assign(new Error('客户姓名不能超过 50 个字'), { statusCode: 400 });
+    const patch = { customer: name };
+    if (contact !== undefined) {
+      const value = String(contact == null ? '' : contact).trim();
+      if (value.length > 50) throw Object.assign(new Error(CUSTOMER_FUNDS_TABLE.texts.contactTooLong), { statusCode: 400 });
+      patch.contact = value;
+    }
     const current = await gateway.get('customerFunds', id);
     if (!current) throw Object.assign(new Error('客户往来记录不存在'), { statusCode: 404 });
-    await gateway.update('customerFunds', id, { customer: name });
-    return { recordId: id, customer: name };
+    await gateway.update('customerFunds', id, patch);
+    return { recordId: id, customer: name, ...(contact !== undefined ? { contact: patch.contact } : {}) };
   };
 
   return { list, updateCustomer };

@@ -103,7 +103,9 @@ export function createCustomerFundsModule() {
       <span class="cf-settle">${esc(row.settleStatus === '已结清' ? T.settled : T.notSettled)}</span></div>
       <strong class="cf-impact">${money(row.balanceImpact)}</strong></div>
     <div class="cf-txn-customer"><label>
-      <input data-cf-customer aria-label="${esc(T.customerLabel)}" value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
+      <span>${esc(T.customerLabel)}</span><input data-cf-customer aria-label="${esc(T.customerLabel)}" value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
+    </label><label>
+      <span>${esc(T.contactLabel)}</span><input data-cf-contact aria-label="${esc(T.contactLabel)}" value="${esc(row.contact)}" placeholder="${esc(T.contactPlaceholder)}" maxlength="50" autocomplete="off">
     </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>
     ${salesOrderCardHtml(salesCardOf(row), { showColor: true })}
   </div>`;
@@ -151,11 +153,13 @@ export function createCustomerFundsModule() {
     if (!row) return;
     const line = host?.querySelector('[data-cf-row="' + recordId + '"]');
     const input = line?.querySelector('[data-cf-customer]');
+    const contactInput = line?.querySelector('[data-cf-contact]');
     const button = line?.querySelector('[data-cf-save]');
     const customer = String(input?.value || '').trim();
+    const contact = String(contactInput?.value || '').trim();
     if (button) { button.disabled = true; button.textContent = T.saving; }
     try {
-      const result = await api.post(A.customer(recordId), { customer, submitKey: newSubmitKey() });
+      const result = await api.post(A.customer(recordId), { customer, contact, submitKey: newSubmitKey() });
       if (!result?.redirect_url) throw new Error(T.saveFailed);
       window.location.assign(result.redirect_url);
     } catch (error) {
@@ -186,7 +190,7 @@ export function createCustomerFundsModule() {
       });
       host.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter') return;
-        const input = event.target.closest('[data-cf-customer]');
+        const input = event.target.closest('[data-cf-customer], [data-cf-contact]');
         if (!input) return;
         const row = input.closest('[data-cf-row]');
         if (row) void saveCustomer(row.dataset.cfRow);

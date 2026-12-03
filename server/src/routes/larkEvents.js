@@ -264,6 +264,25 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
       }
     }
 
+    // ── S交易明细 → 客户资金往来（2026-12-03）────────────────────────────
+    //   只做**单向汇总**：S交易明细是钱的唯一事实源；客户姓名 / 联系方式由客户往来页面补录，
+    //   同步不会覆盖它们。按 table_id 分派，只处理本次变更的 record_id，不整表扫描。
+    const paymentTableId = V1_BITABLE_SCHEMA.tables.paymentRecord?.tableId;
+    if (paymentTableId && tableId === paymentTableId) {
+      const customerFundsSync = service?.customerFundsSync;
+      if (customerFundsSync && typeof customerFundsSync.handleTableChanges === 'function') {
+        setImmediate(() => {
+          customerFundsSync.handleTableChanges(actionList).catch((error) => {
+            logError('workbench.customer_funds.sync.dispatch_failed', {
+              table_id: tableId, error: error?.message || String(error),
+            });
+          });
+        });
+      } else {
+        logWarn('workbench.customer_funds.sync.not_wired', { table_id: tableId, action_count: actionList.length });
+      }
+    }
+
     // ⭐⭐ 2026-11-09（业务负责人）：「点「批量打印」进的是飞书表单链接，后续就只用这个了」——
     //   「标签打印」表有**新增记录**（= 她在飞书表单提交了一次批量打印）⇒ 交给
     //   `labelPrintFormIntake`：每个「打印货号」各打各的、失败/跳过汇总一条通知。

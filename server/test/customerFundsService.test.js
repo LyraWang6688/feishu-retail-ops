@@ -10,6 +10,7 @@ const R = CUSTOMER_FUNDS_TABLE.readOnlyFields;
 const row = (id, fields) => ({ record_id: id, fields });
 const baseFields = (customer, type, amount, impact, direction) => ({
   [F.customer]: customer,
+  [F.contact]: customer === '宁宁' ? '13800000000' : '',
   [F.transactionId]: 'TX-' + customer + '-' + type,
   [F.businessType]: type,
   [F.occurredAt]: 1760000000000,
@@ -36,6 +37,7 @@ test('客户往来：空客户归入未填写客户，汇总未付款/留存款/
   const service = createCustomerFundsService({ gateway });
   const result = await service.list();
   assert.equal(result.rows.length, 3);
+  assert.equal(result.rows.find((row) => row.customer === '宁宁').contact, '13800000000');
   assert.equal(result.totals.unpaidAmount, 400);
   assert.equal(result.totals.depositAmount, 377);
   assert.equal(result.totals.balanceImpact, -23);
@@ -43,19 +45,20 @@ test('客户往来：空客户归入未填写客户，汇总未付款/留存款/
   assert.equal(result.customers[1].count, 2);
 });
 
-test('客户往来：保存客户姓名只写 customer 字段', async () => {
+test('客户往来：保存客户姓名和联系方式', async () => {
   const calls = [];
   const gateway = {
     async get(tableKey, id) { calls.push({ kind: 'get', tableKey, id }); return { record_id: id, fields: {} }; },
     async update(tableKey, id, fields) { calls.push({ kind: 'update', tableKey, id, fields }); },
   };
   const service = createCustomerFundsService({ gateway });
-  const result = await service.updateCustomer('rec1', '  宁宁  ');
-  assert.deepEqual(result, { recordId: 'rec1', customer: '宁宁' });
-  assert.deepEqual(calls[1], { kind: 'update', tableKey: 'customerFunds', id: 'rec1', fields: { customer: '宁宁' } });
+  const result = await service.updateCustomer('rec1', '  宁宁  ', ' 13800000000 ');
+  assert.deepEqual(result, { recordId: 'rec1', customer: '宁宁', contact: '13800000000' });
+  assert.deepEqual(calls[1], { kind: 'update', tableKey: 'customerFunds', id: 'rec1', fields: { customer: '宁宁', contact: '13800000000' } });
 });
 
-test('客户往来：姓名超过 50 字拒绝写入', async () => {
+test('客户往来：姓名/联系方式超过 50 字拒绝写入', async () => {
   const service = createCustomerFundsService({ gateway: { async get() { return {}; } } });
   await assert.rejects(service.updateCustomer('rec1', '客'.repeat(51)), /50/);
+  await assert.rejects(service.updateCustomer('rec1', '宁宁', '1'.repeat(51)), /联系方式/);
 });

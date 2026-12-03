@@ -45,7 +45,7 @@ const mockApi = async (page, {
       return route.fulfill(json({
         success: true,
         rows: [{
-          recordId: 'cf1', customer: '', customerKey: '__unassigned__', customerLabel: '未填写客户',
+          recordId: 'cf1', customer: '', contact: '', customerKey: '__unassigned__', customerLabel: '未填写客户',
           transactionId: 'XSD-1-收款-02', source: 'S交易明细', occurredAt: 1795591855000,
           salesOrder: 'XSD-1', sTransaction: 'sd1', paymentStatus: '未收款', originalAmount: 100,
           openAmount: 100, openingBalance: 0, settleStatus: '未结清', settledAt: 0,
@@ -336,6 +336,7 @@ test('销售子 tab：客户往来是真实页面', async ({ page }) => {
   await expect(page.locator('[data-page-kind="customer-funds"]')).toBeVisible();
   await expect(page.locator('.cf-summary-card').filter({ hasText: '客户未付款' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '未填写客户', exact: true })).toBeVisible();
+  await expect(page.locator('[data-cf-contact]')).toBeVisible();
   await expect(page.locator('.sq-order')).toBeVisible();
   await expect(page.locator('.sq-detail-product').filter({ hasText: '283-35' })).toBeVisible();
 });

@@ -10,6 +10,7 @@ const CUSTOMER_FUNDS_TABLE = Object.freeze({
   tableId: process.env.FEISHU_V1_CUSTOMER_FUNDS_TABLE_ID,
   fields: Object.freeze({
     customer: '客户',
+    contact: '联系方式',
     salesEntry: '销售单号',
     transactionId: '交易明细ID',
     source: '来源',
@@ -24,10 +25,26 @@ const CUSTOMER_FUNDS_TABLE = Object.freeze({
     businessType: '业务类型',
     purchaseContent: '购买内容',
   }),
+  // S交易明细 → 客户资金往来（2026-12-03 业务负责人定）：
+  //   · 未收款 / 已留存：保留在客户往来；金额 0 跳过；
+  //   · 已收款 / 已退款：只结算已有行，不新建；
+  //   · 待平台结算：暂不进入客户往来；
+  //   · 删除：保留历史，不物理删除。
+  sync: Object.freeze({
+    sourceLabel: 'S交易明细',
+    initPrefix: 'INIT:',
+    statuses: Object.freeze({ unpaid: '未收款', retained: '已留存', paid: '已收款', refunded: '已退款', pending: '待平台结算' }),
+    types: Object.freeze({ unpaid: '客户未付款', retained: '客户留存款' }),
+    openStatuses: Object.freeze(['未收款', '已留存']),
+    settledStatuses: Object.freeze(['已收款', '已退款']),
+    settledStatus: '已结清',
+    openStatus: '未结清',
+  }),
   texts: Object.freeze({
     unassigned: '未填写客户',
     listFailed: '客户往来读取失败，请稍后刷新',
     saveFailed: '客户姓名保存失败',
+    contactTooLong: '联系方式不能超过 50 个字',
   }),
   readOnlyFields: Object.freeze({
     unpaidAmount: Object.freeze({ name: '未付款金额', type: 20, uiType: 'Formula', writable: false }),
