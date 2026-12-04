@@ -120,31 +120,36 @@ export function createCustomerFundsModule() {
       })),
     };
   };
-  const rowHtml = (row, { hideCustomer = false } = {}) => {
+  const rowHtml = (row, { editable = true } = {}) => {
     // 2026-12-04 批注：期初余额行的顶部（客户未付款 / 未结清 / 金额）与卡片头重复，不再显示。
     const isOpening = String(row.transactionId || '').startsWith('INIT:');
+    // 2026-12-04 批注：只给缺失的字段出现填写框；姓名已有但联系方式缺失 ⇒ 只出现联系方式。
+    const needCustomer = editable && !String(row.customer || '').trim();
+    const needContact = editable && !String(row.contact || '').trim();
+    const customerField = needCustomer
+      ? `<label><span>${esc(T.customerLabel)}</span><input data-cf-customer aria-label="${esc(T.customerLabel)}" value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off"></label>`
+      : '';
+    const contactField = needContact
+      ? `<label><span>${esc(T.contactLabel)}</span><input data-cf-contact aria-label="${esc(T.contactLabel)}" value="${esc(row.contact)}" placeholder="${esc(T.contactPlaceholder)}" maxlength="50" autocomplete="off"></label>`
+      : '';
+    const customerForm = (needCustomer || needContact)
+      ? `<div class="cf-txn-customer">${customerField}${contactField}<button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>`
+      : '';
     return `<div class="cf-txn" data-cf-row="${esc(row.recordId)}">
     ${isOpening ? '' : `<div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span>
       <span class="cf-settle">${esc(row.settleStatus === '已结清' ? T.settled : T.notSettled)}</span></div>
       <strong class="cf-impact">${money(row.balanceImpact)}</strong></div>`}
-    ${hideCustomer ? '' : `<div class="cf-txn-customer"><label>
-      <span>${esc(T.customerLabel)}</span><input data-cf-customer aria-label="${esc(T.customerLabel)}" value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
-    </label><label>
-      <span>${esc(T.contactLabel)}</span><input data-cf-contact aria-label="${esc(T.contactLabel)}" value="${esc(row.contact)}" placeholder="${esc(T.contactPlaceholder)}" maxlength="50" autocomplete="off">
-    </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>`}
+    ${customerForm}
     ${salesOrderCardHtml(salesCardOf(row), { showColor: true })}
   </div>`;
   };
   const cardHtml = (group, { editable = true } = {}) => {
-    // 2026-12-04 批注：姓名和联系方式都完善后，卡片头直接展示，明细里不再重复填写区。
-    //   另外：客户/联系方式填写只针对未结清区域；已结清区域不需要填写。
-    const complete = Boolean(String(group.customer || '').trim() && String(group.contact || '').trim());
-    const hideCustomer = !editable || complete;
+    // 2026-12-04 批注：填写区只出现缺失字段；已结清区域不需要填写。
     const contact = String(group.contact || '').trim();
     return `<article class="cf-card" data-cf-card="${esc(group.key)}">
     <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3>${contact ? `<small class="cf-card-contact">${esc(contact)}</small>` : ''}</div>
       <div class="cf-card-balance ${group.balanceImpact > 0 ? 'is-positive' : group.balanceImpact < 0 ? 'is-negative' : ''}"><strong>${money(group.balanceImpact)}</strong></div></div>
-    <div class="cf-txns">${group.rows.map((row) => rowHtml(row, { hideCustomer })).join('')}</div>
+    <div class="cf-txns">${group.rows.map((row) => rowHtml(row, { editable })).join('')}</div>
   </article>`;
   };
   const sectionsOf = () => {
@@ -220,8 +225,9 @@ export function createCustomerFundsModule() {
     const input = line?.querySelector('[data-cf-customer]');
     const contactInput = line?.querySelector('[data-cf-contact]');
     const button = line?.querySelector('[data-cf-save]');
-    const customer = String(input?.value || '').trim();
-    const contact = String(contactInput?.value || '').trim();
+    // 只出现缺失字段时，未出现的那个字段沿用原值，避免把已有姓名/联系方式清空。
+    const customer = input ? String(input.value || '').trim() : String(row.customer || '').trim();
+    const contact = contactInput ? String(contactInput.value || '').trim() : String(row.contact || '').trim();
     if (button) { button.disabled = true; button.textContent = T.saving; }
     try {
       const result = await api.post(A.customer(recordId), { customer, contact, submitKey: newSubmitKey() });
