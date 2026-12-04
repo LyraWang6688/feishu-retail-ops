@@ -41,11 +41,17 @@ export const sampleSummaryOf = (items = []) => {
 // ⭐ 2026-11-17：深链带来的 record_id 先过形状检查（与审计里的 record_id 校验同一口径）。
 const PRODUCT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
-const cardsHtml = (expandedSingle = false) => `<div class="domain-cards domain-cards-single">${INVENTORY_MANUAL_CARDS.map((card) => {
-  if (card.id === 'single' && expandedSingle) {
-    return `<div class="candidate-card-actions" role="group" aria-label="${escapeHtml(card.label)}">
-      <button class="candidate-action" type="button" data-single-action="scan">${escapeHtml(INVENTORY_MANUAL_TEXTS.singleScan)}</button>
-      <button class="candidate-action" type="button" data-single-action="input">${escapeHtml(INVENTORY_MANUAL_TEXTS.singleInput)}</button>
+const cardsHtml = () => `<div class="domain-cards domain-cards-single">${INVENTORY_MANUAL_CARDS.map((card) => {
+  if (card.id === 'single') {
+    return `<div class="entry-card entry-card--actions entry-card--wide" role="group" aria-label="${escapeHtml(card.label)}">
+      <div class="entry-card-head">
+        <span class="icon">${escapeHtml(card.icon)}</span>
+        <h3>${escapeHtml(card.label)}</h3>
+      </div>
+      <div class="entry-card-actions">
+        <button class="entry-card-action" type="button" data-single-action="scan">${escapeHtml(INVENTORY_MANUAL_TEXTS.singleScan)}</button>
+        <button class="entry-card-action" type="button" data-single-action="input">${escapeHtml(INVENTORY_MANUAL_TEXTS.singleInput)}</button>
+      </div>
     </div>`;
   }
   return `<button class="entry-card" type="button" data-manual="${card.id}"><span class="icon">${escapeHtml(card.icon)}</span><h3>${escapeHtml(card.label)}</h3></button>`;
@@ -53,7 +59,7 @@ const cardsHtml = (expandedSingle = false) => `<div class="domain-cards domain-c
 
 export function createInventoryAdjustmentModule({ initialProductId = '', returnTo = '' } = {}) {
   // `rows` = 全量库存（批量调整用）；`singleRows` = 当前这一款（单双调整用，按产品过滤读）。
-  const state = { host: null, rows: [], singleRows: [], categories: [], view: 'cards', productId: '', editorRows: [], pendingRequest: null, inventoryJobId: '', productInfo: null, singleExpanded: false, returnTo: /^\/(g|r)\//.test(String(returnTo || '')) ? returnTo : '' };
+  const state = { host: null, rows: [], singleRows: [], categories: [], view: 'cards', productId: '', editorRows: [], pendingRequest: null, inventoryJobId: '', productInfo: null, returnTo: /^\/(g|r)\//.test(String(returnTo || '')) ? returnTo : '' };
   let seasonPage = null;
 
   async function loadRows(force = false) {
@@ -82,12 +88,7 @@ export function createInventoryAdjustmentModule({ initialProductId = '', returnT
 
   function renderCards() {
     const box = $(state.host, '[data-manual="cards"]');
-    if (box) box.innerHTML = cardsHtml(state.singleExpanded);
-  }
-
-  function resetSingleEntry() {
-    state.singleExpanded = false;
-    renderCards();
+    if (box) box.innerHTML = cardsHtml();
   }
 
   function productRows(productId) {
@@ -145,7 +146,6 @@ export function createInventoryAdjustmentModule({ initialProductId = '', returnT
   }
 
   function showSinglePicker() {
-    resetSingleEntry();
     const input = $(state.host, '[data-single-search]');
     const status = $(state.host, '[data-single-status]');
     const results = $(state.host, '[data-single-results]');
@@ -418,14 +418,9 @@ export function createInventoryAdjustmentModule({ initialProductId = '', returnT
       });
       host.addEventListener('click', (event) => {
         const cancel = event.target.closest?.('[data-cancel]');
-        if (cancel) { resetSingleEntry(); show('cards'); return; }
-        const manual = event.target.closest?.('[data-manual="single"], [data-manual="season"], [data-manual="batch"]');
+        if (cancel) { show('cards'); return; }
+        const manual = event.target.closest?.('[data-manual="season"], [data-manual="batch"]');
         if (manual) {
-          if (manual.dataset.manual === 'single') {
-            state.singleExpanded = true;
-            renderCards();
-            return;
-          }
           if (manual.dataset.manual === 'season') {
             if (!seasonPage) seasonPage = mountSeasonAdjustment($(state.host, '[data-view="manual-season"]'));
             show('season');
@@ -436,7 +431,6 @@ export function createInventoryAdjustmentModule({ initialProductId = '', returnT
         }
         const singleAction = event.target.closest?.('[data-single-action]');
         if (singleAction) {
-          resetSingleEntry();
           if (singleAction.dataset.singleAction === 'scan') void scanSingle();
           else showSinglePicker();
           return;

@@ -104,9 +104,10 @@ const actionButtonHtml = (action = {}) => {
   const label = escapeHtml(action.label || '');
   const notice = action.notice == null ? '' : String(action.notice);
   const href = action.href == null ? '' : String(action.href);
-  const attrs = notice
-    ? ` data-card-action-notice="${escapeHtml(notice)}"`
-    : ` data-card-action-href="${escapeHtml(href)}"`;
+  let attrs = ` data-card-action-href="${escapeHtml(href)}"`;
+  if (action.scanRealm) attrs = ` data-card-action-scan-realm="${escapeHtml(action.scanRealm)}"`;
+  else if (action.scanAfterSales) attrs = ' data-card-action-scan-after-sales="1"';
+  else if (notice) attrs = ` data-card-action-notice="${escapeHtml(notice)}"`;
   return `<button class="entry-card-action" type="button"${attrs} data-tap-target="${escapeHtml('card-action:' + (action.label || ''))}">${label}</button>`;
 };
 
@@ -137,7 +138,9 @@ const cardsHtml = (cards = []) => cards.map((card) => {
 export const scanCardsPageHtml = (page = {}) => {
   const cards = page.cards || [];
   const columns = page.layout === 'columns';
-  const rows = Math.max(1, Math.ceil(cards.length / 2));
+  // 整行宽卡各占一行；其余卡片两列铺开。销售页 = 2 张宽卡 + 5 张普通卡 ⇒ 5 行。
+  const wideCards = cards.filter((card) => card.fullWidth).length;
+  const rows = Math.max(1, wideCards + Math.ceil((cards.length - wideCards) / 2));
   const gridStyle = columns
     ? ` style="grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(${rows},auto);grid-auto-flow:column"`
     : '';
@@ -225,6 +228,12 @@ export function createScanCardsModule(page = {}) {
         button.addEventListener('click', () => { void scan(button.dataset.scanRealm); });
       });
       container.querySelectorAll('[data-scan-after-sales]').forEach((button) => {
+        button.addEventListener('click', () => { void scanAfterSales(); });
+      });
+      container.querySelectorAll('[data-card-action-scan-realm]').forEach((button) => {
+        button.addEventListener('click', () => { void scan(button.dataset.cardActionScanRealm); });
+      });
+      container.querySelectorAll('[data-card-action-scan-after-sales]').forEach((button) => {
         button.addEventListener('click', () => { void scanAfterSales(); });
       });
       container.querySelectorAll('[data-card-action-notice]').forEach((button) => {
