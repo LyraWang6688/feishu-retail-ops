@@ -110,3 +110,26 @@ test('共享取号：只有启动/跨天一次读表，之后 0 读；别的实�
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+test('启动预热只校准不占号；与首次 next 并发只读一次', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sale-order-warm-'));
+  const file = path.join(dir, 'warm.json');
+  let reads = 0;
+  const gateway = {
+    table: () => ({ fields: { orderNo: '销售单号' } }),
+    listByFilter: async () => {
+      reads += 1;
+      await new Promise((resolve) => setImmediate(resolve));
+      return [{ record_id: 'a', fields: { 销售单号: 'XSD-20261026-0007' } }];
+    },
+  };
+  try {
+    const cache = createSalesOrderNoCache({ gateway, file, now: () => Date.parse('2026-10-26T10:00:00+08:00'), verifyTaken: false });
+    const [warmed, first] = await Promise.all([cache.warmup(), cache.next()]);
+    assert.equal(reads, 1, '预热与首次取号共用同一次校准');
+    assert.equal(warmed.date, '20261026');
+    assert.equal(first.orderNo, 'XSD-20261026-0008');
+    assert.equal(cache._state().lastSeq, 8);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **595** 个事件。按前缀分组：
+共 **597** 个事件。按前缀分组：
 
 ## accessory
 
@@ -483,6 +483,13 @@
 | `sales.second_delivery.reminder.order_skipped` | 3 | src/services/secondDeliveryService.js |
 | `sales.status.write_failed` | 2 | src/services/salesStatusWriter.js |
 | `sales.status.written` | 1 | src/services/salesStatusWriter.js |
+
+## sales_order_no
+
+| 事件 | 次数 | 文件 |
+| --- | --- | --- |
+| `sales_order_no.warm.done` | 1 | src/app.js |
+| `sales_order_no.warm.skipped` | 1 | src/app.js |
 
 ## scan
 

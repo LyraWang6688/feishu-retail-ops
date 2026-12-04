@@ -312,6 +312,14 @@ if (require.main === module) {
       .then((count) => logInfo('scan.snapshot.warm.done', { warmed: count }))
       // helper 内部已对"刷新失败"记过既有事件名的 warn ✓；这里只兜"意料之外的异常"，不许挡启动 ✗
       .catch((error) => logInfo('scan.snapshot.warm.skipped', { phase: 'warm', error: error.message }));
+    // ⭐ 销售取号预热：进程重启后的第一次提交不再等一次销售主表校准；
+    //   与首次 next 共用 single-flight，失败只 warn、不挡启动。
+    setTimeout(() => {
+      const { getSharedSalesOrderNoCache } = require('./services/salesOrderNoCache');
+      getSharedSalesOrderNoCache({ gateway: new V1BitableGateway() }).warmup()
+        .then((state) => logInfo('sales_order_no.warm.done', { date: state.date, last_seq: state.lastSeq }))
+        .catch((error) => logInfo('sales_order_no.warm.skipped', { error: String(error?.message || error).slice(0, 200) }));
+    }, 500).unref?.();
     // ⭐ 货品搜索快照预热：第一单搜索不用等整表；失败只 warn，不挡启动。
     setTimeout(() => {
       warmProductSearchSnapshot({ gateway: new V1BitableGateway() })

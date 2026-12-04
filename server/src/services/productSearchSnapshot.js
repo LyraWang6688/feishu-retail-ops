@@ -80,6 +80,18 @@ const getProductSearchSnapshot = async ({
   return load(entry, now);
 };
 
+/** 只读 peek：只返回“当前的、未过 TTL 的”快照；绝不 load / 绝不触发整表读。 */
+const peekProductSearchSnapshot = ({
+  gateway, now = () => Date.now(), ttlMs = PRODUCT_PROFILE.searchSnapshotTtlMs,
+} = {}) => {
+  if (!gateway) return null;
+  let key = '';
+  try { key = keyOf(gateway); } catch (error) { return null; }
+  const entry = entries.get(key);
+  if (!entry || !entry.rows.length || !entry.at) return null;
+  return now() - entry.at < ttlMs ? entry.rows : null;
+};
+
 /** 启动预热 / 测试用：强制刷新一次。 */
 const warmProductSearchSnapshot = async ({ gateway, now = () => Date.now() } = {}) => {
   if (!gateway) throw new Error('warmProductSearchSnapshot requires gateway');
@@ -99,6 +111,7 @@ const resetProductSearchSnapshot = () => entries.clear();
 
 module.exports = {
   getProductSearchSnapshot,
+  peekProductSearchSnapshot,
   warmProductSearchSnapshot,
   invalidateProductSearchSnapshot,
   resetProductSearchSnapshot,

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  getProductSearchSnapshot, warmProductSearchSnapshot, resetProductSearchSnapshot,
+  getProductSearchSnapshot, peekProductSearchSnapshot, warmProductSearchSnapshot, resetProductSearchSnapshot,
   invalidateProductSearchSnapshot,
 } = require('../src/services/productSearchSnapshot');
 
@@ -55,4 +55,23 @@ test('从未成功读过且刷新失败 ⇒ 抛错，不假装空结果', async 
     () => getProductSearchSnapshot({ gateway, ttlMs: 60_000 }),
     /1254607/,
   );
+});
+test('peek 只返回新鲜快照：不 load、过期/invalidate 返回 null', async () => {
+  resetProductSearchSnapshot();
+  let now = 1_000;
+  let reads = 0;
+  const gateway = {
+    schema: { appToken: 'app_snapshot_peek' },
+    table: () => ({ tableId: 'tbl_product' }),
+    listAll: async () => { reads += 1; return [{ record_id: 'r1' }]; },
+  };
+  assert.equal(peekProductSearchSnapshot({ gateway, now: () => now }), null, '没预热 ⇒ null');
+  assert.equal(reads, 0, 'peek 绝不触发整表读');
+  await warmProductSearchSnapshot({ gateway, now: () => now });
+  assert.equal(peekProductSearchSnapshot({ gateway, now: () => now, ttlMs: 60_000 }).length, 1);
+  now += 61_000;
+  assert.equal(peekProductSearchSnapshot({ gateway, now: () => now, ttlMs: 60_000 }), null, '过期 ⇒ null');
+  await warmProductSearchSnapshot({ gateway, now: () => now });
+  invalidateProductSearchSnapshot();
+  assert.equal(peekProductSearchSnapshot({ gateway, now: () => now, ttlMs: 60_000 }), null, 'invalidate ⇒ null');
 });
