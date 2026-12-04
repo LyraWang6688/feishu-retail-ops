@@ -365,7 +365,9 @@ test('分析 → 供应分析：交易流水 / 供应总览', async ({ page }) =
   await mockApi(page);
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '供应', exact: true }).click();
-  await expect(page.locator('.domain-cards:visible .entry-card')).toHaveCount(5);
+  await expect(page.locator('.domain-cards:visible .entry-card')).toHaveCount(2);
+  await expect(page.locator('.domain-cards:visible')).toContainText('鞋类');
+  await expect(page.locator('.domain-cards:visible')).toContainText('配品');
   await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
   await page.getByRole('button', { name: '分析', exact: true }).click();
   await page.getByRole('button', { name: /供应分析/ }).click();
