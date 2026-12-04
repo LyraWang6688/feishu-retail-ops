@@ -199,16 +199,23 @@ test('① 按条件读：只读这款货品的行 —— 两张表的 filter 公
   assert.equal(view.found, true);
   assert.equal(view.total, 3, '只有这一款的 3 双进来（别的货品的行一条都不许混）');
 
-  // 「货品信息」已改走 configTableCache（整表读一次 + 缓存），不再拼编号 filter
-  assert.deepEqual(gateway.filterCalls()[0], {
+  // 2026-12-04：手输编号也按「编号」过滤（带字段裁剪），不再整表读货品。
+  const productFilter = gateway.filterCalls().find((call) => call.tableKey === 'product');
+  assert.equal(productFilter.filter, `CurrentValue.[编号]="${NUMBER}"`);
+  assert.equal(productFilter.options.maxRecords, SCAN_PAGE.limits.productRowsPerNumber + 1);
+  assert.ok(Array.isArray(productFilter.options.fieldNames)
+    && productFilter.options.fieldNames.includes('编号'), '只取页面要用的列');
+
+  const inventoryFilter = gateway.filterCalls().find((call) => call.tableKey === 'liveInventory');
+  assert.deepEqual(inventoryFilter, {
     kind: 'listByFilter',
     tableKey: 'liveInventory',
     filter: `OR(CurrentValue.[编号]="${NUMBER}",CurrentValue.[库存键].contains("${NUMBER}|"))`,
     options: { maxRecords: SCAN_PAGE.limits.inventoryRowsPerNumber + 1 },
   });
-  assert.equal(gateway.filterCalls().length, 1, '只有实时库存还走按条件读');
-  assert.ok(gateway.listAllCalls().some((call) => call.tableKey === 'product'),
-    '货品信息走 configTableCache 的整表读');
+  assert.equal(gateway.filterCalls().length, 2, '货品 + 实时库存各一次按条件读');
+  assert.equal(gateway.listAllCalls().filter((call) => call.tableKey === 'product').length, 0,
+    '货品信息不许再整表读');
 
   // ⭐ 2026-10-09：缺码判定**读配置**，不再为它整表读「尺码管理」——
   //    这张表现在只被两件事读：① 行尺码的关联解析（`SizeReferenceService`，带缓存）；
@@ -274,7 +281,7 @@ test('② 回退：飞书不认这个公式（抛错）→ 整表读，页面照
   // ⭐ 2026-10-09：缺码按配置段算 ⇒ A 段 11 个码里有 9 个库存为 0。
   // ⭐⭐ 2026-10-14 **二次改指向**：段 = **可录范围 38–48** ⇒ 11 − 2（40/42 有货）= **9** ✓
   assert.equal(view.missing_count, 9, '缺码 = 可录范围(38-48) − 有货 = 9（她 2026-10-14 最终口径）');
-  assert.equal(gateway.filterCalls().length, 1, '实时库存按条件读失败一次');
+  assert.equal(gateway.filterCalls().length, 2, '货品 + 实时库存各按条件读失败一次');
   const wholeTables = gateway.listAllCalls().map((call) => call.tableKey);
   assert.ok(wholeTables.includes('product') && wholeTables.includes('liveInventory'),
     '回退到整表读：货品信息与实时库存都要整表读一遍');
@@ -285,7 +292,7 @@ test('② 回退：飞书不认这个公式（抛错）→ 整表读，页面照
   //   改前逐字：assert.ok(wholeTables.filter((key) => key === 'sizeManagement').length >= 1, '「尺码管理」照旧会被行尺码解析读到（共享的 SizeReferenceService，带缓存）');
   assert.equal(wholeTables.includes('sizeManagement'), false,
     '常规路径不再读「尺码管理」（尺码先取同行「库存键」最后一段；她 2026-10-14 拍板）');
-  assert.equal(logs.events(SCAN_PAGE.events.filterFallback).length, 1, '回退记一条 warn');
+  assert.equal(logs.events(SCAN_PAGE.events.filterFallback).length, 2, '货品/库存各回退记一条 warn');
   assert.match(logs.events(SCAN_PAGE.events.filterFallback)[0], /"reason":"failed"/);
 });
 
