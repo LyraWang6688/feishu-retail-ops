@@ -5,6 +5,9 @@ export const SALES_ORDER_CARD = Object.freeze({
   undelivered: '未交付',
   gift: '赠品',
   accessory: '配品',
+  // ⭐ 2026-12-04：预定是交易类型标签，不是履约状态；预定行在明细状态位直接显示「预定」。
+  preorder: '预定',
+  preorderTradeType: 'SALE_PREPAID',
   // ⭐ 2026-11-25（业务负责人：「增加一个录单人和售后人」）：订单卡第二行的两个人员标签。
   sender: '录单人',
   afterSales: '售后人',
@@ -18,5 +21,6 @@ export const SALES_ORDER_CARD = Object.freeze({
     returned: { text: '已退货', className: 'back' },
     exchanged: { text: '已换货', className: 'exchange' },
     compensated: { text: '已赔货', className: 'compensate' },
+    preorder: { text: '预定', className: 'preorder' },
   }),
 });

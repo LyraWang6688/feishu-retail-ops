@@ -243,9 +243,11 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
       .map((row) => [row.record_id, row])).values()];
     const productIds = idsOf(detailsForRefs, detailFieldsForRefs, 'product');
     const sizeIds = idsOf(detailsForRefs, detailFieldsForRefs, 'size');
-    const [products, sizes] = await Promise.all([
+    const tradeTypeIds = idsOf(detailsForRefs, detailFieldsForRefs, 'tradeType');
+    const [products, sizes, behaviors] = await Promise.all([
       timed('product', () => readReferenced('product', productIds)),
       timed('size', () => readReferenced('sizeManagement', sizeIds)),
+      timed('behavior', () => readReferenced('behavior', tradeTypeIds)),
     ]);
     const colorIds = [...new Set(products.flatMap((row) => strictLinkedRecordIds(row.fields?.[productFieldsForRefs.color])))];
     const colors = await timed('color', () => readReferenced('color', colorIds));
@@ -264,6 +266,13 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     const productFields = gateway.table('product').fields;
     const colorFields = gateway.table('color').fields;
     const sizeFields = gateway.table('sizeManagement').fields;
+    const behaviorFields = gateway.table('behavior').fields;
+    const behaviorCodeById = new Map(behaviors.map((item) => [
+      item.record_id, textValue(item.fields?.[behaviorFields.code]).trim(),
+    ]));
+    const behaviorNameById = new Map(behaviors.map((item) => [
+      item.record_id, textValue(item.fields?.[behaviorFields.name]).trim(),
+    ]));
 
     const orderNoById = new Map(orders
       .map((order) => [order.record_id, textValue(order.fields?.[orderFields.orderNo]).trim()])
@@ -312,6 +321,8 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
         color: product?.colorId ? (colorNameById.get(product.colorId) || '') : '',
         size: sizeText === '' ? null : (Number.isFinite(Number(sizeText)) ? Number(sizeText) : sizeText),
         fulfillment_status: textValue(detail.fields?.[detailFields.fulfillmentStatus]) || '',
+        trade_type: behaviorCodeById.get(strictLinkedRecordIds(detail.fields?.[detailFields.tradeType])[0] || '') || '',
+        trade_type_label: behaviorNameById.get(strictLinkedRecordIds(detail.fields?.[detailFields.tradeType])[0] || '') || '',
         stock_quantity: (() => {
           const stockField = detailFields.stockQuantity || SALES_DETAIL_STOCK_FIELD;
           const raw = textValue(detail.fields?.[stockField]).trim();

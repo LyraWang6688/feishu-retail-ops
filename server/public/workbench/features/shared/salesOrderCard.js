@@ -85,11 +85,16 @@ export const salesOrderCardHtml = (order, {
     const highlighted = Boolean(highlightDetailId && recordId === highlightDetailId);
     const hasAction = Boolean(actionHtml && actionDetailId && recordId === actionDetailId);
     const productClass = strikeDelisted && detail.delisted === true ? ' product-delisted' : '';
+    // 2026-12-04（业务负责人）：预定是交易类型；预定行在状态位直接显示「预定」，
+    //   与已交付/未交付无关（预定交付后仍显示预定）。
+    const isPreorder = String(detail.trade_type || '').trim() === TEXT.preorderTradeType;
+    const statusText = isPreorder ? TEXT.preorder : (detail.fulfillment_status || '');
+    const statusClassName = isPreorder ? TEXT.statusClasses.preorder.className : statusClass(detail.fulfillment_status);
     const row = `<tr class="${highlighted ? 'sq-detail-highlight' : ''}" data-detail-id="${escapeHtml(recordId)}">
       <td class="sq-detail-product${productClass}">${escapeHtml(detail.number || detail.product || '')}${showColor && detail.color ? `<span class="sq-detail-color"> · ${escapeHtml(detail.color)}</span>` : ''}</td>
       <td class="sq-detail-size">${escapeHtml(detail.size == null ? '' : detail.size)} ${TEXT.sizeSuffix}</td>
       <td class="sq-detail-amount">${escapeHtml(amountText(detail.actual_amount))}</td>
-      <td><span class="sq-status ${statusClass(detail.fulfillment_status)}">${escapeHtml(detail.fulfillment_status || '')}</span>${detail.delivered_at == null ? '' : '<small class="sq-detail-delivered-at">' + escapeHtml(deliveryTimeText(detail.delivered_at)) + '</small>'}</td>
+      <td><span class="sq-status ${statusClassName}">${escapeHtml(statusText)}</span>${detail.delivered_at == null ? '' : '<small class="sq-detail-delivered-at">' + escapeHtml(deliveryTimeText(detail.delivered_at)) + '</small>'}</td>
     </tr>`;
     return row + (hasAction ? `<tr class="sq-detail-action-row"><td colspan="4">${actionHtml}</td></tr>` : '');
   }).join('');

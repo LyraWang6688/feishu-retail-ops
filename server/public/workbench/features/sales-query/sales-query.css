@@ -95,6 +95,7 @@
 .sq-status { display:inline-block; border-radius:999px; padding:2px 8px; font-size:var(--font-size-xs); white-space:nowrap; }
 .sq-status.ok { color:var(--success); background:var(--success-soft); }
 .sq-status.wait { color:var(--warning); background:var(--warning-soft); }
+.sq-status.preorder { color:var(--warning); background:var(--warning-soft); }
 .sq-status.back { color:var(--danger); background:var(--danger-soft); }
 .sq-status.exchange { color:var(--primary); background:var(--primary-soft); }
 .sq-status.compensate { color:var(--warning); background:var(--warning-soft); }
