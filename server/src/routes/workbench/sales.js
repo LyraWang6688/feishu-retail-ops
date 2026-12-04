@@ -19,6 +19,7 @@ const { createSalesDailyCashService } = require('../../services/salesDailyCashSe
 const { createSalesDailyCashAsyncService } = require('../../services/salesDailyCashAsyncService');
 const { getAsyncJobService } = require('../../services/asyncJobRuntime');
 const { requirePermission } = require('../../services/authorizationService');
+const { readPageResult } = require('../../services/pageReadRoute');
 const { logError } = require('../../utils/logger');
 
 const createWorkbenchSalesRoutes = ({ options = {}, followup, ordersCache } = {}) => {
@@ -98,10 +99,13 @@ const createWorkbenchSalesRoutes = ({ options = {}, followup, ordersCache } = {}
       return res.status(400).json({ success: false, error: 'product_filter_removed' });
     }
     try {
-      return res.json({ success: true, ...await salesQuery().getSalesQuery({
+      const query = {
         from: req.query.from, to: req.query.to,
         productRecordId: req.query.productRecordId || req.query.product_record_id,
-      }) });
+      };
+      const key = `sales_query:${query.from || ''}:${query.to || ''}:${query.productRecordId || ''}`;
+      const data = await readPageResult(key, () => salesQuery().getSalesQuery(query));
+      return res.json({ success: true, ...data });
     } catch (error) {
       logError('workbench.sales.query.failed', { request_id: req.requestId, error: error.message });
       return res.status(error?.statusCode === 400 ? 400 : 502)

@@ -24,6 +24,9 @@
 .ledger-table td.ledger-cell[data-ledger-field="quantity_change"] { text-align: right; font-variant-numeric: tabular-nums; }
 .ledger-table th.ledger-cell:last-child { text-align: right; }
 .ledger-empty { margin: 0; padding: 12px; color: var(--text-muted); font-size: var(--font-size-sm); }
+.ledger-status { margin: 0 0 var(--space-2); padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--text-secondary); font-size: var(--font-size-sm); }
+.ledger-status.ledger-stale { color: var(--warning); background: var(--warning-soft); }
+.ledger-status.ledger-error { color: var(--danger); background: var(--danger-soft); }
 @media (min-width: 700px) {
   .ledger-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ledger-btn { grid-column: auto; }

@@ -51,9 +51,10 @@ test('PURCHASE-RETRY4 采购写库/查询/待办读 purchaseRequest 都挂统一
   const root = path.join(__dirname, '..', 'src', 'services');
   const webhook = fs.readFileSync(path.join(root, 'purchaseWebhookService.js'), 'utf8');
   assert.match(webhook, /readPurchaseRequestsForTask/, '采购写库必须用按任务幂等键前缀精确读');
-  for (const file of ['purchasePendingBatchService.js', 'purchaseQueryService.js']) {
-    const source = fs.readFileSync(path.join(root, file), 'utf8');
-    assert.match(source, /CRITICAL_READ_RETRY/, `${file} 必须引用统一配置`);
-    assert.match(source, /retry: CRITICAL_READ_RETRY/, `${file} 的 purchaseRequest 读必须带 retry`);
-  }
+  const pending = fs.readFileSync(path.join(root, 'purchasePendingBatchService.js'), 'utf8');
+  assert.match(pending, /CRITICAL_READ_RETRY/, '写入后台的 purchaseRequest 读仍用关键读');
+  assert.match(pending, /retry: CRITICAL_READ_RETRY/, '写入后台的 purchaseRequest 读必须带 retry');
+  const page = fs.readFileSync(path.join(root, 'purchaseQueryService.js'), 'utf8');
+  assert.match(page, /createPageReadPolicy/, '验收查询必须走页面读预算');
+  assert.equal(page.includes('CRITICAL_READ_RETRY'), false, '验收查询不再用后台关键读重试');
 });

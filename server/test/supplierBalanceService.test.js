@@ -71,7 +71,7 @@ const baseTxs = [
   }),
 ];
 
-test('供应分析读表：三张表都带关键读重试和字段裁剪', async () => {
+test('供应分析读表：三张表走页面读预算 + 字段裁剪', async () => {
   const calls = [];
   const gateway = {
     table: (key) => F[key],
@@ -84,7 +84,7 @@ test('供应分析读表：三张表都带关键读重试和字段裁剪', async
   const reads = calls.filter((call) => ['supplier', 'supplierBalanceInit', 'paymentTransaction'].includes(call.key));
   assert.ok(reads.length >= 3);
   for (const call of reads) {
-    assert.equal(call.options?.retry?.maxRetries, 5, `${call.key} 必须复用 CRITICAL_READ_RETRY`);
+    assert.equal(call.options?.retry, false, `${call.key} 由页面读策略统一重试，gateway 内层必须关闭`);
     assert.ok(Array.isArray(call.options?.fieldNames) && call.options.fieldNames.length > 0, `${call.key} 必须裁字段`);
   }
 });

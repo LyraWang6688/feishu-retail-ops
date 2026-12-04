@@ -19,8 +19,8 @@ const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, SALES_DETAIL_STOCK_FIELD } = require('../config/salesDeliveryPage');
 const { createPaymentMethodsService } = require('./paymentMethodsService');
 const { SCAN_WRITE } = require('../config/scanWrite');
-const { resolveOrderReadRetryConfig, isRetriableOrderReadError } = require('../config/orderReadRetry');
-const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
+const { resolveOrderReadRetryConfig } = require('../config/orderReadRetry');
+const { createPageReadPolicy } = require('./pageReadPolicy');
 const { dateRangeFormula } = require('./bitableFilterFormula');
 const { logInfo, logWarn } = require('../utils/logger');
 const { isDelistedRecord } = require('./productLifecycle');
@@ -42,58 +42,26 @@ const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const shanghaiDayKey = (date = new Date()) => new Date(date.getTime() + SHANGHAI_OFFSET_MS)
   .toISOString().slice(0, 10);
 
-const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetry, sleep } = {}) => {
+const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetry, sleep, pageReadPolicy } = {}) => {
   if (!gateway) throw new Error('SalesDeliveryReadService requires gateway');
   const retry = orderReadRetry || resolveOrderReadRetryConfig();
-  // 销售查询是只读分析页：飞书 1254607 时给足退避；测试注入的 orderReadRetry 优先。
-  const queryRetry = orderReadRetry || CRITICAL_READ_RETRY;
-  const wait = sleep || ((ms) => (ms > 0 ? new Promise((resolve) => { setTimeout(resolve, ms); }) : Promise.resolve()));
+  // #1707 P0：销售查询走页面读预算（单次 8s / 整页 12s），不再用后台 CRITICAL 的 5 次长退避。
+  const pageRead = pageReadPolicy || createPageReadPolicy({
+    sleep,
+    retry: orderReadRetry || undefined,
+  });
 
   /** 只读：瞬时错误按既有判据重试；确定性错误/次数用完 ⇒ 抛原错。 */
-  const listAllWithRetry = async (tableKey, options = {}, retryConfig = retry) => {
-    const maxRetries = Math.max(0, Number(retryConfig?.maxRetries) || 0);
-    const delayMs = Math.max(0, Number(retryConfig?.delayMs) || 0);
-    for (let attempt = 0; ; attempt += 1) {
-      const startedAt = Date.now();
-      try {
-        return await gateway.listAll(tableKey, { ...options, retry: false });
-      } catch (error) {
-        const left = maxRetries - attempt;
-        if (!isRetriableOrderReadError(error) || left <= 0) throw error;
-        const waitMs = retryConfig?.baseDelayMs != null
-          ? Math.min(Math.round(retryConfig.baseDelayMs * (retryConfig.factor ** attempt)), retryConfig.maxDelayMs)
-          : delayMs * (attempt + 1);
-        logWarn('workbench.sales.orders.read_retry', {
-          table_key: tableKey, reason: 'read_retry', operation: 'sales_delivery',
-          attempt: attempt + 1, of: maxRetries + 1, delay_ms: waitMs,
-          duration_ms: Date.now() - startedAt, error: error?.message,
-        });
-        await wait(waitMs);
-      }
-    }
-  };
+  const listAllWithRetry = async (tableKey, options = {}) => pageRead.read(
+    `sales:${tableKey}`,
+    () => gateway.listAll(tableKey, { ...options, retry: false }),
+  );
 
-  /** 按日期过滤读；过滤不可用/失败时回退整表，保证结果正确。 */
-  const listByFilterWithRetry = async (tableKey, filter, options = {}, retryConfig = retry) => {
-    const maxRetries = Math.max(0, Number(retryConfig?.maxRetries) || 0);
-    const delayMs = Math.max(0, Number(retryConfig?.delayMs) || 0);
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        return await gateway.listByFilter(tableKey, filter, { ...options, retry: false });
-      } catch (error) {
-        const left = maxRetries - attempt;
-        if (!isRetriableOrderReadError(error) || left <= 0) throw error;
-        const waitMs = retryConfig?.baseDelayMs != null
-          ? Math.min(Math.round(retryConfig.baseDelayMs * (retryConfig.factor ** attempt)), retryConfig.maxDelayMs)
-          : delayMs * (attempt + 1);
-        logWarn('workbench.sales.orders.read_retry', {
-          table_key: tableKey, reason: 'read_retry', operation: 'sales_delivery_filter',
-          attempt: attempt + 1, of: maxRetries + 1, delay_ms: waitMs, duration_ms: 0, error: error?.message,
-        });
-        await wait(waitMs);
-      }
-    }
-  };
+  /** 按日期过滤读；只有确定性错误才回退整表，瞬时/超时直接抛给页面预算。 */
+  const listByFilterWithRetry = async (tableKey, filter, options = {}) => pageRead.read(
+    `sales_filter:${tableKey}`,
+    () => gateway.listByFilter(tableKey, filter, { ...options, retry: false }),
+  );
 
   const fieldOptions = (tableKey) => {
     const table = gateway.table?.(tableKey);
@@ -122,7 +90,7 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     const productFieldsForRefs = gateway.table('product').fields;
     const todayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '').trim())
       ? String(today).trim() : shanghaiDayKey(new Date());
-    const activeRetry = query ? queryRetry : retry;
+    const activeRetry = retry;
     const rangeValid = query
       && /^\d{4}-\d{2}-\d{2}$/.test(String(from || '').trim())
       && /^\d{4}-\d{2}-\d{2}$/.test(String(to || '').trim())
@@ -134,6 +102,8 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
       try {
         return await listByFilterWithRetry(tableKey, filter, options, retryConfig);
       } catch (error) {
+        // #1707 P0：1254607/1254290/超时不再回退整表（那会把 12 秒放大到 30~50 秒）。
+        if (pageRead.isTransientReadError(error)) throw error;
         logWarn('workbench.sales.query.filter_fallback', {
           table_key: tableKey, filter, error: String(error?.message || error).slice(0, 200),
         });

@@ -5,7 +5,7 @@ const { createSizeReferenceAccess } = require('./sizeReferenceService');
 const { getConfigRows } = require('./configTableCache');
 const { isDelistedRecord } = require('./productLifecycle');
 const { PRODUCT_LIFECYCLE } = require('../config/productLifecycle');
-const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
+const { createPageReadPolicy } = require('./pageReadPolicy');
 
 const asText = (tableKey, record, semanticKey) => {
   const fieldName = V1_BITABLE_SCHEMA.tables[tableKey]?.fields?.[semanticKey];
@@ -63,6 +63,7 @@ const createPurchaseQueryService = (gateway, options = {}) => {
   // ⭐ 整表读的短时缓存（TTL 可配；`<=0` = 关 ✓）
   const tableTtlMs = options.tableCacheTtlMs === undefined ? 60_000 : options.tableCacheTtlMs;
   const cachedListAll = createTableReadCache({ ttlMs: tableTtlMs, now: options.now || (() => Date.now()) });
+  const pageRead = options.pageReadPolicy || createPageReadPolicy();
 
   /**
    * 2026-11-19：按报货批次读**本批采购明细**（不再整表读后过滤）。
@@ -73,7 +74,7 @@ const createPurchaseQueryService = (gateway, options = {}) => {
     const wanted = String(batchNo || '').trim();
     if (!wanted) return [];
     const [batches, products, behaviors, suppliers] = await Promise.all([
-      cachedListAll('purchaseOrderBatch', () => gateway.listAll('purchaseOrderBatch', { retry: CRITICAL_READ_RETRY })),
+      cachedListAll('purchaseOrderBatch', () => pageRead.read('purchase_query_batch', () => gateway.listAll('purchaseOrderBatch', { retry: false }))),
       getConfigRows({ gateway, tableKey: 'product' }),
       getConfigRows({ gateway, tableKey: 'behavior' }),
       getConfigRows({ gateway, tableKey: 'supplier' }),
@@ -83,10 +84,10 @@ const createPurchaseQueryService = (gateway, options = {}) => {
     const detailIds = asLinks('purchaseOrderBatch', batch, 'details');
     let requests = [];
     if (detailIds.length && typeof gateway.getBatch === 'function') {
-      requests = await gateway.getBatch('purchaseRequest', detailIds);
+      requests = await pageRead.read('purchase_query_detail_batch', () => gateway.getBatch('purchaseRequest', detailIds));
     } else {
       // 老批次没有反向 link 时回退；结果仍按 batchNo 过滤。
-      requests = await cachedListAll('purchaseRequest', () => gateway.listAll('purchaseRequest', { retry: CRITICAL_READ_RETRY }));
+      requests = await cachedListAll('purchaseRequest', () => pageRead.read('purchase_query_requests', () => gateway.listAll('purchaseRequest', { retry: false })));
     }
     const productMap = indexByRecordId(products);
     const behaviorMap = indexByRecordId(behaviors);
@@ -125,9 +126,9 @@ const createPurchaseQueryService = (gateway, options = {}) => {
 
   const listPurchaseRequests = async (filters = {}) => {
     const [requests, products, batches, behaviors, suppliers] = await Promise.all([
-      cachedListAll('purchaseRequest', () => gateway.listAll('purchaseRequest', { retry: CRITICAL_READ_RETRY })),
+      cachedListAll('purchaseRequest', () => pageRead.read('purchase_query_requests', () => gateway.listAll('purchaseRequest', { retry: false }))),
       getConfigRows({ gateway, tableKey: 'product' }),
-      cachedListAll('purchaseOrderBatch', () => gateway.listAll('purchaseOrderBatch', { retry: CRITICAL_READ_RETRY })),
+      cachedListAll('purchaseOrderBatch', () => pageRead.read('purchase_query_batch', () => gateway.listAll('purchaseOrderBatch', { retry: false }))),
       // ⚠️ 第 4 张（行为管理）也要缓存 ⇒ 否则"第二次快"不成立 ✗（4 张里漏 1 张 = 白等 ✗）
       getConfigRows({ gateway, tableKey: 'behavior' }),
       // ⭐ 2026-11-09（验收页按供应商分组）：供应商名称取自「供应商管理」（configTableCache ✓）
