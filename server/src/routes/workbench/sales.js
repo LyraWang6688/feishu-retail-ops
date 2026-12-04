@@ -19,6 +19,7 @@ const { createSalesQueryService } = require('../../services/salesQueryService');
 const { createSalesDailyCashService } = require('../../services/salesDailyCashService');
 const { createSalesDailyCashAsyncService } = require('../../services/salesDailyCashAsyncService');
 const { getAsyncJobService } = require('../../services/asyncJobRuntime');
+const { requirePermission } = require('../../services/authorizationService');
 const { logError } = require('../../utils/logger');
 
 const createWorkbenchSalesRoutes = ({ options = {}, followup, ordersCache } = {}) => {
@@ -58,7 +59,7 @@ const createWorkbenchSalesRoutes = ({ options = {}, followup, ordersCache } = {}
     }
     return salesDailyCashInstance;
   };
-  router.get('/sales/daily-cash', async (req, res) => {
+  router.get('/sales/daily-cash', requirePermission('sales.dailyCash.read'), async (req, res) => {
     try {
       return res.json({ success: true, ...await salesDailyCash().getToday() });
     } catch (error) {
@@ -66,7 +67,7 @@ const createWorkbenchSalesRoutes = ({ options = {}, followup, ordersCache } = {}
       return res.status(502).json({ success: false, error: 'sales_daily_cash_failed' });
     }
   });
-  router.post('/sales/daily-cash', async (req, res) => {
+  router.post('/sales/daily-cash', requirePermission('sales.dailyCash.read'), async (req, res) => {
     try {
       const accepted = await salesDailyCashAsync().submit({
         openingAmount: req.body?.openingAmount,

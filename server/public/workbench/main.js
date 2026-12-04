@@ -213,6 +213,18 @@ function readDeepLink() {
   }
 }
 
+/** 2026-12-04：登录后读当前人的角色权限（每日现金等按角色显示）。失败按无权限处理。 */
+async function loadWorkbenchActor() {
+  try {
+    const response = await fetch('/api/workbench/staff/me', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) return null;
+    const body = await response.json();
+    return body?.actor || null;
+  } catch {
+    return null;
+  }
+}
+
 async function start() {
   // ⭐ 2026-11-08：先装流畅性观测，再绑点击委托（避免重复绑 error 监听）。
   fluency = initFluency();
@@ -230,6 +242,8 @@ async function start() {
   try {
     const ready = await requireFeishuAuth();
     if (!ready) return;
+    // 角色权限在首次挂载前就位：卡片按 permission 过滤，避免先显示后消失。
+    window.__WORKBENCH_ACTOR = await loadWorkbenchActor();
     activateModule(initialModule, { deepLink });
     // 9 点后的考勤弹窗：不阻塞首屏；失败静默（弹窗模块自己兜住）。
     void maybeShowAttendancePrompt();
