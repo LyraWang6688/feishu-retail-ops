@@ -3,7 +3,7 @@
 const express = require('express');
 const { V1_BITABLE_SCHEMA } = require('../../config/v1BitableSchema');
 const { listAccessories } = require('../../services/accessoryConfigService');
-const { createAccessorySaleOrderService } = require('../../services/accessorySaleOrderService');
+const { createAccessorySaleOrderService, createAccessoryOrderNoCache } = require('../../services/accessorySaleOrderService');
 const { V1BitableGateway, textValue } = require('../../services/v1BitableGateway');
 const { logError } = require('../../utils/logger');
 const { submitToastUrl } = require('../../utils/submitToast');
@@ -17,7 +17,13 @@ const createWorkbenchAccessorySaleRoutes = ({ options = {} } = {}) => {
   };
   let orders = null;
   const resolveOrders = () => {
-    if (!orders) orders = createAccessorySaleOrderService({ gateway: gateway() });
+    if (!orders) {
+      orders = createAccessorySaleOrderService({
+        gateway: gateway(),
+        // 与扫码/留存共用本地取号思路；PX 前缀单独一份号域。
+        orderNoCache: createAccessoryOrderNoCache({ gateway: gateway() }),
+      });
+    }
     return orders;
   };
 

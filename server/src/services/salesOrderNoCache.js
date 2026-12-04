@@ -33,7 +33,11 @@ const writeCache = (file, value) => {
   }
 };
 
-const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Date.now(), verifyTaken = true } = {}) => {
+const createSalesOrderNoCache = ({
+  gateway, file = DEFAULT_FILE, now = () => Date.now(), verifyTaken = true,
+  prefix = 'XSD', readExistingNos = null, isOrderNoTaken = null,
+} = {}) => {
+  const orderPrefix = String(prefix || 'XSD').trim().toUpperCase();
   if (!gateway) throw new Error('SalesOrderNoCache requires gateway');
   let state = readCache(file);
   // 本进程启动后是否已与表校准过（每个进程/每天一次；不是每单）。
@@ -42,17 +46,29 @@ const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Dat
   const dayOf = (at) => shanghaiDateStamp(new Date(at));
 
   const initializeFromTable = async (dateStamp) => {
+    const pattern = new RegExp(`^${orderPrefix}-\\d{8}-(\\d{4})$`);
+    if (typeof readExistingNos === 'function') {
+      const existing = await readExistingNos(dateStamp, orderPrefix);
+      let max = 0;
+      for (const raw of existing || []) {
+        const text = String(raw || '').trim();
+        if (!text.includes(`${orderPrefix}-${dateStamp}-`)) continue;
+        const matched = pattern.exec(text);
+        if (matched) max = Math.max(max, Number(matched[1]));
+      }
+      return max;
+    }
     const field = gateway.table('salesEntry').fields.orderNo;
-    const expression = `CurrentValue.[${field}].contains("XSD-${dateStamp}")`;
+    const expression = `CurrentValue.[${field}].contains("${orderPrefix}-${dateStamp}")`;
     const records = typeof gateway.listByFilter === 'function'
       ? await gateway.listByFilter('salesEntry', expression)
       : await gateway.listAll('salesEntry');
     let max = 0;
-    const pattern = /^XSD-\d{8}-(\d{4})$/;
     for (const record of records || []) {
       const raw = String(record?.fields?.[field] || '').trim();
+      if (!raw.includes(`${orderPrefix}-${dateStamp}-`)) continue;
       const matched = pattern.exec(raw);
-      if (matched && raw.includes(`XSD-${dateStamp}`)) max = Math.max(max, Number(matched[1]));
+      if (matched) max = Math.max(max, Number(matched[1]));
     }
     return max;
   };
@@ -70,6 +86,7 @@ const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Dat
   };
 
   const isTaken = async (orderNo) => {
+    if (typeof isOrderNoTaken === 'function') return isOrderNoTaken(orderNo);
     const field = gateway.table('salesEntry').fields.orderNo;
     const expression = `CurrentValue.[${field}]="${orderNo}"`;
     const records = typeof gateway.listByFilter === 'function'
@@ -89,7 +106,7 @@ const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Dat
       const current = await ensureDay();
       current.lastSeq += 1;
       writeCache(file, current);
-      const orderNo = `XSD-${current.date}-${String(current.lastSeq).padStart(4, '0')}`;
+      const orderNo = `${orderPrefix}-${current.date}-${String(current.lastSeq).padStart(4, '0')}`;
       if (!verifyTaken || !(await isTaken(orderNo))) {
         return { orderNo, sequence: current.lastSeq, date: current.date };
       }
@@ -116,10 +133,15 @@ const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Dat
  * 单测要隔离时请直接用 createSalesOrderNoCache({ file: 临时文件 })。
  */
 const sharedByFile = new Map();
-const getSharedSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now } = {}) => {
-  const key = String(file);
+const getSharedSalesOrderNoCache = ({
+  gateway, file = DEFAULT_FILE, now, prefix = 'XSD', readExistingNos = null, isOrderNoTaken = null,
+} = {}) => {
+  const orderPrefix = String(prefix || 'XSD').trim().toUpperCase();
+  const key = `${orderPrefix}:${String(file)}`;
   if (!sharedByFile.has(key)) {
-    sharedByFile.set(key, createSalesOrderNoCache({ gateway, file, now, verifyTaken: false }));
+    sharedByFile.set(key, createSalesOrderNoCache({
+      gateway, file, now, verifyTaken: false, prefix: orderPrefix, readExistingNos, isOrderNoTaken,
+    }));
   }
   return sharedByFile.get(key);
 };
