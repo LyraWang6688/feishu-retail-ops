@@ -47,14 +47,19 @@ test('新 IA：销售 / 供应直接是卡片；分析 5 张卡；库存直接�
   assert.ok(domains.includes("scanAfterSales: true"), '售后单扫码卡必须接售后扫一扫');
   assert.ok(domains.includes("href: '/workbench/sales-drafts.html'"), '草稿单要有独立页');
 
-  // 供应：4 张 + 采购·配品，无录单子 tab
-  assert.ok(domains.includes("title: '采购'") && domains.includes("href: '/workbench/procurement.html'"), '供应采购必须打开采购页');
-  assert.match(domains, /title: '货款'/, '供应必须有货款卡片');
+  // 供应：鞋类宽卡 4 个动作（2 行 2 列）+ 配品宽卡，无录单子 tab
+  const supplyBlock = domains.slice(domains.indexOf('// ── ③ 供应'), domains.indexOf('// ── ④ 配置'));
+  assert.match(supplyBlock, /title: '鞋类'[\s\S]*actionColumns: 2/, '鞋类必须是 2 列宽卡');
+  assert.match(supplyBlock, /label: '采购', href: '\/workbench\/procurement\.html'/, '采购必须打开采购页');
+  assert.match(supplyBlock, /label: '验收', href: '\/workbench\/purchase-acceptance\.html'/, '验收必须跳独立验收页');
+  assert.match(supplyBlock, /label: '退货', scanRealm: 'purchase_return'/, '退货必须接领域扫码');
+  assert.match(supplyBlock, /label: '货款', href: PURCHASE_TRANSACTION_FORM_URL/, '货款必须有表单落点');
+  const actionLabels = ['采购', '验收', '退货', '货款'].map((label) => supplyBlock.indexOf("label: '" + label + "'"));
+  assert.deepEqual(actionLabels, [...actionLabels].sort((a, b) => a - b), '鞋类按钮顺序必须是采购/验收/退货/货款');
+  assert.ok(supplyBlock.includes("title: '配品'"), '配品宽卡保留');
+  assert.equal(supplyBlock.includes("title: '采购·配品'"), false, '不再叫采购·配品');
   assert.equal(domains.includes("id: 'purchase-supplier-money'"), false, '供应分析已移到分析 Tab');
   assert.equal(domains.includes("id: 'purchase-suppliers'"), false, '供应商名录已移到分析 Tab');
-  assert.ok(domains.includes("title: '采购·配品'"), '采购·配品占位卡保留');
-  assert.ok(domains.includes("scanRealm: 'purchase_return'"), '供应退货必须接领域扫码');
-  assert.ok(domains.includes("href: '/workbench/purchase-acceptance.html'"), '验收卡必须跳独立验收页');
 
   // 库存：不再有子 tab，直接 inventory-adjustment
   const inventoryBlock = domains.slice(domains.indexOf("id: 'inventory'"), domains.indexOf('// ── ③ 供应'));

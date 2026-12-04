@@ -118,9 +118,10 @@ const cardsHtml = (cards = []) => cards.map((card) => {
     return `<div class="entry-card disabled-card" aria-disabled="true" data-scan-disabled="true">${body}</div>`;
   }
   if (Array.isArray(card.actions) && card.actions.length) {
+    const twoColumns = Number(card.actionColumns) === 2 ? ' entry-card-actions--two' : '';
     return `<div class="entry-card entry-card--actions${card.fullWidth ? ' entry-card--wide' : ''}" data-card-actions>
       <div class="entry-card-head">${body}</div>
-      <div class="entry-card-actions">${card.actions.map(actionButtonHtml).join('')}</div>
+      <div class="entry-card-actions${twoColumns}">${card.actions.map(actionButtonHtml).join('')}</div>
     </div>`;
   }
   if (card.jumpTo) {
