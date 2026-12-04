@@ -11,7 +11,9 @@
  *   S交易明细号 PX-YYYYMMDD-NNNN（复用 salesOrderNo 的日期 + 当天序号 + 撞号重试）
  *   明细号 = S交易明细号-01/-02（不单独取号）
  */
+const path = require('node:path');
 const { allocateSalesOrderNo } = require('./salesOrderNo');
+const { getSharedSalesOrderNoCache } = require('./salesOrderNoCache');
 const { personPatch } = require('./personFieldService');
 const { relation } = require('./v1ReferenceResolver');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
@@ -23,7 +25,24 @@ const POSITIVE_INT = (value) => {
   return Number.isInteger(number) && number > 0 ? number : null;
 };
 
-const createAccessorySaleOrderService = ({ gateway, now = () => Date.now() } = {}) => {
+const PX_ORDER_NO_FILE = path.join(__dirname, '..', '..', 'data', 'sales_order_no_cache_px.json');
+
+/** 配品 S 单的共享取号器（PX 前缀，独立文件；与 XSD 不共享号域）。 */
+const createAccessoryOrderNoCache = ({ gateway, now = () => Date.now() } = {}) => {
+  const receiptField = V1_BITABLE_SCHEMA.tables.paymentRecord.fields.receiptId;
+  const readExistingNos = async (dateStamp) => {
+    const filter = `CurrentValue.[${receiptField}].contains("PX-${dateStamp}")`;
+    const records = typeof gateway.listByFilter === 'function'
+      ? await gateway.listByFilter('paymentRecord', filter)
+      : await gateway.listAll('paymentRecord');
+    return (records || []).map((record) => textValue(record.fields?.[receiptField])).filter(Boolean);
+  };
+  return getSharedSalesOrderNoCache({
+    gateway, file: PX_ORDER_NO_FILE, prefix: 'PX', now, readExistingNos,
+  });
+};
+
+const createAccessorySaleOrderService = ({ gateway, now = () => Date.now(), orderNoCache = null } = {}) => {
   if (!gateway) throw new Error('AccessorySaleOrderService requires gateway');
   const payment = V1_BITABLE_SCHEMA.tables.paymentRecord;
   const detail = V1_BITABLE_SCHEMA.tables.accessorySale;
@@ -54,28 +73,46 @@ const createAccessorySaleOrderService = ({ gateway, now = () => Date.now() } = {
 
     let paymentRecordId = '';
     let orderNo = '';
-    const allocation = await allocateSalesOrderNo({
-      prefix: 'PX',
-      now: new Date(now()),
-      readExistingNos: listReceiptIds,
-      writeOrderNo: async (candidate) => {
-        if (!paymentRecordId) {
-          const created = await gateway.create('paymentRecord', {
-            method: relation(methodRecordId),
-            amount: total,
-            tradeDirection: ACCESSORY_SALE.direction,
-            status: ACCESSORY_SALE.status,
-            receivedAt: occurredAt,
-            receiptId: candidate,
-          }, { correlation });
-          paymentRecordId = String(created?.recordId || '').trim();
+    let allocation;
+    if (orderNoCache && typeof orderNoCache.next === 'function') {
+      // ⭐ 2026-12-04：共享 PX 取号（启动/跨天校准一次，之后 0 次飞书）。
+      const reserved = await orderNoCache.next();
+      orderNo = String(reserved?.orderNo || '').trim();
+      if (!orderNo) return { ok: false, code: 'order_no_missing' };
+      const created = await gateway.create('paymentRecord', {
+        method: relation(methodRecordId),
+        amount: total,
+        tradeDirection: ACCESSORY_SALE.direction,
+        status: ACCESSORY_SALE.status,
+        receivedAt: occurredAt,
+        receiptId: orderNo,
+      }, { correlation });
+      paymentRecordId = String(created?.recordId || '').trim();
+      allocation = { ...reserved, orderNo };
+    } else {
+      allocation = await allocateSalesOrderNo({
+        prefix: 'PX',
+        now: new Date(now()),
+        readExistingNos: listReceiptIds,
+        writeOrderNo: async (candidate) => {
+          if (!paymentRecordId) {
+            const created = await gateway.create('paymentRecord', {
+              method: relation(methodRecordId),
+              amount: total,
+              tradeDirection: ACCESSORY_SALE.direction,
+              status: ACCESSORY_SALE.status,
+              receivedAt: occurredAt,
+              receiptId: candidate,
+            }, { correlation });
+            paymentRecordId = String(created?.recordId || '').trim();
+            orderNo = candidate;
+            return;
+          }
+          await gateway.update('paymentRecord', paymentRecordId, { receiptId: candidate }, { correlation });
           orderNo = candidate;
-          return;
-        }
-        await gateway.update('paymentRecord', paymentRecordId, { receiptId: candidate }, { correlation });
-        orderNo = candidate;
-      },
-    });
+        },
+      });
+    }
     if (!paymentRecordId) return { ok: false, code: 'payment_create_failed' };
 
     const rows = list.map((item, index) => ({
@@ -112,4 +149,4 @@ const createAccessorySaleOrderService = ({ gateway, now = () => Date.now() } = {
   return { create };
 };
 
-module.exports = { createAccessorySaleOrderService };
+module.exports = { createAccessorySaleOrderService, createAccessoryOrderNoCache, PX_ORDER_NO_FILE };

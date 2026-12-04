@@ -39,3 +39,25 @@ test('配品销售：金额 / 名称 / 重复配品校验', async () => {
   assert.equal((await service.create({ items: [], amount: 1, methodRecordId: 'm' })).code, 'invalid_items');
   assert.equal((await service.create({ items: [{ accessoryRecordId: 'a', quantity: 1 }, { accessoryRecordId: 'a', quantity: 1 }], amount: 2, methodRecordId: 'm' })).code, 'duplicate_item');
 });
+test('配品销售：注入共享 PX 取号器 ⇒ 直接用预占号，不整表读 S交易明细', async () => {
+  const gateway = makeGateway();
+  let paymentListAll = 0;
+  const originalListAll = gateway.listAll;
+  gateway.listAll = async (tableKey) => {
+    if (tableKey === 'paymentRecord') paymentListAll += 1;
+    return originalListAll(tableKey);
+  };
+  const service = createAccessorySaleOrderService({
+    gateway,
+    now: () => Date.parse('2026-11-24T14:00:00.000Z'),
+    orderNoCache: { next: async () => ({ orderNo: 'PX-20261124-0009', sequence: 9 }) },
+  });
+  const result = await service.create({
+    items: [{ accessoryRecordId: 'acc_belt', quantity: 1 }],
+    amount: 58, methodRecordId: 'pm_wechat', operatorOpenId: 'ou_a',
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.orderNo, 'PX-20261124-0009');
+  assert.equal(gateway.payments[0].fields.receiptId, 'PX-20261124-0009');
+  assert.equal(paymentListAll, 0, '预占号路径不许整表读 paymentRecord');
+});
