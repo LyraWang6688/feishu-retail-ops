@@ -138,12 +138,9 @@ const cardsHtml = (cards = []) => cards.map((card) => {
 
 export const scanCardsPageHtml = (page = {}) => {
   const cards = page.cards || [];
-  const columns = page.layout === 'columns';
-  // 两列按行铺（左→右、上→下）：宽卡仍占满一行，普通卡顺序与配置顺序一致。
-  const gridClass = columns ? 'domain-cards domain-cards--two-column' : 'domain-cards';
   return `
   <div class="domain-page" data-page-kind="scan-cards">
-    <div class="${gridClass}">${cardsHtml(cards)}</div>
+    <div class="domain-cards">${cardsHtml(cards)}</div>
     <p class="hint" data-view="scan-launch-notice" role="status" aria-live="polite"></p>
   </div>`;
 };
