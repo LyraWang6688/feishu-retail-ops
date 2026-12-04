@@ -47,6 +47,21 @@ test('共享订单卡：售后高亮/操作只落在命中明细，其他明细�
   assert.doesNotMatch(second, /data-action="return"/);
 });
 
+test('共享订单卡：预定是交易类型标签，和已交付/未交付无关', async () => {
+  const { salesOrderCardHtml } = await import(pathToFileURL(path.join(PUBLIC, 'features/shared/salesOrderCard.js')).href);
+  const html = salesOrderCardHtml({
+    order_no: 'XSD-PREORDER', recorded_at: Date.parse('2026-12-04T10:00:00+08:00'), total_amount: 300,
+    details: [
+      { record_id: 'p1', number: 'A1', size: 40, actual_amount: 100, trade_type: 'SALE_PREPAID', fulfillment_status: '未交付' },
+      { record_id: 'p2', number: 'A2', size: 41, actual_amount: 100, trade_type: 'SALE_PREPAID', fulfillment_status: '已交付' },
+      { record_id: 'c1', number: 'A3', size: 42, actual_amount: 100, trade_type: 'SALE_CASH', fulfillment_status: '未交付' },
+    ],
+  });
+  assert.equal((html.match(/sq-status preorder/g) || []).length, 2, '两条预定行都显示预定');
+  assert.equal((html.match(/>预定</g) || []).length, 2, '预定的文案');
+  assert.match(html, /sq-status wait">未交付</, '普通现货未交付仍显示未交付');
+});
+
 test('共享订单卡：售后类型（只显示值）/ 明细行交付时刻 / 退款负数 / 换货状态样式', async () => {
   const { salesOrderCardHtml } = await import(pathToFileURL(path.join(PUBLIC, 'features/shared/salesOrderCard.js')).href);
   const html = salesOrderCardHtml({

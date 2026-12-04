@@ -213,6 +213,8 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
           size: detail.size,
           actual_amount: Number(detail.actual_amount || 0),
           fulfillment_status: detail.fulfillment_status || '',
+          trade_type: detail.trade_type || '',
+          trade_type_label: detail.trade_type_label || '',
           delivered_at: detail.delivered_at ?? null,
         })),
       }));

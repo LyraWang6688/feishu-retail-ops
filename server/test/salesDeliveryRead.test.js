@@ -34,8 +34,10 @@ const baseRecords = () => ({
     fields: {
       销售单号: [{ record_ids: ['order_1'] }], 编号: [{ record_ids: ['product_1'] }], 尺码: [{ record_ids: ['size_41'] }],
       履约状态: '未交付', 库存数量: 1, 实收金额: 100, 销售日: '2026-10-18T10:00:00+08:00',
+      交易类型: [{ record_ids: ['behavior_prepaid'] }],
     },
   }],
+  behavior: [{ record_id: 'behavior_prepaid', fields: { 行为名称: '预定', 行为编码: 'SALE_PREPAID' } }],
   paymentRecord: [
     { record_id: 'pay_1', fields: { 关联销售单: [{ record_ids: ['order_1'] }], 支付方式: [{ record_ids: ['method_1'] }], 交易金额: 40, 钱款状态: '已收款' } },
     { record_id: 'pay_2', fields: { 关联销售单: [{ record_ids: ['order_1'] }], 支付方式: [{ record_ids: ['method_2'] }], 交易金额: 60, 钱款状态: '未收款' } },
@@ -65,6 +67,8 @@ test('AC-DR1 真实只读：销售明细 + 收款明细 → 页面订单形状�
     color: order.details[0].color,
     size: order.details[0].size,
     fulfillment_status: order.details[0].fulfillment_status,
+    trade_type: order.details[0].trade_type,
+    trade_type_label: order.details[0].trade_type_label,
     stock_quantity: order.details[0].stock_quantity,
   }, {
     product: 'XHB8095', // 货品信息.货号（不是 编号 公式）
@@ -72,6 +76,8 @@ test('AC-DR1 真实只读：销售明细 + 收款明细 → 页面订单形状�
     color: '黑色',
     size: 41,
     fulfillment_status: '未交付',
+    trade_type: 'SALE_PREPAID',
+    trade_type_label: '预定',
     stock_quantity: 1,
   });
   assert.deepEqual(order.payments.map((payment) => [payment.status, payment.amount, payment.method]), [
