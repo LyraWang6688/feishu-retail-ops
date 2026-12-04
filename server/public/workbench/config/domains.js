@@ -75,7 +75,7 @@ export const DOMAIN_TABS = [
         layout: 'columns',
         cards: [
           // 2026-12-04（业务负责人）：鞋类销售 / 售后单各合并成一张整行宽卡，
-          //   卡内两个按钮（扫描二维码 / 输入货号），与「采购·配品」同形。
+          //   卡内两个按钮（扫描二维码 / 输入货号），与「配品」同形。
           {
             icon: '👟',
             title: '鞋类销售',
@@ -128,13 +128,23 @@ export const DOMAIN_TABS = [
         kind: 'scan-cards',
         cards: [
           // 2026-12-04：供应直接是卡片，不再有「录单」子 Tab。
-          { icon: '👟', title: '采购', href: '/workbench/procurement.html' },
-          { icon: '✅', title: '验收', href: '/workbench/purchase-acceptance.html' },
-          { icon: '↩️', title: '退货', scanRealm: 'purchase_return' },
-          { icon: '💵', title: '货款', href: PURCHASE_TRANSACTION_FORM_URL },
+          //   鞋类四个动作合并为一张整行宽卡，2 行 2 列：采购 / 验收 / 退货 / 货款。
+          {
+            icon: '👟',
+            title: '鞋类',
+            fullWidth: true,
+            actionColumns: 2,
+            actions: [
+              { label: '采购', href: '/workbench/procurement.html' },
+              { label: '验收', href: '/workbench/purchase-acceptance.html' },
+              { label: '退货', scanRealm: 'purchase_return' },
+              { label: '货款', href: PURCHASE_TRANSACTION_FORM_URL },
+            ],
+          },
+          // 配品只保留自己的报货 / 验收（占位，待建设）。
           {
             icon: '🛒',
-            title: '采购·配品',
+            title: '配品',
             fullWidth: true,
             actions: [
               { label: '报货', notice: '配品报货功能待建设' },

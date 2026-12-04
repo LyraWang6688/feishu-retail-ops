@@ -161,6 +161,7 @@ summary::marker { color: var(--text-muted); }
 .entry-card--wide { grid-column: 1 / -1; }
 .entry-card-head { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .entry-card-actions { display: flex; gap: var(--space-2); }
+.entry-card-actions--two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .entry-card-action { flex: 1 1 0; min-height: var(--control-height); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--font-size-base); font-weight: var(--weight-bold); cursor: pointer; }
 .entry-card-action:hover { border-color: var(--primary); background: var(--primary-soft); }
 

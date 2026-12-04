@@ -6,7 +6,7 @@ const json = (body, status = 200) => ({
   body: JSON.stringify(body),
 });
 
-test('供应录单：采购·配品占位卡在最后，两个按钮都给出待建设提示', async ({ page }) => {
+test('供应录单：鞋类 2x2 四按钮 + 配品占位卡', async ({ page }) => {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/auth/feishu/me') {
@@ -19,18 +19,24 @@ test('供应录单：采购·配品占位卡在最后，两个按钮都给出待
   await page.goto('/workbench/?module=purchase&page=purchase-entry');
 
   const cards = page.locator('.domain-cards .entry-card');
-  await expect(cards).toHaveCount(5);
-  await expect(cards.first()).toContainText('👟');
+  await expect(cards).toHaveCount(2);
 
-  const card = page.locator('.domain-cards [data-card-actions]');
-  await expect(card).toContainText('采购·配品');
-  await expect(card).toHaveClass(/entry-card--wide/);
-  await expect(card.getByRole('button', { name: '报货' })).toBeVisible();
-  await expect(card.getByRole('button', { name: '验收' })).toBeVisible();
+  const shoeCard = cards.nth(0);
+  await expect(shoeCard).toContainText('👟');
+  await expect(shoeCard).toContainText('鞋类');
+  await expect(shoeCard).toHaveClass(/entry-card--wide/);
+  await expect(shoeCard.locator('.entry-card-actions')).toHaveClass(/entry-card-actions--two/);
+  await expect(shoeCard.locator('.entry-card-action')).toHaveText(['采购', '验收', '退货', '货款']);
 
-  await card.getByRole('button', { name: '报货' }).click();
+  const accessoryCard = cards.nth(1);
+  await expect(accessoryCard).toContainText('配品');
+  await expect(accessoryCard).not.toContainText('采购·配品');
+  await expect(accessoryCard.getByRole('button', { name: '报货' })).toBeVisible();
+  await expect(accessoryCard.getByRole('button', { name: '验收' })).toBeVisible();
+
+  await accessoryCard.getByRole('button', { name: '报货' }).click();
   await expect(page.locator('[data-view="scan-launch-notice"]')).toHaveText('配品报货功能待建设');
 
-  await card.getByRole('button', { name: '验收' }).click();
+  await accessoryCard.getByRole('button', { name: '验收' }).click();
   await expect(page.locator('[data-view="scan-launch-notice"]')).toHaveText('配品验收功能待建设');
 });
