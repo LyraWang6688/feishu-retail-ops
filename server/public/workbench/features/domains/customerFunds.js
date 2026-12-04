@@ -135,14 +135,16 @@ export function createCustomerFundsModule() {
     ${salesOrderCardHtml(salesCardOf(row), { showColor: true })}
   </div>`;
   };
-  const cardHtml = (group) => {
+  const cardHtml = (group, { editable = true } = {}) => {
     // 2026-12-04 批注：姓名和联系方式都完善后，卡片头直接展示，明细里不再重复填写区。
+    //   另外：客户/联系方式填写只针对未结清区域；已结清区域不需要填写。
     const complete = Boolean(String(group.customer || '').trim() && String(group.contact || '').trim());
+    const hideCustomer = !editable || complete;
     const contact = String(group.contact || '').trim();
     return `<article class="cf-card" data-cf-card="${esc(group.key)}">
     <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3>${contact ? `<small class="cf-card-contact">${esc(contact)}</small>` : ''}</div>
       <div class="cf-card-balance ${group.balanceImpact > 0 ? 'is-positive' : group.balanceImpact < 0 ? 'is-negative' : ''}"><strong>${money(group.balanceImpact)}</strong></div></div>
-    <div class="cf-txns">${group.rows.map((row) => rowHtml(row, { hideCustomer: complete })).join('')}</div>
+    <div class="cf-txns">${group.rows.map((row) => rowHtml(row, { hideCustomer })).join('')}</div>
   </article>`;
   };
   const sectionsOf = () => {
@@ -169,7 +171,7 @@ export function createCustomerFundsModule() {
         { key: 'unpaid', label: T.customerOwes, rows: section.rows.filter((row) => openBucket(row) === 'unpaid') },
         { key: 'deposit', label: T.weOwe, rows: section.rows.filter((row) => openBucket(row) === 'deposit') },
       ].filter((bucket) => bucket.rows.length).map(bucketHtml).join('')
-      : `<div class="cf-list">${groupsOf(section.rows).map(cardHtml).join('')}</div>`;
+      : `<div class="cf-list">${groupsOf(section.rows).map((group) => cardHtml(group, { editable: false })).join('')}</div>`;
     return `<section class="cf-section" data-cf-section="${esc(section.key)}">
     <div class="cf-section-head"><h2>${esc(section.label)}</h2>${section.hint ? `<span class="cf-section-hint">${esc(section.hint)}</span>` : ''}<span class="cf-section-count">${esc(T.count.replace('{count}', String(section.rows.length)))}</span></div>
     ${content}

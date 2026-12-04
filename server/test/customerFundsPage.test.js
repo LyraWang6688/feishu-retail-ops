@@ -32,6 +32,7 @@ test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () =>
   assert.match(js, /startsWith\('INIT:'\)/, '期初余额行要能识别');
   assert.match(js, /isOpening \? '' :/, '期初余额行不显示顶部类型/状态/金额');
   assert.match(js, /hideCustomer/, '完善客户信息后要能隐藏填写区');
+  assert.match(js, /editable: false/, '已结清区域不显示客户填写区');
   assert.match(js, /cf-card-contact/, '联系方式要展示在卡片头');
   assert.match(cfg, /customer: \(recordId\)/);
   assert.match(cfg, /客户未付款/);
