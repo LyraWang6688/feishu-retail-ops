@@ -63,9 +63,10 @@ test('库存分析：总览（变动→现状）/ 流水标签，查询栏固定
     }));
     return route.fulfill(json({ success: true }));
   });
-  await page.goto('/workbench/?module=inventory&page=inventory-ledger', { waitUntil: 'networkidle' });
+  await page.goto('/workbench/?module=analysis&page=analysis-home', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: '库存分析' }).click();
 
-  await expect(page.getByRole('button', { name: '库存分析' })).toBeVisible();
+  await expect(page.locator('[data-ledger-tab]').first()).toBeVisible();
   await expect(page.locator('[data-ledger-tab]')).toHaveText(['库存总览', '库存流水']);
   // 日期栏沿用页面上已有那一个：总览不新增第二个控件。
   await expect(page.locator('.ledger-filters')).toHaveCount(1);

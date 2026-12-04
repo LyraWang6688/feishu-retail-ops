@@ -3,6 +3,7 @@ import { describeError, showPageError } from './core/ui.js';
 import { createLabelPrintModule } from './features/labels/index.js';
 import { createSalesDailyCashModule } from './features/sales-daily-cash/index.js';
 import { createAccessorySaleModule } from './features/accessory-sale/index.js';
+import { createSalesDraftsModule } from './features/sales-drafts/index.js';
 import { TAP_TELEMETRY } from './config/telemetry.js';
 import { SALES_DAILY_CASH_TEXTS } from './config/salesDailyCash.js';
 
@@ -25,6 +26,7 @@ const factories = {
   'label-print': () => createLabelPrintModule(),
   'sales-daily-cash': () => createSalesDailyCashModule(),
   'accessory-sale': () => createAccessorySaleModule(),
+  'sales-drafts': () => createSalesDraftsModule(),
 };
 
 async function start() {

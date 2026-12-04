@@ -12,6 +12,7 @@ import { createProductProfileModule } from './productProfile.js';
 import { createSupplierBalanceModule } from './supplierBalance.js';
 import { createCustomerFundsModule } from './customerFunds.js';
 import { createLabelPrintHubModule } from '../labels/hub.js';
+import { createAnalysisHubModule } from '../analysis/hub.js';
 
 /**
  * ⭐⭐ 工作台**领域 tab** 的骨架（业务负责人 2026-10-09 定的最终结构）。
@@ -95,6 +96,7 @@ export function createDomainModule(domainId) {
     //    （她真机反馈：「不应该是一点完之后在同一个 tab 页里下面出现」）。
     // ⭐「扫一扫」是一屏独立页面（kind: 'scan'）—— 复用既有机制，不动别的 kind ✓
     if (page.kind === 'scan-cards') return void createScanCardsModule(page).mount(host);
+    if (page.kind === 'analysis-hub') return void createAnalysisHubModule(page).mount(host);
     if (page.kind === 'orders') {
       let module = state.orderModules.get(page.id);
       if (!module) {

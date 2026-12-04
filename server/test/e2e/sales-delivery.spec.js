@@ -350,7 +350,7 @@ test('AC-FORM 付款弹窗：金额/方式在居中弹窗里；提交真实 POST
   await expect(page.locator('[data-sd-order="XSD-20261017-0005"]')).toHaveCount(0);
 });
 
-test('AC-ENTRY 工作台入口：订单列表「交割单」卡片跳到独立页（入口不拉订单）', async ({ page }) => {
+test('AC-ENTRY 工作台入口：销售录单「交割单」卡片跳到独立页（入口不拉订单）', async ({ page }) => {
   const orderRequests = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/workbench/sales/orders') orderRequests.push(request.url());
@@ -359,9 +359,8 @@ test('AC-ENTRY 工作台入口：订单列表「交割单」卡片跳到独立�
   await mockDeliveryApi(page);
   await page.goto('/workbench/');
   await expect(page).toHaveTitle('邯美工作台 · E2E');
-  await page.getByRole('button', { name: '订单列表', exact: true }).click();
   expect(orderRequests).toHaveLength(0);
-  await page.getByRole('button', { name: /交割单/ }).click();
+  await page.getByRole('link', { name: /交割单/ }).click();
   await expect(page).toHaveURL(/\/workbench\/sales-delivery\.html/);
   await expect(page.locator('[data-sd-tab]')).toHaveCount(3);
   expect(orderRequests, '独立页是样例数据，不请求订单接口').toHaveLength(0);

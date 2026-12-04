@@ -25,6 +25,6 @@ export const MAIN_TABS = [
   { module: 'sales', label: '销售' },
   { module: 'purchase', label: '供应' },
   { module: 'inventory', label: '库存' },
-  { module: 'creation', label: '创作' },
+  { module: 'analysis', label: '分析' },
   { module: 'product', label: '配置' },
 ];
