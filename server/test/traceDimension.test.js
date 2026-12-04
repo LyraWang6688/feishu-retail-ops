@@ -29,7 +29,7 @@ const capture = async (run) => {
 test('entry 枚举：只认入口名，不回显 URL', () => {
   assert.equal(entryOfPath('/r/ABC'), 'scan');
   assert.equal(entryOfPath('/r/rec1'), 'scan');
-  assert.equal(entryOfPath('/api/workbench/sales/orders'), 'workbench');
+  assert.equal(entryOfPath('/api/workbench/sales/query'), 'workbench');
   assert.equal(entryOfPath('/api/lark/events'), 'lark');
   assert.equal(entryOfPath('/api/other'), 'api');
   assert.equal(entryOfPath('/health'), 'api');

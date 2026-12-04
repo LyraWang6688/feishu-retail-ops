@@ -35,7 +35,7 @@ test('AC-LB2 ⭐ 确定性演示：她应用占着 127.0.0.1:P ⇒ 我们的用�
   await listen(foreign, 0, '127.0.0.1');
   const port = addressOf(foreign);
   try {
-    const theirs = await fetch(`http://127.0.0.1:${port}/api/workbench/sales/orders`);
+    const theirs = await fetch(`http://127.0.0.1:${port}/health`);
     assert.equal(theirs.status, 404, '打到她占的那个口 ⇒ 拿到**她的** 404 ✓（这就是那次的现象）');
     assert.equal(await theirs.text(), '', '而且是**空 body** ✓（正是 `Unexpected json input` 的来源）');
     assert.equal(theirs.headers.get('x-srv'), null, '🔴 铁证之一：**没有我们的头** ✓');
@@ -54,7 +54,7 @@ test('AC-LB2 ⭐ 确定性演示：她应用占着 127.0.0.1:P ⇒ 我们的用�
     });
     await listen(ours, 0, '127.0.0.1');
     try {
-      const mine = await fetch(`http://127.0.0.1:${addressOf(ours)}/api/workbench/sales/orders`);
+      const mine = await fetch(`http://127.0.0.1:${addressOf(ours)}/health`);
       assert.equal(mine.status, 200, '我们自己的口 ⇒ 200 ✓');
       assert.equal(mine.headers.get('x-srv'), 'ours', '带的是**我们的**头 ✓（与 ① 的"没有头"正好成对）');
       assert.deepEqual(await mine.json(), { success: true });

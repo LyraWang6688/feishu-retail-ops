@@ -19,7 +19,6 @@ const REQUEST_TIMING = Object.freeze({
   chains: Object.freeze([
     Object.freeze({ name: 'scan.sale.submit', method: 'POST', scanPath: true, action: SCAN_WRITE.actions.submitOrder }),
     Object.freeze({ name: 'scan.sale.payment', method: 'POST', scanPath: true, action: SCAN_PAGE.paymentStep.payAction }),
-    Object.freeze({ name: 'orders.list', method: 'GET', path: '/api/workbench/sales/orders' }),
     Object.freeze({ name: 'inventory.adjust', method: 'POST', prefix: '/api/workbench/inventory/adjustments' }),
     Object.freeze({ name: 'label.print.enqueue', method: 'POST', path: '/api/workbench/label-print/jobs' }),
     Object.freeze({ name: 'purchase.arrival.accept', method: 'POST', path: '/api/workbench/purchase/arrivals/accept' }),

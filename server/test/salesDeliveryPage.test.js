@@ -374,12 +374,13 @@ test('AC-SD-P3 写边界：只允许交付/付款两个 POST；CSS 只用 tokens
 });
 
 test('AC-SD-P4 工作台入口：「交割单」卡片跳独立页，供应验收 mode=purchase 不受影响', () => {
+  const domains = read('config/domains.js');
+  assert.match(domains, /title: '交割单', href: '\/workbench\/sales-delivery\.html'/);
   const config = read('config/orders.js');
-  assert.match(config, /SALES_DELIVERY_PAGE\s*=\s*'\/workbench\/sales-delivery\.html'/);
+  assert.equal(config.includes('SALES_DELIVERY_PAGE'), false, '旧销售订单配置已清理');
   const orders = read('features/orders/index.js');
-  assert.match(orders, /SALES_DELIVERY_PAGE/);
-  assert.match(orders, /mode !== 'purchase'/);
-  assert.match(orders, /sectionCard\.dataset\.ordersSection === 'pending'[\s\S]{0,200}window\.location\.href = SALES_DELIVERY_PAGE/);
+  assert.equal(orders.includes('SALES_DELIVERY_PAGE'), false, '旧销售订单入口已清理');
+  assert.match(orders, /createOrdersModule\(\)/, '采购验收仍复用 purchase-only 模块');
 });
 
 test('AC-SD-FEEDBACK-WIRING 交割单读接口必须下发统一 toast/轮询字段', () => {

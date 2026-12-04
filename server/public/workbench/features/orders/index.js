@@ -7,7 +7,6 @@ import { arrivalLineKey, arrivalSubmitLines } from './acceptanceDoc.js';
 export { arrivalLineKey, arrivalSubmitLines };
 import {
   ORDERS_API, ORDERS_PAGE, ORDERS_TEXTS,
-  SALES_SECTIONS, SALES_DELIVERY_PAGE, SALES_CONFIRM_PAGE, AFTER_SALES_MANUAL_PAGE,
   PURCHASE_ORDER_BEHAVIOR_CODE, PURCHASE_IN_BEHAVIOR_CODE,
 } from '../../config/orders.js';
 
@@ -24,7 +23,6 @@ import {
 
 const P = ORDERS_PAGE;
 const T = ORDERS_TEXTS;
-const fill = (template, values = {}) => String(template || '').replace(/\{(\w+)\}/g, (match, key) => (values[key] === undefined || values[key] === null ? '' : String(values[key])));
 
 /** 收款方式候选：后端给的就用后端的（**不自己造选项**），一条都没有才用配置兜底。 */
 // ── ⭐⭐【首屏】先旧后新（stale-while-revalidate，只在前端展示层做）──────────────────────
@@ -32,74 +30,6 @@ const fill = (template, values = {}) => String(template || '').replace(/\{(\w+)\
 //    ⇒ 一旦它多一个同目录相对 import，那批 harness 会一起挂（实测 41 红）。这里是纯函数、没有 DOM 依赖，先就地放着。
 
 /** localStorage 的键（只放"上一次拉到的订单"，够画首屏就行）。 */
-export const ORDERS_CACHE_KEY = 'workbench.orders.last';
-
-/** 读缓存：没有 / 坏 JSON / 结构不对 / storage 抛错 ⇒ 一律当"没有"（**绝不抛**，别让缓存把页面搞崩）。 */
-export const readCachedOrders = (storage) => {
-  try {
-    const raw = storage?.getItem?.(ORDERS_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed?.orders) ? parsed : null;
-  } catch {
-    return null;
-  }
-};
-
-/** 写缓存：配额满 / 隐私模式 ⇒ **静默失败**（写不进不该影响她看单子）。 */
-export const writeCachedOrders = (storage, orders) => {
-  try {
-    storage?.setItem?.(ORDERS_CACHE_KEY, JSON.stringify({ at: Date.now(), orders }));
-  } catch {
-    // 写不进就算了 —— 下次首屏慢一点而已。
-  }
-};
-
-/**
- * 首屏加载器：`firstPaint` 先给旧数据、再拉新；`forceReload` **只拉新、绝不读缓存**。
- * 🔴 写操作之后走 `forceReload`（见 `loadOrders({ freshOnly: true })`）—— 绝不能给她看旧的。
- */
-export const createFirstPaintLoader = ({ load, storage, write = writeCachedOrders } = {}) => ({
-  async firstPaint({ onCached, onFresh, onError } = {}) {
-    const cached = readCachedOrders(storage);
-    if (cached) onCached?.(cached.orders, { at: cached.at });
-    try {
-      const rows = await load();
-      write(storage, rows);
-      onFresh?.(rows);
-      return rows;
-    } catch (error) {
-      onError?.(error, { hadCache: Boolean(cached) });
-      return cached?.orders ?? null;
-    }
-  },
-  async forceReload() {
-    const rows = await load();
-    write(storage, rows);
-    return rows;
-  },
-});
-
-/** 一张单的收款情况（她的第 3 项）。状态文案直接来自现有字段，不自己造词。 */
-function reportOrdersRendered(section, count) {
-  try {
-    const reporter = typeof window !== 'undefined' ? window.dshUiTap : null;
-    if (reporter && typeof reporter.diagnostic === 'function') {
-      reporter.diagnostic('action', { action: 'orders_section_rendered', result: 'ok', realm: 'sales', durationMs: count }, { path: '/api/workbench/ui-tap', page: 'workbench' });
-    }
-  } catch { /* never block rendering */ }
-}
-
-export function ordersSectionCardsHtml(orders = []) {
-  const listAll = Array.isArray(orders) ? orders : [];
-  return `<div class="orders-section-cards" data-view="orders-section-cards">${SALES_SECTIONS.map((section) => {
-    return `<button class="entry-card orders-section-card" type="button" data-orders-section="${escapeHtml(section.key)}" data-tap-target="orders-section:${escapeHtml(section.key)}">
-      <span class="icon">${escapeHtml(section.icon || '')}</span>
-      <h3>${escapeHtml(section.label)}</h3>
-    </button>`;
-  }).join('')}</div>`;
-}
-
 // ── ⭐ 2026-10-09：采购子 tab（按采购订单 = 一张采购申请/报货批次一行）──────────────
 //
 // 字段口径与既有「采购管理 · 报货信息情况」面板**一致**
@@ -298,29 +228,10 @@ export function purchaseOrdersHtml(rows = [], options = {}) {
  * ⚠️ 字段名与扫码页**逐字一致**（「实收金额」）；输入框预填**现有的值**（有就显示，不用重打）；
  * ⚠️ **留空 = 这一件先不动**（服务端只写她真填了的那几件）——所以这里不写任何说明书句。
  */
-export function createOrdersModule({ mode = 'both' } = {}) {
-  const state = {
-    // ⭐【首屏】先旧后新：只做一次 + 两个展示标记
-    firstPaintDone: false,
-    refreshing: false,
-    refreshError: '',
-    container: null,
-    // ⚠️ 2026-10-29：老订单列表/详情已删（销售订单列表只剩三条路径：交割单 / 售后单 / 草稿箱）。
-    //   这里保留 `orders` 只为**首屏缓存**（业务负责人要求保留"首屏缓存"）与草稿占位；不再渲染任何订单行。
-    orders: [],
-    drafts: [],
-    draftsLoading: false,
-    activeSection: null,
-    ordersLoaded: false,
-    ordersLoading: false,
-    purchaseRows: [],
-
-    // ⭐ 2026-11-09：验收页第二层的"当前选中的供应商"（空 = 显示供应商卡片层）
-    activeSupplierKey: '',
-  };
+export function createOrdersModule() {
+  const state = { container: null, purchaseRows: [], activeSupplierKey: '' };
   const $ = (selector) => state.container.querySelector(selector);
-  const field = (name) => $(`[data-field="${name}"]`);
-  const valueOf = (name) => (field(name)?.value ?? '').trim();
+
   function renderResult(text, isError = false) {
     const node = $('[data-view="action-result"]');
     if (node) {
@@ -330,189 +241,25 @@ export function createOrdersModule({ mode = 'both' } = {}) {
     if (isError) showPageError(text || '');
     else showPageError('');
   }
+
   function renderShell() {
-    // ⚠️ 2026-10-29：老列表/详情退场后，这一页**只画当前领域那一块**（销售 = 三卡入口；采购 = 验收）。
-    //    单领域模式（销售 tab / 采购 tab）本来就没有内部子 tab，这次把那段也一起删了。
-    const salesPanel = `<div class="sub-panel" data-view="sales-panel">
-          <div data-view="orders-host"><p class="section-loading">正在读取…</p></div>
-        </div>`;
-    const purchasePanel = `<div class="sub-panel" data-view="purchase-panel">
-          <div data-view="purchase-host"><p class="section-loading">正在读取采购申请…</p></div>
-        </div>`;
     state.container.innerHTML = `
-      ${mode === 'purchase' ? '' : salesPanel}
-      ${mode === 'sales' ? '' : purchasePanel}
+      <div class="sub-panel" data-view="purchase-panel">
+        <div data-view="purchase-host"><p class="section-loading">正在读取采购申请…</p></div>
+      </div>
       <p class="operation-result" data-view="action-result" role="status"></p>`;
   }
-  /** 售后单不是列表：点卡片直接扫货品码，再进入售后候选页。 */
-  async function scanAfterSales() {
-    try {
-      const { scanCodeRaw } = await import('../scan/launch.js');
-      const scanned = await scanCodeRaw('after_sales');
-      const raw = String(scanned || '').trim();
-      let recordId = '';
-      try {
-        const url = new URL(raw, window.location.origin);
-        const match = url.pathname.match(/^\/r\/([^/]+)/);
-        if (match) recordId = decodeURIComponent(match[1]);
-      } catch { /* raw id below */ }
-      if (!recordId && /^[A-Za-z0-9_-]+$/.test(raw)) recordId = raw;
-      if (!recordId) return renderResult('没有扫到货品记录 ID，请重新扫码', true);
-      window.location.href = `/workbench/after-sales.html?productRecordId=${encodeURIComponent(recordId)}`;
-      return undefined;
-    } catch (error) {
-      if (/cancel/i.test(String(error?.errMsg || error?.message || ''))) return undefined;
-      return renderResult('扫一扫没有成功，请再试一次。', true);
-    }
-  }
-  function renderList() {
-    const host = $('[data-view="orders-host"]');
-    if (!host) return;
-    const notices = `${state.refreshing ? '<p class="orders-refreshing">刷新中…</p>' : ''}${!state.refreshing && state.refreshError ? '<p class="orders-refreshing orders-refreshing--error">刷新失败，先看的是上次的结果</p>' : ''}`;
-    if (!state.activeSection) {
-      host.innerHTML = notices + ordersSectionCardsHtml(state.orders);
-      reportOrdersRendered('cards', SALES_SECTIONS.length);
-      return;
-    }
-    // 草稿箱：真实列表。
-    if (state.draftsLoading) { host.innerHTML = '<p class="section-loading">正在读取草稿…</p>'; return; }
-    if (!state.drafts.length) { host.innerHTML = `<p class="section-loading">${escapeHtml(T.draftEmpty)}</p>`; return; }
-    host.innerHTML = `<ul class="draft-list">${state.drafts.map((draft) => `
-      <li class="draft-row" data-draft-id="${escapeHtml(draft.draftId)}">
-        <div class="draft-row__main">
-          <b>${escapeHtml(draft.number || draft.itemNo || draft.draftId)}</b>
-          <span class="hint">${escapeHtml(draft.step === 'payment' ? T.draftStepPayment : T.draftStepGoods)} · ${escapeHtml(draft.itemCount ? fill(T.draftItems, { count: draft.itemCount }) : (draft.hasCurrentForm ? T.draftCurrentPair : fill(T.draftItems, { count: 0 })))}</span>
-        </div>
-        <button type="button" class="btn btn--ghost" data-draft-open="${escapeHtml(draft.draftId)}" data-draft-product="${escapeHtml(draft.productRecordId || '')}"${draft.productRecordId ? '' : ' disabled'}>${escapeHtml(T.draftOpen)}</button>
-        <button type="button" class="btn btn--ghost" data-draft-delete="${escapeHtml(draft.draftId)}">${escapeHtml(T.draftDelete)}</button>
-      </li>`).join('')}</ul>`;
-  }
+
   function renderPurchaseList() {
     $('[data-view="purchase-host"]').innerHTML = purchaseOrdersHtml(state.purchaseRows, {
       supplierKey: state.activeSupplierKey,
     });
   }
 
- 
-  /**
-   * ⭐⭐ 2026-10-12（她：「它**一直说正在读取订单**」）：等待时给一个**在动**的指示 ——
-   * 「正在读取订单…（已 N 秒）」。纯前端计时，**不发任何请求**；读回来/失败都会停。
-   * ⚠️ 不写"说明书"式文字，只是把那句已经在的提示补上秒数（后端慢的时候她知道系统还活着）。
-   */
-  function startWaitingTicker(host) {
-    if (!host) return () => {};
-    const started = Date.now();
-    const render = () => {
-      const seconds = Math.floor((Date.now() - started) / 1000);
-      host.querySelector('[data-view="orders-waiting"]')?.replaceChildren(
-        document.createTextNode(`正在读取订单…（已 ${seconds} 秒）`),
-      );
-    };
-    host.innerHTML = '<p class="section-loading" data-view="orders-waiting">正在读取订单…（已 0 秒）</p>';
-    const timer = setInterval(render, 1000);
-    return () => clearInterval(timer);
-  }
-  /** localStorage 拿不到（隐私模式 / 老内核）⇒ 当没有缓存，功能照旧。 */
-  const safeStorage = () => {
-    try { return globalThis.localStorage; } catch { return undefined; }
-  };
-  /** 只负责"拉一次最新订单"（缓存读写都在首屏那一层做）。 */
-  const fetchOrders = async () => {
-    const data = await api.get(ORDERS_API.orders);
-    return data.orders || [];
-  };
-  /**
-   * ⭐⭐【首屏】先旧后新（业务负责人 2026-10-12）：
-   *   ① 第一次打开 ⇒ **立刻**用"上次那批"画出来（0 秒可看）+ 一行「刷新中」；
-   *   ② 后台拉最新 ⇒ 悄悄替换、标记消失；失败 ⇒ **仍显示旧数据 + 一行提示**（不白屏 ✗）。
-   * 🔴 写操作之后走 `loadOrders({ freshOnly: true })` —— **绝不读旧缓存**（不能给她看旧的 ✗）。
-   */
-  const ordersLoader = createFirstPaintLoader({ storage: safeStorage(), load: fetchOrders });
-  async function loadOrders({ freshOnly = false } = {}) {
-    if (state.ordersLoading) return;
-    state.ordersLoading = true;
-    const host = $('[data-view="orders-host"]');
-    const hasOrders = (state.orders || []).length > 0;
-    const stopTicker = host && !hasOrders ? startWaitingTicker(host) : () => {};
-    const apply = (rows) => {
-      state.orders = rows;
-      state.ordersLoaded = true;
-      state.ordersLoading = false;
-      renderList();
-    };
-    try {
-      if (!freshOnly && !state.firstPaintDone) {
-        state.firstPaintDone = true;
-        const cached = readCachedOrders(safeStorage());
-        if (cached && !hasOrders) {
-          apply(cached.orders);
-          state.refreshing = true;
-          renderList();
-        }
-      }
-      const rows = await ordersLoader.forceReload();
-      state.refreshing = false;
-      state.refreshError = '';
-      apply(rows);
-      writeCachedOrders(safeStorage(), state.orders);
-    } catch (error) {
-      state.refreshing = false;
-      state.ordersLoading = false;
-      state.refreshError = describeError(error);
-      if ((state.orders || []).length) renderList();
-      else if (host) host.innerHTML = '<p class="empty">订单读取失败</p>';
-      showPageError(describeError(error));
-    } finally {
-      stopTicker();
-    }
-  }
-
-
-  async function loadDrafts() {
-    if (state.draftsLoading) return;
-    state.draftsLoading = true;
-    renderList();
-    try {
-      const data = await api.get(ORDERS_API.drafts);
-      state.drafts = Array.isArray(data?.drafts) ? data.drafts : [];
-      state.draftsLoading = false;
-      renderList();
-    } catch (error) {
-      state.draftsLoading = false;
-      const host = $('[data-view="orders-host"]');
-      if (host) host.innerHTML = '<p class="section-loading">' + escapeHtml(T.draftLoadFailed) + '</p>';
-      showPageError(describeError(error));
-    }
-  }
-
-  const deletingDrafts = new Set();
-  async function deleteDraft(draftId) {
-    if (!draftId || deletingDrafts.has(draftId) || !window.confirm(T.draftDeleteConfirm)) return;
-    deletingDrafts.add(draftId);
-    try {
-      try {
-        await api.delete(ORDERS_API.drafts + '/' + encodeURIComponent(draftId));
-      } catch (error) {
-        // 兼容旧服务端：草稿已经不在了 = 删除目标已达成，不再报“删除失败”。
-        if (error?.status !== 404) throw error;
-      }
-      state.drafts = state.drafts.filter((draft) => draft.draftId !== draftId);
-      renderList();
-      renderResult(T.draftDeleted);
-    } catch (error) {
-      renderResult(T.draftDeleteFailed, true);
-    } finally {
-      deletingDrafts.delete(draftId);
-    }
-  }
-
-  // ── ⭐ 2026-10-09：采购子 tab（读既有 /purchase/requests；验收走既有入库链路）────────
   async function loadPurchaseOrders() {
     const host = $('[data-view="purchase-host"]');
     if (host) host.innerHTML = '<p class="section-loading">正在读取采购申请…</p>';
     try {
-      // 只读「报货」（采购退货单不在验收范围内）——按发生行为编码过滤。
-      // 验收页供应商卡片由未到货批次自己聚合，不再读「供应商管理」全量列表。
       const data = await api.get(`${ORDERS_API.purchaseRequests}?${new URLSearchParams({ behaviorCode: PURCHASE_ORDER_BEHAVIOR_CODE })}`);
       state.purchaseRows = data.rows || [];
       renderPurchaseList();
@@ -521,78 +268,32 @@ export function createOrdersModule({ mode = 'both' } = {}) {
       showPageError(describeError(error));
     }
   }
-  /**
-   * 「验收到货」：把这张卡上的批次 + 实际金额 + 到货说明交给后端既有入库链路。
-   * ⚠️ 金额必填（既有口径）；校验放在提交前，后端还会再判一次（两道）。
-   */
-  /** 明细（只读）：展开时拉一次 `GET /purchase/arrivals/detail` ✓ 失败给人话 ✗ */
+
   function bind() {
     state.container.addEventListener('click', (event) => {
-      const sectionCard = event.target.closest('[data-orders-section]');
-      if (sectionCard) {
-        if (sectionCard.dataset.ordersSection === 'afterSales') {
-          void scanAfterSales();
-          return;
-        }
-        if (sectionCard.dataset.ordersSection === 'afterSalesManual') {
-          window.location.href = AFTER_SALES_MANUAL_PAGE;
-          return;
-        }
-        // 2026-11-28：确认单 → 独立核对页（只读列表 + 整单更正）。
-        if (sectionCard.dataset.ordersSection === 'confirm') {
-          window.location.href = SALES_CONFIRM_PAGE;
-          return;
-        }
-        // ⭐ 2026-10-28：「交割单」卡片 → 独立预览页（v1 只读；供应验收 mode=purchase 不渲染这三张卡，行为不变）。
-        if (mode !== 'purchase' && sectionCard.dataset.ordersSection === 'pending') {
-          window.location.href = SALES_DELIVERY_PAGE;
-          return;
-        }
-        state.activeSection = sectionCard.dataset.ordersSection;
-        if (state.activeSection === 'draft') { void loadDrafts(); return; }
-        renderList();
-        if (!state.ordersLoaded && !state.ordersLoading) loadOrders();
-        return;
-      }
-      const deleteDraftButton = event.target.closest('[data-draft-delete]');
-      if (deleteDraftButton) { void deleteDraft(deleteDraftButton.dataset.draftDelete); return; }
-      const openDraftButton = event.target.closest('[data-draft-open]');
-      if (openDraftButton && openDraftButton.dataset.draftProduct) {
-        const draftId = encodeURIComponent(openDraftButton.dataset.draftOpen || '');
-        const productId = encodeURIComponent(openDraftButton.dataset.draftProduct || '');
-        window.location.href = '/r/' + productId + '?from=sales&draft=' + draftId;
-        return;
-      }
       const pickSupplier = event.target.closest('[data-action="pick-supplier"]');
       if (pickSupplier) {
         state.activeSupplierKey = pickSupplier.dataset.supplierKey || '';
         return renderPurchaseList();
       }
       const trigger = event.target.closest('[data-action]');
-      if (!trigger) return;
+      if (!trigger) return undefined;
       const action = trigger.dataset.action;
       if (action === 'refresh') return loadPurchaseOrders();
-      if (action === 'back') return renderList();
+      if (action === 'back') {
+        state.activeSupplierKey = '';
+        return renderPurchaseList();
+      }
       return undefined;
     });
   }
 
   return {
-    /** 回到三张入口卡（切走再切回订单列表时调用；采购模式无入口卡，不处理）。 */
-    resetToCards() {
-      if (mode === 'purchase') return;
-      state.activeSection = null;
-      if (state.container) renderList();
-    },
     mount(container) {
       state.container = container;
       renderShell();
       bind();
-      // 单领域模式只读自己那一边（采购 tab 不发销售订单请求，销售 tab 不发采购申请请求）。
-      if (mode === 'purchase') loadPurchaseOrders();
-      // ⭐ 2026-10-29：入口**不拉订单**（三卡是静态入口；e2e AC-ENTRY 钉住"入口 0 个 /sales/orders 请求"）。
-      //    首屏缓存那三个纯函数仍 export（能力保留），将来若列表回来直接接。
-      else renderList();
+      void loadPurchaseOrders();
     },
   };
 }
