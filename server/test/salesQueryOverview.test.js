@@ -66,4 +66,7 @@ test('AC-SQ11 销售数量：已交付按交付日（含换货补发）+ 预定�
   assert.match(html, /留存/);
   assert.match(html, /换货/);
   assert.match(html, /（补发）/);
+  const afterSales = html.indexOf('售后情况');
+  assert.ok(afterSales > html.indexOf('按类别'), '售后情况必须在按类别卡片之后');
+  assert.ok(afterSales > html.indexOf('按品类'), '售后情况必须在按品类卡片之后');
 });
