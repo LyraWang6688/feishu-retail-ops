@@ -32,12 +32,16 @@ test('新 IA：一级 tab = 销售 · 供应 · 库存 · 分析 · 配置，没
 test('新 IA：销售 / 供应直接是卡片；分析 5 张卡；库存直接是调整模块', () => {
   const domains = read('public/workbench/config/domains.js');
   // 销售：9 张卡，无订单列表子 tab
-  const salesTitles = ['鞋类销售·扫描二维码', '售后单·扫码二维码', '交割单', '草稿单', '每日现金', '鞋类销售·输入货号', '售后单·输入货号', '配品销售', '确认单'];
+  const salesTitles = ['鞋类销售', '售后单', '交割单', '草稿单', '每日现金', '配品销售', '确认单'];
   for (const title of salesTitles) {
     assert.ok(domains.includes("title: '" + title + "'"), '销售缺卡片：' + title);
   }
   const positions = salesTitles.map((title) => domains.indexOf("title: '" + title + "'"));
-  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), '销售卡片必须按「左列 1→5、右列 1→4」的顺序排列');
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), '销售卡片顺序必须稳定');
+  assert.match(domains, /label: '扫描二维码', scanRealm: 'sales'/, '鞋类销售卡必须有扫码按钮');
+  assert.match(domains, /label: '扫描二维码', scanAfterSales: true/, '售后单卡必须有扫码按钮');
+  assert.match(domains, /label: '输入货号', href: '\/workbench\/manual-entry\.html\?realm=sales'/, '鞋类销售卡必须有输入货号按钮');
+  assert.match(domains, /label: '输入货号', href: '\/workbench\/manual-entry\.html\?realm=afterSales'/, '售后单卡必须有输入货号按钮');
   assert.equal(domains.includes("id: 'sales-orders'"), false, '订单列表子 tab 已删除');
   assert.ok(domains.includes("scanRealm: 'sales'"), '销售鞋类必须接领域扫码');
   assert.ok(domains.includes("scanAfterSales: true"), '售后单扫码卡必须接售后扫一扫');

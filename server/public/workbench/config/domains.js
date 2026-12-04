@@ -74,14 +74,29 @@ export const DOMAIN_TABS = [
         // 2026-12-04：销售录单直接是两列卡片；订单列表的卡全部并入这里。
         layout: 'columns',
         cards: [
-          // 2026-12-04（业务负责人指定）：按「左列 1→5、右列 1→4」排列。
-          { icon: '👟', title: '鞋类销售·扫描二维码', scanRealm: 'sales' },
-          { icon: '🛠️', title: '售后单·扫码二维码', scanAfterSales: true },
+          // 2026-12-04（业务负责人）：鞋类销售 / 售后单各合并成一张整行宽卡，
+          //   卡内两个按钮（扫描二维码 / 输入货号），与「采购·配品」同形。
+          {
+            icon: '👟',
+            title: '鞋类销售',
+            fullWidth: true,
+            actions: [
+              { label: '扫描二维码', scanRealm: 'sales' },
+              { label: '输入货号', href: '/workbench/manual-entry.html?realm=sales' },
+            ],
+          },
+          {
+            icon: '🛠️',
+            title: '售后单',
+            fullWidth: true,
+            actions: [
+              { label: '扫描二维码', scanAfterSales: true },
+              { label: '输入货号', href: '/workbench/manual-entry.html?realm=afterSales' },
+            ],
+          },
           { icon: '🧾', title: '交割单', href: '/workbench/sales-delivery.html' },
           { icon: '📝', title: '草稿单', href: '/workbench/sales-drafts.html' },
           { icon: '💵', title: '每日现金', href: '/workbench/sales-daily-cash.html', permission: 'sales.dailyCash.read' },
-          { icon: '⌨️', title: '鞋类销售·输入货号', href: '/workbench/manual-entry.html?realm=sales' },
-          { icon: '⌨️', title: '售后单·输入货号', href: '/workbench/manual-entry.html?realm=afterSales' },
           { icon: '🛒', title: '配品销售', href: '/workbench/accessory-sale.html' },
           { icon: '✅', title: '确认单', href: '/workbench/sales-confirm.html' },
         ],
