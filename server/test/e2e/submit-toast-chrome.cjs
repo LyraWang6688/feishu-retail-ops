@@ -113,7 +113,6 @@ const buildApp = ({ sessions, backgroundCalls, enqueueCalls, engineCalls }) => {
   app.get('/api/auth/feishu/me', (req, res) => res.json({
     enabled: true, authenticated: true, user: { open_id: OPEN_ID, name: '提交回执 E2E' },
   }));
-  app.get('/api/workbench/sales/orders', (req, res) => res.json({ success: true, orders: [], methods: [] }));
   app.get('/api/workbench/scan-entry', (req, res) => res.json({ success: true, appLink: '', canScan: false }));
   app.use('/workbench', express.static(path.join(SERVER, 'public', 'workbench'), { index: 'index.html' }));
   app.use(SCAN_PAGE.route.recordBasePath, createScanPageRouter({

@@ -57,8 +57,6 @@ test('客户端接线：扫一扫生命周期与资源错误都有上报点', ()
   for (const result of ['opened', 'scanned', 'cancelled', 'timeout', 'unsupported', 'failed']) {
     assert.match(launch, new RegExp(`reportLaunch\\(realm, '${result}'`), `缺 ${result} 上报`);
   }
-  const orders = fs.readFileSync(path.join(__dirname, '../public/workbench/features/orders/index.js'), 'utf8');
-  assert.match(orders, /orders_section_rendered/);
   // 2026-11-22：采购页第三 tab 改为待提交列表，页面不再调扫码；对应 action 已删除。
   const procurementHtml = fs.readFileSync(path.join(__dirname, '../public/workbench/procurement.html'), 'utf8');
   assert.equal(/procurement_scan_returned|scanCodeRaw/.test(procurementHtml), false, '本轮采购页不接扫码');

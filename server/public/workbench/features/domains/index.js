@@ -4,7 +4,6 @@ import { showPageError } from '../../core/ui.js';
 import { createInventoryAdjustmentModule } from '../inventory/adjustment.js';
 import { createInventoryLedgerModule } from '../inventory/ledger.js';
 import { createSalesQueryModule } from '../sales-query/index.js';
-import { createOrdersModule } from '../orders/index.js';
 import { createScanCardsModule } from '../scan/launch.js';
 import { domainPageHtml, domainSubTabsHtml, resolveTabClick } from './nav.js';
 import { bindDomainAction } from './dataConfigAction.js';
@@ -41,7 +40,7 @@ export function createDomainModule(domainId) {
   const domain = domainById(domainId);
   const state = {
     container: null, active: domain.pages[0].id, mounted: new Set(),
-    orderModules: new Map(), labelPrintModules: new Map(),
+    labelPrintModules: new Map(),
   };
 
   const hostOf = (pageId) => state.container?.querySelector(`[data-domain-host="${pageId}"]`);
@@ -56,7 +55,6 @@ export function createDomainModule(domainId) {
     const host = hostOf(pageId);
     if (!page || !host || !state.mounted.has(pageId)) return false;
     state.mounted.delete(pageId);
-    state.orderModules.delete(pageId);
     state.labelPrintModules.delete(pageId);
     host.innerHTML = '';
     activate(pageId);
@@ -76,11 +74,6 @@ export function createDomainModule(domainId) {
       host.classList.toggle('hidden', host.dataset.domainHost !== page.id);
     });
     showPageError('');
-    // 2026-11-09（业务负责人）：切走再回到订单列表时，回到三张入口卡，
-    // 不要保留上次点开的「草稿单」占位屏。必须放在 mounted 早退之前。
-    if (page.kind === 'orders' && previous !== page.id) {
-      state.orderModules.get(page.id)?.resetToCards();
-    }
     // 标签打印：切走再回来 / 从动作页返回，都回到一级「标签二维码 / 销售凭证」。
     const previousPage = domain.pages.find((item) => item.id === previous);
     if (previousPage?.kind === 'label-print' && previous !== page.id) {
@@ -97,15 +90,6 @@ export function createDomainModule(domainId) {
     // ⭐「扫一扫」是一屏独立页面（kind: 'scan'）—— 复用既有机制，不动别的 kind ✓
     if (page.kind === 'scan-cards') return void createScanCardsModule(page).mount(host);
     if (page.kind === 'analysis-hub') return void createAnalysisHubModule(page).mount(host);
-    if (page.kind === 'orders') {
-      let module = state.orderModules.get(page.id);
-      if (!module) {
-        module = createOrdersModule({ mode: page.mode });
-        state.orderModules.set(page.id, module);
-        module.mount(host);
-      }
-      return;
-    }
     if (page.kind === 'inventory-adjustment') return void createInventoryAdjustmentModule({ initialProductId: state.initialProductId, returnTo: state.returnTo }).mount(host);
     if (page.kind === 'inventory-ledger') return void createInventoryLedgerModule().mount(host);
     if (page.kind === 'sales-query') return void createSalesQueryModule().mount(host);

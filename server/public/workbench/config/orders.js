@@ -1,5 +1,5 @@
 /**
- * 工作台【订单列表】的**唯一配置来源**（配置先行）。
+ * 工作台【采购验收】与【草稿单】的配置来源（配置先行）。
  *
  * 业务负责人 2026-10-09（逐字）：
  *   「我们建一个**订单列表**吧……订单列表实际上就是**看销售情况**，包含这几项：
@@ -31,22 +31,6 @@ export const ORDERS_PAGE = {
   // 日期分组标题：**只显示日期本身**（业务负责人 2026-11-09：不需要「采购日」三个字，但要有日期）
   purchaseDateUnknown: '日期未知',
 };
-
-/**
- * ⭐⭐ 2026-10-29：销售订单列表的入口卡（业务负责人定稿）——
- *   交割单（跳独立页）/ 售后单（扫码或输入货号→售后落地页）/ 草稿箱（真实列表）。
- * ⚠️ 卡片只显示 `label + icon`；`tag/tone` 已删除（页面从未渲染，留着只会误导）。
- */
-export const AFTER_SALES_MANUAL_PAGE = '/workbench/manual-entry.html?realm=afterSales';
-
-export const SALES_SECTIONS = [
-  { key: 'pending', label: '交割单', icon: '🧾' },
-  { key: 'afterSales', label: '售后单·扫描二维码', icon: '🛠️' },
-  { key: 'afterSalesManual', label: '售后单·输入货号', icon: '⌨️' },
-  { key: 'draft', label: '草稿单', icon: '📝' },
-  // 2026-11-28：最近 5 天销售单核对 / 更正。
-  { key: 'confirm', label: '确认单', icon: '✅' },
-];
 
 // 采购验收判据：发生行为编码稳定，不按中文名判断。
 export const PURCHASE_ORDER_BEHAVIOR_CODE = 'PURCHASE_ORDER';
@@ -91,13 +75,6 @@ export const ARRIVAL_SCAN = {
 };
 
 /**
- * ⭐ 2026-10-28：「交割单」卡片的落点 —— 独立预览页（业务负责人直接改稿用）。
- * ⚠️ URL 只在这里写一次；`features/orders/index.js` 读取它，不复制字面量。
- */
-export const SALES_DELIVERY_PAGE = '/workbench/sales-delivery.html';
-export const SALES_CONFIRM_PAGE = '/workbench/sales-confirm.html';
-
-/**
  * 接口路径（**唯一来源**：渲染层不写死 URL）。
  *
  * ⚠️ 2026-10-29（旧订单列表前端退场）：本对象里原来那些动作接口（补收款 / 交付 / 补实收 / 补样品 /
@@ -105,11 +82,7 @@ export const SALES_CONFIRM_PAGE = '/workbench/sales-confirm.html';
  *    **业务服务层保留**（`SalesFollowupService` / `SecondDeliveryService` 等，独立页以后从服务层接）。
  */
 export const ORDERS_API = {
-  // 三卡入口的**首屏缓存**仍在读它（业务负责人点名保留"首屏缓存"）。
-  orders: '/api/workbench/sales/orders',
   drafts: '/api/workbench/sales/drafts',
-  // 售后独立页的写入口（这次只做页面前半段，写库下一步接）。
-  afterSales: '/api/workbench/sales/after-sales',
   // 采购验收：读采购申请 + 按批次确认到货（既有路由）。
   purchaseRequests: '/api/workbench/purchase/requests',
   arrivalConfirm: '/api/workbench/purchase/arrivals/confirm',

@@ -138,9 +138,6 @@ const mockApi = async (page, {
         ],
       }));
     }
-    if (path === '/api/workbench/sales/orders') {
-      return route.fulfill(json({ success: true, methods: [], orders }));
-    }
     if (path === '/api/workbench/sales/drafts') {
       return route.fulfill(json({ success: true, drafts: [] }));
     }
