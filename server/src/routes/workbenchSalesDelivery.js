@@ -7,6 +7,7 @@ const { createPaymentMethodsService } = require('../services/paymentMethodsServi
 const { createSalesDeliveryPaymentService } = require('../services/salesDeliveryPaymentService');
 const { createSalesDeliveryAsyncService } = require('../services/salesDeliveryAsyncService');
 const { RetainedDeductionService } = require('../services/retainedDeductionService');
+const { getSharedSalesOrderNoCache } = require('../services/salesOrderNoCache');
 const { createRetainedDeductionAsyncService } = require('../services/retainedDeductionAsyncService');
 const { redirectWithSubmitToast } = require('../utils/submitToast');
 const { tapIdFromRequest } = require('../utils/correlationFields');
@@ -57,7 +58,11 @@ const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCach
   const getRetainedDeductionAsync = () => {
     if (!retainedDeductionAsync) {
       retainedDeductionAsync = createRetainedDeductionAsyncService({
-        deductionService: new RetainedDeductionService({ gateway }),
+        deductionService: new RetainedDeductionService({
+          gateway,
+          // 与扫码销售共用一个本地取号器：取号即预占，避免两边各拿 0004。
+          orderNoAllocator: () => getSharedSalesOrderNoCache({ gateway }).next(),
+        }),
         asyncJobs: options.asyncJobs || getAsyncJobService(),
       });
     }

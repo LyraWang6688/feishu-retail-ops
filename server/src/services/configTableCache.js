@@ -104,6 +104,22 @@ const getConfigRows = async ({ gateway, tableKey, loader, freshness = 'cache', f
   return loadEntry(entry, loader, now, ttl, { allowLastGood: !mustFresh });
 };
 
+/**
+ * 只看快照、**不触发任何读**：TTL 内且已有 rows ⇒ 返回；否则 null。
+ *
+ * 给"冷的时候绝不整表读、但有热快照就顺手用"的调用方（扫码页按记录 ID 取货品）。
+ * 与 getConfigRows 的差别只有一条：**绝不 load、绝不回退 lastGood** —— 过期就是 null。
+ */
+const peekConfigRows = ({ gateway, tableKey, fields, now = () => Date.now() } = {}) => {
+  if (!gateway || !tableKey) throw new Error('peekConfigRows requires gateway + tableKey');
+  const key = keyOf(gateway, tableKey, fieldsKeyOf(fields));
+  const entry = entries.get(key);
+  if (!entry || !Array.isArray(entry.rows) || entry.rows.length === 0) return null;
+  const ttl = configTableTtlMs(tableKey);
+  if (!(ttl > 0)) return null;
+  return now() - entry.at < ttl ? entry.rows : null;
+};
+
 /** 事件驱动：把某张表标记为过期；下一次读取会重读，失败则用 lastGood。 */
 const invalidateConfigTable = (tableKeyOrId) => {
   const wanted = String(tableKeyOrId || '');
@@ -126,6 +142,7 @@ module.exports = {
   DEFAULT_TTL_MS,
   CONFIG_TABLE_KEYS,
   getConfigRows,
+  peekConfigRows,
   invalidateConfigTable,
   resetConfigTableCache
 };

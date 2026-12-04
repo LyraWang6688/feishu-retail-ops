@@ -79,6 +79,20 @@ test('端到端：创建销售主表时写入单号（扫码建单走的就是�
   assert.notEqual(writtenNo, 'XSD-20261004-0168');
 });
 
+test('预占单号（共享取号器）：直接带号建单，不再读表取最大号', async () => {
+  const gateway = fakeGateway();
+  let listAllCalls = 0;
+  const originalListAll = gateway.listAll;
+  gateway.listAll = async (key) => { listAllCalls += 1; return originalListAll(key); };
+  const orderNo = `XSD-${shanghaiDateStamp(new Date())}-0042`;
+  const created = await createSalesEntryWithOrderNo({ gateway }, {
+    task_id: 'sale_reserved', sender_open_id: 'ou_1',
+  }, { orderNo });
+  const row = gateway.records.get('salesEntry').find((item) => item.record_id === created.recordId);
+  assert.equal(row?.fields['销售单号'], orderNo, '必须用预占号建单');
+  assert.equal(listAllCalls, 0, '预占号路径不许读销售主表');
+});
+
 test('第二单接在当天已有单号之后（最大值 + 1），不会重发 0001', async () => {
   const gateway = fakeGateway();
   // 今天已经有一单（0001）——第二单必须是 0002

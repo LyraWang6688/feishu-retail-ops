@@ -362,6 +362,9 @@ const READS = Object.freeze({
   //    "库存真的为 0" 与 "filter 悄悄不生效" 在返回体上长得一样，
   //    所以这里留一条可 grep 的日志，不当成静默的成功。
   warnOnEmptyFilteredRead: true,
+  // ⭐ 2026-12-04：页面读预算（毫秒）。飞书 1254290/1254607 慢到十几秒时，
+  //   宁可快速给人话，也不整表回退再等一轮。0 = 不设上限（旧行为）。
+  budgetMs: readInt(process.env, 'SCAN_PAGE_READ_BUDGET_MS', 8000, { min: 0, max: 60000 }),
 });
 
 /**
@@ -386,6 +389,20 @@ const CACHE = Object.freeze({
   ttlMs: readInt(process.env, 'SCAN_PAGE_CACHE_TTL_MS', 45000, { min: 1000, max: 600000 }),
   // 最多缓存多少个编号（LRU 近似：满了先清过期的，再淘汰最久没被用到的）。
   maxEntries: readInt(process.env, 'SCAN_PAGE_CACHE_MAX_ENTRIES', 200, { min: 1, max: 10000 }),
+});
+
+/**
+ * ⭐ 2026-12-04：扫码页「货品」单条缓存（按 record_id）。
+ *
+ * 为什么单独一份：线上日志证实，product 整表快照会被**每次库存变更**清掉；
+ * 下一扫就整表读 728 条，15.6~40.7 秒。扫码只要这一条货品。
+ * 这份缓存**只被货品记录变更失效**，库存变更不动它。
+ */
+const PRODUCT_RECORD_CACHE = Object.freeze({
+  enabled: readFlag(process.env, 'SCAN_PRODUCT_CACHE_ENABLED', true),
+  // 10 分钟：同一款连扫（换尺码/多件）命中；价格/下架变更由 record_changed 立即失效。
+  ttlMs: readInt(process.env, 'SCAN_PRODUCT_CACHE_TTL_MS', 10 * 60 * 1000, { min: 0, max: 24 * 60 * 60 * 1000 }),
+  maxEntries: readInt(process.env, 'SCAN_PRODUCT_CACHE_MAX_ENTRIES', 2000, { min: 1, max: 20000 }),
 });
 
 /**
@@ -420,6 +437,9 @@ const SNAPSHOT = Object.freeze({
   maxRecords: readInt(process.env, 'SCAN_PAGE_SNAPSHOT_MAX_RECORDS', 20000, { min: 1, max: 500000 }),
   // 失效之后立刻重拉一次（下一次扫码尽量还能吃到快照）；关掉就只有 30 秒那一拍。
   refreshOnInvalidate: readFlag(process.env, 'SCAN_PAGE_SNAPSHOT_REFRESH_ON_INVALIDATE', true),
+  // ⭐ 2026-12-04：重置在途时最多等多久（毫秒）。等到了就用新快照，
+  //   不再并发发一次“按编号过滤读”。0 = 不等（旧行为）。
+  waitMs: readInt(process.env, 'SCAN_PAGE_SNAPSHOT_WAIT_MS', 2000, { min: 0, max: 10000 }),
 });
 
 /**
@@ -830,6 +850,7 @@ const SCAN_PAGE = Object.freeze({
   limits: LIMITS,
   reads: READS,
   cache: CACHE,
+  productRecordCache: PRODUCT_RECORD_CACHE,
   snapshot: SNAPSHOT,
   // ⭐ 2026-10-09 新增两块（都由她在 2026-10-09 拍板）：
   sizeSegments: SIZE_SEGMENTS,

@@ -60,31 +60,46 @@ const listSalesOrderNos = async ({ gateway } = {}) => {
  */
 const createSalesEntryWithOrderNo = async ({ gateway } = {}, task = {}, options = {}) => {
   const correlation = mergeCorrelation(options.correlation, { task_id: task.task_id });
-  let created = null;
-  const allocation = await allocateSalesOrderNo({
-    readExistingNos: () => listSalesOrderNos({ gateway }),
-    writeOrderNo: async (orderNo) => {
-      if (created) {
-        await gateway.update('salesEntry', created.recordId, { orderNo }, { correlation });
-        return;
-      }
-      created = await gateway.create('salesEntry', {
-        // ⚠️ 2026-10-09：原话（`originalText`）与解析状态（`parseStatus='解析中'`）**不再写** ——
-        //    这两列被业务负责人从生产「销售主表」里删掉了（她的口径：「我们要用扫码」、
-        //    「解析状态就是我们对于原话的解析」）。映射与写入点**一起删**，见
-        //    `config/v1BitableSchema.js` 的 `salesEntry` 段。
-        //    ⚠️ `task.original_text`（**本地**任务里她那句话）照旧留着：解析要读它、
-        //      缺项文案要读它；只是**不再落业务表**。
-        ...personPatch({ tableKey: 'salesEntry', fieldKey: 'sender', operatorOpenId: task.sender_open_id }),
-        // ⭐ 2026-10-18：建单 = 流程还没走完（还没到资金页提交/批量写入）⇒「写入状态=未完成」。
-        //   成功/部分失败/失败由最终收口写（scanWriteService / afterSalesService）。
-        writeStatus: WRITE.writeStatus.pending,
-        orderNo,
-      }, { correlation });
-    },
-    onCollision: ({ attempt, order_no: orderNo }) =>
-      logWarn('sales.order_no.collision', { ...correlation, task_id: task.task_id, attempt, order_no: orderNo }),
+  const entryValuesOf = (orderNo) => ({
+    // ⚠️ 2026-10-09：原话（`originalText`）与解析状态（`parseStatus='解析中'`）**不再写** ——
+    //    这两列被业务负责人从生产「销售主表」里删掉了（她的口径：「我们要用扫码」、
+    //    「解析状态就是我们对于原话的解析」）。映射与写入点**一起删**，见
+    //    `config/v1BitableSchema.js` 的 `salesEntry` 段。
+    //    ⚠️ `task.original_text`（**本地**任务里她那句话）照旧留着：解析要读它、
+    //      缺项文案要读它；只是**不再落业务表**。
+    ...personPatch({ tableKey: 'salesEntry', fieldKey: 'sender', operatorOpenId: task.sender_open_id }),
+    // ⭐ 2026-10-18：建单 = 流程还没走完（还没到资金页提交/批量写入）⇒「写入状态=未完成」。
+    //   成功/部分失败/失败由最终收口写（scanWriteService / afterSalesService）。
+    writeStatus: WRITE.writeStatus.pending,
+    orderNo,
   });
+  let created = null;
+  let allocation;
+  const reservedOrderNo = String(options.orderNo || '').trim();
+  if (reservedOrderNo) {
+    // ⭐ 2026-12-04：调用方已从共享取号器**预占**了单号（扫码 / 留存款共用一份）。
+    //   直接带着号建单，不再读表、不再 create-then-update。
+    created = await gateway.create('salesEntry', entryValuesOf(reservedOrderNo), { correlation });
+    allocation = {
+      orderNo: reservedOrderNo,
+      sequence: Number(reservedOrderNo.slice(-4)) || 0,
+      attempts: 1,
+      todayCount: 0,
+    };
+  } else {
+    allocation = await allocateSalesOrderNo({
+      readExistingNos: () => listSalesOrderNos({ gateway }),
+      writeOrderNo: async (orderNo) => {
+        if (created) {
+          await gateway.update('salesEntry', created.recordId, { orderNo }, { correlation });
+          return;
+        }
+        created = await gateway.create('salesEntry', entryValuesOf(orderNo), { correlation });
+      },
+      onCollision: ({ attempt, order_no: orderNo }) =>
+        logWarn('sales.order_no.collision', { ...correlation, task_id: task.task_id, attempt, order_no: orderNo }),
+    });
+  }
   logInfo('sales.order_no.generated', {
     ...correlation,
     task_id: task.task_id,
