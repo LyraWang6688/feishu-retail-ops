@@ -100,11 +100,27 @@ const reportLaunch = (realm, result, startedAt) => {
   } catch { /* telemetry must never block scanning */ }
 };
 
+const actionButtonHtml = (action = {}) => {
+  const label = escapeHtml(action.label || '');
+  const notice = action.notice == null ? '' : String(action.notice);
+  const href = action.href == null ? '' : String(action.href);
+  const attrs = notice
+    ? ` data-card-action-notice="${escapeHtml(notice)}"`
+    : ` data-card-action-href="${escapeHtml(href)}"`;
+  return `<button class="entry-card-action" type="button"${attrs} data-tap-target="${escapeHtml('card-action:' + (action.label || ''))}">${label}</button>`;
+};
+
 const cardsHtml = (cards = []) => cards.map((card) => {
   const body = `<span class="icon">${escapeHtml(card.icon || '')}</span>
       <h3>${escapeHtml(card.title || '')}</h3>`;
   if (card.disabled) {
     return `<div class="entry-card disabled-card" aria-disabled="true" data-scan-disabled="true">${body}</div>`;
+  }
+  if (Array.isArray(card.actions) && card.actions.length) {
+    return `<div class="entry-card entry-card--actions${card.fullWidth ? ' entry-card--wide' : ''}" data-card-actions>
+      <div class="entry-card-head">${body}</div>
+      <div class="entry-card-actions">${card.actions.map(actionButtonHtml).join('')}</div>
+    </div>`;
   }
   if (card.jumpTo) {
     return `<button class="entry-card card-button" type="button" data-jump="${escapeHtml(card.jumpTo)}" data-tap-target="${escapeHtml('jump:' + card.jumpTo)}">${body}</button>`;
@@ -171,6 +187,15 @@ export function createScanCardsModule(page = {}) {
       scanNow = () => (page.scanRealm ? scan(page.scanRealm) : undefined);
       container.querySelectorAll('[data-scan-realm]').forEach((button) => {
         button.addEventListener('click', () => { void scan(button.dataset.scanRealm); });
+      });
+      container.querySelectorAll('[data-card-action-notice]').forEach((button) => {
+        button.addEventListener('click', () => show(button.dataset.cardActionNotice || '', 3000));
+      });
+      container.querySelectorAll('[data-card-action-href]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const href = String(button.dataset.cardActionHref || '').trim();
+          if (href) window.location.href = href;
+        });
       });
     },
     scanNow: () => { if (scanNow) scanNow(); },

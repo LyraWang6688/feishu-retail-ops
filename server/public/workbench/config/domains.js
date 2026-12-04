@@ -128,10 +128,20 @@ export const DOMAIN_TABS = [
         kind: 'scan-cards',
         cards: [
           // ⭐ 2026-11-09（业务负责人）：录单卡片顺序 = 采购 → **验收** → **退货**
-          { icon: '📦', title: '采购', href: '/workbench/procurement.html' },
+          // ⭐ 2026-12-04：采购图标改成鞋子；「采购·配品」占位卡放最后（两个按钮：报货 / 验收）。
+          { icon: '👟', title: '采购', href: '/workbench/procurement.html' },
           { icon: '✅', title: '验收', href: '/workbench/purchase-acceptance.html' },
           { icon: '↩️', title: '退货', scanRealm: 'purchase_return' },
           { icon: '💵', title: '货款', href: PURCHASE_TRANSACTION_FORM_URL },
+          {
+            icon: '🛒',
+            title: '采购·配品',
+            fullWidth: true,
+            actions: [
+              { label: '报货', notice: '配品报货功能待建设' },
+              { label: '验收', notice: '配品验收功能待建设' },
+            ],
+          },
         ],
       },
       {

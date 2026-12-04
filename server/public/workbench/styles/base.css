@@ -151,6 +151,15 @@ summary::marker { color: var(--text-muted); }
 .purchase-supplier-card .entry-card-body { display: block; }
 .purchase-supplier-card .entry-card-body strong { font-size: var(--font-size-lg); }
 
+/* 2026-12-04：供应「采购·配品」占位卡 —— 卡片标题 + 两个动作按钮（仿售后卡）。 */
+.domain-cards .entry-card--actions { flex-direction: column; align-items: stretch; gap: var(--space-2); }
+.domain-cards .entry-card--actions:hover { border-color: var(--border); background: var(--surface); }
+.entry-card--wide { grid-column: 1 / -1; }
+.entry-card-head { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.entry-card-actions { display: flex; gap: var(--space-2); }
+.entry-card-action { flex: 1 1 0; min-height: var(--control-height); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--font-size-base); font-weight: var(--weight-bold); cursor: pointer; }
+.entry-card-action:hover { border-color: var(--primary); background: var(--primary-soft); }
+
 /* ── 列表 / 指标 / 标签 ───────────────────────────────────────────────────── */
 .summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-4) 0; }
 .metric { min-width: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-soft); }
