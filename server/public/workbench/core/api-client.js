@@ -85,7 +85,7 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  get(path) { return request(path); },
+  get(path, options = {}) { return request(path, options); },
   /** 原始二进制上传（验收单拍照/选图）；文件名用 URL 编码进头，避免非 ASCII header 问题。 */
   postRaw(path, file) {
     const type = String(file?.type || 'application/octet-stream');

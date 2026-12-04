@@ -114,7 +114,7 @@ function tabsHtml() {
 }
 
 export function createSalesQueryModule() {
-  const state = { host: null, tab: 'overview', data: null, loading: false, error: '', product: null };
+  const state = { host: null, tab: 'overview', data: null, loading: false, error: '', product: null, controller: null };
 
   function activeTab() {
     return TABS.some((tab) => tab.id === state.tab) ? state.tab : (TABS[0]?.id || 'overview');
@@ -132,15 +132,26 @@ export function createSalesQueryModule() {
   function renderBody() {
     const body = state.host?.querySelector('[data-sq-body]');
     if (!body) return;
-    if (state.loading) { body.innerHTML = `<p class="sq-empty">${escapeHtml(PAGE.texts.loading)}</p>`; return; }
-    if (state.error) { body.innerHTML = `<p class="sq-empty">${escapeHtml(state.error)}</p>`; return; }
-    if (!state.data) { body.innerHTML = '<p class="sq-empty"></p>'; return; }
+    if (!state.data) {
+      body.innerHTML = state.loading
+        ? `<p class="sq-empty">${escapeHtml(PAGE.texts.loading)}</p>`
+        : state.error
+          ? `<p class="sq-empty">${escapeHtml(state.error)}</p>`
+          : '<p class="sq-empty"></p>';
+      return;
+    }
+    const notice = [
+      state.loading ? `<p class="sq-status">${escapeHtml(PAGE.texts.refreshing)}</p>` : '',
+      state.data?.stale ? `<p class="sq-status sq-stale">${escapeHtml(PAGE.texts.stale)}</p>` : '',
+      state.error ? `<p class="sq-status sq-error">${escapeHtml(state.error)}</p>` : '',
+    ].join('');
     const current = activeTab();
-    body.innerHTML = current === 'details'
+    const content = current === 'details'
       ? detailsHtml(state.data, state.product)
       : current === 'trend'
         ? trendHtml()
         : overviewHtml(state.data);
+    body.innerHTML = notice + content;
     if (current === 'details') {
       bindProductSearch(body, {
         mode: 'salesDetail',
@@ -157,31 +168,39 @@ export function createSalesQueryModule() {
     const from = host?.querySelector('[data-sq-from]')?.value || '';
     const to = host?.querySelector('[data-sq-to]')?.value || '';
     if (!host?.querySelector('[data-sq-body]')) return;
+    if (state.controller) state.controller.abort();
+    const controller = new AbortController();
+    state.controller = controller;
     if (from && to && from > to) {
       state.loading = false;
       state.error = PAGE.texts.invalidRange;
-      state.data = null;
       renderBody();
       return;
     }
     state.loading = true;
     state.error = '';
-    state.data = null;
     renderBody();
     try {
       const query = new URLSearchParams();
       if (from) query.set('from', from);
       if (to) query.set('to', to);
       if (state.product?.recordId) query.set('productRecordId', state.product.recordId);
-      const data = await api.get(query.toString() ? `${PAGE.api}?${query}` : PAGE.api);
+      const data = await api.get(query.toString() ? `${PAGE.api}?${query}` : PAGE.api, {
+        signal: controller.signal,
+      });
+      if (state.controller !== controller) return;
       state.data = data;
       state.loading = false;
       renderBody();
     } catch (error) {
+      if (error?.name === 'AbortError' || state.controller !== controller) return;
       state.loading = false;
       state.error = PAGE.texts.failed;
       renderBody();
-      showPageError(String(error?.message || ''));
+      // 有旧数据时只显示行内错误，不再整页弹错。
+      if (!state.data) showPageError(String(error?.message || ''));
+    } finally {
+      if (state.controller === controller) state.controller = null;
     }
   }
 

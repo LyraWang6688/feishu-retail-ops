@@ -45,7 +45,7 @@ export function createInventoryLedgerModule() {
   const state = {
     host: null, tab: 'overview', data: null, loading: false, error: '',
     overview: null, overviewLoading: false, overviewError: '',
-    from: '', to: '', product: null, seq: 0,
+    from: '', to: '', product: null, seq: 0, controller: null,
   };
 
   function activeTab() {
@@ -85,7 +85,7 @@ export function createInventoryLedgerModule() {
         : `<p class="ledger-empty">${escapeHtml(PAGE.texts.overviewLoading)}</p>`;
       return;
     }
-    if (summary) summary.textContent = state.data && !state.loading && !state.error ? summaryText(state.data) : '';
+    if (summary) summary.textContent = state.data ? summaryText(state.data) : '';
     // 货品搜索框只建一次：查询/换 tab 时只换结果区，避免把用户正在输入的内容和
     // 搜索防抖计时器一起重建（product-search e2e 曾在 CI 上抓到这一手）。
     let results = body.querySelector('[data-ledger-results]');
@@ -100,11 +100,21 @@ export function createInventoryLedgerModule() {
       results = body.querySelector('[data-ledger-results]');
     }
     if (!results) return;
-    if (state.loading) { results.innerHTML = `<p class="ledger-empty">${escapeHtml(PAGE.texts.loading)}</p>`; return; }
-    if (state.error) { results.innerHTML = `<p class="ledger-empty">${escapeHtml(state.error)}</p>`; return; }
-    if (!state.data) { results.innerHTML = ''; return; }
+    if (!state.data) {
+      results.innerHTML = state.loading
+        ? `<p class="ledger-empty">${escapeHtml(PAGE.texts.loading)}</p>`
+        : state.error
+          ? `<p class="ledger-empty">${escapeHtml(state.error)}</p>`
+          : '';
+      return;
+    }
+    const notice = [
+      state.loading ? `<p class="ledger-status">${escapeHtml(PAGE.texts.refreshing)}</p>` : '',
+      state.data?.stale ? `<p class="ledger-status ledger-stale">${escapeHtml(PAGE.texts.stale)}</p>` : '',
+      state.error ? `<p class="ledger-status ledger-error">${escapeHtml(state.error)}</p>` : '',
+    ].join('');
     const rows = Array.isArray(state.data.rows) ? state.data.rows : [];
-    results.innerHTML = rows.length ? tableHtml(rows) : `<p class="ledger-empty">${escapeHtml(PAGE.texts.empty)}</p>`;
+    results.innerHTML = notice + (rows.length ? tableHtml(rows) : `<p class="ledger-empty">${escapeHtml(PAGE.texts.empty)}</p>`);
     if (rows.length) bindScrollHints(results);
   }
 
@@ -124,35 +134,40 @@ export function createInventoryLedgerModule() {
     const body = host?.querySelector('[data-ledger-body]');
     if (!body) return;
     const summary = host?.querySelector('[data-ledger-summary]');
+    if (state.controller) state.controller.abort();
+    const controller = new AbortController();
+    state.controller = controller;
     const seq = ++state.seq;
     if (from && to && from > to) {
       state.loading = false;
       state.error = PAGE.texts.invalidRange;
-      state.data = null;
       if (summary) summary.textContent = PAGE.texts.invalidRange;
-      body.innerHTML = '';
+      renderBody();
       return;
     }
     state.loading = true;
     state.error = '';
-    state.data = null;
     renderBody();
     try {
       const query = new URLSearchParams();
       if (from) query.set('from', from);
       if (to) query.set('to', to);
       if (state.product?.recordId) query.set('productRecordId', state.product.recordId);
-      const data = await api.get(query.toString() ? `${PAGE.api}?${query}` : PAGE.api);
-      if (seq !== state.seq) return;
+      const data = await api.get(query.toString() ? `${PAGE.api}?${query}` : PAGE.api, {
+        signal: controller.signal,
+      });
+      if (seq !== state.seq || state.controller !== controller) return;
       state.data = data;
       state.loading = false;
       renderBody();
     } catch (error) {
-      if (seq !== state.seq) return;
+      if (error?.name === 'AbortError' || seq !== state.seq || state.controller !== controller) return;
       state.loading = false;
       state.error = PAGE.texts.failed;
       renderBody();
-      showPageError(String(error?.message || ''));
+      if (!state.data) showPageError(String(error?.message || ''));
+    } finally {
+      if (state.controller === controller) state.controller = null;
     }
   }
 

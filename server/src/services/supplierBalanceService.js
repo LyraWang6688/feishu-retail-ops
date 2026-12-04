@@ -11,7 +11,7 @@ const { textValue } = require('./v1BitableGateway');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { SUPPLIER_BALANCE } = require('../config/supplierBalance');
 const { getConfigRows } = require('./configTableCache');
-const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
+const { createPageReadPolicy } = require('./pageReadPolicy');
 
 const num = (value) => {
   const raw = textValue(value).replace(/,/g, '').trim();
@@ -30,8 +30,10 @@ const createSupplierBalanceService = ({
   gateway,
   config = SUPPLIER_BALANCE,
   now = () => Date.now(),
+  pageReadPolicy,
 } = {}) => {
   if (!gateway) throw new Error('SupplierBalanceService requires gateway');
+  const pageRead = pageReadPolicy || createPageReadPolicy();
   const supplierFields = V1_BITABLE_SCHEMA.tables.supplier.fields;
   const initFields = V1_BITABLE_SCHEMA.tables.supplierBalanceInit.fields;
   const txSchema = V1_BITABLE_SCHEMA.tables.paymentTransaction;
@@ -89,14 +91,14 @@ const createSupplierBalanceService = ({
       // 供应商 / 期初余额是配置表：走统一缓存 + 关键读重试。
       getConfigRows({
         gateway, tableKey: 'supplier', fields: supplierFieldNames,
-        loader: () => gateway.listAll('supplier', { fieldNames: supplierFieldNames, retry: CRITICAL_READ_RETRY }),
+        loader: () => pageRead.read('supplier', () => gateway.listAll('supplier', { fieldNames: supplierFieldNames, retry: false })),
       }),
       getConfigRows({
         gateway, tableKey: 'supplierBalanceInit', fields: initFieldNames,
-        loader: () => gateway.listAll('supplierBalanceInit', { fieldNames: initFieldNames, retry: CRITICAL_READ_RETRY }),
+        loader: () => pageRead.read('supplier_balance_init', () => gateway.listAll('supplierBalanceInit', { fieldNames: initFieldNames, retry: false })),
       }),
       // 交易流水是业务表，只裁字段，不按 30 天过滤（余额要取全量最新一笔）。
-      gateway.listAll('paymentTransaction', { fieldNames: txFieldNames, retry: CRITICAL_READ_RETRY }),
+      pageRead.read('payment_transaction', () => gateway.listAll('paymentTransaction', { fieldNames: txFieldNames, retry: false })),
     ]);
 
     const byName = new Map();

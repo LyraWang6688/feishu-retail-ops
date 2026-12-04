@@ -4,6 +4,7 @@ const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { createSizeReferenceAccess } = require('./sizeReferenceService');
 const { getConfigRows } = require('./configTableCache');
+const { getPageReadPolicy } = require('./pageReadPolicy');
 const { isDelistedRecord } = require('./productLifecycle');
 const { containsFormula, dateRangeFormula } = require('./bitableFilterFormula');
 const { SCAN_PAGE } = require('../config/scanPage');
@@ -77,54 +78,18 @@ const userError = (message) => Object.assign(new Error(message), { statusCode: 4
 
 const indexByRecordId = (records) => new Map(records.map((record) => [record.record_id, record]));
 
-const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+const pageRead = getPageReadPolicy();
 
-/** 按日期过滤读；失败回退整表，结果正确优先。 */
-const listByFilterWithRetry = async (gateway, tableKey, filter, requestId, options = {}, retryConfig = null) => {
-  const retry = retryConfig || resolveOrderReadRetryConfig();
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await gateway.listByFilter(tableKey, filter, { ...options, retry: false });
-    } catch (error) {
-      if (!isRetriableOrderReadError(error) || attempt >= retry.maxRetries) throw error;
-      const delayMs = retry.baseDelayMs != null
-        ? Math.min(Math.round(retry.baseDelayMs * (retry.factor ** attempt)), retry.maxDelayMs)
-        : Math.max(0, Number(retry.delayMs)) * (attempt + 1);
-      logWarn('workbench.query.retry', {
-        request_id: requestId, table_key: tableKey, attempt: attempt + 1,
-        of: retry.maxRetries + 1, delay_ms: delayMs, reason: 'transient_filter_read',
-      });
-      if (delayMs > 0) await wait(delayMs);
-    }
-  }
-};
+/** 页面读：单次 8s + 快失败重试 1 次；瞬时错误不回退整表。 */
+const listByFilterWithRetry = async (gateway, tableKey, filter, requestId, options = {}) => pageRead.read(
+  `workbench_filter:${tableKey}`,
+  () => gateway.listByFilter(tableKey, filter, { ...options, retry: false }),
+);
 
-// 读表瞬时错误重试：判据与订单列表/扫码页同一份（config/orderReadRetry → pushRetry），
-// 不另写第二套。覆盖飞书 1254607、HTTP 429/5xx（含 504）与网络类错误。
-const { resolveOrderReadRetryConfig, isRetriableOrderReadError } = require('../config/orderReadRetry');
-const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
-const listAllWithRetry = async (gateway, tableKey, requestId, options = {}, retryConfig = null) => {
-  const retry = retryConfig || resolveOrderReadRetryConfig();
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await gateway.listAll(tableKey, { ...options, retry: false });
-    } catch (error) {
-      if (!isRetriableOrderReadError(error) || attempt >= retry.maxRetries) throw error;
-      const delayMs = retry.baseDelayMs != null
-        ? Math.min(Math.round(retry.baseDelayMs * (retry.factor ** attempt)), retry.maxDelayMs)
-        : Math.max(0, Number(retry.delayMs)) * (attempt + 1);
-      logWarn('workbench.query.retry', {
-        request_id: requestId,
-        table_key: tableKey,
-        attempt: attempt + 1,
-        of: retry.maxRetries + 1,
-        delay_ms: delayMs,
-        reason: 'transient_read',
-      });
-      if (delayMs > 0) await wait(delayMs);
-    }
-  }
-};
+const listAllWithRetry = async (gateway, tableKey, requestId, options = {}) => pageRead.read(
+  `workbench:${tableKey}`,
+  () => gateway.listAll(tableKey, { ...options, retry: false }),
+);
 
 /**
  * 「实时库存」读统一走配置表快照（5 分钟 TTL，record_changed/写操作失效）。
@@ -208,15 +173,17 @@ const createWorkbenchService = (gateway, options = {}) => {
     let records;
     if (filter && typeof gateway.listByFilter === 'function') {
       try {
-        records = await listByFilterWithRetry(gateway, 'inventoryLedger', filter, requestId, { fieldNames }, CRITICAL_READ_RETRY);
+        records = await listByFilterWithRetry(gateway, 'inventoryLedger', filter, requestId, { fieldNames });
       } catch (error) {
+        // #1707 P0：1254607/1254290/超时不再回退整表。
+        if (pageRead.isTransientReadError(error)) throw error;
         logWarn('workbench.inventory.ledger_filter_fallback', {
           request_id: requestId, filter, error: String(error?.message || error).slice(0, 200),
         });
-        records = await listAllWithRetry(gateway, 'inventoryLedger', requestId, { fieldNames }, CRITICAL_READ_RETRY);
+        records = await listAllWithRetry(gateway, 'inventoryLedger', requestId, { fieldNames });
       }
     } else {
-      records = await listAllWithRetry(gateway, 'inventoryLedger', requestId, { fieldNames }, CRITICAL_READ_RETRY);
+      records = await listAllWithRetry(gateway, 'inventoryLedger', requestId, { fieldNames });
     }
     const wantedProductRecordId = String(productRecordId || '').trim();
     const productRows = await getConfigRows({ gateway, tableKey: 'product' });

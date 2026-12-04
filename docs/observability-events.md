@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **594** 个事件。按前缀分组：
+共 **595** 个事件。按前缀分组：
 
 ## accessory
 
@@ -265,6 +265,12 @@
 | `log.event.unregistered.cache_hit` | 1 | src/utils/logger.js |
 | `log.event.unregistered.cache_miss` | 1 | src/utils/logger.js |
 
+## page_read
+
+| 事件 | 次数 | 文件 |
+| --- | --- | --- |
+| `page_read.retry` | 1 | src/services/pageReadPolicy.js |
+
 ## perf
 
 | 事件 | 次数 | 文件 |
@@ -436,6 +442,12 @@
 | `push.transient_retry.exhausted` | 2 | src/config/pushRetry.js |
 | `push.transient_retry.skipped` | 2 | src/config/pushRetry.js |
 | `push.transient_retry.waiting` | 2 | src/config/pushRetry.js |
+
+## query_snapshot
+
+| 事件 | 次数 | 文件 |
+| --- | --- | --- |
+| `query_snapshot.stale_used` | 1 | src/services/queryResultCache.js |
 
 ## salary
 
@@ -749,7 +761,6 @@
 | `workbench.purchase.arrival_detail.failed` | 1 | src/routes/workbench/purchase.js |
 | `workbench.purchase.requests.failed` | 1 | src/routes/purchaseQuery.js |
 | `workbench.purchase.supplier_balances.failed` | 1 | src/routes/workbench/purchase.js |
-| `workbench.query.retry` | 2 | src/services/v1WorkbenchService.js |
 | `workbench.salary.employees.failed` | 1 | src/routes/workbench/salary.js |
 | `workbench.salary.list.failed` | 1 | src/routes/workbench/salary.js |
 | `workbench.salary.preview.failed` | 1 | src/routes/workbench/salary.js |
@@ -770,7 +781,7 @@
 | `workbench.sales.delivery.read_timing` | 1 | src/services/salesDeliveryReadService.js |
 | `workbench.sales.orders.failed` | 1 | src/routes/workbenchSalesDelivery.js |
 | `workbench.sales.orders.order_skipped` | 1 | src/services/salesFollowupService.js |
-| `workbench.sales.orders.read_retry` | 3 | src/services/salesDeliveryReadService.js<br>src/services/salesFollowupService.js |
+| `workbench.sales.orders.read_retry` | 1 | src/services/salesFollowupService.js |
 | `workbench.sales.payment.failed` | 2 | src/routes/workbenchSalesDelivery.js<br>src/services/salesDeliveryPaymentService.js |
 | `workbench.sales.query.failed` | 1 | src/routes/workbench/sales.js |
 | `workbench.sales.query.filter_fallback` | 1 | src/services/salesDeliveryReadService.js |

@@ -65,10 +65,10 @@ export function mountProcurementPage(host) {
     }
   };
   const loadAll = async (force = false) => {
-    await Promise.all(DATA_TABS.map((tab) => loadData(tab, force)));
-    state.loadedAt.suggested = Date.now();
-    paint();
-    refreshNumbers();
+    await loadData('replenish', force);
+    paint(); refreshNumbers();
+    await loadData('new', force);
+    paint(); refreshNumbers();
   };
   const refresher = createRefresher({ host, config, panels, remote, getStore: () => store, getDraft: () => draft, state, setDraft: (next) => setDraft(next), paint, refreshNumbers, submitCtl, reload: () => loadAll(true) });
   const metaOf = (recordId) => metaOfState(state, recordId);

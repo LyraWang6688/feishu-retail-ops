@@ -66,6 +66,8 @@ export const INVENTORY_LEDGER_PAGE = Object.freeze({
     query: '查询',
     today: '今天',
     loading: '正在读取库存流水…',
+    refreshing: '刷新中…',
+    stale: '当前显示上一次结果，数据更新中…',
     empty: '这个时间范围内没有库存流水。',
     failed: '库存流水读取失败，请稍后刷新。',
     delisted: '已下架',

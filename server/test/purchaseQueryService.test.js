@@ -2,7 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPurchaseQueryService } = require('../src/services/purchaseQueryService');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
-const { CRITICAL_READ_RETRY } = require('../src/config/gatewayReadRetry');
 const { normalizeLinkFields } = require('./support/linkReadShape');
 
 // 「尺码」是指向「尺码管理」的关联字段，读取时要能从关联记录解析回整数。
@@ -61,7 +60,7 @@ test('listPurchaseRequests maps fields and filters by batchNo', async () => {
   assert.equal(byBehavior[0].record_id, 'req_1');
 });
 
-test('AC-BATCH2 验收读 purchaseOrderBatch 必须挂 CRITICAL_READ_RETRY（1254607 自动重试）', async () => {
+test('AC-BATCH2 验收读 purchaseOrderBatch 走页面读预算（瞬时错误短重试）', async () => {
   const calls = [];
   const gateway = makeGateway({
     purchaseOrderBatch: [{ record_id: 'batch_1', fields: { 报货批次号: 'BH-001', 采购明细: [{ record_ids: ['req_1'] }] } }],
@@ -71,7 +70,7 @@ test('AC-BATCH2 验收读 purchaseOrderBatch 必须挂 CRITICAL_READ_RETRY（125
   await service.listPurchaseRequestsForBatch({ batchNo: 'BH-001' });
   const batchReads = calls.filter((call) => call.key === 'purchaseOrderBatch');
   assert.ok(batchReads.length > 0);
-  for (const call of batchReads) assert.deepEqual(call.options, { retry: CRITICAL_READ_RETRY });
+  for (const call of batchReads) assert.deepEqual(call.options, { retry: false });
 });
 
 test('AC-BATCH1 按批次读：走「供应主表.采购明细」link + getBatch，不整表读 purchaseRequest', async () => {

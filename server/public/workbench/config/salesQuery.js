@@ -28,6 +28,8 @@ export const SALES_QUERY_PAGE = Object.freeze({
     trendBuilding: '趋势分析正在建设中。',
     today: '今天',
     loading: '正在读取销售查询…',
+    refreshing: '刷新中…',
+    stale: '当前显示上一次结果，数据更新中…',
     empty: '这个时间范围内没有销售数据。',
     failed: '销售查询读取失败，请稍后刷新。',
     invalidRange: '开始日期不能晚于结束日期。',

@@ -23,6 +23,7 @@ const { createAsyncJobPurchaseRunner } = require('../../services/asyncJobPurchas
 const { getAsyncJobService } = require('../../services/asyncJobRuntime');
 const { ASYNC_JOBS, ASYNC_JOB_TYPES } = require('../../config/asyncJobs');
 const { logError, logWarn } = require('../../utils/logger');
+const { readPageResult } = require('../../services/pageReadRoute');
 const { createSupplyDocumentSyncService } = require('../../services/supplyDocumentSyncService');
 const { createAcceptanceDocumentService } = require('../../services/acceptanceDocumentService');
 const { createPurchaseTransactionService } = require('../../services/purchaseTransactionService');
@@ -726,7 +727,8 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
   });
   router.get(PROCUREMENT_PAGE.endpoints.replenish, async (req, res) => {
     try {
-      const result = await resolveProcurementPage().loadReplenish({ requestId: req.requestId });
+      const result = await readPageResult('procurement_replenish',
+        () => resolveProcurementPage().loadReplenish({ requestId: req.requestId }));
       return res.json({ success: true, ...result });
     } catch (error) {
       logError('workbench.procurement.replenish.failed', { request_id: req.requestId, error: error.message });
@@ -735,7 +737,8 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
   });
   router.get(PROCUREMENT_PAGE.endpoints.newProducts, async (req, res) => {
     try {
-      const result = await resolveProcurementPage().loadNewProducts({ requestId: req.requestId });
+      const result = await readPageResult('procurement_new_products',
+        () => resolveProcurementPage().loadNewProducts({ requestId: req.requestId }));
       return res.json({ success: true, ...result });
     } catch (error) {
       logError('workbench.procurement.new_products.failed', { request_id: req.requestId, error: error.message });
@@ -781,7 +784,7 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
   };
   router.get('/purchase/supplier-balances', async (req, res) => {
     try {
-      const result = await resolveSupplierBalance().list();
+      const result = await readPageResult('supplier_balances', () => resolveSupplierBalance().list());
       return res.json({ success: true, ...result });
     } catch (error) {
       logError('workbench.purchase.supplier_balances.failed', { request_id: req.requestId, error: error.message });

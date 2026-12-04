@@ -15,10 +15,11 @@ const { textValue } = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { INBOUND_STATE } = require('../config/inventoryStatePolicy');
 const { logWarn } = require('../utils/logger');
-const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
+const { createPageReadPolicy } = require('./pageReadPolicy');
 const { equalsFormula, orFormula } = require('./bitableFilterFormula');
 
-const createPurchaseAcceptanceSampleService = ({ gateway, cacheTtlMs = 30_000, now = Date.now } = {}) => {
+const createPurchaseAcceptanceSampleService = ({ gateway, cacheTtlMs = 30_000, now = Date.now, pageReadPolicy } = {}) => {
+  const pageRead = pageReadPolicy || createPageReadPolicy();
   const cache = new Map();
   const loadRecords = async (productIds = []) => {
     const key = [...productIds].sort().join('|');
@@ -32,13 +33,17 @@ const createPurchaseAcceptanceSampleService = ({ gateway, cacheTtlMs = 30_000, n
     let records = null;
     if (formula && typeof gateway.listByFilter === 'function') {
       try {
-        records = await gateway.listByFilter('liveInventory', formula, { retry: CRITICAL_READ_RETRY });
+        records = await pageRead.read('acceptance_sample_filter',
+          () => gateway.listByFilter('liveInventory', formula, { retry: false }));
       } catch (error) {
+        // #1707 P0：瞬时错误不回退整表；确定性错误才走 listAll。
+        if (pageRead.isTransientReadError(error)) throw error;
         records = null;
       }
     }
     if (!Array.isArray(records)) {
-      records = await gateway.listAll('liveInventory', { retry: CRITICAL_READ_RETRY });
+      records = await pageRead.read('acceptance_sample_all',
+        () => gateway.listAll('liveInventory', { retry: false }));
     }
     cache.set(key, { records, at: now() });
     return records;

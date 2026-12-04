@@ -1,6 +1,7 @@
 const { V1BitableGateway } = require('../services/v1BitableGateway');
 const { createWorkbenchService } = require('../services/v1WorkbenchService');
 const { createInventoryAnalysisService } = require('../services/inventoryAnalysisService');
+const { readPageResult } = require('../services/pageReadRoute');
 const { logError } = require('../utils/logger');
 
 // 两个只读服务共用同一个网关（字段缓存/重试节奏保持一份）。
@@ -50,10 +51,13 @@ const queryInventoryLedger = async (req, res) => {
     if (req.query.product != null) {
       throw Object.assign(new Error('product_filter_removed'), { statusCode: 400 });
     }
-    return res.json({ success: true, ...await service.getInventoryLedger({
+    const query = {
       requestId: req.requestId, from: req.query.from, to: req.query.to,
       productRecordId: req.query.productRecordId || req.query.product_record_id,
-    }) });
+    };
+    const key = `inventory_ledger:${query.from || ''}:${query.to || ''}:${query.productRecordId || ''}`;
+    const data = await readPageResult(key, () => service.getInventoryLedger(query));
+    return res.json({ success: true, ...data });
   } catch (error) {
     return respondQueryFailure(res, error, {
       requestId: req.requestId, event: 'workbench.inventory.ledger_failed', fallback: '库存流水查询失败',

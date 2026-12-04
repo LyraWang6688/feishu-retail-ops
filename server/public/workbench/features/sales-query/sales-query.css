@@ -102,6 +102,9 @@
 /* 明细行交付日：状态下面一行小字（每行自己的时刻；不加列，保持卡头/主体同一容器横向滚动）。 */
 .sq-detail-delivered-at { display:block; margin-top:2px; color:var(--text-muted); font-size:10px; font-weight:var(--weight-normal); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .sq-empty { margin:0; padding:12px; color:var(--text-muted); font-size:var(--font-size-sm); }
+.sq-status { margin:0 0 var(--space-2); padding:8px 10px; border-radius:var(--radius-sm); background:var(--surface-soft); color:var(--text-secondary); font-size:var(--font-size-sm); }
+.sq-status.sq-stale { color:var(--warning); background:var(--warning-soft); }
+.sq-status.sq-error { color:var(--danger); background:var(--danger-soft); }
 @media (min-width:760px) {
   .sq-filters { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
