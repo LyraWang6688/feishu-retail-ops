@@ -452,8 +452,6 @@
 .cf-type.is-unpaid { background: var(--danger-soft); color: var(--danger); }
 .cf-type.is-deposit { background: var(--success-soft); color: var(--success); }
 .cf-type.is-opening { background: var(--info-soft); color: var(--info); }
-.cf-settle { font-size: var(--font-size-xs); color: var(--text-secondary); }
-.cf-impact { font-size: var(--font-size-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cf-customer-edit { display: flex; gap: var(--space-2); align-items: end; }
 .cf-customer-edit label { display: grid; gap: var(--space-1); flex: 1 1 auto; min-width: 0; font-size: var(--font-size-xs); color: var(--text-secondary); }
 .cf-customer-edit input { width: 100%; min-height: var(--control-height); }

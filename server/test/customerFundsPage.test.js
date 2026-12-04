@@ -35,6 +35,8 @@ test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () =>
   assert.match(js, /needContact/, '只给缺失的联系方式出现填写框');
   assert.match(js, /editable: false/, '已结清区域不显示客户填写区');
   assert.match(js, /cf-card-contact/, '联系方式要展示在卡片头');
+  assert.equal(js.includes('cf-impact'), false, '交易顶部不再显示金额');
+  assert.equal(js.includes('cf-settle'), false, '交易顶部不再显示结清状态');
   assert.match(cfg, /customer: \(recordId\)/);
   assert.match(cfg, /客户未付款/);
   assert.match(cfg, /客户留存款/);

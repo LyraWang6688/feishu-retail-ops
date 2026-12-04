@@ -136,9 +136,7 @@ export function createCustomerFundsModule() {
       ? `<div class="cf-txn-customer">${customerField}${contactField}<button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>`
       : '';
     return `<div class="cf-txn" data-cf-row="${esc(row.recordId)}">
-    ${isOpening ? '' : `<div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span>
-      <span class="cf-settle">${esc(row.settleStatus === '已结清' ? T.settled : T.notSettled)}</span></div>
-      <strong class="cf-impact">${money(row.balanceImpact)}</strong></div>`}
+    ${isOpening ? '' : `<div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span></div></div>`}
     ${customerForm}
     ${salesOrderCardHtml(salesCardOf(row), { showColor: true })}
   </div>`;
