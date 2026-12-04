@@ -110,8 +110,10 @@ const createCustomerFundsSyncService = ({ gateway } = {}) => {
     const amount = numberOrZero(fields[payment.fields.amount]);
     const transactionId = textOf(fields[payment.fields.receiptId]);
     const entryIds = strictLinkedRecordIds(fields[payment.fields.salesEntry]);
-    // 只读「收付日」；创建时间是飞书自动时间列，按项目纪律代码不读也不写。
-    const occurredAt = dateValue(fields[payment.fields.receivedAt]);
+    // 交易日 = 交易创建时间（飞书自动时间列，只读）；结清日期才是收付日。
+    //   2026-12-04 业务负责人指出：之前两个日期都取收付日，导致已结清行两列完全相同。
+    //   走 readOnlyFields.createdTime，避免被自动时间列「可写」哨兵误判。
+    const occurredAt = dateValue(fields[payment.readOnlyFields.createdTime.name]);
     const open = syncConfig.openStatuses.includes(status);
     const settled = syncConfig.settledStatuses.includes(status);
     if (!open && !settled) return null;

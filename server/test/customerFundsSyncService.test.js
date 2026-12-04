@@ -76,9 +76,9 @@ const gatewayOf = (seed) => {
 
 const seed = () => ({
   payments: [
-    payment({ id: 's_unpaid', tx: 'TX-U', amount: 160, status: '未收款', entry: 'e1' }),
-    payment({ id: 's_deposit', tx: 'TX-D', amount: 79, status: '已留存', entry: 'e2', receivedAt: 0 }),
-    payment({ id: 's_paid', tx: 'TX-P', amount: 100, status: '已收款', entry: 'e3' }),
+    payment({ id: 's_unpaid', tx: 'TX-U', amount: 160, status: '未收款', entry: 'e1', receivedAt: 0, createdAt: 1000 }),
+    payment({ id: 's_deposit', tx: 'TX-D', amount: 79, status: '已留存', entry: 'e2', receivedAt: 0, createdAt: 1000 }),
+    payment({ id: 's_paid', tx: 'TX-P', amount: 100, status: '已收款', entry: 'e3', receivedAt: 2000, createdAt: 1000 }),
     payment({ id: 's_zero', tx: 'TX-Z', amount: 0, status: '未收款', entry: 'e4' }),
     payment({ id: 's_pending', tx: 'TX-W', amount: 50, status: '待平台结算', entry: 'e5' }),
   ],
@@ -113,11 +113,13 @@ test('全量同步：新建未收款/留存款，结算已收款，跳过 0 元�
   assert.equal(unpaid.fields[F.openAmount], 160);
   assert.equal(unpaid.fields[F.purchaseContent], '5689-8|黑色|女|39');
   assert.equal(unpaid.fields[F.settleStatus], '未结清');
+  assert.equal(unpaid.fields[F.occurredAt], 1000, '交易日 = 创建时间');
+  assert.equal(unpaid.fields[F.settledAt], undefined, '未结清不写结清日期');
 
   assert.equal(byTx.get('TX-D').fields[F.customer], '老客户');
   assert.equal(byTx.get('TX-D').fields[F.contact], '13800000000');
   assert.equal(byTx.get('TX-D').fields[F.openAmount], 79);
-  assert.equal(byTx.get('TX-D').fields[F.occurredAt], undefined, '没有收付日时不写空日期');
+  assert.equal(byTx.get('TX-D').fields[F.occurredAt], 1000, '留存款的交易日 = 创建时间');
   assert.equal(byTx.get('TX-D').fields[F.settledAt], undefined, '未结清时不写结清日期');
 
   const paid = byTx.get('TX-P');
@@ -125,6 +127,8 @@ test('全量同步：新建未收款/留存款，结算已收款，跳过 0 元�
   assert.equal(paid.fields[F.contact], '13900000000');
   assert.equal(paid.fields[F.openAmount], 0);
   assert.equal(paid.fields[F.settleStatus], '已结清');
+  assert.equal(paid.fields[F.occurredAt], 1000, '交易日 = 创建时间');
+  assert.equal(paid.fields[F.settledAt], 2000, '结清日期 = 收付日');
   assert.equal(byTx.has('TX-Z'), false);
   assert.equal(byTx.has('TX-W'), false);
   assert.equal(byTx.get('INIT:init').fields[F.customer], '期初客户');
