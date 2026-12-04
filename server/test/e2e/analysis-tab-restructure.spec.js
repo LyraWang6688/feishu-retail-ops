@@ -29,14 +29,14 @@ const mock = async (page, { permission = true } = {}) => {
   });
 };
 
-test('销售录单：7 张卡，鞋类销售 / 售后单为整行双按钮卡，下面左 3 右 2', async ({ page }) => {
+test('销售录单：7 张卡，鞋类销售 / 售后单整行双按钮，下面两列按行铺', async ({ page }) => {
   await mock(page);
   await page.goto('/workbench/?module=sales&page=sales-entry');
 
   const cards = page.locator('.domain-cards .entry-card');
   await expect(cards).toHaveCount(7);
   await expect(page.locator('.domain-cards .entry-card h3')).toHaveText([
-    '鞋类销售', '售后单', '交割单', '草稿单', '每日现金', '配品销售', '确认单',
+    '鞋类销售', '售后单', '交割单', '每日现金', '配品销售', '草稿单', '确认单',
   ]);
   await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '扫描二维码' })).toHaveCount(2);
@@ -44,11 +44,11 @@ test('销售录单：7 张卡，鞋类销售 / 售后单为整行双按钮卡，
 
   const boxes = await Promise.all(Array.from({ length: 7 }, (_, i) => cards.nth(i).boundingBox()));
   const leftX = boxes[2].x;
-  const rightX = boxes[5].x;
+  const rightX = boxes[3].x;
   expect(boxes[0].width).toBeGreaterThan(boxes[2].width * 1.5);
   expect(boxes[1].width).toBeGreaterThan(boxes[2].width * 1.5);
-  for (let i = 2; i < 5; i += 1) expect(Math.abs(boxes[i].x - leftX)).toBeLessThanOrEqual(1);
-  for (let i = 5; i < 7; i += 1) expect(Math.abs(boxes[i].x - rightX)).toBeLessThanOrEqual(1);
+  for (const i of [2, 4, 6]) expect(Math.abs(boxes[i].x - leftX)).toBeLessThanOrEqual(1);
+  for (const i of [3, 5]) expect(Math.abs(boxes[i].x - rightX)).toBeLessThanOrEqual(1);
   expect(rightX).toBeGreaterThan(leftX);
 });
 

@@ -152,6 +152,7 @@ summary::marker { color: var(--text-muted); }
 .purchase-supplier-card .entry-card-body strong { font-size: var(--font-size-lg); }
 
 /* 2026-12-04：销售录单两列（列优先，左列 5 / 右列 4）。 */
+.domain-cards--two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .domain-cards--two-column .entry-card { padding: var(--space-3); }
 .domain-cards--two-column .entry-card h3 { font-size: var(--font-size-base); overflow-wrap: anywhere; }
 
