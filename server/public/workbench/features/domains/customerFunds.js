@@ -80,7 +80,7 @@ export function createCustomerFundsModule() {
     const map = new Map();
     for (const row of rows) {
       const group = map.get(row.customerKey) || {
-        key: row.customerKey, label: row.customerLabel, customer: row.customer,
+        key: row.customerKey, label: row.customerLabel, customer: row.customer, contact: row.contact,
         unpaidAmount: 0, depositAmount: 0, balanceImpact: 0, rows: [],
       };
       group.unpaidAmount += row.unpaidAmount;
@@ -120,26 +120,31 @@ export function createCustomerFundsModule() {
       })),
     };
   };
-  const rowHtml = (row) => {
+  const rowHtml = (row, { hideCustomer = false } = {}) => {
     // 2026-12-04 批注：期初余额行的顶部（客户未付款 / 未结清 / 金额）与卡片头重复，不再显示。
     const isOpening = String(row.transactionId || '').startsWith('INIT:');
     return `<div class="cf-txn" data-cf-row="${esc(row.recordId)}">
     ${isOpening ? '' : `<div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span>
       <span class="cf-settle">${esc(row.settleStatus === '已结清' ? T.settled : T.notSettled)}</span></div>
       <strong class="cf-impact">${money(row.balanceImpact)}</strong></div>`}
-    <div class="cf-txn-customer"><label>
+    ${hideCustomer ? '' : `<div class="cf-txn-customer"><label>
       <span>${esc(T.customerLabel)}</span><input data-cf-customer aria-label="${esc(T.customerLabel)}" value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
     </label><label>
       <span>${esc(T.contactLabel)}</span><input data-cf-contact aria-label="${esc(T.contactLabel)}" value="${esc(row.contact)}" placeholder="${esc(T.contactPlaceholder)}" maxlength="50" autocomplete="off">
-    </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>
+    </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>`}
     ${salesOrderCardHtml(salesCardOf(row), { showColor: true })}
   </div>`;
   };
-  const cardHtml = (group) => `<article class="cf-card" data-cf-card="${esc(group.key)}">
-    <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3></div>
+  const cardHtml = (group) => {
+    // 2026-12-04 批注：姓名和联系方式都完善后，卡片头直接展示，明细里不再重复填写区。
+    const complete = Boolean(String(group.customer || '').trim() && String(group.contact || '').trim());
+    const contact = String(group.contact || '').trim();
+    return `<article class="cf-card" data-cf-card="${esc(group.key)}">
+    <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3>${contact ? `<small class="cf-card-contact">${esc(contact)}</small>` : ''}</div>
       <div class="cf-card-balance ${group.balanceImpact > 0 ? 'is-positive' : group.balanceImpact < 0 ? 'is-negative' : ''}"><strong>${money(group.balanceImpact)}</strong></div></div>
-    <div class="cf-txns">${group.rows.map(rowHtml).join('')}</div>
+    <div class="cf-txns">${group.rows.map((row) => rowHtml(row, { hideCustomer: complete })).join('')}</div>
   </article>`;
+  };
   const sectionsOf = () => {
     const rows = visibleRows();
     const open = rows.filter((row) => !isSettled(row));
