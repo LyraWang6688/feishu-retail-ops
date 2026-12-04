@@ -55,7 +55,6 @@ export function overviewHtml(data) {
   const methods = Array.isArray(summary.payment_methods) ? summary.payment_methods : [];
   const delivered = summary.delivered || { count: 0, amount: 0 };
   const undelivered = summary.undelivered || { count: 0, amount: 0 };
-  const exchangeCount = Number(delivered.exchange_count || 0);
   const afterSales = summary.after_sales || {};
   const returns = afterSales.returns || { orders: 0, items: 0, refund_amount: 0, retained_amount: 0 };
   const exchanges = afterSales.exchanges || { orders: 0, items: 0 };
@@ -85,8 +84,13 @@ export function overviewHtml(data) {
     </div>
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.volumeTitle)}</h2></div>
     <div class="sq-volume-cards">
-      <div class="sq-volume-card"><span>${escapeHtml(PAGE.texts.deliveredBy)}</span><b>${delivered.count}</b><small>双 · ${escapeHtml(amountText(delivered.amount))}</small>${exchangeCount ? `<small>${escapeHtml(PAGE.texts.exchangeIncluded)} ${exchangeCount} 双</small>` : ''}</div>
+      <div class="sq-volume-card"><span>${escapeHtml(PAGE.texts.deliveredBy)}</span><b>${delivered.count}</b><small>双 · ${escapeHtml(amountText(delivered.amount))}</small></div>
       <div class="sq-volume-card"><span>${escapeHtml(PAGE.texts.reservedBy)}</span><b>${undelivered.count}</b><small>双 · ${escapeHtml(amountText(undelivered.amount))}</small></div>
+      <div class="sq-volume-card sq-volume-card--after">
+        <span>${escapeHtml(PAGE.texts.afterSalesVolume)}</span>
+        <div class="sq-volume-line"><small>${escapeHtml(PAGE.texts.returnsLabel)}</small><b>${returns.orders} 单 · ${returns.items} 双</b></div>
+        <div class="sq-volume-line"><small>${escapeHtml(PAGE.texts.exchangesLabel)}</small><b>${exchanges.orders} 单 · ${exchanges.items} 双</b></div>
+      </div>
     </div>
     <div class="sq-breakdown">
       <div class="sq-card"><div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.byCategory)}</h2></div>
