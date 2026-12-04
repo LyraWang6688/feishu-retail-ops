@@ -128,14 +128,26 @@ const cardsHtml = (cards = []) => cards.map((card) => {
   if (card.scanRealm) {
     return `<button class="entry-card card-button" type="button" data-scan-realm="${escapeHtml(card.scanRealm)}" data-tap-target="${escapeHtml('scan:' + card.scanRealm)}">${body}</button>`;
   }
+  if (card.scanAfterSales) {
+    return `<button class="entry-card card-button" type="button" data-scan-after-sales="1" data-tap-target="scan:after_sales">${body}</button>`;
+  }
   return `<a class="entry-card" href="${escapeHtml(card.href || '')}" rel="noopener" data-tap-target="${escapeHtml('link:' + (card.title || ''))}">${body}</a>`;
 }).join('\n');
 
-export const scanCardsPageHtml = (page = {}) => `
+export const scanCardsPageHtml = (page = {}) => {
+  const cards = page.cards || [];
+  const columns = page.layout === 'columns';
+  const rows = Math.max(1, Math.ceil(cards.length / 2));
+  const gridStyle = columns
+    ? ` style="grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(${rows},auto);grid-auto-flow:column"`
+    : '';
+  const gridClass = columns ? 'domain-cards domain-cards--two-column' : 'domain-cards';
+  return `
   <div class="domain-page" data-page-kind="scan-cards">
-    <div class="domain-cards">${cardsHtml(page.cards || [])}</div>
+    <div class="${gridClass}"${gridStyle}>${cardsHtml(cards)}</div>
     <p class="hint" data-view="scan-launch-notice" role="status" aria-live="polite"></p>
   </div>`;
+};
 
 export function createScanCardsModule(page = {}) {
   let scanNow = null;
@@ -168,6 +180,25 @@ export function createScanCardsModule(page = {}) {
       };
       let busy = false;
 
+      const scanAfterSales = async () => {
+        try {
+          const scanned = await scanCodeRaw('after_sales');
+          const raw = String(scanned || '').trim();
+          let recordId = '';
+          try {
+            const url = new URL(raw, window.location.origin);
+            const match = url.pathname.match(/^\/r\/([^/]+)/);
+            if (match) recordId = decodeURIComponent(match[1]);
+          } catch { /* raw id below */ }
+          if (!recordId && /^[A-Za-z0-9_-]+$/.test(raw)) recordId = raw;
+          if (!recordId) { show(texts.empty, 4000); return; }
+          window.location.href = '/workbench/after-sales.html?productRecordId=' + encodeURIComponent(recordId);
+        } catch (error) {
+          if (/cancel/i.test(String(error?.errMsg || error?.message || ''))) return;
+          show(texts.failed, 4000);
+        }
+      };
+
       const scan = async (realm) => {
         if (busy) return;
         busy = true;
@@ -192,6 +223,9 @@ export function createScanCardsModule(page = {}) {
       scanNow = () => (page.scanRealm ? scan(page.scanRealm) : undefined);
       container.querySelectorAll('[data-scan-realm]').forEach((button) => {
         button.addEventListener('click', () => { void scan(button.dataset.scanRealm); });
+      });
+      container.querySelectorAll('[data-scan-after-sales]').forEach((button) => {
+        button.addEventListener('click', () => { void scanAfterSales(); });
       });
       container.querySelectorAll('[data-card-action-notice]').forEach((button) => {
         button.addEventListener('click', () => show(button.dataset.cardActionNotice || '', 3000));

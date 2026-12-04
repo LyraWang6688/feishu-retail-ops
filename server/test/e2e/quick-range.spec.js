@@ -12,7 +12,8 @@ test('销售查询快捷范围包含今天、昨天、前天和近3/7/30天', as
     return route.fulfill(json({ success: true }));
   });
   await page.setViewportSize({ width: 430, height: 800 });
-  await page.goto('/workbench/?module=sales&page=sales-query', { waitUntil: 'networkidle' });
+  await page.goto('/workbench/?module=analysis&page=analysis-home', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /销售分析/ }).click();
   const range = page.locator('[data-sq-range]');
   await expect(range.locator('option')).toHaveText(['今天', '昨天', '前天', '近3天', '近7天', '近30天']);
   const yesterday = await page.evaluate(() => {

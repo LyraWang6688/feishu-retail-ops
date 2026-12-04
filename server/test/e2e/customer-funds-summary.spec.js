@@ -25,7 +25,8 @@ test('客户往来：三个汇总卡在手机上一行三张', async ({ page }) 
     return route.fulfill(json({ success: true }));
   });
 
-  await page.goto('/workbench/?module=sales&page=sales-customer-money');
+  await page.goto('/workbench/?module=analysis&page=analysis-home');
+  await page.getByRole('button', { name: '客户往来' }).click();
 
   const cards = page.locator('[data-cf-summary] .cf-summary-card');
   await expect(cards).toHaveCount(3);

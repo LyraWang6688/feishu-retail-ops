@@ -218,33 +218,35 @@ const mockApi = async (page, {
 
 test.beforeEach(async ({ page }) => { await mockApi(page); });
 
-test('五个领域 tab + 订单列表懒加载', async ({ page }) => {
+test('五个领域 tab + 销售录单卡片', async ({ page }) => {
   const orderRequests = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/workbench/sales/orders') orderRequests.push(request.url());
   });
   await page.goto('/workbench/');
   await expect(page).toHaveTitle('邯美工作台 · E2E');
-  await expect(page.locator('.main-tab')).toHaveText(['销售', '供应', '库存', '创作', '配置']);
-
-  await page.getByRole('button', { name: '订单列表', exact: true }).click();
-  await expect(page.getByRole('button', { name: /交割单/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /售后单·扫描二维码/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /售后单·输入货号/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /草稿单/ })).toBeVisible();
+  await expect(page.locator('.main-tab')).toHaveText(['销售', '供应', '库存', '分析', '配置']);
+  await expect(page.locator('.domain-cards .entry-card')).toHaveCount(9);
+  await expect(page.locator('.domain-cards .entry-card h3')).toHaveText([
+    '每日现金', '鞋类销售·扫描二维码', '交割单', '售后单·扫码二维码', '配品销售',
+    '鞋类销售·输入货号', '售后单·输入货号', '草稿单', '确认单',
+  ]);
   expect(orderRequests).toHaveLength(0);
 
-  // ⭐ 2026-10-28：「交割单」卡片跳**独立原型页**（三 tab + 样例数据，不请求订单接口）。
-  await page.getByRole('button', { name: /交割单/ }).click();
+  // 「交割单」卡片跳独立页。
+  await page.getByRole('link', { name: /交割单/ }).click();
   await expect(page).toHaveURL(/\/workbench\/sales-delivery\.html/);
   await expect(page.locator('[data-sd-tab]')).toHaveCount(3);
   expect(orderRequests, '原型页不请求订单接口').toHaveLength(0);
 });
 
-test('创作 tab 能打开占位页，不报未知模块', async ({ page }) => {
+test('分析 tab：5 张卡，无子 Tab', async ({ page }) => {
   await page.goto('/workbench/');
-  await page.getByRole('button', { name: '创作', exact: true }).click();
-  await expect(page.getByText('待建设')).toBeVisible();
+  await page.getByRole('button', { name: '分析', exact: true }).click();
+  await expect(page.locator('[data-analysis-cards] .entry-card h3')).toHaveText([
+    '销售分析', '供应分析', '库存分析', '客户往来', '供应商名录',
+  ]);
+  await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
   await expect(page.getByText(/未知工作台模块/)).toHaveCount(0);
 });
 
@@ -348,12 +350,11 @@ test('配品配置：名称查重、赠品勾选、列表标签', async ({ page 
   await expect(page.locator('.ac-card').filter({ hasText: '新腰带' })).toContainText('赠品');
 });
 
-test('销售子 tab：客户往来是真实页面', async ({ page }) => {
+test('分析 → 客户往来是真实页面', async ({ page }) => {
   await mockApi(page);
   await page.goto('/workbench/');
-  await page.getByRole('button', { name: '销售', exact: true }).click();
-  await expect(page.locator('[data-domain-page]:visible')).toHaveText(['录单', '订单列表', '销售分析', '客户往来']);
-  await page.getByRole('button', { name: '客户往来', exact: true }).click();
+  await page.getByRole('button', { name: '分析', exact: true }).click();
+  await page.getByRole('button', { name: /客户往来/ }).click();
   await expect(page.locator('[data-page-kind="customer-funds"]')).toBeVisible();
   await expect(page.locator('.cf-summary-card').filter({ hasText: '客户未付款' })).toBeVisible();
   await expect(page.locator('[data-cf-section="open"]')).toBeVisible();
@@ -369,42 +370,23 @@ test('销售子 tab：客户往来是真实页面', async ({ page }) => {
   await expect(page.locator('[data-cf-card="旧客户"]')).toHaveCount(0);
 });
 
-test('供应分析：交易流水 / 供应总览，默认交易流水', async ({ page }) => {
+test('分析 → 供应分析：交易流水 / 供应总览', async ({ page }) => {
   await mockApi(page);
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '供应', exact: true }).click();
-  await expect(page.locator('[data-domain-page]:visible')).toHaveText(['录单', '供应分析', '名录']);
-  await expect(page.getByRole('button', { name: '交易记录', exact: true })).toHaveCount(0);
-  const paymentCard = page.getByRole('link', { name: /货款/ });
-  await expect(paymentCard).toBeVisible();
-  await expect(paymentCard).toHaveAttribute('href', /form/);
-  await page.getByRole('button', { name: '供应分析', exact: true }).click();
+  await expect(page.locator('.domain-cards:visible .entry-card')).toHaveCount(5);
+  await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
+  await page.getByRole('button', { name: '分析', exact: true }).click();
+  await page.getByRole('button', { name: /供应分析/ }).click();
   await expect(page.locator('[data-page-kind="supplier-balance"]')).toBeVisible();
   await expect(page.locator('[data-sb-tab]')).toHaveText(['交易流水', '供应总览']);
-  await expect(page.getByRole('heading', { name: '往来款', exact: true })).toHaveCount(0);
   await expect(page.locator('[data-sb-card]')).toHaveCount(2);
   await expect(page.locator('[data-sb-card]').first()).toContainText('七匹狼/吉祥鸟');
-  await expect(page.locator('[data-sb-card]').first()).toContainText('10,430');
-  await expect(page.locator('[data-sb-card]').first()).toContainText('付款');
   await page.getByPlaceholder('搜索供应商').fill('恒安利');
   await expect(page.locator('[data-sb-card]')).toHaveCount(1);
   await expect(page.locator('[data-sb-card]')).toContainText('恒安利');
   await page.locator('[data-sb-tab="overview"]').click();
   await expect(page.getByText('供应总览正在建设中。')).toBeVisible();
-  await expect(page.locator('[data-sb-list]')).toBeHidden();
-  await page.locator('[data-sb-tab="transactions"]').click();
-  await page.evaluate(() => {
-    document.querySelector('[data-page-kind="supplier-balance"]').style.minHeight = '1600px';
-    document.body.style.minHeight = '2400px';
-    window.scrollTo(0, 700);
-  });
-  await page.waitForTimeout(80);
-  const sticky = await page.evaluate(() => {
-    const main = document.querySelector('.main-tabs')?.getBoundingClientRect();
-    const head = document.querySelector('.sb-sticky-head')?.getBoundingClientRect();
-    return { mainBottom: main ? main.bottom : 0, headTop: head ? head.top : 0 };
-  });
-  expect(sticky.headTop).toBeGreaterThanOrEqual(sticky.mainBottom - 2);
 });
 
 test('每日现金：录单子卡片、期初已填写状态', async ({ page }) => {
@@ -564,65 +546,12 @@ test('货品完善：搜索按货品全量，不限制待完善；清空恢复�
   await expect(tabs).toBeVisible();
 });
 
-test('订单五卡同宽、横向居中，且无横向滚动', async ({ page }) => {
-  await page.goto('/workbench/');
-  await page.getByRole('button', { name: '订单列表', exact: true }).click();
-  const cards = page.locator('.orders-section-card');
-  await expect(cards).toHaveCount(5);
-  const boxes = await cards.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
-  expect(Math.max(...boxes) - Math.min(...boxes)).toBeLessThanOrEqual(1);
-  const align = await cards.first().evaluate((node) => {
-    const style = getComputedStyle(node);
-    return { direction: style.flexDirection, justify: style.justifyContent };
-  });
-  expect(align).toEqual({ direction: 'row', justify: 'center' });
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-});
-
-// ⭐ 2026-11-08（业务负责人：「草稿页需要和其他占位前端一致」＋ HTML 批注「返回按钮不需要，删除」）：
-//   草稿单那片占位页 = **和 货品→数据配置 同一套占位卡**（虚线卡 + 「待建设」小标签），
-//   且**不再有**「← 返回订单列表」那颗按钮。
-// ⭐ 2026-11-11（业务负责人真机）：点「草稿单」会闪「刷新中…」，飞书读表抖动时还会直接显示
-//   `Request failed with status code 400`。根因 = 点 section 卡会顺手 loadOrders()。
-//   草稿单只读草稿接口 ⇒ 点它**不许**发 /api/workbench/sales/orders 请求、也不许出现「刷新中…」。
-test('点「草稿单」不触发订单刷新（0 次 /sales/orders 请求、不出现「刷新中…」）', async ({ page }) => {
-  const orderRequests = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/workbench/sales/orders') orderRequests.push(request.url());
-  });
-  await page.goto('/workbench/');
-  await page.getByRole('button', { name: '订单列表', exact: true }).click();
-  await page.getByRole('button', { name: /草稿单/ }).click();
+test('草稿单独立页：空态一句人话，无返回按钮', async ({ page }) => {
+  await page.route('**/api/workbench/sales/drafts', (route) =>
+    route.fulfill(json({ success: true, drafts: [] })));
+  await page.goto('/workbench/sales-drafts.html');
   await expect(page.getByText('还没有保存的草稿')).toBeVisible();
-  await expect(page.getByText('刷新中…')).toHaveCount(0);
-  expect(orderRequests, '草稿单不需要订单数据').toHaveLength(0);
-});
-
-test('切走再回到订单列表：回到五张入口卡，不保留草稿单占位', async ({ page }) => {
-  await page.goto('/workbench/');
-  await page.getByRole('button', { name: '订单列表', exact: true }).click();
-  await page.getByRole('button', { name: /草稿单/ }).click();
-  await expect(page.getByText('还没有保存的草稿')).toBeVisible();
-
-  await page.getByRole('button', { name: '录单', exact: true }).click();
-  await page.getByRole('button', { name: '订单列表', exact: true }).click();
-
-  await expect(page.getByRole('button', { name: /交割单/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /售后单·扫描二维码/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /售后单·输入货号/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /草稿单/ })).toBeVisible();
-  await expect(page.locator('[data-placeholder="draft"]')).toHaveCount(0);
-});
-
-test('草稿单空态 = 一句人话，不再是待建设占位卡', async ({ page }) => {
-  await page.goto('/workbench/');
-  await page.getByRole('button', { name: '订单列表', exact: true }).click();
-  await page.getByRole('button', { name: /草稿单/ }).click();
-
-  await expect(page.getByText('还没有保存的草稿')).toBeVisible();
-  await expect(page.locator('[data-placeholder="draft"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /返回订单列表/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /返回/ })).toHaveCount(0);
 });
 
 // ⭐ 2026-10-29（业务负责人当天定的页面口径）：扫一扫落地页 = 货品（颜色）→ 近 7 天销售

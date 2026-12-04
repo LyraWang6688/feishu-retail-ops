@@ -60,8 +60,6 @@
 //   已被业务负责人整表删除 ⇒ 是死链）。本文件里只留货品上新那一个表单外链。
 //      已经没有任何地方再引用它们了）。
 import { SUPPLIER_DIRECTORY_URL, PURCHASE_TRANSACTION_FORM_URL, LABEL_BATCH_FORM_URL, LABEL_GROUP_FORM_URL } from './links.js';
-import { INVENTORY_LEDGER_PAGE } from './inventoryLedger.js';
-import { SALES_QUERY_PAGE } from './salesQuery.js';
 
 export const DOMAIN_TABS = [
   // ── ① 销售 ────────────────────────────────────────────────────────────────
@@ -73,28 +71,19 @@ export const DOMAIN_TABS = [
         id: 'sales-entry',
         label: '录单',
         kind: 'scan-cards',
+        // 2026-12-04：销售录单直接是两列卡片；订单列表的卡全部并入这里。
+        layout: 'columns',
         cards: [
-          { icon: '👟', title: '鞋类·扫描二维码', scanRealm: 'sales' },
-          { icon: '⌨️', title: '鞋类·输入货号', href: '/workbench/manual-entry.html?realm=sales' },
-          { icon: '🛒', title: '配品', href: '/workbench/accessory-sale.html' },
           { icon: '💵', title: '每日现金', href: '/workbench/sales-daily-cash.html', permission: 'sales.dailyCash.read' },
+          { icon: '👟', title: '鞋类销售·扫描二维码', scanRealm: 'sales' },
+          { icon: '🧾', title: '交割单', href: '/workbench/sales-delivery.html' },
+          { icon: '🛠️', title: '售后单·扫码二维码', scanAfterSales: true },
+          { icon: '🛒', title: '配品销售', href: '/workbench/accessory-sale.html' },
+          { icon: '⌨️', title: '鞋类销售·输入货号', href: '/workbench/manual-entry.html?realm=sales' },
+          { icon: '⌨️', title: '售后单·输入货号', href: '/workbench/manual-entry.html?realm=afterSales' },
+          { icon: '📝', title: '草稿单', href: '/workbench/sales-drafts.html' },
+          { icon: '✅', title: '确认单', href: '/workbench/sales-confirm.html' },
         ],
-      },
-      {
-        id: 'sales-orders',
-        label: '订单列表',
-        kind: 'orders',
-        mode: 'sales',
-      },
-      {
-        id: SALES_QUERY_PAGE.id,
-        label: SALES_QUERY_PAGE.label,
-        kind: 'sales-query',
-      },
-      {
-        id: 'sales-customer-money',
-        label: '客户往来',
-        kind: 'customer-funds',
       },
     ],
   },
@@ -106,13 +95,8 @@ export const DOMAIN_TABS = [
     pages: [
       {
         id: 'inventory-adjust',
-        label: '手工调整',
+        label: '库存调整',
         kind: 'inventory-adjustment',
-      },
-      {
-        id: INVENTORY_LEDGER_PAGE.id,
-        label: INVENTORY_LEDGER_PAGE.label,
-        kind: 'inventory-ledger',
       },
     ],
   },
@@ -124,11 +108,10 @@ export const DOMAIN_TABS = [
     pages: [
       {
         id: 'purchase-entry',
-        label: '录单',
+        label: '供应',
         kind: 'scan-cards',
         cards: [
-          // ⭐ 2026-11-09（业务负责人）：录单卡片顺序 = 采购 → **验收** → **退货**
-          // ⭐ 2026-12-04：采购图标改成鞋子；「采购·配品」占位卡放最后（两个按钮：报货 / 验收）。
+          // 2026-12-04：供应直接是卡片，不再有「录单」子 Tab。
           { icon: '👟', title: '采购', href: '/workbench/procurement.html' },
           { icon: '✅', title: '验收', href: '/workbench/purchase-acceptance.html' },
           { icon: '↩️', title: '退货', scanRealm: 'purchase_return' },
@@ -142,20 +125,6 @@ export const DOMAIN_TABS = [
               { label: '验收', notice: '配品验收功能待建设' },
             ],
           },
-        ],
-      },
-      {
-        id: 'purchase-supplier-money',
-        label: '供应分析',
-        kind: 'supplier-balance',
-      },
-      {
-        id: 'purchase-suppliers',
-        label: '名录',
-        kind: 'links',
-        directJump: true,
-        cards: [
-          { icon: '📇', title: '供应商名录', href: SUPPLIER_DIRECTORY_URL },
         ],
       },
     ],
@@ -224,16 +193,22 @@ export const DOMAIN_TABS = [
     ],
   },
 
-  // ── ⑥ 创作（2026-11-07 业务负责人新增；抖音创作入口）──────────────────────
+  // ── ⑥ 分析（2026-12-04：原「创作」Tab 替换）────────────────────────────────
   {
-    id: 'creation',
-    label: '创作',
+    id: 'analysis',
+    label: '分析',
     pages: [
       {
-        id: 'creation-douyin',
-        label: '抖音创作',
-        // 先占位：具体创作工具/外链待业务负责人给。
-        kind: 'placeholder',
+        id: 'analysis-home',
+        label: '分析',
+        kind: 'analysis-hub',
+        cards: [
+          { id: 'sales-analysis', icon: '📊', title: '销售分析', module: 'sales-query' },
+          { id: 'supplier-analysis', icon: '🚚', title: '供应分析', module: 'supplier-balance' },
+          { id: 'inventory-analysis', icon: '📦', title: '库存分析', module: 'inventory-ledger' },
+          { id: 'customer-funds', icon: '💰', title: '客户往来', module: 'customer-funds' },
+          { id: 'supplier-directory', icon: '📇', title: '供应商名录', href: SUPPLIER_DIRECTORY_URL },
+        ],
       },
     ],
   },

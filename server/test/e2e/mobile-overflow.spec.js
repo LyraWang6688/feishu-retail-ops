@@ -46,9 +46,10 @@ test('360px 销售查询 / 库存流水不撑出页面', async ({ page }) => {
     return route.fulfill(json({ success: true }));
   });
 
-  for (const url of ['/workbench/?module=sales&page=sales-query', '/workbench/?module=inventory&page=inventory-ledger']) {
-    await page.goto(url, { waitUntil: 'networkidle' });
-    if (url.includes('sales-query')) {
+  for (const kind of ['sales', 'inventory']) {
+    await page.goto('/workbench/?module=analysis&page=analysis-home', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: kind === 'sales' ? /销售分析/ : /库存分析/ }).click();
+    if (kind === 'sales') {
       await expect(page.locator('.sq-filters .date-control')).toHaveCount(2);
       await expect(page.locator('.sq-filters .date-control__value').first()).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
       await expect(page.locator('.sq-revenue')).toContainText('其中包括配品销售：¥5');
@@ -57,7 +58,7 @@ test('360px 销售查询 / 库存流水不撑出页面', async ({ page }) => {
       await page.locator('[data-sq-tab="details"]').click();
       await expect(page.locator('.sq-order-head').first()).toBeVisible();
     }
-    if (url.includes('inventory-ledger')) {
+    if (kind === 'inventory') {
       await expect(page.locator('.ledger-filters .date-control')).toHaveCount(2);
       await expect(page.locator('.ledger-filters .date-control__value').first()).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
       await page.locator('[data-ledger-tab="ledger"]').click();
@@ -79,7 +80,7 @@ test('360px 销售查询 / 库存流水不撑出页面', async ({ page }) => {
     });
     expect(initial.max).toBeGreaterThan(0);
     expect(initial.wrapClass).toContain('has-overflow');
-    if (url.includes('sales-query')) {
+    if (kind === 'sales') {
       const aligned = await page.evaluate(() => {
         const head = document.querySelector('.sq-order-head');
         const table = head?.closest('.sq-order')?.querySelector('.sq-detail-table');
@@ -88,7 +89,7 @@ test('360px 销售查询 / 库存流水不撑出页面', async ({ page }) => {
       });
       expect(aligned).toBe(true, '订单头与明细表同宽');
     }
-    if (url.includes('inventory-ledger')) {
+    if (kind === 'inventory') {
       const columnsAligned = await page.evaluate(() => {
         const th = document.querySelector('.ledger-table thead th:nth-child(3)');
         const td = document.querySelector('.ledger-table tbody td:nth-child(3)');

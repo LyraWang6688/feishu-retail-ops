@@ -10,14 +10,14 @@ const WB = path.join(SERVER, 'public/workbench');
 const read = (relative) => fs.readFileSync(path.join(WB, relative), 'utf8');
 const readServer = (relative) => fs.readFileSync(path.join(SERVER, relative), 'utf8');
 
-test('销售 tab：客户往来替换占位页，页面模块读取客户资金往来', () => {
+test('分析 tab：客户往来卡片接客户资金往来模块', () => {
   const domains = read('config/domains.js');
-  assert.match(domains, /label: '客户往来'/);
-  assert.match(domains, /id: 'sales-customer-money'[\s\S]*?kind: 'customer-funds'/);
+  assert.match(domains, /title: '客户往来'/);
+  assert.match(domains, /module: 'customer-funds'/);
   assert.equal(domains.includes("label: '客户留存款'"), false);
-  const index = read('features/domains/index.js');
-  assert.match(index, /createCustomerFundsModule/);
-  assert.match(index, /page\.kind === 'customer-funds'/);
+  const hub = read('features/analysis/hub.js');
+  assert.match(hub, /createCustomerFundsModule/);
+  assert.match(hub, /'customer-funds'/);
 });
 
 test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () => {

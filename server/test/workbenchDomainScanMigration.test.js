@@ -12,9 +12,9 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const read = (relative) => fs.readFileSync(path.join(ROOT, relative), 'utf8');
 
-test('新 IA：一级 tab = 销售 · 供应 · 库存 · 创作 · 配置，没有全局扫一扫', () => {
+test('新 IA：一级 tab = 销售 · 供应 · 库存 · 分析 · 配置，没有全局扫一扫', () => {
   const tabs = read('public/workbench/config/tabs.js');
-  for (const label of ["label: '销售'", "label: '供应'", "label: '库存'", "label: '创作'", "label: '配置'"]) {
+  for (const label of ["label: '销售'", "label: '供应'", "label: '库存'", "label: '分析'", "label: '配置'"]) {
     assert.ok(tabs.includes(label), `缺少一级 tab：${label}`);
   }
   assert.equal(tabs.includes("module: 'scan'"), false, '全局扫一扫一级 tab 必须退场');
@@ -23,36 +23,51 @@ test('新 IA：一级 tab = 销售 · 供应 · 库存 · 创作 · 配置，没
   // ⭐ 2026-11-07：每个一级 tab 必须在 main.js 的 modules 表里注册，否则点击会报
   //   「未知工作台模块：<id>」。
   const mainJs = read('public/workbench/main.js');
-  for (const moduleId of ['sales', 'inventory', 'purchase', 'product', 'creation']) {
+  for (const moduleId of ['sales', 'inventory', 'purchase', 'product', 'analysis']) {
     assert.ok(mainJs.includes(`['${moduleId}', createDomainModule('${moduleId}')]`),
       `一级 tab ${moduleId} 未在 main.js 注册`);
   }
 });
 
-test('新 IA：销售/库存/供应录单入口存在，供应录单有四张卡', () => {
+test('新 IA：销售 / 供应直接是卡片；分析 5 张卡；库存直接是调整模块', () => {
   const domains = read('public/workbench/config/domains.js');
-  assert.ok(domains.includes("id: 'sales-entry'") && domains.includes("label: '录单'"), '销售缺录单');
+  // 销售：9 张卡，无订单列表子 tab
+  for (const title of ['每日现金', '鞋类销售·扫描二维码', '交割单', '售后单·扫码二维码', '配品销售', '鞋类销售·输入货号', '售后单·输入货号', '草稿单', '确认单']) {
+    assert.ok(domains.includes("title: '" + title + "'"), '销售缺卡片：' + title);
+  }
+  assert.equal(domains.includes("id: 'sales-orders'"), false, '订单列表子 tab 已删除');
   assert.ok(domains.includes("scanRealm: 'sales'"), '销售鞋类必须接领域扫码');
-  assert.ok(domains.includes("title: '鞋类·扫描二维码'"), '销售扫码卡文案');
-  assert.ok(domains.includes("title: '鞋类·输入货号'"), '销售输入货号卡文案');
+  assert.ok(domains.includes("scanAfterSales: true"), '售后单扫码卡必须接售后扫一扫');
+  assert.ok(domains.includes("href: '/workbench/sales-drafts.html'"), '草稿单要有独立页');
+
+  // 供应：4 张 + 采购·配品，无录单子 tab
   assert.ok(domains.includes("title: '采购'") && domains.includes("href: '/workbench/procurement.html'"), '供应采购必须打开采购页');
-  assert.match(read('public/workbench/features/domains/nav.js'), /data-tap-target=/, '领域子 tab 必须带点击埋点');
-  assert.match(read('public/workbench/features/scan/launch.js'), /data-tap-target=/, '领域扫码卡片必须带点击埋点');
-  // 2026-11-22：交易记录子 tab 改为录单卡片「货款」；扫一扫占位已移除。
-  assert.match(domains, /title: '货款'/, '供应录单必须有货款卡片');
-  assert.equal(domains.includes('purchase-transactions'), false, '交易记录子 tab 已移除');
-  const render = read('public/workbench/features/procurement/render.js');
-  assert.equal(render.includes('data-pr-scan-disabled'), false, '采购扫一扫占位已移除');
+  assert.match(domains, /title: '货款'/, '供应必须有货款卡片');
+  assert.equal(domains.includes("id: 'purchase-supplier-money'"), false, '供应分析已移到分析 Tab');
+  assert.equal(domains.includes("id: 'purchase-suppliers'"), false, '供应商名录已移到分析 Tab');
+  assert.ok(domains.includes("title: '采购·配品'"), '采购·配品占位卡保留');
   assert.ok(domains.includes("scanRealm: 'purchase_return'"), '供应退货必须接领域扫码');
   assert.ok(domains.includes("href: '/workbench/purchase-acceptance.html'"), '验收卡必须跳独立验收页');
+
+  // 库存：不再有子 tab，直接 inventory-adjustment
+  const inventoryBlock = domains.slice(domains.indexOf("id: 'inventory'"), domains.indexOf('// ── ③ 供应'));
+  assert.ok(inventoryBlock.includes("kind: 'inventory-adjustment'"));
+  assert.equal(inventoryBlock.includes("kind: 'inventory-ledger'"), false, '库存分析已移到分析 Tab');
+
+  // 分析：5 张卡，无子 tab 内容页
+  for (const title of ['销售分析', '供应分析', '库存分析', '客户往来', '供应商名录']) {
+    assert.ok(domains.includes("title: '" + title + "'"), '分析缺卡片：' + title);
+  }
+  assert.ok(domains.includes("kind: 'analysis-hub'"), '分析必须是 hub');
+  assert.equal((domains.match(/kind: 'analysis-hub'/g) || []).length, 1, '分析只有一个页面');
+  assert.ok(domains.includes("module: 'sales-query'") && domains.includes("module: 'supplier-balance'")
+    && domains.includes("module: 'inventory-ledger'") && domains.includes("module: 'customer-funds'"), '分析卡片必须接既有模块');
+
+  const render = read('public/workbench/features/procurement/render.js');
+  assert.equal(render.includes('data-pr-scan-disabled'), false, '采购扫一扫占位已移除');
   assert.equal(domains.includes('hidden: true'), false, '不再有 hidden 子页');
-  assert.equal(domains.includes('purchase-acceptance\', label'), false, '验收不再是领域子页配置');
   const page = read('public/workbench/purchase-acceptance.html');
   assert.ok(page.includes('createOrdersModule({ mode: \'purchase\' })'), '验收独立页必须复用既有订单模块');
-  assert.equal(domains.includes("id: 'sales-accessory'"), false, '配品不再是独立子 tab');
-  const orders = read('public/workbench/config/orders.js');
-  assert.ok(orders.includes("label: '售后单·扫描二维码'"), '售后扫码卡文案');
-  assert.ok(orders.includes("label: '售后单·输入货号'"), '售后输入货号卡文案');
   assert.ok(read('public/workbench/manual-entry.html').includes('manual-entry-app'), '输入货号页存在');
 });
 

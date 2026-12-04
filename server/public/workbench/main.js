@@ -82,8 +82,8 @@ const modules = new Map([
   ['inventory', createDomainModule('inventory')],
   ['purchase', createDomainModule('purchase')],
   ['product', createDomainModule('product')],
-  // 创作（2026-11-07）：抖音创作入口，页面在 config/domains.js 的 creation 领域。
-  ['creation', createDomainModule('creation')],
+  // 分析（2026-12-04）：原创作 Tab 替换，页面在 config/domains.js 的 analysis 领域。
+  ['analysis', createDomainModule('analysis')],
 ]);
 
 const mounted = new Map();
