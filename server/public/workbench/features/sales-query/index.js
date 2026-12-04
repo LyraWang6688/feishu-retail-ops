@@ -65,14 +65,18 @@ export function overviewHtml(data) {
   const excluded = [];
   if (Number(pending.amount || 0) > 0) excluded.push(PAGE.texts.pendingLabel + ' ' + amountText(pending.amount));
   if (Number(unpaid.amount || 0) > 0) excluded.push(PAGE.texts.unpaidLabel + ' ' + amountText(unpaid.amount));
-  const formula = PAGE.texts.revenue + ' ' + amountText(revenue) + ' − ' + PAGE.texts.refundLabel + ' ' + amountText(refundAmount);
   return `
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.amountTitle)}</h2></div>
     <div class="sq-top">
       <div class="sq-revenue">
-        <span>${escapeHtml(PAGE.texts.netRevenue)}</span>
-        <b>${escapeHtml(amountText(netRevenue))}</b>
-        <small>${escapeHtml(formula)}</small>
+        <div class="sq-revenue-formula" role="group" aria-label="${escapeHtml(PAGE.texts.netRevenue)} = ${escapeHtml(PAGE.texts.revenue)} − ${escapeHtml(PAGE.texts.refundLabel)}">
+          <div class="sq-revenue-formula-labels">
+            <span>${escapeHtml(PAGE.texts.netRevenue)}</span><em>=</em><span>${escapeHtml(PAGE.texts.revenue)}</span><em>−</em><span>${escapeHtml(PAGE.texts.refundLabel)}</span>
+          </div>
+          <div class="sq-revenue-formula-amounts">
+            <b>${escapeHtml(amountText(netRevenue))}</b><em>=</em><b>${escapeHtml(amountText(revenue))}</b><em>−</em><b>${escapeHtml(amountText(refundAmount))}</b>
+          </div>
+        </div>
         <small>${escapeHtml(PAGE.texts.accessoryIncluded)}${escapeHtml(amountText(accessorySales))}</small>
         ${Number(retained.amount || 0) > 0 ? `<small>${escapeHtml(PAGE.texts.retainedLabel)} ${escapeHtml(amountText(retained.amount))}${escapeHtml(PAGE.texts.retainedHint)}</small>` : ''}
         ${excluded.length ? `<small>${escapeHtml(PAGE.texts.excludedLabel)}${escapeHtml(excluded.join(' · '))}</small>` : ''}

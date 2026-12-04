@@ -24,12 +24,12 @@ const summary = (overrides = {}) => ({
   ...overrides,
 });
 
-test('AC-SQ8 销售金额卡：大字营业净额 + 公式 + 配品/留存/未计入', async () => {
+test('AC-SQ8 销售金额卡：两行等式，三个金额同字号 + 配品/留存/未计入', async () => {
   const { overviewHtml } = await load();
   const html = overviewHtml({ summary: summary() });
-  assert.match(html, /营业净额/);
-  assert.match(html, /¥13,030\.7/, '大字是净额');
-  assert.match(html, /营业总额 ¥13,358\.7 − 退款 ¥328/, '公式行');
+  assert.match(html, /sq-revenue-formula/);
+  assert.match(html, /营业净额<\/span><em>=<\/em><span>营业总额<\/span><em>−<\/em><span>退款/, '第一行标签');
+  assert.match(html, /¥13,030\.7<\/b><em>=<\/em><b>¥13,358\.7<\/b><em>−<\/em><b>¥328/, '第二行三个金额');
   assert.match(html, /其中包括配品销售：¥143\.9/, '配品销售永远显示');
   assert.match(html, /留存款 ¥377（未退，已含在净额里）/, '留存说明');
   assert.match(html, /未计入：未收款 ¥160/, '未收款提示；待结算 0 不出现');

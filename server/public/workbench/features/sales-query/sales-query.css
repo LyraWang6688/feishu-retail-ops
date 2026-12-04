@@ -22,6 +22,11 @@
 .sq-revenue span { color:var(--text-secondary); font-size:var(--font-size-xs); }
 .sq-revenue b { font-size:24px; line-height:1.2; font-variant-numeric:tabular-nums; }
 .sq-revenue small { color:var(--text-secondary); font-size:var(--font-size-xs); line-height:1.4; }
+.sq-revenue-formula { display:flex; flex-direction:column; gap:2px; margin:2px 0 4px; max-width:100%; overflow-x:auto; }
+.sq-revenue-formula-labels, .sq-revenue-formula-amounts { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr); align-items:baseline; gap:4px; }
+.sq-revenue-formula-labels span { color:var(--text-secondary); font-size:var(--font-size-xs); text-align:center; white-space:nowrap; }
+.sq-revenue-formula-labels em, .sq-revenue-formula-amounts em { font-style:normal; color:var(--text-muted); font-size:var(--font-size-xs); text-align:center; }
+.sq-revenue-formula-amounts b { font-size:24px; line-height:1.2; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap; }
 .sq-bar-row { display:grid; grid-template-columns:96px minmax(0,1fr) 96px; gap:8px; align-items:center; margin:9px 0; font-size:var(--font-size-sm); }
 .sq-bar { height:8px; border-radius:999px; background:var(--primary-soft); overflow:hidden; }
 .sq-bar i { display:block; height:100%; border-radius:999px; background:var(--primary); }
