@@ -7,6 +7,7 @@
 const { getConfigRows, peekConfigRows } = require('./configTableCache');
 const { isDelistedRecord } = require('./productLifecycle');
 const { createScanProductRecordCache } = require('./scanProductRecordCache');
+const { peekProductSearchSnapshot } = require('./productSearchSnapshot');
 const { logWarn } = require('../utils/logger');
 
 const createScanProductReadService = ({
@@ -39,6 +40,18 @@ const createScanProductReadService = ({
       if (found) {
         productCache?.set(recordId, found);
         if (timing) timing.product_source = 'config_peek';
+        if (isDelistedRecord(found)) return { record: null, delisted: true };
+        return { record: found, delisted: false };
+      }
+    }
+
+    // 启动预热的货品搜索快照（与库存变更解耦）如果还新鲜，直接取这一条；不触发整表读。
+    const warmProducts = peekProductSearchSnapshot({ gateway, now });
+    if (warmProducts) {
+      const found = warmProducts.find((item) => item?.record_id === recordId) || null;
+      if (found) {
+        productCache?.set(recordId, found);
+        if (timing) timing.product_source = 'product_snapshot';
         if (isDelistedRecord(found)) return { record: null, delisted: true };
         return { record: found, delisted: false };
       }

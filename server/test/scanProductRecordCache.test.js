@@ -11,6 +11,7 @@ const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 const { SCAN_PAGE } = require('../src/config/scanPage');
 const { createScanPageService } = require('../src/services/scanPageService');
 const { createScanProductRecordCache, invalidateScanProductRecordCache } = require('../src/services/scanProductRecordCache');
+const { warmProductSearchSnapshot, resetProductSearchSnapshot } = require('../src/services/productSearchSnapshot');
 
 const PRODUCT = {
   record_id: 'prod_1',
@@ -27,6 +28,7 @@ const makeGateway = () => {
   const calls = [];
   const gateway = {
     calls,
+    schema: { appToken: 'scan_product_cache_test' },
     table: (key) => V1_BITABLE_SCHEMA.tables[key],
     get: async (tableKey, recordId) => {
       calls.push({ kind: 'get', tableKey, recordId });
@@ -91,4 +93,24 @@ test('记录不存在（1254043）：直接回 not found，不为确认“没这
     assert.equal(view.found, false);
     assert.equal(gateway.calls.filter((c) => c.kind === 'listAll' && c.tableKey === 'product').length, 0);
   } finally { cache.dispose(); }
+});
+test('预热货品快照命中：第一次扫新款不再 get，也不整表读', async () => {
+  resetProductSearchSnapshot();
+  const gateway = makeGateway();
+  gateway.listAll = async (tableKey) => {
+    gateway.calls.push({ kind: 'listAll', tableKey });
+    return tableKey === 'product' ? [PRODUCT] : [];
+  };
+  try {
+    await warmProductSearchSnapshot({ gateway });
+    const productReads = () => gateway.calls.filter((c) => c.tableKey === 'product').length;
+    const before = productReads();
+    const scan = createScanPageService(gateway, { config: SCAN_PAGE, snapshot: false, productCache: false });
+    const view = await scan.lookup({ recordId: 'prod_1', requestId: 'r_warm' });
+    assert.equal(view.found, true);
+    assert.equal(productReads(), before, '预热命中后扫码 0 次 product 读');
+    assert.equal(gateway.calls.filter((c) => c.kind === 'get' && c.tableKey === 'product').length, 0);
+  } finally {
+    resetProductSearchSnapshot();
+  }
 });

@@ -301,6 +301,8 @@ const EVENTS = Object.freeze([
   'query_snapshot.stale_used',
   'salary.read.all',
   'salary.read.self',
+  'sales_order_no.warm.done',
+  'sales_order_no.warm.skipped',
   'sales.correction.any',
   'sales.correction.applied',
   'sales.correction.failed',

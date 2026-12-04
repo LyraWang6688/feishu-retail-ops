@@ -42,6 +42,8 @@ const createSalesOrderNoCache = ({
   let state = readCache(file);
   // 本进程启动后是否已与表校准过（每个进程/每天一次；不是每单）。
   let calibrated = false;
+  // 启动预热与第一次提交共用同一次校准，避免并发读两遍销售主表。
+  let ensurePromise = null;
 
   const dayOf = (at) => shanghaiDateStamp(new Date(at));
 
@@ -77,12 +79,17 @@ const createSalesOrderNoCache = ({
     const date = dayOf(now());
     // 同一天 + 本进程已校准 ⇒ 直接用本地；否则读一次当天最大号（启动/跨天各一次）。
     if (state && state.date === date && calibrated) return state;
-    const lastSeq = await initializeFromTable(date);
-    const localSeq = state && state.date === date ? Number(state.lastSeq) || 0 : 0;
-    state = { date, lastSeq: Math.max(lastSeq, localSeq) };
-    calibrated = true;
-    writeCache(file, state);
-    return state;
+    if (!ensurePromise) {
+      ensurePromise = (async () => {
+        const lastSeq = await initializeFromTable(date);
+        const localSeq = state && state.date === date ? Number(state.lastSeq) || 0 : 0;
+        state = { date, lastSeq: Math.max(lastSeq, localSeq) };
+        calibrated = true;
+        writeCache(file, state);
+        return state;
+      })().finally(() => { ensurePromise = null; });
+    }
+    return ensurePromise;
   };
 
   const isTaken = async (orderNo) => {
@@ -124,7 +131,13 @@ const createSalesOrderNoCache = ({
     }
   };
 
-  return { next, bump, _state: () => state, file };
+  /** 启动预热：只校准、不占号；与首次 next 共用同一次读表。 */
+  const warmup = async () => {
+    const current = await ensureDay();
+    return { date: current.date, lastSeq: current.lastSeq };
+  };
+
+  return { next, bump, warmup, _state: () => state, file };
 };
 
 /**
