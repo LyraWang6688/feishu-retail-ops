@@ -34,6 +34,8 @@ const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { createSizeReferenceAccess } = require('./sizeReferenceService');
 const { getConfigRows } = require('./configTableCache');
+const { createScanReadPolicy } = require('./scanReadPolicy');
+const { createScanProductReadService } = require('./scanProductReadService');
 const { isDelistedRecord, filterActiveProductsFor } = require('./productLifecycle');
 const { createScanPageCache } = require('./scanPageCache');
 const { createLiveInventorySnapshot } = require('./liveInventorySnapshot');
@@ -307,6 +309,9 @@ const createScanPageService = (rawGateway, options = {}) => {
   const getSizeReferences = createSizeReferenceAccess({ gateway, sizeReferences: options.sizeReferences });
   const limits = config.limits;
   const reads = config.reads || {};
+  // ⭐ 2026-12-04：单次读预算 + 瞬时/配置错误判据（共享件，filter 与货品读共用）。
+  const readPolicy = createScanReadPolicy({ reads });
+  const { isTransientReadError, withReadBudget } = readPolicy;
   // ⚠️ 开关只在**显式 false** 时关掉（配置项缺失 = 用默认的"开"）：
   //    `filterEnabled` 是"一键退回整表读"的闸门，别因为少传一个字段就静默关掉提速。
   const filterEnabled = reads.filterEnabled !== false;
@@ -318,6 +323,10 @@ const createScanPageService = (rawGateway, options = {}) => {
     ttlMs: cacheTtlMs,
     maxEntries: cacheConfig.maxEntries,
     now: options.now,
+  });
+  // ⭐ 2026-12-04：货品单条读 + 单条缓存抽到 scanProductReadService（本文件是存量超限件）。
+  const productReader = createScanProductReadService({
+    gateway, config, now: options.now || Date.now, readPolicy, productCache: options.productCache,
   });
   /**
    * ⭐ 「实时库存」**内存快照**（业务负责人 2026-10-09 同意的第二项优化）。
@@ -408,6 +417,7 @@ const createScanPageService = (rawGateway, options = {}) => {
       number: timing.number || '',
       cache_hit: timing.cache_hit === true,
       snapshot_hit: timing.snapshot_hit === true,
+      snapshot_wait_ms: msOrNull(timing.snapshot_wait_ms),
       // ⭐ 2026-10-09：这两条就是"一次扫码打几次飞书"的直接证据 ——
       //   库存吃快照 + 单价吃「货品信息」内存索引 + 缺码读配置 ⇒ **0 次读**；
       //   任一为 false / `size_source != 'config'` 就说明那一段回退去读了飞书。
@@ -416,8 +426,7 @@ const createScanPageService = (rawGateway, options = {}) => {
       // ⭐⭐ 2026-10-13：**每段都有值** —— 缺段一律显式 `-1`（不许静默缺 ✗）。
       //    为什么这么严：原来 `|| 0` 把"没打点"和"真的用了 0ms"混成一样，
       //    于是"1.0~2.6 秒没有归属"看不出来（她真机 14.7 秒那次就是这么被掩盖的）。
-      product_snapshot_hit: timing.product_snapshot_hit === true,
-      size_source: timing.size_source || '',
+      product_source: timing.product_source || '',
       // 分段（毫秒）：-1 = 这一段这次**没有打点/没有走到**
       session_ms: msOrNull(timing.session_ms),
       product_ms: msOrNull(timing.product_ms),
@@ -499,8 +508,22 @@ const createScanPageService = (rawGateway, options = {}) => {
     }
     let records;
     try {
-      records = await gateway.listByFilter(tableKey, filter, { maxRecords: cap > 0 ? cap + 1 : 0 });
+      records = await withReadBudget(
+        `scan_filter_${tableKey}`,
+        () => gateway.listByFilter(tableKey, filter, { maxRecords: cap > 0 ? cap + 1 : 0 }),
+      );
     } catch (error) {
+      // ⭐ 2026-12-04：1254290/1254607/超时 ⇒ 绝不再回退整表（那是 25 秒的由来）。
+      //   只有“筛选公式不可用 / 飞书不认这个公式”这类确定性错误才回退。
+      if (isTransientReadError(error)) {
+        logWarn(config.events.filterFallback, {
+          request_id: requestId,
+          table_key: tableKey,
+          reason: 'transient_no_fallback',
+          error: error.message,
+        });
+        throw error;
+      }
       return fallback('failed', error);
     }
     if (cap > 0 && records.length > cap) {
@@ -571,62 +594,6 @@ const createScanPageService = (rawGateway, options = {}) => {
     return { product, resolved: Boolean(product), fallback: '' };
   };
 
-  /**
-   * ⭐⭐ 2026-10-12：**颜色归一**（只做大小写 / 空白 / 尾字「色」）。
-   *
-   * 🔴 **刻意只做这三件事**：二维码是机器码，**绝不做 OCR 相似字符纠正**
-   *    （`o↔0` / `i,l↔1` / `w↔9` 那类"纠正"会把**别的款**凑成"唯一命中"——
-   *     静默进错款比"找不到"更坏）。所以这里**不引用** `V1ReferenceResolver`（它带纠正）。
-   */
-  const normalizeColor = (value) => textValue(value).trim().toLowerCase().replace(/\s+/g, '').replace(/色$/, '');
-  /** 货号归一（大小写 + 空白）：她照着标签手打一遍时大小写不一致也能对上。 */
-  const normalizeItemNo = (value) => textValue(value).trim().toLowerCase();
-
-  /**
-   * ⭐⭐ 2026-10-12：**编号兜底匹配** —— 按「货号」过滤读一次，在内存里按（归一后的）颜色比对。
-   *
-   * 口径（Lead 已批）：**唯一命中才采用**；0 条 / 多条一律**维持"找不到"**（不猜）。
-   * 🔴 只读；🔴 不引 OCR 纠正；🔴 不"新加一次整表读"（过滤读不可用时走的是既有回退）。
-   *
-   * @returns {Promise<{records:Array, itemNo:string, color:string}>}
-   */
-  const readProductsByItemNo = async ({ itemNo, requestId }) => {
-    const itemNoField = fieldName(schema, 'product', 'itemNo');
-    const filter = itemNoField ? equalsFormula(itemNoField, itemNo) : null;
-    if (!filterEnabled || !filter) return { records: [], itemNo };
-    const read = await readFilteredCapped({
-      tableKey: 'product',
-      filter,
-      cap: limits.productRowsPerNumber,
-      fallbackCap: limits.productRecords,
-      requestId,
-    });
-    return { records: read.records || [], itemNo };
-  };
-
-  /** 在"按货号读到的那几条"里按（归一后的）颜色挑 —— 颜色段为空 ⇒ 只按货号（交给唯一性判据）。 */
-  const matchByItemNoAndColor = (records, { itemNo, color }) => {
-    const itemNoField = fieldName(schema, 'product', 'itemNo');
-    const colorField = fieldName(schema, 'product', 'color');
-    const wantedItemNo = normalizeItemNo(itemNo);
-    const wantedColor = normalizeColor(color);
-    if (!itemNoField || !wantedItemNo) return [];
-    return (records || []).filter((record) => {
-      const fields = record?.fields || {};
-      if (normalizeItemNo(fields[itemNoField]) !== wantedItemNo) return false;
-      if (!wantedColor) return true;
-      return !colorField || normalizeColor(fields[colorField]) === wantedColor;
-    });
-  };
-
-  /**
-   * ⭐⭐ **编号兜底匹配的那一步**（`performLookup` 里 `!product` 分支上"追加"的那一段）。
-   *
-   * 🔴 **唯一命中 ⇒ 返回那条货品**；**0 条 / 多条 ⇒ 返回 `null`**（并把 `tried` 带回去，
-   *    让路由能给一句"人话 + 下一步"，而不是原始错误页）。
-   * 🔴 **读表失败也返回 `null`**（兜底这一段**绝不许把页面打红**）。
-   */
-
   const readInventoryRows = async ({ productId, tableNumber, number, stockKeyField, requestId }) => {
     const linkField = fieldName(schema, 'liveInventory', 'product');
     const conditions = [
@@ -661,13 +628,23 @@ const createScanPageService = (rawGateway, options = {}) => {
    *    她那边按这个词就能回答"这次为什么又慢了"。
    */
   const readInventoryRecords = async ({ productId, tableNumber, number, stockKeyField, requestId }) => {
+    let waitMs = -1;
     if (snapshot) {
-      const current = snapshot.get();
+      let current = snapshot.get();
+      // ⭐ 2026-12-04：写库存后快照会被 drop + 全量重拉；下一扫撞在窗口里时，
+      //   先等这一趟（最多 config.snapshot.waitMs，默认 2 秒），不再并发发一次过滤读。
+      const waitBudget = Number(config.snapshot?.waitMs);
+      if (!current.ready && typeof snapshot.waitReady === 'function' && waitBudget > 0) {
+        const waitStartedAt = startStage();
+        current = await snapshot.waitReady({ timeoutMs: waitBudget });
+        waitMs = elapsed(waitStartedAt);
+      }
       if (current.ready) {
         return {
           rows: current.records.filter((record) => belongsToNumber(record, { productId, number, stockKeyField })),
           snapshotHit: true,
           fallback: '',
+          waitMs,
           // ⭐ 如实记来源：快照命中 ⇒ `snapshot`（**一次飞书都没打**）
           source: 'snapshot',
         };
@@ -676,6 +653,7 @@ const createScanPageService = (rawGateway, options = {}) => {
         request_id: requestId,
         number,
         reason: current.reason,
+        wait_ms: waitMs,
         age_ms: current.ageMs === null || current.ageMs === undefined ? -1 : current.ageMs,
       });
     }
@@ -684,6 +662,7 @@ const createScanPageService = (rawGateway, options = {}) => {
       rows: read.rows,
       snapshotHit: false,
       fallback: read.fallback,
+      waitMs,
       // ⭐ 如实记来源：`fallback` 非空 = **整表读**，否则 = **按编号过滤读**
       source: read.fallback ? 'whole_table' : 'filtered',
     };
@@ -806,19 +785,7 @@ const createScanPageService = (rawGateway, options = {}) => {
   const readProductByRecordId = async ({ recordId, requestId, timing }) => {
     const startedAt = startStage();
     try {
-      // 与按编号那条路共用 configTableCache：整表只在 TTL 内读一次；
-      // record_changed / TTL 失效后自然重读，不再维护第二套 productSnapshot。
-      const products = await getConfigRows({ gateway, tableKey: 'product' });
-      const record = (products || []).find((item) => item?.record_id === recordId) || null;
-      // 记录存在但已下架：返回可区分的 reason，页面给“已下架、不能新销售”的人话，
-      // 不能和“记录不存在”混在一起；也不允许再按 URL 上的编号回退到另一条重复记录。
-      if (record && isDelistedRecord(record)) return { record: null, delisted: true };
-      return { record, delisted: false };
-    } catch (error) {
-      logWarn(config.events.recordLookupFailed, {
-        request_id: requestId, product_record_id: recordId, error: error.message,
-      });
-      return { record: null, delisted: false };
+      return await productReader.readByRecordId({ recordId, requestId, timing });
     } finally {
       if (timing) timing.record_ms = elapsed(startedAt);
     }
@@ -861,6 +828,7 @@ const createScanPageService = (rawGateway, options = {}) => {
       timing.cache_hit = false;
       timing.snapshot_hit = false;
       timing.product_snapshot_hit = false;
+      timing.product_source = '';
       timing.size_source = '';
       timing.product_ms = 0;
       timing.inventory_ms = 0;
@@ -879,6 +847,7 @@ const createScanPageService = (rawGateway, options = {}) => {
       //    `product_fallback_ms` 整表回退那一次读、`feishu_reads` / `feishu_read_ms` 飞书读的计数与总耗时。
       timing.session_ms = Number.isFinite(timing.session_ms) ? timing.session_ms : -1;
       timing.snapshot_ms = -1;
+      timing.snapshot_wait_ms = -1;
       timing.product_fallback_ms = -1;
       timing.item_fallback_ms = -1;   // 2026-10-14 只加打点（量 gap ✓ 不改行为 ✓）
       timing.row_size_ms = -1;        // 2026-10-14 只加打点（逐行累加 ✓）
@@ -1024,6 +993,7 @@ const createScanPageService = (rawGateway, options = {}) => {
     const rows = inventory.rows;
     if (timing) {
       timing.snapshot_hit = inventory.snapshotHit === true;
+      timing.snapshot_wait_ms = Number.isFinite(Number(inventory.waitMs)) ? Number(inventory.waitMs) : -1;
       // ⭐ 如实记：`snapshot`（快照命中、0 次读）/ `filtered`（按编号过滤读）/ `whole_table`（整表读）
       timing.inventory_source = inventory.source || (inventory.snapshotHit === true ? 'snapshot' : '');
       timing.whole_table_fallback = timing.whole_table_fallback || Boolean(inventory.fallback);

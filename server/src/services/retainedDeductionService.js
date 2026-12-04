@@ -42,6 +42,8 @@ class RetainedDeductionService {
     this.paymentMethods = options.paymentMethods || createPaymentMethodsService(this.gateway);
     this.inventory = options.inventory || new InventoryService({ gateway: this.gateway });
     this.now = options.now || (() => Date.now());
+    // ⭐ 2026-12-04：与扫码销售共用本地共享取号器；不传则保持旧行为。
+    this.orderNoAllocator = typeof options.orderNoAllocator === 'function' ? options.orderNoAllocator : null;
     this.store = options.store || new JsonTaskStore({
       dir: options.dir || path.join(__dirname, '../../data/retained_deductions'),
       idField: 'request_id',
@@ -148,10 +150,13 @@ class RetainedDeductionService {
     // ① 新销售主表（单号沿用既有生成器）
     let newEntryId = progress?.new_entry?.record_id || '';
     if (!newEntryId) {
+      // ⭐ 2026-12-04：先向共享取号器**预占**（与扫码销售同一份），再带着号建单；
+      //   不再自己读销售主表取最大号 —— 那正是今天 0004 撞号的来源。
+      const reserved = this.orderNoAllocator ? await this.orderNoAllocator() : null;
       const created = await createSalesEntryWithOrderNo(
         { gateway: this.gateway },
         { task_id: requestId, sender_open_id: payload.operatorOpenId || '' },
-        { correlation },
+        { correlation, ...(reserved?.orderNo ? { orderNo: reserved.orderNo } : {}) },
       );
       if (!created?.recordId) throw new Error('new sales entry missing');
       newEntryId = created.recordId;

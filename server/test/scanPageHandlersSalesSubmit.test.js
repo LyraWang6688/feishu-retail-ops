@@ -19,6 +19,15 @@ test('AC-SS1 单行金额用 currentAmount，不许引用已删除的 singleRowA
     '单行金额必须回落到当前行金额');
 });
 
+test('AC-SS2 303 跳资金页不取收款方式（那是资金页 GET 的事）', () => {
+  const file = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'scanPage', 'handlers', 'salesSubmit.js'), 'utf8');
+  const at = file.indexOf('redirectToPay: true');
+  assert.ok(at > 0, '必须还能看到 303 跳资金页那一段');
+  const segment = file.slice(at, at + 600);
+  assert.match(segment, /paymentMethods: \[\]/, '跳转分支不应再 await 收款方式');
+  assert.equal(segment.includes('candidatePaymentMethods'), false, '跳转分支里不许再出现 candidatePaymentMethods');
+});
+
 test('路由只做分派：分支体已搬走（塞回即红）', () => {
   const index = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'scanPage', 'index.js'), 'utf8')
     + fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'scanPage', 'actionRoutes.js'), 'utf8');

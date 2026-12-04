@@ -374,9 +374,12 @@ return sendPaymentStep(res, req, {
         if (writeService?.sessions?.saveSaleProgress) {
           await writeService.sessions.saveSaleProgress(openIdOf(req), { delist_product_ids: delistIds });
         }
+        // ⭐ 2026-12-04：这一次只回 303 去 /pay，资金页会自己再取收款方式。
+        //   原来这里也 await candidatePaymentMethods(req) —— 线上 12:15 那次在
+        //   timing 之后又干等 18.4 秒才渲染，就是这个“跳转前白取一次”。
         return sendPaymentStep(res, req, {
           redirectToPay: true,
-          paymentMethods: await candidatePaymentMethods(req),
+          paymentMethods: [],
           realm,
           submitKey: body[fields.submitKey],
           count: finalLines.length,

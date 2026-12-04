@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createSalesOrderNoCache } = require('../src/services/salesOrderNoCache');
+const { createSalesOrderNoCache, getSharedSalesOrderNoCache } = require('../src/services/salesOrderNoCache');
 
 const make = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sale-order-no-'));
@@ -80,4 +80,33 @@ test('跨天重新从表里初始化；bump 可推进序号', async () => {
     assert.equal(c.date, '20261027');
     assert.equal(c.sequence, 1);
   } finally { h.cleanup(); }
+});
+test('共享取号：只有启动/跨天一次读表，之后 0 读；别的实例 bump 会被看到', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sale-order-shared-'));
+  const file = path.join(dir, 'shared.json');
+  let reads = 0;
+  const gateway = {
+    table: () => ({ fields: { orderNo: '销售单号' } }),
+    listByFilter: async () => {
+      reads += 1;
+      return [{ record_id: 'a', fields: { 销售单号: 'XSD-20261026-0003' } }];
+    },
+  };
+  try {
+    const shared = getSharedSalesOrderNoCache({ gateway, file, now: () => Date.parse('2026-10-26T10:00:00+08:00') });
+    const a = await shared.next();
+    assert.equal(a.orderNo, 'XSD-20261026-0004');
+    assert.equal(reads, 1, '启动/跨天只校准一次');
+    const b = await shared.next();
+    assert.equal(b.orderNo, 'XSD-20261026-0005');
+    assert.equal(reads, 1, '之后取号 0 次飞书');
+
+    // 另一个实例（比如留存款抵扣拿到的同一份）bump 后，共享实例下一次能看到。
+    const other = createSalesOrderNoCache({ gateway, file, now: () => Date.parse('2026-10-26T10:05:00+08:00') });
+    other.bump(10);
+    const c = await shared.next();
+    assert.equal(c.orderNo, 'XSD-20261026-0011');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -1,6 +1,6 @@
 'use strict';
 
-const { createSalesOrderNoCache } = require('./salesOrderNoCache');
+const { getSharedSalesOrderNoCache } = require('./salesOrderNoCache');
 const { createSalesAsyncWorker } = require('./salesAsyncWorker');
 const { getAsyncJobService } = require('./asyncJobRuntime');
 
@@ -9,7 +9,8 @@ const { getAsyncJobService } = require('./asyncJobRuntime');
  * 保持薄壳、不触碰它的 1800 行门禁；行为仍是：开关开着才创建，worker 启动不阻塞服务。
  */
 const createSalesAsyncRuntime = ({ gateway, writeService, config, options = {}, logError } = {}) => {
-  const orderNoCache = options.salesOrderNoCache || createSalesOrderNoCache({ gateway });
+  // ⭐ 2026-12-04：与留存款抵扣共用同一份取号器（取号即预占，提交时 0 次飞书）。
+  const orderNoCache = options.salesOrderNoCache || getSharedSalesOrderNoCache({ gateway });
   if (!writeService) {
     return { orderNoCache, worker: null };
   }

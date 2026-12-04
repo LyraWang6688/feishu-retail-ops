@@ -33,9 +33,11 @@ const writeCache = (file, value) => {
   }
 };
 
-const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Date.now() } = {}) => {
+const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Date.now(), verifyTaken = true } = {}) => {
   if (!gateway) throw new Error('SalesOrderNoCache requires gateway');
   let state = readCache(file);
+  // 本进程启动后是否已与表校准过（每个进程/每天一次；不是每单）。
+  let calibrated = false;
 
   const dayOf = (at) => shanghaiDateStamp(new Date(at));
 
@@ -57,9 +59,12 @@ const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Dat
 
   const ensureDay = async () => {
     const date = dayOf(now());
-    if (state && state.date === date) return state;
+    // 同一天 + 本进程已校准 ⇒ 直接用本地；否则读一次当天最大号（启动/跨天各一次）。
+    if (state && state.date === date && calibrated) return state;
     const lastSeq = await initializeFromTable(date);
-    state = { date, lastSeq };
+    const localSeq = state && state.date === date ? Number(state.lastSeq) || 0 : 0;
+    state = { date, lastSeq: Math.max(lastSeq, localSeq) };
+    calibrated = true;
     writeCache(file, state);
     return state;
   };
@@ -74,15 +79,18 @@ const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Dat
   };
 
   const next = async () => {
-    // 🔴 2026-12-04：取号缓存可能被别的入口（如留存款抵扣）写表后仍然陈旧。
-    //   本地递增只保证"不比缓存小"，不能保证这个号真的没被占用；
-    //   每次取号都按单号回查一次主表，撞号就继续递增（只读一条，不整表读）。
+    // ⭐ 2026-12-04：共享取号。每次先把文件里的最新序号并进来（别的入口 bump 过），
+    //   再本地 +1；默认**不再每次查飞书**（verifyTaken=false 供共享取号用）。
+    const disk = readCache(file);
+    if (disk && (!state || disk.date !== state.date || disk.lastSeq > state.lastSeq)) {
+      state = disk;
+    }
     for (let attempt = 0; attempt < 100; attempt += 1) {
       const current = await ensureDay();
       current.lastSeq += 1;
       writeCache(file, current);
       const orderNo = `XSD-${current.date}-${String(current.lastSeq).padStart(4, '0')}`;
-      if (!(await isTaken(orderNo))) {
+      if (!verifyTaken || !(await isTaken(orderNo))) {
         return { orderNo, sequence: current.lastSeq, date: current.date };
       }
     }
@@ -102,4 +110,22 @@ const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Dat
   return { next, bump, _state: () => state, file };
 };
 
-module.exports = { createSalesOrderNoCache, DEFAULT_FILE };
+/**
+ * 进程内共享取号器（按文件单例）：扫码销售、留存款抵扣都从这里取号。
+ * 默认 verifyTaken=false —— 取号即预占；启动/跨天那次读表由 ensureDay 做。
+ * 单测要隔离时请直接用 createSalesOrderNoCache({ file: 临时文件 })。
+ */
+const sharedByFile = new Map();
+const getSharedSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now } = {}) => {
+  const key = String(file);
+  if (!sharedByFile.has(key)) {
+    sharedByFile.set(key, createSalesOrderNoCache({ gateway, file, now, verifyTaken: false }));
+  }
+  return sharedByFile.get(key);
+};
+
+module.exports = {
+  createSalesOrderNoCache,
+  getSharedSalesOrderNoCache,
+  DEFAULT_FILE,
+};

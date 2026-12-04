@@ -1,0 +1,86 @@
+'use strict';
+
+/**
+ * 扫码页「按 record_id 取货品」（2026-12-04）。
+ * 从 scanPageService 拆出：那里是存量超限件，且这段有独立口径（单条缓存 / 失败降级）。
+ */
+const { getConfigRows, peekConfigRows } = require('./configTableCache');
+const { isDelistedRecord } = require('./productLifecycle');
+const { createScanProductRecordCache } = require('./scanProductRecordCache');
+const { logWarn } = require('../utils/logger');
+
+const createScanProductReadService = ({
+  gateway, config, now = Date.now, readPolicy, productCache: injected = undefined,
+} = {}) => {
+  if (!gateway) throw new Error('ScanProductReadService requires gateway');
+  const cacheConfig = config.productRecordCache || {};
+  const productCache = injected === false
+    ? null
+    : (injected || createScanProductRecordCache({
+      ttlMs: cacheConfig.enabled === false ? 0 : cacheConfig.ttlMs,
+      maxEntries: cacheConfig.maxEntries,
+      now,
+      keyPrefix: (() => { try { return gateway?.schema?.appToken || ''; } catch (error) { return ''; } })(),
+    }));
+  const { withReadBudget, isTransientReadError, isReadConfigError } = readPolicy;
+
+  const readByRecordId = async ({ recordId, requestId, timing }) => {
+    const cached = productCache?.get(recordId);
+    if (cached) {
+      if (timing) timing.product_source = 'record_cache';
+      if (isDelistedRecord(cached)) return { record: null, delisted: true };
+      return { record: cached, delisted: false };
+    }
+
+    // 全局 product 快照如果已经热，顺手用（只 peek、绝不触发重读）。
+    const peeked = peekConfigRows({ gateway, tableKey: 'product', now });
+    if (peeked) {
+      const found = (peeked || []).find((item) => item?.record_id === recordId) || null;
+      if (found) {
+        productCache?.set(recordId, found);
+        if (timing) timing.product_source = 'config_peek';
+        if (isDelistedRecord(found)) return { record: null, delisted: true };
+        return { record: found, delisted: false };
+      }
+    }
+
+    if (typeof gateway.get === 'function') {
+      try {
+        const record = await withReadBudget('scan_product_read', () => gateway.get('product', recordId));
+        if (record) productCache?.set(recordId, record);
+        if (timing) timing.product_source = 'record_get';
+        if (record && isDelistedRecord(record)) return { record: null, delisted: true };
+        return { record: record || null, delisted: false };
+      } catch (error) {
+        logWarn(config.events.recordLookupFailed, {
+          request_id: requestId, product_record_id: recordId, error: error.message,
+          retryable: isTransientReadError(error),
+        });
+        if (isTransientReadError(error)) throw error;
+        // 只有配置/凭证没准备才退回整表；记录不存在/权限/字段错误不退回。
+        if (!isReadConfigError(error)) return { record: null, delisted: false };
+        try {
+          const products = await getConfigRows({ gateway, tableKey: 'product' });
+          const record = (products || []).find((item) => item?.record_id === recordId) || null;
+          if (timing) timing.product_source = 'config_table_fallback';
+          if (record && isDelistedRecord(record)) return { record: null, delisted: true };
+          return { record, delisted: false };
+        } catch (fallbackError) {
+          if (isTransientReadError(fallbackError)) throw fallbackError;
+          return { record: null, delisted: false };
+        }
+      }
+    }
+
+    // 兼容没有单条读能力的老/假网关：仍走整表快照（行为与改动前一致）。
+    const products = await getConfigRows({ gateway, tableKey: 'product' });
+    const record = (products || []).find((item) => item?.record_id === recordId) || null;
+    if (timing) timing.product_source = 'config_table';
+    if (record && isDelistedRecord(record)) return { record: null, delisted: true };
+    return { record, delisted: false };
+  };
+
+  return { readByRecordId, productCache };
+};
+
+module.exports = { createScanProductReadService };

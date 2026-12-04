@@ -8,7 +8,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getConfigRows, invalidateConfigTable, resetConfigTableCache } = require('../src/services/configTableCache');
+const { getConfigRows, peekConfigRows, invalidateConfigTable, resetConfigTableCache } = require('../src/services/configTableCache');
 const { CONFIG_TABLES, CONFIG_TABLE_KEYS } = require('../src/config/configTables');
 const { addLogListener } = require('../src/utils/logger');
 
@@ -152,4 +152,20 @@ test('不同字段集分开缓存：精简快照不污染完整快照（#990 回
   const slim = await getConfigRows({ ...opts, fields: ['名称'], loader: async () => { calls += 1; return []; } });
   assert.equal(slim[0].fields['名称'], '精简', '字段集命中自己的快照，不读完整快照');
   assert.equal(calls, 1);
+});
+test('peekConfigRows：只看快照、绝不触发读；过期就是 null', async () => {
+  resetConfigTableCache();
+  let calls = 0;
+  let clock = 1_000;
+  const gateway = { listAll: async () => { calls += 1; return [{ record_id: 'p1', fields: { name: '货品' } }]; } };
+  assert.equal(peekConfigRows({ gateway, tableKey: 'product', now: () => clock }), null, '没加载过 ⇒ null');
+  assert.equal(calls, 0, 'peek 不许触发读');
+  const rows = await getConfigRows({ gateway, tableKey: 'product', now: () => clock });
+  assert.equal(rows.length, 1);
+  assert.equal(calls, 1);
+  assert.equal(peekConfigRows({ gateway, tableKey: 'product', now: () => clock }).length, 1, 'TTL 内返回快照');
+  assert.equal(calls, 1, 'peek 命中不读');
+  clock += CONFIG_TABLES.product.ttlMs + 1;
+  assert.equal(peekConfigRows({ gateway, tableKey: 'product', now: () => clock }), null, '过期 ⇒ null');
+  assert.equal(calls, 1, 'peek 过期也不读');
 });

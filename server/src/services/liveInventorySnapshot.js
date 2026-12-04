@@ -85,7 +85,7 @@ const createLiveInventorySnapshot = (options = {}) => {
     ? Math.max(0, Number(config.readRetryTimes)) : 1;
   const readRetryDelayMs = Number.isFinite(Number(config.readRetryDelayMs))
     ? Math.max(0, Number(config.readRetryDelayMs)) : 300;
-  const sleep = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
+  const sleep = options.sleep || ((ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve()));
 
   /**
    * 把飞书返回里的 **code / msg** 捞出来（axios 只会给一句
@@ -190,6 +190,23 @@ const createLiveInventorySnapshot = (options = {}) => {
   };
 
   /**
+   * ⭐ 2026-12-04：刷新在途时**最多等 timeoutMs**，等它落地再判断。
+   * 目的：卖出一单后快照会 drop + 全量重拉；下一次扫码如果撞在重拉窗口里，
+   * 不再额外发一次“按编号过滤读”，而是等这一趟重拉（最多 2 秒）后用快照。
+   * 没在刷新 / 超时 ⇒ 立即返回 get()（调用方照旧回退过滤读）。
+   */
+  const waitReady = async ({ timeoutMs = 0 } = {}) => {
+    if (!enabled || !loading) return get();
+    const budget = Math.max(0, Number(timeoutMs) || 0);
+    if (!budget) return get();
+    const startedAt = now();
+    while (loading && now() - startedAt < budget) {
+      await sleep(Math.max(1, Math.min(50, budget - (now() - startedAt))));
+    }
+    return get();
+  };
+
+  /**
    * 现在能不能吃快照？
    * @returns {{ready:boolean, reason:string, records:Array|null, ageMs:number|null}}
    *   `reason`：`disabled` / `not_ready` / `stale` / `limit_exceeded` / `refresh_failed` / `''`
@@ -248,6 +265,7 @@ const createLiveInventorySnapshot = (options = {}) => {
     get started() { return started; },
     refresh,
     get,
+    waitReady,
     invalidate,
     start,
     stop,

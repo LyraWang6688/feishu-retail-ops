@@ -56,7 +56,8 @@ const fakeGateway = () => {
   };
 };
 
-const serviceOf = (gateway, dir) => new RetainedDeductionService({
+const serviceOf = (gateway, dir, extra = {}) => new RetainedDeductionService({
+  ...extra,
   gateway,
   dir,
   now: () => 1796000000000,
@@ -144,4 +145,26 @@ test('留存抵扣：金额相等不建额外收款/退款行', async () => {
   assert.equal(result.money, null);
   assert.equal(gateway.tables.paymentRecord.length, 1);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+test('留存抵扣：共享取号器传号 ⇒ 新单用预占号，不读销售主表取最大号', async () => {
+  const gateway = fakeGateway();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retained-deduction-'));
+  let salesEntryListAll = 0;
+  const originalListAll = gateway.listAll;
+  gateway.listAll = async (key) => {
+    if (key === 'salesEntry') salesEntryListAll += 1;
+    return originalListAll(key);
+  };
+  const service = serviceOf(gateway, dir, {
+    orderNoAllocator: async () => ({ orderNo: 'XSD-20261204-0088', sequence: 88 }),
+  });
+  try {
+    const result = await service.execute(payload());
+    assert.equal(result.orderNo, 'XSD-20261204-0088');
+    const entry = gateway.tables.salesEntry.find((row) => row.record_id === result.newEntryId);
+    assert.equal(entry.fields[S.orderNo], 'XSD-20261204-0088');
+    assert.equal(salesEntryListAll, 0, '预占号路径不许读销售主表');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

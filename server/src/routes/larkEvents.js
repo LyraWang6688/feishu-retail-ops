@@ -5,6 +5,7 @@ const lark = require('@larksuiteoapi/node-sdk');
 const { LarkMvpService } = require('../services/larkMvpService');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { invalidateConfigTable } = require('../services/configTableCache');
+const { invalidateScanProductRecordCache } = require('../services/scanProductRecordCache');
 const { CONFIG_TABLE_KEYS } = require('../config/configTables');
 const { logError, logInfo, logWarn } = require('../utils/logger');
 const { larkLogger } = require('../utils/larkLogger');
@@ -157,6 +158,11 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
       const id = V1_BITABLE_SCHEMA.tables?.[key]?.tableId;
       if (id && id === tableId) {
         invalidateConfigTable(key);
+        // ⭐ 2026-12-04：扫码页的「货品单条缓存」只跟货品记录变更失效；
+        //   库存变更不走这里（只清整表快照，单条缓存留给扫码用）。
+        if (key === 'product') {
+          invalidateScanProductRecordCache(actionList.map((action) => action?.record_id).filter(Boolean));
+        }
         break;
       }
     }
