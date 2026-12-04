@@ -452,8 +452,6 @@
 .cf-type.is-unpaid { background: var(--danger-soft); color: var(--danger); }
 .cf-type.is-deposit { background: var(--success-soft); color: var(--success); }
 .cf-type.is-opening { background: var(--info-soft); color: var(--info); }
-.cf-settle { font-size: var(--font-size-xs); color: var(--text-secondary); }
-.cf-impact { font-size: var(--font-size-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cf-customer-edit { display: flex; gap: var(--space-2); align-items: end; }
 .cf-customer-edit label { display: grid; gap: var(--space-1); flex: 1 1 auto; min-width: 0; font-size: var(--font-size-xs); color: var(--text-secondary); }
 .cf-customer-edit input { width: 100%; min-height: var(--control-height); }
@@ -475,6 +473,7 @@
 .cf-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); }
 .cf-card-name { min-width: 0; display: grid; gap: var(--space-1); }
 .cf-card-name h3 { margin: 0; font-size: var(--font-size-lg); line-height: 1.35; overflow-wrap: anywhere; }
+.cf-card-contact { color: var(--text-secondary); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
 .cf-card-balance { flex: 0 0 auto; text-align: right; }
 .cf-card-balance strong { font-size: var(--font-size-xl); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cf-card-balance.is-positive strong { color: var(--success); }

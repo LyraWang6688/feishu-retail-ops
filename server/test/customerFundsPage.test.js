@@ -29,6 +29,16 @@ test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () =>
   assert.match(js, /api\.post\(A\.customer/);
   assert.match(js, /submitKey/);
   assert.match(js, /redirect_url/);
+  assert.match(js, /startsWith\('INIT:'\)/, '期初余额行要能识别');
+  assert.match(js, /isOpening \? '' :/, '期初余额行不显示顶部类型/状态/金额');
+  assert.match(js, /needCustomer/, '只给缺失的姓名出现填写框');
+  assert.match(js, /needContact/, '只给缺失的联系方式出现填写框');
+  assert.match(js, /editable: false/, '已结清区域不显示客户填写区');
+  assert.match(js, /cf-card-contact/, '联系方式要展示在卡片头');
+  assert.equal(js.includes('cf-impact'), false, '交易顶部不再显示金额');
+  assert.equal(js.includes('cf-settle'), false, '交易顶部不再显示结清状态');
+  assert.match(js, /hideDetailAmount: true/, '客户往来销售明细不显示金额列');
+  assert.match(js, /hideDetailStatus: true/, '客户往来销售明细不显示状态列');
   assert.match(cfg, /customer: \(recordId\)/);
   assert.match(cfg, /客户未付款/);
   assert.match(cfg, /客户留存款/);

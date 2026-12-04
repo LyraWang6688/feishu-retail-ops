@@ -80,7 +80,7 @@ export function createCustomerFundsModule() {
     const map = new Map();
     for (const row of rows) {
       const group = map.get(row.customerKey) || {
-        key: row.customerKey, label: row.customerLabel, customer: row.customer,
+        key: row.customerKey, label: row.customerLabel, customer: row.customer, contact: row.contact,
         unpaidAmount: 0, depositAmount: 0, balanceImpact: 0, rows: [],
       };
       group.unpaidAmount += row.unpaidAmount;
@@ -120,22 +120,36 @@ export function createCustomerFundsModule() {
       })),
     };
   };
-  const rowHtml = (row) => `<div class="cf-txn" data-cf-row="${esc(row.recordId)}">
-    <div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span>
-      <span class="cf-settle">${esc(row.settleStatus === '已结清' ? T.settled : T.notSettled)}</span></div>
-      <strong class="cf-impact">${money(row.balanceImpact)}</strong></div>
-    <div class="cf-txn-customer"><label>
-      <span>${esc(T.customerLabel)}</span><input data-cf-customer aria-label="${esc(T.customerLabel)}" value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off">
-    </label><label>
-      <span>${esc(T.contactLabel)}</span><input data-cf-contact aria-label="${esc(T.contactLabel)}" value="${esc(row.contact)}" placeholder="${esc(T.contactPlaceholder)}" maxlength="50" autocomplete="off">
-    </label><button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>
-    ${salesOrderCardHtml(salesCardOf(row), { showColor: true })}
+  const rowHtml = (row, { editable = true } = {}) => {
+    // 2026-12-04 批注：期初余额行的顶部（客户未付款 / 未结清 / 金额）与卡片头重复，不再显示。
+    const isOpening = String(row.transactionId || '').startsWith('INIT:');
+    // 2026-12-04 批注：只给缺失的字段出现填写框；姓名已有但联系方式缺失 ⇒ 只出现联系方式。
+    const needCustomer = editable && !String(row.customer || '').trim();
+    const needContact = editable && !String(row.contact || '').trim();
+    const customerField = needCustomer
+      ? `<label><span>${esc(T.customerLabel)}</span><input data-cf-customer aria-label="${esc(T.customerLabel)}" value="${esc(row.customer)}" placeholder="${esc(T.customerPlaceholder)}" maxlength="50" autocomplete="off"></label>`
+      : '';
+    const contactField = needContact
+      ? `<label><span>${esc(T.contactLabel)}</span><input data-cf-contact aria-label="${esc(T.contactLabel)}" value="${esc(row.contact)}" placeholder="${esc(T.contactPlaceholder)}" maxlength="50" autocomplete="off"></label>`
+      : '';
+    const customerForm = (needCustomer || needContact)
+      ? `<div class="cf-txn-customer">${customerField}${contactField}<button type="button" class="btn" data-cf-save="${esc(row.recordId)}">${esc(T.save)}</button></div>`
+      : '';
+    return `<div class="cf-txn" data-cf-row="${esc(row.recordId)}">
+    ${isOpening ? '' : `<div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span></div></div>`}
+    ${customerForm}
+    ${salesOrderCardHtml(salesCardOf(row), { showColor: true, hideDetailAmount: true, hideDetailStatus: true })}
   </div>`;
-  const cardHtml = (group) => `<article class="cf-card" data-cf-card="${esc(group.key)}">
-    <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3></div>
+  };
+  const cardHtml = (group, { editable = true } = {}) => {
+    // 2026-12-04 批注：填写区只出现缺失字段；已结清区域不需要填写。
+    const contact = String(group.contact || '').trim();
+    return `<article class="cf-card" data-cf-card="${esc(group.key)}">
+    <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3>${contact ? `<small class="cf-card-contact">${esc(contact)}</small>` : ''}</div>
       <div class="cf-card-balance ${group.balanceImpact > 0 ? 'is-positive' : group.balanceImpact < 0 ? 'is-negative' : ''}"><strong>${money(group.balanceImpact)}</strong></div></div>
-    <div class="cf-txns">${group.rows.map(rowHtml).join('')}</div>
+    <div class="cf-txns">${group.rows.map((row) => rowHtml(row, { editable })).join('')}</div>
   </article>`;
+  };
   const sectionsOf = () => {
     const rows = visibleRows();
     const open = rows.filter((row) => !isSettled(row));
@@ -160,7 +174,7 @@ export function createCustomerFundsModule() {
         { key: 'unpaid', label: T.customerOwes, rows: section.rows.filter((row) => openBucket(row) === 'unpaid') },
         { key: 'deposit', label: T.weOwe, rows: section.rows.filter((row) => openBucket(row) === 'deposit') },
       ].filter((bucket) => bucket.rows.length).map(bucketHtml).join('')
-      : `<div class="cf-list">${groupsOf(section.rows).map(cardHtml).join('')}</div>`;
+      : `<div class="cf-list">${groupsOf(section.rows).map((group) => cardHtml(group, { editable: false })).join('')}</div>`;
     return `<section class="cf-section" data-cf-section="${esc(section.key)}">
     <div class="cf-section-head"><h2>${esc(section.label)}</h2>${section.hint ? `<span class="cf-section-hint">${esc(section.hint)}</span>` : ''}<span class="cf-section-count">${esc(T.count.replace('{count}', String(section.rows.length)))}</span></div>
     ${content}
@@ -209,8 +223,9 @@ export function createCustomerFundsModule() {
     const input = line?.querySelector('[data-cf-customer]');
     const contactInput = line?.querySelector('[data-cf-contact]');
     const button = line?.querySelector('[data-cf-save]');
-    const customer = String(input?.value || '').trim();
-    const contact = String(contactInput?.value || '').trim();
+    // 只出现缺失字段时，未出现的那个字段沿用原值，避免把已有姓名/联系方式清空。
+    const customer = input ? String(input.value || '').trim() : String(row.customer || '').trim();
+    const contact = contactInput ? String(contactInput.value || '').trim() : String(row.contact || '').trim();
     if (button) { button.disabled = true; button.textContent = T.saving; }
     try {
       const result = await api.post(A.customer(recordId), { customer, contact, submitKey: newSubmitKey() });
