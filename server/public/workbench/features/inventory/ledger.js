@@ -165,7 +165,7 @@ export function createInventoryLedgerModule() {
       state.loading = false;
       state.error = PAGE.texts.failed;
       renderBody();
-      if (!state.data) showPageError(String(error?.message || ''));
+      if (!state.data) showPageError(PAGE.texts.failed);
     } finally {
       if (state.controller === controller) state.controller = null;
     }
@@ -204,7 +204,7 @@ export function createInventoryLedgerModule() {
       state.overviewLoading = false;
       state.overviewError = PAGE.texts.overviewFailed;
       renderBody();
-      showPageError(String(error?.message || ''));
+      showPageError(PAGE.texts.overviewFailed);
     }
   }
 

@@ -198,7 +198,7 @@ export function createSalesQueryModule() {
       state.error = PAGE.texts.failed;
       renderBody();
       // 有旧数据时只显示行内错误，不再整页弹错。
-      if (!state.data) showPageError(String(error?.message || ''));
+      // 页面内已经有「读取失败」；不要把内部读预算标签（如 sales_filter:...超时）甩给她。
     } finally {
       if (state.controller === controller) state.controller = null;
     }

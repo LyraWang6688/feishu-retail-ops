@@ -21,7 +21,7 @@ const { createPaymentMethodsService } = require('./paymentMethodsService');
 const { SCAN_WRITE } = require('../config/scanWrite');
 const { resolveOrderReadRetryConfig } = require('../config/orderReadRetry');
 const { createPageReadPolicy } = require('./pageReadPolicy');
-const { dateRangeFormula } = require('./bitableFilterFormula');
+const { dateRangeFormula, orFormula } = require('./bitableFilterFormula');
 const { logInfo, logWarn } = require('../utils/logger');
 const { isDelistedRecord } = require('./productLifecycle');
 const { PRODUCT_LIFECYCLE } = require('../config/productLifecycle');
@@ -114,11 +114,11 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
       if (!rangeValid) return listAllWithRetry('paymentRecord', fieldOptions('paymentRecord'), activeRetry);
       const receivedFilter = dateRangeFormula(paymentFieldsForRefs.receivedAt, from, to, todayKey);
       const pendingFilter = dateRangeFormula(paymentReadOnlyFields.createdTime?.name, from, to, todayKey);
-      const [received, pending] = await Promise.all([
-        readByDate('paymentRecord', receivedFilter),
-        readByDate('paymentRecord', pendingFilter),
-      ]);
-      return [...new Map([...received, ...pending].map((row) => [row.record_id, row])).values()];
+      // #1707 P1：收付日 + 创建时间两次筛选读合并成一次 OR（结果集 = 两次的并集）。
+      const combined = orFormula([receivedFilter, pendingFilter]);
+      const rows = await readByDate('paymentRecord', combined);
+      // 同一条记录可能同时命中两个日期条件，按 record_id 去重（与合并前并集一致）。
+      return [...new Map((rows || []).map((row) => [row.record_id, row])).values()];
     };
     const methodsService = paymentMethods || createPaymentMethodsService(gateway);
     const [orders, details, payments, methodList] = await Promise.all([
