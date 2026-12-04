@@ -487,7 +487,7 @@ test('货品下架：连续下架多个，行保留且按钮置灰', async ({ pa
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '配置', exact: true }).click();
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
-  await page.getByRole('button', { name: /货品下架/ }).click();
+  await page.getByRole('button', { name: '下架', exact: true }).click();
   await expect(page.locator('[data-pp-delisted-list]')).toContainText('DOWN2|白|女');
 
   await page.locator('[data-pp-delete]').first().click();
@@ -507,7 +507,7 @@ test('货品下架：无货且未下架列表 + 按货号搜索 + 下架确认',
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '配置', exact: true }).click();
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
-  await page.getByRole('button', { name: /货品下架/ }).click();
+  await page.getByRole('button', { name: '下架', exact: true }).click();
   await expect(page.locator('[data-pp-delisted-list]')).toContainText('DOWN|黑|男');
   const input = page.getByPlaceholder('按货号搜索无货且未下架的货品');
   await input.fill('DOWN');
@@ -524,7 +524,7 @@ test('货品完善：搜索按货品全量，不限制待完善；清空恢复�
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '配置', exact: true }).click();
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
-  await page.getByRole('button', { name: /货品完善/ }).click();
+  await page.getByRole('button', { name: '完善', exact: true }).click();
   const tabs = page.locator('[data-pp-complete-tabs]');
   await expect(tabs).toBeVisible();
 

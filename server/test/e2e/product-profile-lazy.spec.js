@@ -47,7 +47,7 @@ test('缩略图：滚动进入视口才请求（不是一次性拉全部）', as
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '配置', exact: true }).click();
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
-  await page.getByRole('button', { name: /货品上新/ }).click();
+  await page.getByRole('button', { name: '上新', exact: true }).click();
   await page.locator('[data-pp-search]').fill('LAZY');
   await expect(page.locator('[data-pp-results] .pp-row')).toHaveCount(20);
 
