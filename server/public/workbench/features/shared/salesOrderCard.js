@@ -43,6 +43,8 @@ export const salesOrderCardHtml = (order, {
   highlightDetailId = '', actionDetailId = '', actionHtml = '', matchDetailId = '', strikeDelisted = false,
   // 2026-11-28：确认单才需要颜色与合计摘要；默认关闭，售后 / 销售查询一个字节不变。
   showColor = false, summaryHtml = '',
+  // 2026-12-04：客户往来里只保留货品/尺码，金额与状态列不显示（其他页面默认保留）。
+  hideDetailAmount = false, hideDetailStatus = false,
 } = {}) => {
   const pays = (order.payments || []).length
     ? order.payments.map((payment) => {
@@ -80,6 +82,7 @@ export const salesOrderCardHtml = (order, {
       + afterTypeChip
       + '</div>'
     : '';
+  const detailColspan = 4 - (hideDetailAmount ? 1 : 0) - (hideDetailStatus ? 1 : 0);
   const details = (order.details || []).map((detail) => {
     const recordId = String(detail.record_id || '');
     const highlighted = Boolean(highlightDetailId && recordId === highlightDetailId);
@@ -93,10 +96,10 @@ export const salesOrderCardHtml = (order, {
     const row = `<tr class="${highlighted ? 'sq-detail-highlight' : ''}" data-detail-id="${escapeHtml(recordId)}">
       <td class="sq-detail-product${productClass}">${escapeHtml(detail.number || detail.product || '')}${showColor && detail.color ? `<span class="sq-detail-color"> · ${escapeHtml(detail.color)}</span>` : ''}</td>
       <td class="sq-detail-size">${escapeHtml(detail.size == null ? '' : detail.size)} ${TEXT.sizeSuffix}</td>
-      <td class="sq-detail-amount">${escapeHtml(amountText(detail.actual_amount))}</td>
-      <td><span class="sq-status ${statusClassName}">${escapeHtml(statusText)}</span>${detail.delivered_at == null ? '' : '<small class="sq-detail-delivered-at">' + escapeHtml(deliveryTimeText(detail.delivered_at)) + '</small>'}</td>
+      ${hideDetailAmount ? '' : `<td class="sq-detail-amount">${escapeHtml(amountText(detail.actual_amount))}</td>`}
+      ${hideDetailStatus ? '' : `<td><span class="sq-status ${statusClassName}">${escapeHtml(statusText)}</span>${detail.delivered_at == null ? '' : '<small class="sq-detail-delivered-at">' + escapeHtml(deliveryTimeText(detail.delivered_at)) + '</small>'}</td>`}
     </tr>`;
-    return row + (hasAction ? `<tr class="sq-detail-action-row"><td colspan="4">${actionHtml}</td></tr>` : '');
+    return row + (hasAction ? `<tr class="sq-detail-action-row"><td colspan="${detailColspan}">${actionHtml}</td></tr>` : '');
   }).join('');
   return `<div class="sq-order-scroll scroll-hint-wrap" data-scroll-wrap><div class="sq-order-viewport" data-scroll-area><article class="sq-order" data-as-match="${escapeHtml(matchDetailId || '')}">
     <div class="sq-order-head${people ? ' sq-order-head--people' : ''}">

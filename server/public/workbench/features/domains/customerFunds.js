@@ -138,7 +138,7 @@ export function createCustomerFundsModule() {
     return `<div class="cf-txn" data-cf-row="${esc(row.recordId)}">
     ${isOpening ? '' : `<div class="cf-txn-top"><div class="cf-row-title"><span class="cf-type ${typeClass(row.businessType)}">${esc(typeLabel(row))}</span></div></div>`}
     ${customerForm}
-    ${salesOrderCardHtml(salesCardOf(row), { showColor: true })}
+    ${salesOrderCardHtml(salesCardOf(row), { showColor: true, hideDetailAmount: true, hideDetailStatus: true })}
   </div>`;
   };
   const cardHtml = (group, { editable = true } = {}) => {

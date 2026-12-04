@@ -47,6 +47,19 @@ test('共享订单卡：售后高亮/操作只落在命中明细，其他明细�
   assert.doesNotMatch(second, /data-action="return"/);
 });
 
+test('客户往来紧凑卡：只保留货品和尺码，不显示金额与状态列', async () => {
+  const { salesOrderCardHtml } = await import(pathToFileURL(path.join(PUBLIC, 'features/shared/salesOrderCard.js')).href);
+  const html = salesOrderCardHtml({
+    order_no: 'XSD-COMPACT', total_amount: 400,
+    details: [{ record_id: 'd1', number: 'A1', color: '黑色', size: 39, actual_amount: 400, fulfillment_status: '未结清' }],
+  }, { hideDetailAmount: true, hideDetailStatus: true, actionDetailId: 'd1', actionHtml: '<button>操作</button>' });
+  assert.doesNotMatch(html, /sq-detail-amount/, '金额列不渲染');
+  assert.doesNotMatch(html, /sq-status/, '状态列不渲染');
+  assert.match(html, /A1/);
+  assert.match(html, /39/);
+  assert.match(html, /colspan="2"/, '操作行按实际列数合并');
+});
+
 test('共享订单卡：预定是交易类型标签，和已交付/未交付无关', async () => {
   const { salesOrderCardHtml } = await import(pathToFileURL(path.join(PUBLIC, 'features/shared/salesOrderCard.js')).href);
   const html = salesOrderCardHtml({
