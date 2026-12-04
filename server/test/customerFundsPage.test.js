@@ -39,6 +39,7 @@ test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () =>
   assert.equal(js.includes('cf-settle'), false, '交易顶部不再显示结清状态');
   assert.match(js, /hideDetailAmount: true/, '客户往来销售明细不显示金额列');
   assert.match(js, /hideDetailStatus: true/, '客户往来销售明细不显示状态列');
+  assert.match(js, /hideBalance/, '已结清卡片头不显示 0 余额');
   assert.match(cfg, /customer: \(recordId\)/);
   assert.match(cfg, /客户未付款/);
   assert.match(cfg, /客户留存款/);

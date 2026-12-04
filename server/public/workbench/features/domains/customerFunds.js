@@ -144,9 +144,11 @@ export function createCustomerFundsModule() {
   const cardHtml = (group, { editable = true } = {}) => {
     // 2026-12-04 批注：填写区只出现缺失字段；已结清区域不需要填写。
     const contact = String(group.contact || '').trim();
+    // 2026-12-04 批注：已结清区域的余额恒为 0，卡片头不再显示 ¥0，避免误读。
+    const hideBalance = !editable && group.balanceImpact === 0;
     return `<article class="cf-card" data-cf-card="${esc(group.key)}">
     <div class="cf-card-head"><div class="cf-card-name"><h3>${esc(group.label)}</h3>${contact ? `<small class="cf-card-contact">${esc(contact)}</small>` : ''}</div>
-      <div class="cf-card-balance ${group.balanceImpact > 0 ? 'is-positive' : group.balanceImpact < 0 ? 'is-negative' : ''}"><strong>${money(group.balanceImpact)}</strong></div></div>
+      ${hideBalance ? '' : `<div class="cf-card-balance ${group.balanceImpact > 0 ? 'is-positive' : group.balanceImpact < 0 ? 'is-negative' : ''}"><strong>${money(group.balanceImpact)}</strong></div>`}</div>
     <div class="cf-txns">${group.rows.map((row) => rowHtml(row, { editable })).join('')}</div>
   </article>`;
   };
