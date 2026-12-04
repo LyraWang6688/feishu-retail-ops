@@ -88,8 +88,7 @@ export function overviewHtml(data) {
       <div class="sq-volume-card"><span>${escapeHtml(PAGE.texts.reservedBy)}</span><b>${undelivered.count}</b><small>双 · ${escapeHtml(amountText(undelivered.amount))}</small></div>
       <div class="sq-volume-card sq-volume-card--after">
         <span>${escapeHtml(PAGE.texts.afterSalesVolume)}</span>
-        <div class="sq-volume-line"><small>${escapeHtml(PAGE.texts.returnsLabel)}</small><b>${returns.items} 双</b></div>
-        <div class="sq-volume-line"><small>${escapeHtml(PAGE.texts.exchangesLabel)}</small><b>${exchanges.items} 双</b></div>
+        <div class="sq-volume-line"><small>${escapeHtml(PAGE.texts.returnsLabel)}</small><b>${returns.items} 双</b><span class="sq-volume-dot">·</span><small>${escapeHtml(PAGE.texts.exchangesLabel)}</small><b>${exchanges.items} 双</b></div>
       </div>
     </div>
     <div class="sq-breakdown">
