@@ -29,7 +29,7 @@ const mock = async (page, { permission = true } = {}) => {
   });
 };
 
-test('销售录单：7 张卡，鞋类销售 / 售后单整行双按钮，下面两列按行铺', async ({ page }) => {
+test('销售录单：7 张卡，全部整行铺', async ({ page }) => {
   await mock(page);
   await page.goto('/workbench/?module=sales&page=sales-entry');
 
@@ -43,13 +43,10 @@ test('销售录单：7 张卡，鞋类销售 / 售后单整行双按钮，下面
   await expect(page.getByRole('button', { name: '输入货号' })).toHaveCount(2);
 
   const boxes = await Promise.all(Array.from({ length: 7 }, (_, i) => cards.nth(i).boundingBox()));
-  const leftX = boxes[2].x;
-  const rightX = boxes[3].x;
-  expect(boxes[0].width).toBeGreaterThan(boxes[2].width * 1.5);
-  expect(boxes[1].width).toBeGreaterThan(boxes[2].width * 1.5);
-  for (const i of [2, 4, 6]) expect(Math.abs(boxes[i].x - leftX)).toBeLessThanOrEqual(1);
-  for (const i of [3, 5]) expect(Math.abs(boxes[i].x - rightX)).toBeLessThanOrEqual(1);
-  expect(rightX).toBeGreaterThan(leftX);
+  for (const box of boxes) {
+    expect(Math.abs(box.x - boxes[0].x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.width - boxes[0].width)).toBeLessThanOrEqual(1);
+  }
 });
 
 test('分析：5 张卡；卡片在同一个 Tab 内展开；再点分析回到卡片', async ({ page }) => {

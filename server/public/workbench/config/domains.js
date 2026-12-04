@@ -71,8 +71,7 @@ export const DOMAIN_TABS = [
         id: 'sales-entry',
         label: '录单',
         kind: 'scan-cards',
-        // 2026-12-04：销售录单直接是两列卡片；订单列表的卡全部并入这里。
-        layout: 'columns',
+        // 2026-12-04：销售录单全部是整行卡片；订单列表的卡全部并入这里。
         cards: [
           // 2026-12-04（业务负责人）：鞋类销售 / 售后单各合并成一张整行宽卡，
           //   卡内两个按钮（扫描二维码 / 输入货号），与「配品」同形。
@@ -94,11 +93,11 @@ export const DOMAIN_TABS = [
               { label: '输入货号', href: '/workbench/manual-entry.html?realm=afterSales' },
             ],
           },
-          { icon: '🧾', title: '交割单', href: '/workbench/sales-delivery.html' },
-          { icon: '💵', title: '每日现金', href: '/workbench/sales-daily-cash.html', permission: 'sales.dailyCash.read' },
-          { icon: '🛒', title: '配品销售', href: '/workbench/accessory-sale.html' },
-          { icon: '📝', title: '草稿单', href: '/workbench/sales-drafts.html' },
-          { icon: '✅', title: '确认单', href: '/workbench/sales-confirm.html' },
+          { icon: '🧾', title: '交割单', href: '/workbench/sales-delivery.html', fullWidth: true },
+          { icon: '💵', title: '每日现金', href: '/workbench/sales-daily-cash.html', permission: 'sales.dailyCash.read', fullWidth: true },
+          { icon: '🛒', title: '配品销售', href: '/workbench/accessory-sale.html', fullWidth: true },
+          { icon: '📝', title: '草稿单', href: '/workbench/sales-drafts.html', fullWidth: true },
+          { icon: '✅', title: '确认单', href: '/workbench/sales-confirm.html', fullWidth: true },
         ],
       },
     ],
