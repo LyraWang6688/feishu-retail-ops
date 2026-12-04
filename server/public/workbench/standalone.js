@@ -4,6 +4,7 @@ import { createLabelPrintModule } from './features/labels/index.js';
 import { createSalesDailyCashModule } from './features/sales-daily-cash/index.js';
 import { createAccessorySaleModule } from './features/accessory-sale/index.js';
 import { TAP_TELEMETRY } from './config/telemetry.js';
+import { SALES_DAILY_CASH_TEXTS } from './config/salesDailyCash.js';
 
 // 独立页面注册表：key = 页面的 <body data-view="...">，value = 该页面的模块工厂。
 //   label-print.html          → 货品 tab → 标签打印（**只读**实时库存+货品信息 → 40×30mm A4 标签 → 浏览器打印）
@@ -44,6 +45,16 @@ async function start() {
     const ready = await requireFeishuAuth();
     if (!ready) return;
     const view = document.body.dataset.view;
+    // 2026-12-04：每日现金是角色页；无权限直接给明确提示，不让她看到半张空页。
+    if (view === 'sales-daily-cash') {
+      const response = await fetch('/api/workbench/staff/me', { credentials: 'same-origin', cache: 'no-store' });
+      const body = response.ok ? await response.json().catch(() => null) : null;
+      const permissions = Array.isArray(body?.actor?.permissions) ? body.actor.permissions : [];
+      if (!permissions.includes('sales.dailyCash.read')) {
+        showPageError(SALES_DAILY_CASH_TEXTS.noPermission);
+        return;
+      }
+    }
     const factory = factories[view];
     if (!factory) throw new Error(`未知独立页面：${view}`);
     factory().mount(document.getElementById('standalone-host'));

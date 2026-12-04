@@ -46,6 +46,26 @@ test('权限矩阵：多角色并集；考勤人只加看全员 + 代打卡', ()
   assert.equal(next, true, '管理员角色应放行');
 });
 
+test('每日现金权限：只给结算人；管理员 / 店员 / 考勤人都被拒', () => {
+  const { canAny: can } = require('../src/config/permissions');
+  assert.equal(can(['结算人'], 'sales.dailyCash.read'), true);
+  assert.equal(can(['管理员'], 'sales.dailyCash.read'), false, '严格只给结算人，管理员也不放行');
+  assert.equal(can(['店员'], 'sales.dailyCash.read'), false);
+  assert.equal(can(['考勤人'], 'sales.dailyCash.read'), false);
+  assert.equal(can(['店员', '结算人'], 'sales.dailyCash.read'), true, '多角色取并集');
+
+  const denied = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+  let called = false;
+  requirePermission('sales.dailyCash.read')({ workbenchActor: { role: '管理员', roleNames: ['管理员'] } }, denied, () => { called = true; });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(called, false);
+
+  const allowed = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+  let next = false;
+  requirePermission('sales.dailyCash.read')({ workbenchActor: { role: '结算人', roleNames: ['结算人'] } }, allowed, () => { next = true; });
+  assert.equal(next, true);
+});
+
 test('考勤人看全员考勤和花名册', async () => {
   const gateway = makeGateway();
   await withServer(makeApp(gateway), async (base) => {

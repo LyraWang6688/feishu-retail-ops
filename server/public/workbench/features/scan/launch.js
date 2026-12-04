@@ -149,7 +149,12 @@ export function createScanCardsModule(page = {}) {
   return {
     mount(container) {
       if (!container) return;
-      container.innerHTML = scanCardsPageHtml(page);
+      const permissions = Array.isArray(window.__WORKBENCH_ACTOR?.permissions)
+        ? window.__WORKBENCH_ACTOR.permissions : [];
+      const visibleCards = (page.cards || []).filter((card) => (
+        !card.permission || permissions.includes(card.permission)
+      ));
+      container.innerHTML = scanCardsPageHtml({ ...page, cards: visibleCards });
       const notice = container.querySelector('[data-view="scan-launch-notice"]');
       let noticeTimer = null;
       // 扫描中的状态保持；取消/失败/超时只短暂提示，避免一行提示长期占着页面。

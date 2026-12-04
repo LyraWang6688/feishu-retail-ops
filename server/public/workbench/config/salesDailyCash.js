@@ -18,6 +18,7 @@ export const SALES_DAILY_CASH_TEXTS = Object.freeze({
   submitting: '提交中…',
   loading: '正在读取今天的现金记录…',
   failed: '每日现金读取失败，请稍后刷新。',
+  noPermission: '每日现金只对结算人开放。',
   saveFailed: '保存失败，请稍后重试。',
   notStarted: '今天还没有填写期初现金。',
   openingRequired: '请先填写并保存期初现金。',

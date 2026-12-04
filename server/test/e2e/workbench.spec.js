@@ -16,6 +16,9 @@ const mockApi = async (page, {
     if (path === '/api/auth/feishu/me') {
       return route.fulfill(json({ enabled: true, authenticated: true, user: { name: 'E2E' } }));
     }
+    if (path === '/api/workbench/staff/me') {
+      return route.fulfill(json({ success: true, actor: { roleNames: ['结算人'], permissions: ['sales.dailyCash.read'] } }));
+    }
     if (path === '/api/workbench/sales/daily-cash') {
       if (route.request().method() === 'POST' && dailyCashPost) {
         if (dailyCashPostDelayMs > 0) await new Promise((resolve) => { setTimeout(resolve, dailyCashPostDelayMs); });

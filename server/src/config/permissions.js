@@ -29,6 +29,8 @@ const PERMISSIONS = Object.freeze({
   // 2026-11-28：销售「确认单」——本人改自己的单；管理员可改任意单。
   'sales.correction.self': Object.freeze([ROLES.ADMIN, ROLES.STAFF]),
   'sales.correction.any': Object.freeze([ROLES.ADMIN]),
+  // 2026-12-04（业务负责人）：每日现金只给「结算人」，管理员也不看。
+  'sales.dailyCash.read': Object.freeze([ROLES.SETTLEMENT]),
 });
 
 const can = (role, permission) => (PERMISSIONS[permission] || []).includes(String(role || '').trim());
