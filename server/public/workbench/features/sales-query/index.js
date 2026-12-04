@@ -88,11 +88,6 @@ export function overviewHtml(data) {
       <div class="sq-volume-card"><span>${escapeHtml(PAGE.texts.deliveredBy)}</span><b>${delivered.count}</b><small>双 · ${escapeHtml(amountText(delivered.amount))}</small>${exchangeCount ? `<small>${escapeHtml(PAGE.texts.exchangeIncluded)} ${exchangeCount} 双</small>` : ''}</div>
       <div class="sq-volume-card"><span>${escapeHtml(PAGE.texts.reservedBy)}</span><b>${undelivered.count}</b><small>双 · ${escapeHtml(amountText(undelivered.amount))}</small></div>
     </div>
-    <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.afterSalesTitle)}</h2></div>
-    <div class="sq-after-sales">
-      <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.returnsLabel)}</span><b>${returns.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${returns.items} ${escapeHtml(PAGE.texts.itemsUnit)}</b>${returnsMoney.length ? `<small>${escapeHtml(returnsMoney.join(' · '))}</small>` : ''}</div>
-      <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.exchangesLabel)}</span><b>${exchanges.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${exchanges.items} ${escapeHtml(PAGE.texts.itemsUnit)}（补发）</b></div>
-    </div>
     <div class="sq-breakdown">
       <div class="sq-card"><div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.byCategory)}</h2></div>
         <div class="sq-table-scroll"><table class="sq-table"><thead><tr><th>类别</th><th>已交付（按交付日，双 / 元）</th><th>预定未交付（按销售日，双 / 元）</th></tr></thead><tbody>${breakdownRows(summary.by_category || [])}</tbody></table></div>
@@ -100,6 +95,11 @@ export function overviewHtml(data) {
       <div class="sq-card"><div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.byType)}</h2></div>
         <div class="sq-table-scroll"><table class="sq-table"><thead><tr><th>品类</th><th>已交付（按交付日，双 / 元）</th><th>预定未交付（按销售日，双 / 元）</th></tr></thead><tbody>${breakdownRows(summary.by_type || [])}</tbody></table></div>
       </div>
+    </div>
+    <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.afterSalesTitle)}</h2></div>
+    <div class="sq-after-sales">
+      <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.returnsLabel)}</span><b>${returns.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${returns.items} ${escapeHtml(PAGE.texts.itemsUnit)}</b>${returnsMoney.length ? `<small>${escapeHtml(returnsMoney.join(' · '))}</small>` : ''}</div>
+      <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.exchangesLabel)}</span><b>${exchanges.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${exchanges.items} ${escapeHtml(PAGE.texts.itemsUnit)}（补发）</b></div>
     </div>`;
 }
 
