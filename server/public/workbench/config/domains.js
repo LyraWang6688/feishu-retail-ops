@@ -180,17 +180,6 @@ export const DOMAIN_TABS = [
         ],
       },
       {
-        id: 'product-info-config',
-        label: '配置审计',
-        // 2026-11-10：样例图同步与配品配置已移到「货品资料」；这里只保留券目录同步。
-        kind: 'action-cards',
-        cards: [
-          { icon: '🔄', title: '同步团购券数据', action: 'voucher-catalog-sync' },
-          { icon: '🏷️', title: '产品特点配置', action: 'product-feature-config' },
-          { icon: '🔍', title: '数据写入审计', action: 'write-audit' },
-        ],
-      },
-      {
         id: 'product-personnel',
         label: '人员管理',
         kind: 'action-cards',

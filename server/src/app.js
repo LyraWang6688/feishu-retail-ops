@@ -328,23 +328,15 @@ if (require.main === module) {
 
   // #50（2026-11-14）：SIGTERM/SIGINT 优雅退出 + 未处理异常兜底。
   //   只在**真启动**时注册（单测加载 app.js 不挂任何 process 监听器）。
-  //   drain：统一异步 job 收尾 → 写入审计队列落盘；超时也退出，不卡部署。
+  //   drain：统一异步 job 收尾；超时也退出，不卡部署。
   const { installGracefulShutdown, installProcessGuards } = require('./services/processLifecycle');
-  const { flushWriteAudit } = require('./services/writeAuditService');
   const { stopAsyncJobService } = require('./services/asyncJobRuntime');
   const shutdown = installGracefulShutdown({
     server,
-    drains: [() => stopAsyncJobService({ timeoutMs: 10000 }), () => flushWriteAudit()],
+    drains: [() => stopAsyncJobService({ timeoutMs: 10000 })],
     timeoutMs: Number(process.env.APP_SHUTDOWN_TIMEOUT_MS || 10000),
   });
   installProcessGuards({ onFatal: () => shutdown('uncaughtException', 1) });
-
-  // #57：写入审计按保留期清理（启动 5s 后一次 + 每 24h 一次；失败只 warn）。
-  const { cleanupWriteAuditFiles } = require('./services/writeAuditService');
-  const cleanupAudit = () => cleanupWriteAuditFiles()
-    .catch((error) => logWarn('write_audit.cleanup_failed', { error: String(error?.message || error).slice(0, 200) }));
-  setTimeout(cleanupAudit, 5000).unref?.();
-  setInterval(cleanupAudit, 24 * 60 * 60 * 1000).unref?.();
 
   // #1203：异步 job 终态文件保留期清理（同一条日常节奏；失败只 warn）。
   const { cleanupAsyncJobService } = require('./services/asyncJobRuntime');

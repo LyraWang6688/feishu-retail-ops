@@ -246,28 +246,23 @@ test('分析 tab：5 张卡，无子 Tab', async ({ page }) => {
   await expect(page.getByText(/未知工作台模块/)).toHaveCount(0);
 });
 
-test('货品 → 配置审计：券目录同步 + 产品特点配置 + 数据写入审计', async ({ page }) => {
+test('货品 → 货品资料：货品信息宽卡 + 四张配置卡；配置审计已删除', async ({ page }) => {
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '配置', exact: true }).click();
-  await page.getByRole('button', { name: '配置审计', exact: true }).click();
-  await expect(page.getByRole('button', { name: /同步团购券数据/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /产品特点配置/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /数据写入审计/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /同步存量样例图/ })).toHaveCount(0);
-});
-
-test('货品 → 货品资料：五张卡 + 货品完善分组', async ({ page }) => {
-  await page.goto('/workbench/');
-  await page.getByRole('button', { name: '配置', exact: true }).click();
+  await expect(page.getByRole('button', { name: '配置审计', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
-  await expect(page.getByRole('button', { name: /货品上新/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /货品完善/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /货品下架/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /同步样例图/ })).toBeVisible();
+
+  await expect(page.locator('[data-pp-info] h3')).toHaveText('货品信息');
+  await expect(page.locator('[data-pp-info] .entry-card-action')).toHaveText(['上新', '完善', '下架']);
   expect(await page.locator('[data-pp="cards"] .entry-card h3').allTextContents())
-    .toEqual(['货品上新', '货品完善', '货品下架', '同步样例图', '配品配置']);
-  await expect(page.locator('[data-page-kind="product-profile"]:visible').getByRole('heading', { name: '配品配置', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /货品完善/ }).click();
+    .toEqual(['货品信息', '配品配置', '同步样例图', '同步团购券', '产品特点配置']);
+  await expect(page.getByRole('button', { name: /配品配置/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /同步样例图/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /同步团购券/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /产品特点配置/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /数据写入审计/ })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '完善', exact: true }).click();
   await expect(page.locator('[data-pp-complete-tabs]')).toBeVisible();
 });
 
@@ -492,7 +487,7 @@ test('货品下架：连续下架多个，行保留且按钮置灰', async ({ pa
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '配置', exact: true }).click();
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
-  await page.getByRole('button', { name: /货品下架/ }).click();
+  await page.getByRole('button', { name: '下架', exact: true }).click();
   await expect(page.locator('[data-pp-delisted-list]')).toContainText('DOWN2|白|女');
 
   await page.locator('[data-pp-delete]').first().click();
@@ -512,7 +507,7 @@ test('货品下架：无货且未下架列表 + 按货号搜索 + 下架确认',
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '配置', exact: true }).click();
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
-  await page.getByRole('button', { name: /货品下架/ }).click();
+  await page.getByRole('button', { name: '下架', exact: true }).click();
   await expect(page.locator('[data-pp-delisted-list]')).toContainText('DOWN|黑|男');
   const input = page.getByPlaceholder('按货号搜索无货且未下架的货品');
   await input.fill('DOWN');
@@ -529,7 +524,7 @@ test('货品完善：搜索按货品全量，不限制待完善；清空恢复�
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '配置', exact: true }).click();
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
-  await page.getByRole('button', { name: /货品完善/ }).click();
+  await page.getByRole('button', { name: '完善', exact: true }).click();
   const tabs = page.locator('[data-pp-complete-tabs]');
   await expect(tabs).toBeVisible();
 

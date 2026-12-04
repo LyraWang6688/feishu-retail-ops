@@ -98,8 +98,7 @@ test('AC-AJR-4 ⭐ shutdown 等正在跑的 run() 收尾', async () => {
   assert.equal((await store.get('sale_job_slow')).status, 'succeeded');
 });
 
-test('AC-AJR-5 告警清单包含 running 收敛与审计落盘失败事件', () => {
+test('AC-AJR-5 告警清单包含 running 收敛事件', () => {
   assert.ok(DEFAULT_CRITICAL_EVENTS.includes('async_job.recover.running_reaped'));
   assert.ok(DEFAULT_CRITICAL_EVENTS.includes('async_job.recover.running_orphaned'));
-  assert.ok(DEFAULT_CRITICAL_EVENTS.includes('write_audit.append_failed'));
 });

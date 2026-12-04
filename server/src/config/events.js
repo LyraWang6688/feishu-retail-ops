@@ -599,12 +599,6 @@ const EVENTS = Object.freeze([
   'workbench.staff.clock.out.failed',
   'workbench.staff.list.failed',
   'workbench.staff.prompt.failed',
-  'write_audit.append_failed',
-  'write_audit.cache_hit',
-  'write_audit.cache_miss',
-  'write_audit.cleanup',
-  'write_audit.cleanup_failed',
-  'write_audit.query_failed',
 ]);
 
 const EVENT_SET = new Set(EVENTS);

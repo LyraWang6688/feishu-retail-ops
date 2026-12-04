@@ -8,9 +8,10 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..', 'public', 'workbench');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
-test('AC-PF3 数据配置有「产品特点配置」卡片，点击打开三个维度', () => {
-  const domains = read('config/domains.js');
-  assert.match(domains, /title: '产品特点配置', action: 'product-feature-config'/);
+test('AC-PF3 货品资料有「产品特点配置」卡片，点击打开三个维度', () => {
+  const profile = read('features/domains/productProfile.js');
+  assert.match(profile, /data-domain-action="product-feature-config"/);
+  assert.match(profile, /T\.featureTitle/);
   const action = read('features/domains/dataConfigAction.js');
   assert.ok(action.includes('data-domain-action="product-feature-config"'));
   assert.ok(action.includes('openProductFeatureConfig(host)'));
