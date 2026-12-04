@@ -21,7 +21,7 @@ test('AC-TITLE1 登录后把姓名写进 document.title', () => {
 test('AC-TITLE3 所有工作台容器页都会把姓名写进标题', () => {
   const pages = [
     'index.html', 'label-print.html', 'after-sales.html', 'procurement.html',
-    'purchase-acceptance.html', 'sales-delivery.html', 'write-audit.html',
+    'purchase-acceptance.html', 'sales-delivery.html',
   ];
   for (const page of pages) {
     const html = read(page);

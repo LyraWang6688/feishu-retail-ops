@@ -11,7 +11,6 @@ const { createBatchWriteTelemetry } = require('../utils/batchWriteTelemetry');
 //    （并发上限 / 同表串行 / 1254607 与瞬时 400 的统一退避重试）。读请求不进调度器。
 const { getFeishuWriteScheduler } = require('./feishuWriteScheduler');
 const { readWithRetry } = require('./gatewayReadRetry');
-const { auditGatewayWrite } = require('./writeAuditService');
 // ⭐ 2026-11-10：云盘（Drive）读写（下载附件 / 上传到云盘文件夹 / 列目录 / 删同名旧文件）。
 const { createDriveApi } = require('./driveApi');
 /** 飞书 `records/batch_get` 实测 record_ids 上限 **100**（超了必须分片）；写接口仍按 500 分片。 */
@@ -238,7 +237,6 @@ class V1BitableGateway {
         duration_ms: Date.now() - startedAt,
         ...correlation,
       });
-      auditGatewayWrite({ options, correlation, tableKey, tableName: table.tableName, tableId: table.tableId, operation: 'create', recordId, fields });
       return { recordId, record: response.data?.record };
     } catch (error) {
       logError('bitable.record.create_failed', {
@@ -314,11 +312,6 @@ class V1BitableGateway {
         created.push(...records.map((record) => ({
           recordId: record?.record_id || '', record,
         })));
-        records.forEach((record, index) => auditGatewayWrite({
-          options, correlation, tableKey, tableName: table.tableName, tableId: table.tableId, operation: 'createBatch',
-          recordId: record?.record_id || '', fields: payloadFields[index],
-          batchId: attempt.context.batch_id, batchIndex: offset + index,
-        }));
         attempt.success(records.length);
       } catch (error) {
         attempt.failure(error);
@@ -382,11 +375,6 @@ class V1BitableGateway {
         updated.push(...records.map((record) => ({
           recordId: record?.record_id || '', record,
         })));
-        records.forEach((record, index) => auditGatewayWrite({
-          options, correlation, tableKey, tableName: table.tableName, tableId: table.tableId, operation: 'updateBatch',
-          recordId: record?.record_id || '', fields: payloadFields[index],
-          batchId: attempt.context.batch_id, batchIndex: offset + index,
-        }));
         attempt.success(records.length);
       } catch (error) {
         attempt.failure(error);
@@ -417,7 +405,6 @@ class V1BitableGateway {
         duration_ms: Date.now() - startedAt,
         ...correlation,
       });
-      auditGatewayWrite({ options, correlation, tableKey, tableName: table.tableName, tableId: table.tableId, operation: 'update', recordId, fields });
       return response.data?.record || { record_id: recordId };
     } catch (error) {
       logError('bitable.record.update_failed', {

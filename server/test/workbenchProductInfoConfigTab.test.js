@@ -1,8 +1,9 @@
 'use strict';
 
-/** 配置 → 货品资料 / 数据配置 的页面结构。 */
+/** 配置 → 货品资料 的页面结构与动作（2026-12-04：配置审计已删除）。 */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -12,18 +13,25 @@ const loadPages = async () => {
   return domains.domainById('product').pages;
 };
 
-test('货品页：标签打印左边是「货品资料」，配置审计有券同步、产品特点配置和数据写入审计', async () => {
+test('货品页：货品资料第一页；配置审计已删除，货品信息三个动作 + 四张配置卡', async () => {
   const pages = await loadPages();
   const labels = pages.findIndex((page) => page.id === 'product-labels');
   const profile = pages.findIndex((page) => page.id === 'product-new');
-  const config = pages.findIndex((page) => page.id === 'product-info-config');
   assert.ok(labels >= 0, '标签打印页仍在');
   assert.equal(profile, 0, '货品资料是配置下第一页');
   assert.equal(pages[profile].label, '货品资料');
   assert.equal(pages[profile].kind, 'product-profile');
-  assert.equal(pages[config].label, '配置审计');
-  assert.equal(pages[config].kind, 'action-cards');
-  assert.deepEqual(pages[config].cards.map((card) => card.action), ['voucher-catalog-sync', 'product-feature-config', 'write-audit']);
+  assert.equal(pages.some((page) => page.id === 'product-info-config'), false, '配置审计子页已删除');
+  assert.equal(pages.some((page) => page.label === '配置审计'), false, '配置审计文案已删除');
+
+  const source = fs.readFileSync(path.join(ROOT, 'server/public/workbench/features/domains/productProfile.js'), 'utf8');
+  assert.match(source, /entry-card--wide/, '货品信息必须是整行宽卡');
+  for (const marker of ['data-pp-view="new"', 'data-pp-view="complete"', 'data-pp-view="delisted"']) {
+    assert.ok(source.includes(marker), `货品信息宽卡缺少动作：${marker}`);
+  }
+  for (const action of ['sample-image-sync', 'voucher-catalog-sync', 'product-feature-config']) {
+    assert.ok(source.includes(`data-domain-action="${action}"`), `货品资料缺少动作：${action}`);
+  }
 
   const personnel = pages.find((page) => page.id === 'product-personnel');
   assert.ok(personnel, '人员管理新子 tab 存在');

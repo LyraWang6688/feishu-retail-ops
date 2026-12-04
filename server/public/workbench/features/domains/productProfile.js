@@ -71,11 +71,18 @@ const delistedModule = createProductDelistedModule({
 
 const cardsHtml = () => `
   <div class="domain-cards">
-    <button class="entry-card" type="button" data-pp-view="new"><span class="icon">🆕</span><h3>${esc(T.newTitle)}</h3></button>
-    <button class="entry-card" type="button" data-pp-view="complete"><span class="icon">📝</span><h3>${esc(T.completeTitle)}</h3></button>
-    <button class="entry-card" type="button" data-pp-view="delisted"><span class="icon">📤</span><h3>${esc(T.delistedTitle)}</h3></button>
-    <button class="entry-card" type="button" data-domain-action="sample-image-sync"><span class="icon">🖼️</span><h3>${esc(T.sampleTitle)}</h3></button>
+    <div class="entry-card entry-card--actions entry-card--wide" data-pp-info role="group" aria-label="${esc(T.infoTitle)}">
+      <div class="entry-card-head"><span class="icon">📦</span><h3>${esc(T.infoTitle)}</h3></div>
+      <div class="entry-card-actions">
+        <button class="entry-card-action" type="button" data-pp-view="new">${esc(T.newActionShort)}</button>
+        <button class="entry-card-action" type="button" data-pp-view="complete">${esc(T.completeActionShort)}</button>
+        <button class="entry-card-action" type="button" data-pp-view="delisted">${esc(T.delistedActionShort)}</button>
+      </div>
+    </div>
     <button class="entry-card" type="button" data-pp-view="accessory"><span class="icon">🛒</span><h3>${esc(T.accessoryTitle)}</h3></button>
+    <button class="entry-card" type="button" data-domain-action="sample-image-sync"><span class="icon">🖼️</span><h3>${esc(T.sampleTitle)}</h3></button>
+    <button class="entry-card" type="button" data-domain-action="voucher-catalog-sync"><span class="icon">🔄</span><h3>${esc(T.voucherTitle)}</h3></button>
+    <button class="entry-card" type="button" data-domain-action="product-feature-config"><span class="icon">🏷️</span><h3>${esc(T.featureTitle)}</h3></button>
   </div>
   <p class="placeholder-note" data-view="domain-action-note"></p>`;
 

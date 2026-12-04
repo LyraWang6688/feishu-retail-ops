@@ -24,7 +24,7 @@ const stripComments = (source) => source
 test('AC-E1 标签打印子页：四张独立卡（扫码 / 批量 / 货品组 / 销售凭证）', () => {
   const domains = readWorkbench('config/domains.js');
   const start = domains.indexOf("id: 'product-labels'");
-  const end = domains.indexOf("id: 'product-info-config'");
+  const end = domains.indexOf("id: 'product-personnel'");
   assert.ok(start !== -1 && end > start, '`config/domains.js` 里要能找到 product-labels 子页');
   const block = stripComments(domains.slice(start, end));
 

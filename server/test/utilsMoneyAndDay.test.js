@@ -64,7 +64,6 @@ test('AC-U5 旧 helper 已改为 import 同一实现（源码哨兵）', () => {
     'services/scanPageService.js',
     'services/voucherSettlementService.js',
     'services/douyin/voucherCatalogSync.js',
-    'services/writeAuditService.js',
   ];
   for (const rel of files) {
     const source = fs.readFileSync(path.join(root, rel), 'utf8');

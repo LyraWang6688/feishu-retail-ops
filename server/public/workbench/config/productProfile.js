@@ -11,7 +11,14 @@ export const PRODUCT_PROFILE_API = Object.freeze({
 
 export const PRODUCT_PROFILE_TEXTS = Object.freeze({
   title: '货品资料',
+  infoTitle: '货品信息',
   newTitle: '货品上新',
+  newActionShort: '上新',
+  completeActionShort: '完善',
+  delistedActionShort: '下架',
+  voucherTitle: '同步团购券',
+  featureTitle: '产品特点配置',
+  backToProfile: '返回货品资料',
   completeTitle: '货品完善',
   delistedTitle: '货品下架',
   sampleTitle: '同步样例图',

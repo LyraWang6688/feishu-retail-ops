@@ -43,7 +43,7 @@ export function createDomainModule(domainId) {
 
   /**
    * 2026-11-19：所有内页不再提供「返回」按钮后，当前 active 子 tab 再点一次
-   * 必须能把该页重置回第一屏（货品资料四张卡 / 库存手工调整卡片 / 配置审计卡片）。
+   * 必须能把该页重置回第一屏（货品资料卡片 / 库存手工调整卡片 / 人员管理卡片）。
    * 用 remount 而不是每个模块各写一份 reset：overlay、表单临时态都会被清掉。
    */
   function resetPage(pageId) {
