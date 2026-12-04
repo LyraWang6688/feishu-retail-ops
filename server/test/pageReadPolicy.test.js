@@ -29,7 +29,14 @@ test('页面读：已等很久的失败不再重试；确定性错误也不重�
 });
 
 test('页面读：单次超时与整页总预算都会截断', async () => {
-  const p = createPageReadPolicy({ singleMs: 10, totalMs: 15, fastFailMs: 1000, sleep: async () => {}, retry: { maxRetries: 0 } });
-  await assert.rejects(() => p.read('never', () => new Promise(() => {})), /超时/);
-  await assert.rejects(() => p.withTotal('never-page', () => new Promise(() => {})), /超时/);
+  // withTimeout 的定时器是 unref 的（生产上不能拖住进程）；测试里单独留一个 ref 定时器，
+  // 否则 Node test 会认为事件循环已空，把这条用例标成 cancelledByParent。
+  const keepAlive = setTimeout(() => {}, 100);
+  try {
+    const p = createPageReadPolicy({ singleMs: 10, totalMs: 15, fastFailMs: 1000, sleep: async () => {}, retry: { maxRetries: 0 } });
+    await assert.rejects(() => p.read('never', () => new Promise(() => {})), /超时/);
+    await assert.rejects(() => p.withTotal('never-page', () => new Promise(() => {})), /超时/);
+  } finally {
+    clearTimeout(keepAlive);
+  }
 });
