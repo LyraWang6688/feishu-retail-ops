@@ -461,7 +461,14 @@
 .cf-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-secondary); font-size: var(--font-size-xs); }
 .cf-meta-detail { color: var(--text-secondary); }
 .cf-empty { margin: 0; padding: var(--space-4); text-align: center; color: var(--text-secondary); }
-@media (max-width: 520px) { .cf-summary { grid-template-columns: 1fr; } .cf-toolbar { align-items: stretch; flex-direction: column; } }
+@media (max-width: 520px) {
+  /* 2026-12-04（业务负责人）：三个汇总卡在手机上也保持**一行三张**，不竖排。 */
+  .cf-summary { gap: var(--space-1); }
+  .cf-summary-card { min-width: 0; padding: var(--space-2); }
+  .cf-summary-card span { font-size: var(--font-size-xs); }
+  .cf-summary-card strong { font-size: var(--font-size-base); line-height: 1.25; overflow-wrap: anywhere; }
+  .cf-toolbar { align-items: stretch; flex-direction: column; }
+}
 
 /* 客户卡片（仿供应分析交易余额） */
 .cf-card { border: 1px solid var(--border-light); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); overflow: hidden; }
