@@ -29,6 +29,8 @@ test('客户往来页面：汇总 / 客户姓名编辑 / 筛选 / 明细', () =>
   assert.match(js, /api\.post\(A\.customer/);
   assert.match(js, /submitKey/);
   assert.match(js, /redirect_url/);
+  assert.match(js, /startsWith\('INIT:'\)/, '期初余额行要能识别');
+  assert.match(js, /isOpening \? '' :/, '期初余额行不显示顶部类型/状态/金额');
   assert.match(cfg, /customer: \(recordId\)/);
   assert.match(cfg, /客户未付款/);
   assert.match(cfg, /客户留存款/);
