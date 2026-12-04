@@ -63,6 +63,8 @@ test('AC-SQ11 销售数量：已交付 / 预定未交付 / 退换货三张卡', 
   assert.match(volume, /退货<\/small><b>1 双<\/b><span class="sq-volume-dot">·<\/span><small>换货<\/small><b>1 双/, '退货和换货在同一行');
   assert.doesNotMatch(volume, /退货<\/small><b>\d+ 单/);
   assert.doesNotMatch(volume, /按交付日|按销售日|其中换货补发/, '数量卡不再带日期说明/换货补发');
+  const breakdown = html.slice(html.indexOf('sq-breakdown'));
+  assert.doesNotMatch(breakdown, /按交付日|按销售日/, '按类别/按品类表头也不带日期说明');
   assert.match(html, /售后情况/);
   assert.match(html, /退货/);
   assert.match(html, /1 单 · 1 双/);
