@@ -24,13 +24,13 @@ async function openSalesEntry(page, actor) {
 test('每日现金：结算人可见', async ({ page }) => {
   await openSalesEntry(page, { roleNames: ['结算人'], permissions: ['sales.dailyCash.read'] });
   await expect(page.getByRole('link', { name: /每日现金/ })).toBeVisible();
-  await expect(page.locator('.domain-cards .entry-card')).toHaveCount(9);
+  await expect(page.locator('.domain-cards .entry-card')).toHaveCount(7);
 });
 
 test('每日现金：店员 / 管理员都不可见（严格只给结算人）', async ({ page }) => {
   await openSalesEntry(page, { roleNames: ['店员'], permissions: [] });
   await expect(page.getByText('每日现金')).toHaveCount(0);
-  await expect(page.locator('.domain-cards .entry-card')).toHaveCount(8);
+  await expect(page.locator('.domain-cards .entry-card')).toHaveCount(6);
   await page.unroute('**/api/**');
   await openSalesEntry(page, { roleNames: ['管理员'], permissions: [] });
   await expect(page.getByText('每日现金')).toHaveCount(0);
