@@ -11,10 +11,15 @@ const make = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sale-order-no-'));
   let clock = Date.parse('2026-10-26T10:00:00+08:00');
   const calls = { list: 0 };
+  const external = new Set();
   const gateway = {
     table: () => ({ fields: { orderNo: '销售单号' } }),
-    listByFilter: async () => {
+    listByFilter: async (table, expression) => {
       calls.list += 1;
+      const exact = /="([^"]+)"/.exec(String(expression || ''));
+      if (exact && external.has(exact[1])) {
+        return [{ record_id: 'external', fields: { 销售单号: exact[1] } }];
+      }
       return [
         { record_id: 'a', fields: { 销售单号: 'XSD-20261026-0003' } },
         { record_id: 'b', fields: { 销售单号: 'XSD-20261026-0007' } },
@@ -23,18 +28,28 @@ const make = () => {
     },
   };
   const cache = createSalesOrderNoCache({ gateway, file: path.join(dir, 'cache.json'), now: () => clock });
-  return { cache, calls, dir, advance: (ms) => { clock += ms; }, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  return { cache, calls, external, dir, advance: (ms) => { clock += ms; }, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
 };
 
-test('第一次从当天最大号开始，之后本地递增不再读表', async () => {
+test('第一次从当天最大号开始，之后本地递增；每次取号只做一次单号占用检查', async () => {
   const h = make();
   try {
     const a = await h.cache.next();
     assert.equal(a.orderNo, 'XSD-20261026-0008');
-    assert.equal(h.calls.list, 1);
+    assert.equal(h.calls.list, 2, '首次：初始化读表 + 单号占用检查');
     const b = await h.cache.next();
     assert.equal(b.orderNo, 'XSD-20261026-0009');
-    assert.equal(h.calls.list, 1, '之后不许再读表');
+    assert.equal(h.calls.list, 3, '之后只多一次单号占用检查，不整表读');
+  } finally { h.cleanup(); }
+});
+
+test('别的入口已把号写进主表 ⇒ 本地缓存必须跳过并重新取号', async () => {
+  const h = make();
+  try {
+    h.external.add('XSD-20261026-0008');
+    h.external.add('XSD-20261026-0009');
+    const a = await h.cache.next();
+    assert.equal(a.orderNo, 'XSD-20261026-0010');
   } finally { h.cleanup(); }
 });
 
@@ -43,7 +58,7 @@ test('持久化后新实例继续用同一个序号', async () => {
   try {
     await h.cache.next();
     const second = createSalesOrderNoCache({
-      gateway: { table: () => ({ fields: { orderNo: '销售单号' } }), listByFilter: async () => { throw new Error('不该读表'); } },
+      gateway: { table: () => ({ fields: { orderNo: '销售单号' } }), listByFilter: async () => [] },
       file: h.cache.file,
       now: () => Date.parse('2026-10-26T11:00:00+08:00'),
     });

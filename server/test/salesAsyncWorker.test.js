@@ -13,12 +13,12 @@ const waitFor = async (fn, { timeoutMs = 2000, intervalMs = 10 } = {}) => {
   throw new Error('waitFor timeout');
 };
 
-const make = ({ fail = false, onSettled = null, samplePromotion = null, stock = null } = {}) => {
+const make = ({ fail = false, onSettled = null, samplePromotion = null, stock = null, existingMain = null } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sale-async-'));
   const calls = { create: 0, submit: 0, lines: [], createOptions: null, submitOptions: null, submitInput: null };
   const gateway = {
     table: () => ({ fields: { orderNo: '销售单号' } }),
-    listByFilter: async () => [],
+    listByFilter: async () => (existingMain ? [existingMain] : []),
     create: async (_table, _fields, options) => { calls.create += 1; calls.createOptions = options; return { recordId: 'main_1' }; },
   };
   const sessions = {
@@ -212,6 +212,27 @@ test('worker 全局队列：连续入队 3 个 job，同时只跑 1 个，按 FI
     }, { timeoutMs: 5000 });
     assert.equal(maxActive, 1, '同一时间只能有一个 worker 任务写飞书');
     assert.equal(order.length, 3);
+  } finally { h.cleanup(); }
+});
+
+test('2026-12-04 同号主表已有明细/收款 ⇒ 拒绝复用，job 失败，不混写第二笔交易', async () => {
+  const h = make({
+    existingMain: {
+      record_id: 'main_other',
+      fields: {
+        销售单号: 'XSD-20261026-0001',
+        销售明细: [{ record_ids: ['detail_other'], table_id: 'tbl_detail', text: 'XSD-20261026-0001-01' }],
+        收款明细: [{ record_ids: ['pay_other'], table_id: 'tbl_pay', text: 'XSD-20261026-0001-收款-01' }],
+      },
+    },
+  });
+  try {
+    const a = await h.worker.enqueue({ submitKey: 'scan_sale:s:occupied', payload: payload() });
+    const done = await h.worker.process(a.job.job_id);
+    assert.equal(done.status, STATUS.failed);
+    assert.match(done.last_error, /已被其他交易占用/);
+    assert.equal(h.calls.create, 0, '不许再建主表');
+    assert.equal(h.calls.submit, 0, '不许把明细写进别人的主表');
   } finally { h.cleanup(); }
 });
 

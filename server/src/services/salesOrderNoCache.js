@@ -64,15 +64,29 @@ const createSalesOrderNoCache = ({ gateway, file = DEFAULT_FILE, now = () => Dat
     return state;
   };
 
+  const isTaken = async (orderNo) => {
+    const field = gateway.table('salesEntry').fields.orderNo;
+    const expression = `CurrentValue.[${field}]="${orderNo}"`;
+    const records = typeof gateway.listByFilter === 'function'
+      ? await gateway.listByFilter('salesEntry', expression)
+      : await gateway.listAll('salesEntry');
+    return (records || []).some((record) => String(record?.fields?.[field] || '').trim() === orderNo);
+  };
+
   const next = async () => {
-    const current = await ensureDay();
-    current.lastSeq += 1;
-    writeCache(file, current);
-    return {
-      orderNo: `XSD-${current.date}-${String(current.lastSeq).padStart(4, '0')}`,
-      sequence: current.lastSeq,
-      date: current.date,
-    };
+    // 🔴 2026-12-04：取号缓存可能被别的入口（如留存款抵扣）写表后仍然陈旧。
+    //   本地递增只保证"不比缓存小"，不能保证这个号真的没被占用；
+    //   每次取号都按单号回查一次主表，撞号就继续递增（只读一条，不整表读）。
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const current = await ensureDay();
+      current.lastSeq += 1;
+      writeCache(file, current);
+      const orderNo = `XSD-${current.date}-${String(current.lastSeq).padStart(4, '0')}`;
+      if (!(await isTaken(orderNo))) {
+        return { orderNo, sequence: current.lastSeq, date: current.date };
+      }
+    }
+    throw new Error('当天销售单号已用尽，请检查销售主表单号');
   };
 
   /** 撞号后把本地序号推到这个值（至少比它大），下一次重新取号。 */

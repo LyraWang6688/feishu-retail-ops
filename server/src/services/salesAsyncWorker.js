@@ -9,6 +9,7 @@
  */
 const { personPatch } = require('./personFieldService');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
+const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { SALES_STATUS_WRITE_VALUES } = require('../config/salesStatusDimensions');
 const { SCAN_WRITE } = require('../config/scanWrite');
 const {
@@ -68,9 +69,19 @@ const createSalesAsyncWorker = ({
     const existing = await gateway.listByFilter('salesEntry', `CurrentValue.[${field}]="${orderNo}"`);
     if (!Array.isArray(existing)) throw new Error('salesEntry lookup returned non-array');
     if (existing.length) {
-      const found = existing[0].record_id;
-      await jobStore.update(job.job_id, { main_record_id: found });
-      return found;
+      // 🔴 2026-12-04：不能只凭"单号相同"就复用主表 —— 它可能属于另一笔真实交易
+      //   （留存款抵扣 / 另一个销售任务已经把明细或收款写进去了）。
+      //   只有空主表才允许认领；已有明细/收款 ⇒ 这是单号冲突，必须停下，绝不混写。
+      const found = existing[0];
+      const entryLinks = V1_BITABLE_SCHEMA.tables.salesEntry.readOnlyFields || {};
+      const detailLinks = strictLinkedRecordIds(found.fields?.[entryLinks.salesDetails?.name]);
+      const paymentLinks = strictLinkedRecordIds(found.fields?.[entryLinks.paymentRecords?.name]);
+      if (detailLinks.length || paymentLinks.length) {
+        throw new Error(`销售单号 ${orderNo} 已被其他交易占用，已停止自动重试`);
+      }
+      const id = found.record_id;
+      await jobStore.update(job.job_id, { main_record_id: id });
+      return id;
     }
     const created = await gateway.create('salesEntry', {
       orderNo,
