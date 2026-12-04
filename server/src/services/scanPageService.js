@@ -493,7 +493,7 @@ const createScanPageService = (rawGateway, options = {}) => {
    *   `unavailable` / `failed`）—— 它就是耗时日志里那个 `whole_table_fallback` 的真源
    *   （"卡在哪一步"要看得见这一档，它正是线上 25 秒那一次的成因）。
    */
-  const readFilteredCapped = async ({ tableKey, filter, cap, fallbackCap, requestId }) => {
+  const readFilteredCapped = async ({ tableKey, filter, cap, fallbackCap, requestId, fieldNames = [] }) => {
     const fallback = async (reason, error) => {
       logWarn(config.events.filterFallback, {
         request_id: requestId,
@@ -510,7 +510,10 @@ const createScanPageService = (rawGateway, options = {}) => {
     try {
       records = await withReadBudget(
         `scan_filter_${tableKey}`,
-        () => gateway.listByFilter(tableKey, filter, { maxRecords: cap > 0 ? cap + 1 : 0 }),
+        () => gateway.listByFilter(tableKey, filter, {
+          maxRecords: cap > 0 ? cap + 1 : 0,
+          ...(fieldNames.length ? { fieldNames } : {}),
+        }),
       );
     } catch (error) {
       // ⭐ 2026-12-04：1254290/1254607/超时 ⇒ 绝不再回退整表（那是 25 秒的由来）。
@@ -577,21 +580,42 @@ const createScanPageService = (rawGateway, options = {}) => {
    *               ⇒ 调用方**回退整表读**再找一次，"找不到"的判定与提速前逐字一致。
    * `fallback` 非空 = 这一趟已经走了整表回退（耗时日志的 `whole_table_fallback` 用它）。
    */
+  /** 手输编号按「编号」过滤时只取这些列（页面/资料缺口/下架判断用到的）。 */
+  const productReadFieldNames = () => {
+    const table = schema?.tables?.product || {};
+    const names = [
+      ...Object.values(table.fields || {}),
+      ...Object.values(table.readOnlyFields || {}).map((item) => item?.name || item),
+      config.fieldNamesPendingSchema?.productCategoryName,
+    ].filter(Boolean);
+    return [...new Set(names)];
+  };
+
   const readProductsByNumber = async ({ number, requestId }) => {
-    // ⭐ 2026-11-09：按编号找货品也走 configTableCache（不再单独 listByFilter）。
-    //    TTL / record_changed 失效 / lastGood 与其它货品读取共用同一份快照。
-    const products = await getConfigRows({ gateway, tableKey: 'product' });
-    if (limits.productRecords > 0 && products.length > limits.productRecords) {
-      logWarn(config.events.limitExceeded, {
-        request_id: requestId, table_key: 'product', records: products.length, limit: limits.productRecords,
-      });
-      throw limitError(tableName('product'), products.length, limits.productRecords);
+    // ⭐ 2026-12-04：手输编号也按「编号」过滤读（带字段裁剪），不再整表读 728 条。
+    //   大小写不一致（GET filter 区分大小写）仍走整表回退，结论不变。
+    const numberField = fieldName(schema, 'product', 'number');
+    const filter = numberField ? equalsFormula(numberField, number) : null;
+    if (!filterEnabled || !filter || typeof gateway.listByFilter !== 'function') {
+      const products = await readAllCapped('product', limits.productRecords, requestId);
+      const product = findProduct(filterActiveProductsFor(products, 'salesPicker'), number);
+      // 已经整表读过 ⇒ “没找到”就是真的没有，别再让调用方补读一次。
+      return { product, resolved: true, fallback: 'unavailable' };
     }
-    const product = findProduct(filterActiveProductsFor(products, 'salesPicker'), number);
+    const read = await readFilteredCapped({
+      tableKey: 'product',
+      filter,
+      cap: limits.productRowsPerNumber,
+      fallbackCap: limits.productRecords,
+      requestId,
+      fieldNames: productReadFieldNames(),
+    });
+    const product = findProduct(filterActiveProductsFor(read.records, 'salesPicker'), number);
     if (!product && warnOnEmptyFilteredRead) {
       logWarn(config.events.filteredEmpty, { request_id: requestId, table_key: 'product', number });
     }
-    return { product, resolved: Boolean(product), fallback: '' };
+    // 过滤读已回退整表时，同样视为“已解析”，避免调用方再整表读一次。
+    return { product, resolved: Boolean(read.fallback) || read.records.length > 0, fallback: read.fallback };
   };
 
   const readInventoryRows = async ({ productId, tableNumber, number, stockKeyField, requestId }) => {
