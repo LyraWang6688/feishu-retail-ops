@@ -2,14 +2,10 @@ import { domainById } from '../../config/domains.js';
 import { escapeHtml } from '../../core/formatters.js';
 import { showPageError } from '../../core/ui.js';
 import { createInventoryAdjustmentModule } from '../inventory/adjustment.js';
-import { createInventoryLedgerModule } from '../inventory/ledger.js';
-import { createSalesQueryModule } from '../sales-query/index.js';
 import { createScanCardsModule } from '../scan/launch.js';
 import { domainPageHtml, domainSubTabsHtml, resolveTabClick } from './nav.js';
 import { bindDomainAction } from './dataConfigAction.js';
 import { createProductProfileModule } from './productProfile.js';
-import { createSupplierBalanceModule } from './supplierBalance.js';
-import { createCustomerFundsModule } from './customerFunds.js';
 import { createLabelPrintHubModule } from '../labels/hub.js';
 import { createAnalysisHubModule } from '../analysis/hub.js';
 
@@ -91,11 +87,7 @@ export function createDomainModule(domainId) {
     if (page.kind === 'scan-cards') return void createScanCardsModule(page).mount(host);
     if (page.kind === 'analysis-hub') return void createAnalysisHubModule(page).mount(host);
     if (page.kind === 'inventory-adjustment') return void createInventoryAdjustmentModule({ initialProductId: state.initialProductId, returnTo: state.returnTo }).mount(host);
-    if (page.kind === 'inventory-ledger') return void createInventoryLedgerModule().mount(host);
-    if (page.kind === 'sales-query') return void createSalesQueryModule().mount(host);
     if (page.kind === 'product-profile') return void createProductProfileModule().mount(host);
-    if (page.kind === 'supplier-balance') return void createSupplierBalanceModule().mount(host);
-    if (page.kind === 'customer-funds') return void createCustomerFundsModule().mount(host);
     if (page.kind === 'label-print') {
       let module = state.labelPrintModules.get(page.id);
       if (!module) {

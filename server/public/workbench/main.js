@@ -145,7 +145,7 @@ function installPanelFluency(container, moduleId) {
   container.dataset.fluencyBound = '1';
   let skeletonSeen = false;
   let cardCount = container.querySelectorAll('.entry-card, .sd-card, .pr-group').length;
-  const skeleton = () => container.querySelector('.section-loading, [data-view="orders-waiting"], [data-sd-status="loading"]');
+  const skeleton = () => container.querySelector('.section-loading, [data-sd-status="loading"]');
   const scan = () => {
     const visible = Boolean(skeleton());
     if (visible && !skeletonSeen) { skeletonSeen = true; fluency.skeletonShown(); }

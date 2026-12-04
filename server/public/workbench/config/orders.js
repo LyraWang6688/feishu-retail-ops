@@ -9,8 +9,7 @@
  *
  * ⚠️ 这里只放**路由 / 默认值 / 文案 / 候选清单**，不放逻辑。
  * ⚠️ **状态文案一个都不在这里造**：履约状态 / 收款状态直接来自
- *    `GET /api/workbench/sales/orders` 的 `fulfillment_status` / `payment_status`
- *    （既有口径，见 `services/salesProgressService.js`）。
+ *    采购验收页的字段口径与既有服务一致。
  */
 
 /** 面板文案（**只剩采购验收在用**；销售侧的旧列表/详情文案 2026-10-29 随旧前端一起删除）。 */

@@ -25,7 +25,6 @@
 
 /* ⭐ 两段（待交割单 ｜ 售后列表）：一列到底（标题 + 卡片），
    窄屏不横向滚动；「待交割单」里再按既有的三类细分展示。 */
-.orders-sections { display: grid; gap: var(--space-6); min-width: 0; }
 .order-section { display: grid; gap: var(--space-3); min-width: 0; }
 /* ⭐【乙】「售后列表」的可折叠头：命中区走 --control-height（≥44px，移动端好点） */
 .order-section-collapsible { display: block; }
@@ -173,20 +172,6 @@
   .order-detail-head .btn { width: 100%; text-align: center; }
 }
 
-/* ⭐【首屏】「刷新中 / 刷新失败」那一行：**固定高度** ⇒ 出现/消失都不顶动列表（不抖布局） */
-.orders-refreshing {
-  min-height: 24px;
-  margin: 0 0 var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-}
-/* ⚠️ 「刷新失败」不新造颜色：配色/字号一律走 tokens.css（既有闸门 AC1/AC6 钉着） */
-.orders-refreshing--error { color: var(--text-secondary); }
-
-/* 销售订单入口：与供应「录单」共用同一套 .entry-card 视觉 */
-.orders-section-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-.orders-section-card { width: 100%; flex-direction: row; align-items: center; justify-content: center; gap: var(--space-2); text-align: center; cursor: pointer; font: inherit; }
-.orders-section-meta { display: flex; align-items: center; gap: var(--space-2); margin-top: auto; padding-top: var(--space-2); }
 
 
 /* ⭐ 2026-11-09（验收页两层交互）：第一层=供应商卡片；第二层=采购日（由远及近）+ 批次卡。
