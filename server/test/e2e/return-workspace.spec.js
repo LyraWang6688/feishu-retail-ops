@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('退货工作台：进入页面先显示长期草稿，不自动扫码；可提交', async ({ page }) => {
   let submitted = 0;
-  await page.route('**/api/workbench/purchase/returns/draft', (route) => route.fulfill({
+  await page.route('**/api/workbench/purchase/returns/draft*', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ success: true, items: [{ productRecordId: 'p1', number: 'A1', itemNo: 'A1', color: '黑色', supplierRecordId: 's1', entries: [{ size: '39', quantity: 2 }], amountCents: 16000, amountSource: 'auto', returnReason: '' }], totalQuantity: 2, totalAmountCents: 16000 }),
   }));
