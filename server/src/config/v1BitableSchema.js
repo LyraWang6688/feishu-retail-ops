@@ -445,8 +445,8 @@ const V1_BITABLE_SCHEMA = {
         createdTime: Object.freeze({ name: '创建时间', type: 1001, uiType: 'CreatedTime', writable: false }),
       }),
     },
+    afterSalesLedger: { tableName: '售后流水', tableId: getEnv('FEISHU_V1_AFTER_SALES_LEDGER_TABLE_ID'), ...require('./afterSalesLedgerTable').AFTER_SALES_LEDGER_TABLE },
     // ⛔ 「客户往来货款」整段已删除（2026-10-08）。
-    //
     // 事实：业务负责人把这张表**整表删掉了** —— 2026-10-08 只读核对生产 Base 的 46 张表，
     //       `tblm86T60yAHD6pR` 不存在、也没有任何同名表（其余 17 张契约表名字与 id 全部一致）。
     //       ⇒ 部署闸门 `v1:schema-check:all` 当时报 `读取“客户往来货款”字段失败: TableIdNotFound (1254041)`。

@@ -26,6 +26,7 @@ const { AfterSalesReturnService } = require('../services/afterSalesReturnService
 const { AfterSalesExchangeService } = require('../services/afterSalesExchangeService');
 const { AFTER_SALES_EXCHANGE } = require('../config/afterSalesExchange');
 const { createAfterSalesAsyncService } = require('../services/afterSalesAsyncService');
+const { createAfterSalesLedgerService } = require('../services/afterSalesLedgerService');
 const { getAsyncJobService } = require('../services/asyncJobRuntime');
 const { createPaymentMethodsService } = require('../services/paymentMethodsService');
 const { redirectWithSubmitToast } = require('../utils/submitToast');
@@ -143,6 +144,11 @@ const createWorkbenchOrderActionsRouter = (options = {}) => {
     }
     return exchangeService;
   };
+  let afterSalesLedger = options.afterSalesLedger || null;
+  const resolveLedgerService = () => {
+    if (!afterSalesLedger) afterSalesLedger = createAfterSalesLedgerService({ gateway: options.gateway });
+    return afterSalesLedger;
+  };
   let jobs = options.afterSalesJobs || null;
   const resolveJobs = () => {
     if (!jobs) {
@@ -154,6 +160,13 @@ const createWorkbenchOrderActionsRouter = (options = {}) => {
         execute: (payload, execOptions) => (payload?.action === 'exchange'
           ? resolveExchangeService().execute(payload, execOptions)
           : resolveReturnService().execute(payload, execOptions)),
+        // 业务写完后落售后流水；失败 ⇒ job 重试（业务写入/流水都按 requestId 幂等）。
+        onExecuted: ({ payload, result, correlation }) => resolveLedgerService().recordFromExecution({
+          payload,
+          result,
+          completedAt: Date.now(),
+          correlation,
+        }),
         onSettled: () => resolveScanService().invalidateCache(),
       });
       jobs.start().catch((error) => logError('workbench.orders.after_sales.failed', {

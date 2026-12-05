@@ -35,6 +35,9 @@ const PERSON_FIELDS = Object.freeze({
   accessorySale: Object.freeze({
     operator: Object.freeze({ field: 'operator', mode: 'set', source: 'accessory_sale_actor' }),
   }),
+  afterSalesLedger: Object.freeze({
+    afterSalesBy: Object.freeze({ field: 'afterSalesBy', mode: 'set', source: 'after_sales_actor' }),
+  }),
 });
 
 /**
