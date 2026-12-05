@@ -113,6 +113,8 @@ test('AC-RF1b 🔴 **首屏**即见：尺码行 + 整单金额 + 生成按钮（
   assert.match(block, /name="return_reason"/, '每个退货货品的退货原因输入框也在 ✓');
   assert.match(block, /data-return-draft-url="\/r\/[^"]+\/return-draft\?from=purchase_return"/,
     '退货草稿 URL 的后缀必须在 query 之前（否则会 POST 回当前页）');
+  assert.match(block, /data-return-reason-field="return_reason"/,
+    '自动保存脚本要能按字段名找退货原因');
   assert.match(block, /退货原因（可不填）/, '退货原因标签来自配置 ✓');
 });
 

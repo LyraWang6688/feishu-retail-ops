@@ -23,6 +23,7 @@ export const mountReturnDraftAutoSave = () => {
   const version = Number(form.getAttribute('data-draft-version')) || 1;
   const prefix = String(form.getAttribute('data-return-qty-prefix') || '');
   const amountField = String(form.getAttribute('data-amount-field') || '');
+  const reasonField = String(form.getAttribute('data-return-reason-field') || '');
   const productRecordId = String(form.getAttribute('data-return-product') || '');
   const labels = {
     saving: form.getAttribute('data-draft-saving') || '',
@@ -33,6 +34,7 @@ export const mountReturnDraftAutoSave = () => {
   };
   const inputs = () => Array.from(form.querySelectorAll('input[name^="' + prefix + '"]'));
   const amountInput = () => (amountField ? form.querySelector('input[name="' + amountField + '"]') : null);
+  const reasonInput = () => (reasonField ? form.querySelector('[name="' + reasonField + '"]') : null);
   const readAmount = () => {
     const input = amountInput();
     const text = String((input && input.value) || '').replace(/[^0-9.]/g, '');
@@ -46,7 +48,11 @@ export const mountReturnDraftAutoSave = () => {
       quantity: Number(input.value),
     })).filter((entry) => Number.isInteger(entry.size) && entry.size > 0
       && Number.isInteger(entry.quantity) && entry.quantity > 0);
-    return { version, product_record_id: productRecordId, entries, amount_cents: readAmount() };
+    const reasonEl = reasonInput();
+    return {
+      version, product_record_id: productRecordId, entries, amount_cents: readAmount(),
+      return_reason: String((reasonEl && reasonEl.value) || '').slice(0, 200),
+    };
   };
   const showStatus = (status, detail = {}) => {
     if (!statusEl) return;
@@ -73,6 +79,13 @@ export const mountReturnDraftAutoSave = () => {
       const input = amountInput();
       if (input) {
         input.value = String(draft.amount_cents / 100);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    if (typeof draft.return_reason === 'string') {
+      const input = reasonInput();
+      if (input) {
+        input.value = draft.return_reason;
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }
     }

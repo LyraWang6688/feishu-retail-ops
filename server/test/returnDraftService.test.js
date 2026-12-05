@@ -41,6 +41,14 @@ test('退货草稿：空条目 = 清空；按会话隔离', async () => {
   assert.equal((await service.readReturnDraft('ou_b')).entries[0].quantity, 3);
 });
 
+test('退货草稿：只有退货原因也会保存，刷新后能恢复', async () => {
+  const service = make();
+  await service.writeReturnDraft('ou_a', { ...draft(2), entries: [], amount_cents: null, return_reason: '颜色不对' });
+  const read = await service.readReturnDraft('ou_a');
+  assert.equal(read.return_reason, '颜色不对');
+  assert.deepEqual(read.entries, []);
+});
+
 test('退货草稿：非 v1 快照不落盘（旧形状不恢复）', async () => {
   const service = make();
   assert.equal(await service.writeReturnDraft('ou_a', { ...draft(2), version: 0 }), null);

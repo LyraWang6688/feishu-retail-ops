@@ -12,9 +12,12 @@ const installScanPageReturnDraftRoutes = ({ router, ctx }) => {
     const entries = Array.isArray(body.entries) ? body.entries : [];
     const amount = body.amount_cents === null || body.amount_cents === undefined
       ? null : Number(body.amount_cents);
+    const returnReason = String(body.return_reason || '');
+    const reasonMax = Number(config.returnForm.returnReasonMaxLength) || 200;
     if (Number(body.version) !== Number(config.returnForm.draftVersion || 1)
       || (!productRecordId && entries.length)
       || entries.length > 100
+      || returnReason.length > reasonMax
       || (amount !== null && (!Number.isInteger(amount) || amount < 0))) {
       return res.status(400).json({ success: false, error: 'invalid_return_draft' });
     }
@@ -33,6 +36,7 @@ const installScanPageReturnDraftRoutes = ({ router, ctx }) => {
         product_record_id: productRecordId,
         entries: normalized,
         amount_cents: amount,
+        return_reason: returnReason,
       });
       if (!saved) {
         await clearReturnDraft(sessionIdOf(req));
