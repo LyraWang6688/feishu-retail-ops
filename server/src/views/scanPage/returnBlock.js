@@ -139,7 +139,11 @@ const returnFormHtml = (view, write, page = {}, config = SCAN_PAGE) => {
     amount_cents: Number.isInteger(draft.amount_cents) ? draft.amount_cents : null,
     saved_at: String(draft.saved_at || ''),
   }) : '';
-  const draftUrl = `${String(write.postAction || '').replace(/\/$/, '')}/return-draft`;
+  // ⚠️ postAction 可能带 `?from=purchase_return`：后缀必须加在 query **之前**，
+  //    否则 fetch 会 POST 回当前 record 页（日志里就是 unknown_action）。
+  const postAction = String(write.postAction || '');
+  const [postPath, postQuery = ''] = postAction.split('?');
+  const draftUrl = `${postPath.replace(/\/$/, '')}/return-draft${postQuery ? `?${postQuery}` : ''}`;
   const returnConfig = SCAN_WRITE.purchaseReturn;
   const previewItems = Array.isArray(view.multi_items) ? view.multi_items : [];
   const previewModel = buildReturnPreview({ items: previewItems });
