@@ -722,6 +722,25 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
       return res.status(502).json({ success: false, error: procurementTexts.loadFailed });
     }
   });
+  // 扫码报货：货品不在当前补货/上新列表时，按 recordId 取一张手动卡（只读一个货品）。
+  router.get(PROCUREMENT_PAGE.endpoints.manualProduct, async (req, res) => {
+    const productRecordId = String(req.query?.productRecordId || req.query?.product_record_id || '').trim();
+    try {
+      const result = await resolveProcurementPage().loadManualProduct({
+        productRecordId, requestId: req.requestId,
+      });
+      return res.json({ success: true, ...result });
+    } catch (error) {
+      logError('workbench.procurement.manual_product.failed', {
+        request_id: req.requestId, product_record_id: productRecordId, error: error.message,
+      });
+      const status = error?.statusCode === 400 ? 400 : 502;
+      return res.status(status).json({
+        success: false,
+        error: status === 400 ? error.message : procurementTexts.loadFailed,
+      });
+    }
+  });
   router.post(PROCUREMENT_PAGE.endpoints.submit, async (req, res) => {
     try {
       // 🔴 同步校验全在 `procurementPageSubmitService.submit` 里（校验不通过 ⇒ 人话 + **零写入**）；

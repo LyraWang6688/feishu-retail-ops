@@ -30,6 +30,7 @@ const { createPageReadPolicy } = require('./pageReadPolicy');
 const fill = (template, values) => String(template || '').replace(/\{(\w+)\}/g, (match, key) => (
   Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match
 ));
+const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
 const createProcurementPageService = (options = {}) => {
   const gateway = options.gateway || null;
@@ -197,9 +198,49 @@ const createProcurementPageService = (options = {}) => {
     return { ok: true, ...view };
   };
 
+  /**
+   * 扫码/手动补报：按货品 recordId 返回一张「手动添加」卡。
+   * 只读一个货品；类别缺失/已下架/找不到 ⇒ 400 人话，不猜、不空卡。
+   */
+  const loadManualProduct = async ({ productRecordId = '', requestId = '' } = {}) => {
+    const id = String(productRecordId || '').trim();
+    if (!id) throw badRequest(config.texts.productMissing);
+    const products = await enricher.enrich([id]);
+    const dto = products.get(id);
+    if (!dto) throw badRequest(config.texts.productMissing);
+    if (dto.delisted) throw badRequest(config.texts.productDelisted);
+    const category = String(dto.category || '').trim().toUpperCase();
+    const sizeDef = config.sizes[category];
+    if (!sizeDef) throw badRequest(config.texts.categoryMissing);
+    const supplierNames = await loadSupplierNames();
+    const allSizes = [...sizeDef.normal, ...sizeDef.special];
+    const sizes = allSizes.map((size) => ({ size, spotSold: 0, prepaidSold: 0, notArrived: 0 }));
+    info('procurement.page.manual_product_loaded', {
+      request_id: requestId, product_record_id: id, category, sizes: allSizes.length,
+    });
+    return {
+      ok: true,
+      group: {
+        ...dto,
+        productRecordId: id,
+        category,
+        categoryMissing: false,
+        supplierName: supplierNames.get(String(dto.supplierRecordId || '')) || dto.supplierName || '',
+        manual: true,
+        sizes,
+        standardSizes: allSizes,
+        stockMode: 'standard',
+        prepaidTotal: 0,
+        spotTotal: 0,
+        notArrivedTotal: 0,
+      },
+    };
+  };
+
   return {
     loadReplenish,
     loadNewProducts,
+    loadManualProduct,
     // 只读暴露（排查 / 用例）
     _tradeTypeCodeOf: tradeTypeCodeOf,
     _loadBehaviorIndex: loadBehaviorIndex,

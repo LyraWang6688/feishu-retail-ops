@@ -134,7 +134,10 @@ export function createProcurementSearch({ host, config, getBodies, ensureLoaded,
       await ensureLoaded();
       const hit = findGroupByRecordId(getBodies(), recordId);
       if (!hit) {
-        toast(config.texts.scanNotFound || config.texts.searchEmpty);
+        // 不在当前补货/上新列表：交给页面按 recordId 取「手动添加」卡；
+        // 取不到（下架/类别缺失）由页面给具体人话，不再统一报 scanNotFound。
+        clear();
+        await onSelect?.({ manual: true, record: recordId, scanned: true });
         return;
       }
       clear();

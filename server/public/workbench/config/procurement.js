@@ -16,6 +16,7 @@ export const PROCUREMENT_UI = Object.freeze({
   endpoints: Object.freeze({
     replenish: '/api/workbench/procurement/replenish',
     newProducts: '/api/workbench/procurement/new-products',
+    manualProduct: '/api/workbench/procurement/manual-product',
     submit: '/api/workbench/procurement/submit',
     submitted: '/api/workbench/procurement/submitted',
     modify: '/api/workbench/procurement/modify',
@@ -54,6 +55,7 @@ export const PROCUREMENT_UI = Object.freeze({
     authFailed: '工作台启动失败：',
     supplierLabel: '供应商',
     supplierUnassigned: '未标注',
+    manualAdded: '手动添加',
     addCustomSize: '＋ 添加尺码',
     stockCustomOnlyHint: '当前尺码有库存，不显示标准尺码；需要补货请添加自定义尺码。',
     customSizePlaceholder: '尺码',

@@ -16,6 +16,7 @@ import { pendingListHtml, supplierNameMap } from './pending.js';
 import { createProcurementSearch, scrollGroupBelowHeader, highlightGroup } from './search.js';
 import { createModifyController } from './modify.js'; import { createDeleteController } from './deleteBatch.js';
 import { createSubmittedController } from './submitted.js';
+import { createManualController } from './manual.js';
 import { buildSuggestedBody, suggestedHtml, rangeBarHtml } from './suggested.js';
 import { metaOf as metaOfState, spotSoldOf as spotSoldOfState, syncRow as syncRowState, quantityInput } from './rowHelpers.js';
 import { displayBodyOf, handleTodayClick } from './todaySales.js';
@@ -24,11 +25,13 @@ export function mountProcurementPage(host) {
   if (!host) return undefined;
   host.innerHTML = shellHtml(config);
   const remote = createApi(config); const panels = { replenish: createReplenishPanel(config), new: createNewProductsPanel(config) };
-  const state = { tab: 'suggested', bodies: {}, errors: {}, loadedAt: {}, supplierId: '', todayOnly: false, submitted: [], submittedTotal: 0, submittedExpanded: new Set(), submittedDetailLoading: new Set(), submittedListLoading: false };
+  const state = { tab: 'suggested', bodies: {}, manualGroups: [], errors: {}, loadedAt: {}, supplierId: '', todayOnly: false, submitted: [], submittedTotal: 0, submittedExpanded: new Set(), submittedDetailLoading: new Set(), submittedListLoading: false };
   let store = null; let draft = null;
   const submitCtl = createSubmitController({ config, api: remote, getStore: () => store }); const modal = createCustomSizeModal({ host, config });
   let submittedCtl = null; const panelEl = (tab) => host.querySelector('[data-pr-panel="' + tab + '"]'); const rangeHost = host.querySelector('[data-pr-range-host]'); const rangeRow = host.querySelector('[data-pr-range-row]'); const queryRow = host.querySelector('.pr-query-row'); const setDraft = (next) => { draft = next; submitCtl.renderBottom(host, draft, { canClear: !modifyCtl?.active?.() }); };
-  const markDirty = (next) => store.save({ ...next, dirty: true }); const currentFilterIds = () => new Set(DATA_TABS.flatMap((tab) => (state.bodies[tab]?.groups || []).map((group) => String(group.productRecordId))));
+  let manual = null;
+  const markDirty = (next) => store.save({ ...next, dirty: true });
+  const currentFilterIds = () => new Set([...DATA_TABS.flatMap((tab) => (state.bodies[tab]?.groups || []).map((group) => String(group.productRecordId))), ...(manual?.ids() || [])]);
   const mergedBody = () => buildSuggestedBody({ replenishBody: state.bodies.replenish, newBody: state.bodies.new, config }); const displayBody = () => displayBodyOf({ todayOnly: state.todayOnly, replenishBody: state.bodies.replenish, mergedBody });
   const paint = () => {
     const element = panelEl(state.tab); if (!element) return;
@@ -45,18 +48,13 @@ export function mountProcurementPage(host) {
       ? suggestedHtml({ body: displayBody(), draft, store, supplierId: state.supplierId, config, modify: Boolean(modifyCtl.active()), todayActive: state.todayOnly, supplierGroups: state.todayOnly ? (state.bodies.replenish?.groups || []) : null })
       : emptyHtml(config.texts.loading);
   };
-  const refreshNumbers = () => {
-    for (const tab of DATA_TABS) {
-      if (!state.bodies[tab] || state.errors[tab]) continue;
-      panels[tab].refresh(host, { body: state.bodies[tab], draft, store });
-    }
-    submitCtl.renderBottom(host, draft);
-  };
+  const refreshNumbers = () => { for (const tab of DATA_TABS) { if (!state.bodies[tab] || state.errors[tab]) continue; panels[tab].refresh(host, { body: state.bodies[tab], draft, store }); } submitCtl.renderBottom(host, draft); };
   const loadData = async (tab, force = false) => {
     if (!force && state.bodies[tab]) return;
     state.errors[tab] = '';
     try {
       const result = await panels[tab].load({ api: remote, store, draft, force });
+      if (tab === 'replenish') result.body = { ...result.body, groups: manual?.merge(result.body?.groups || []) || result.body?.groups || [] };
       state.bodies[tab] = result.body;
       state.loadedAt[tab] = Date.now();
       setDraft(result.draft);
@@ -65,17 +63,15 @@ export function mountProcurementPage(host) {
     }
   };
   const loadAll = async (force = false) => {
-    await loadData('replenish', force);
-    paint(); refreshNumbers();
-    await loadData('new', force);
-    paint(); refreshNumbers();
+    await loadData('replenish', force); paint(); refreshNumbers();
+    await loadData('new', force); paint(); refreshNumbers();
   };
   const refresher = createRefresher({ host, config, panels, remote, getStore: () => store, getDraft: () => draft, state, setDraft: (next) => setDraft(next), paint, refreshNumbers, submitCtl, reload: () => loadAll(true) });
   const metaOf = (recordId) => metaOfState(state, recordId);
   const spotSoldOf = (recordId, size) => spotSoldOfState(state, recordId, size);
   const syncRow = (recordId, size) => syncRowState(host, store, draft, recordId, size);
   const applyQuantity = (recordId, size, quantity) => { setDraft(markDirty(store.setQuantity(draft, metaOf(recordId), size, quantity))); syncRow(recordId, size); refreshNumbers(); };
-  const groupOf = (recordId) => (state.bodies.replenish?.groups || []).find((item) => item.productRecordId === recordId) || (state.bodies.new?.groups || []).find((item) => item.productRecordId === recordId);
+  const groupOf = (recordId) => (state.bodies.replenish?.groups || []).find((item) => item.productRecordId === recordId) || (state.bodies.new?.groups || []).find((item) => item.productRecordId === recordId) || manual?.find(recordId);
   submittedCtl = createSubmittedController({ config, api: remote, state, paint, toast: (message) => submitCtl.toast(host, message) });
   const activate = async (tab, options = {}) => {
     if (!TABS.includes(tab)) return;
@@ -163,12 +159,14 @@ export function mountProcurementPage(host) {
     const input = event.target.closest('[data-pr-qty]');
     if (input) quantityInput({ input, config, applyQuantity });
   });
+  manual = createManualController({ host, state, config, remote, getDraft: () => draft, getStore: () => store, setDraft, markDirty, activate, paint, refreshNumbers, toast: (message) => submitCtl.toast(host, message) });
   const search = createProcurementSearch({
     host, config,
     getBodies: () => state.bodies,
     ensureLoaded: async () => { await loadAll(false); },
     toast: (message) => submitCtl.toast(host, message),
-    onSelect: async ({ supplier, record, scanned }) => {
+    onSelect: async ({ supplier, record, scanned, manual: manualHit }) => {
+      if (manualHit) { await manual.add(record); return; }
       state.supplierId = supplier;
       await activate('suggested');
       scrollGroupBelowHeader(host, record);
@@ -193,6 +191,7 @@ export function mountProcurementPage(host) {
     if (restoredModify) state.supplierId = restoredModify.supplierRecordId || '';
     submitCtl.renderBottom(host, draft, { canClear: !modifyCtl.active() });
     await activate('suggested');
+    await manual.restore();
     refresher.startAuto();
   };
   void start(); return { activate };

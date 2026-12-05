@@ -351,3 +351,32 @@ test('补货读 salesDetail 遇到 1254607 会短重试，成功后正常返回'
   assert.equal(result.ok, true);
   assert.equal(result.stats.spotSold, 1);
 });
+
+test('AC-P25 扫码不在列表：按 recordId 返回手动添加卡（类别/尺码/供应商/颜色）', async () => {
+  const SUPF = V1_BITABLE_SCHEMA.tables.supplier.fields;
+  const gateway = makeGateway({
+    products: [productBatchRecord({ id: 'recManual', number: '86822', itemNo: '86822', category: '男' })],
+    colors: [colorRecord('recColorBlack', '黑色')],
+    suppliers: [{ record_id: 'recSupplier', fields: { [SUPF.name]: '供应商甲' } }],
+  });
+  const service = createProcurementPageService({ gateway, config, now: () => NOW });
+  const result = await service.loadManualProduct({ productRecordId: 'recManual', requestId: 'req_manual' });
+  assert.equal(result.ok, true);
+  assert.equal(result.group.productRecordId, 'recManual');
+  assert.equal(result.group.manual, true);
+  assert.equal(result.group.itemNo, '86822');
+  assert.equal(result.group.supplierName, '供应商甲');
+  assert.ok(result.group.sizes.length > 0, '手动卡必须带尺寸');
+  assert.ok(result.group.standardSizes.includes(39));
+});
+
+test('AC-P25b 手动扫码：已下架 / 类别缺失 ⇒ 400 人话，不返回空卡', async () => {
+  const gateway = makeGateway({
+    products: [productBatchRecord({ id: 'recGone', category: '男', delisted: true }), productBatchRecord({ id: 'recNoCat', category: '' })],
+    colors: [colorRecord('recColorBlack', '黑色')],
+  });
+  const service = createProcurementPageService({ gateway, config, now: () => NOW });
+  await assert.rejects(service.loadManualProduct({ productRecordId: 'recGone' }), /已下架/);
+  await assert.rejects(service.loadManualProduct({ productRecordId: 'recNoCat' }), /类别/);
+});
+

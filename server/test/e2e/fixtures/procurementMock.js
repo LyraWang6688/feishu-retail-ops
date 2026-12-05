@@ -64,6 +64,15 @@ export const mockApi = async (page, options = {}) => {
       calls.newProducts += 1;
       return route.fulfill(json(newProductsBody()));
     }
+    if (pathname === '/api/workbench/procurement/manual-product') {
+      const group = options.manualProduct || {
+        productRecordId: 'recManual', number: '88888', itemNo: '88888', color: '蓝色',
+        supplierRecordId: 'recSupA', supplierName: '供应商 A', category: '男', categoryMissing: false, manual: true,
+        sizes: [{ size: 39, spotSold: 0, prepaidSold: 0, notArrived: 0 }, { size: 40, spotSold: 0, prepaidSold: 0, notArrived: 0 }],
+        standardSizes: [39, 40], stockMode: 'standard', prepaidTotal: 0, spotTotal: 0, notArrivedTotal: 0,
+      };
+      return route.fulfill(json({ success: true, group }));
+    }
     if (pathname === '/api/workbench/procurement/submitted') {
       const rows = options.submittedBatches || [];
       return route.fulfill(json({ success: true, batches: rows, total: rows.length, limit: 20, offset: 0 }));

@@ -96,6 +96,25 @@ export const createDraftStore = ({ openId, config, storage = window.localStorage
     return save(next);
   };
 
+  /** 登记一个货品（允许 entries 为空；手动添加的货品刷新后靠它保留）。 */
+  const registerProduct = (draft, meta = {}) => {
+    const productRecordId = String(meta.productRecordId || '');
+    if (!productRecordId) return draft;
+    const products = { ...(draft.products || {}) };
+    const current = products[productRecordId] || { entries: {} };
+    products[productRecordId] = {
+      productRecordId,
+      source: current.source || meta.source || 'replenish',
+      number: meta.number || current.number || '',
+      itemNo: meta.itemNo || current.itemNo || '',
+      color: meta.color || current.color || '',
+      supplierRecordId: meta.supplierRecordId || current.supplierRecordId || '',
+      supplierName: meta.supplierName || current.supplierName || '',
+      entries: current.entries || {},
+    };
+    return save({ ...draft, products });
+  };
+
   /** 写/改某个货品某个尺码的数量（0 = 移除这一行）。 */
   const setQuantity = (draft, meta, size, quantity) => {
     const productRecordId = String(meta?.productRecordId || '');
@@ -168,7 +187,7 @@ export const createDraftStore = ({ openId, config, storage = window.localStorage
   };
 
   return {
-    storageKey, load, save, ensure, clear, rotateSubmitKey, setQuantity, seedDefaults,
+    storageKey, load, save, ensure, clear, rotateSubmitKey, registerProduct, setQuantity, seedDefaults,
     addCustomSizes, removeCustomSize,
     customSizesOf: (draft, productRecordId) => [...(draft.customSizes?.[productRecordId] || [])],
     quantityOf: (draft, productRecordId, size) => Number(entriesOfProduct(draft, productRecordId)[size]) || 0,

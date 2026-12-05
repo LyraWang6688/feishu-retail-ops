@@ -27,6 +27,7 @@ const makeApp = ({ page, submit } = {}) => {
   const fakePage = {
     async loadReplenish(input) { calls.page.push(['replenish', input]); return { range: {}, stats: {}, groups: [] }; },
     async loadNewProducts(input) { calls.page.push(['newProducts', input]); return { range: {}, stats: {}, groups: [] }; },
+    async loadManualProduct(input) { calls.page.push(['manualProduct', input]); return { ok: true, group: { productRecordId: input.productRecordId, manual: true } }; },
   };
   const fakeSubmit = {
     async submit(input) { calls.submit.push(input); return { ok: true, reused: false, message: SUBMIT_TOAST.text }; },
@@ -58,10 +59,12 @@ const postJson = async (base, pathName, payload) => {
 test('AC-P10 端点契约：补货 / 上新 / 提交（配置里的路径 = 路由里的路径）', () => {
   assert.equal(PROCUREMENT_PAGE.endpoints.replenish, '/procurement/replenish');
   assert.equal(PROCUREMENT_PAGE.endpoints.newProducts, '/procurement/new-products');
+  assert.equal(PROCUREMENT_PAGE.endpoints.manualProduct, '/procurement/manual-product');
   assert.equal(PROCUREMENT_PAGE.endpoints.submit, '/procurement/submit');
   const source = read('src/routes/workbench/purchase.js');
   assert.match(source, /router\.get\(PROCUREMENT_PAGE\.endpoints\.replenish/);
   assert.match(source, /router\.get\(PROCUREMENT_PAGE\.endpoints\.newProducts/);
+  assert.match(source, /router\.get\(PROCUREMENT_PAGE\.endpoints\.manualProduct/);
   assert.match(source, /router\.post\(PROCUREMENT_PAGE\.endpoints\.submit/);
   // 父 router 已挂载本文件（不改共享文件就能生效）
   assert.match(read('src/routes/workbench.js'), /createWorkbenchPurchaseRoutes/);
@@ -102,6 +105,19 @@ test('读模型抛错 ⇒ 502 + 人话（不 500、不空对象冒充成功）',
       assert.equal(body.success, false);
       assert.equal(body.error, PROCUREMENT_PAGE.texts.loadFailed);
     }
+  });
+});
+
+
+test('AC-P25 GET /procurement/manual-product 返回手动卡，recordId 透传', async () => {
+  const { app, calls } = makeApp();
+  await withServer(app, async (base) => {
+    const { status, body } = await getJson(base, '/procurement/manual-product?productRecordId=recScan');
+    assert.equal(status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.group.productRecordId, 'recScan');
+    assert.equal(calls.page[0][0], 'manualProduct');
+    assert.equal(calls.page[0][1].productRecordId, 'recScan');
   });
 });
 
