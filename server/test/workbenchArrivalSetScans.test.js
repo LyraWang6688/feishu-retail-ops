@@ -491,7 +491,7 @@ test('AC-SS12 ⭐ 自定义尺码从会话一路传到 finish 的 scanLines（�
     assert.deepEqual(
       captured[0].scanLines.map((line) => `${line.product_record_id}|${line.size}|${line.quantity}`),
       ['p1|40|2'],
-      'scanLines = 她提交的实际数量（不再有自定义行）✓',
+      'scanLines = 她提交的到货数量（不再有自定义行）✓',
     );
   } finally { rmDir(sessionDir); }
 });

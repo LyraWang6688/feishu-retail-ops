@@ -1,22 +1,22 @@
 /**
  * ⭐⭐ 2026-10-12 业务负责人测出来的缺口（逐字）：
  *   「她在扫码页「补货」报了 5 双……采购申请建好了 ✓ 图也发群 + 写回附件 ✓
- *     但「报货批次」那一行的【录入数量】是【空】✗」
- *   「这**录入数量**里面应该是 5 啊，但是对于我们的这个数据表里面，它是记录为空呀」
+ *     但「报货批次」那一行的【报货数量】是【空】✗」
+ *   「这**报货数量**里面应该是 5 啊，但是对于我们的这个数据表里面，它是记录为空呀」
  *
- * 她的口径（2026-10-08 就说过）：「**录入数量**：我们报单时候的数量；
- *   **实际数量**：我们到货的数量；**货单金额**：这一次供应商的金额」
+ * 她的口径（2026-10-08 就说过）：「**报货数量**：我们报单时候的数量；
+ *   **到货数量**：我们到货的数量；**货单金额**：这一次供应商的金额」
  * ⇒ 所以这一列**应该由报货自动填**（不是"她在表上维护的"）。
  *
  * ─────────────────────────────────────────────────────────────────────────
  * 验收标准（**先写后做**）
  *
- *  AC-PQ1 `报货路 ⇒ 报货批次那一行的「录入数量」== 这一批的数量合计`（逐字：5 双 ⇒ 5）
+ *  AC-PQ1 `报货路 ⇒ 报货批次那一行的「报货数量」== 这一批的数量合计`（逐字：5 双 ⇒ 5）
  *  AC-PQ2 `扫码页补货路 ⇒ 同上`（两条入口都汇到**同一个建行点**，见下）
  *  AC-PQ3 `重复处理同一批 ⇒ 值不变`（幂等：不累加、不翻倍）
  *  AC-PQ4 `数量缺失 / 0 ⇒ 那一列不写`（不写空值、也不写 0 ✗）
  *  AC-PQ5 `9 点推送读它 ⇒ 能读到这次的数字`（回归）
- *  AC-PQ6 `既有「实际数量 / 货单金额」两条路不回归`（到货核对那条写入点一行没动）
+ *  AC-PQ6 `既有「到货数量 / 货单金额」两条路不回归`（到货核对那条写入点一行没动）
  *  AC-PQ7 哨兵：值类型**按配置**（默认数字；`text` 档才写字符串），口径写在一处、不散落
  *
  * ⚠️ **真表列类型**：本机**读不到**（没有生产凭证 / 也没有 `.env`，AGENTS 第 8 条）
@@ -79,7 +79,7 @@ const fakeGateway = () => {
 
 const serviceFor = (gateway) => new PurchaseOrderBatchService({ gateway, config: {} });
 
-test('AC-PQ1 报货路：报货批次那一行的「录入数量」== 这一批的数量合计（逐字：5 双 ⇒ 5）', async () => {
+test('AC-PQ1 报货路：报货批次那一行的「报货数量」== 这一批的数量合计（逐字：5 双 ⇒ 5）', async () => {
   const gateway = fakeGateway();
   const service = serviceFor(gateway);
   // 她这次的形状：一个编号、5 行明细（我们按同一批的合计口径）
@@ -120,7 +120,7 @@ test('AC-PQ2 扫码页补货路 ⇒ 同一个建行点（源码级：两条入�
   const ret = fs.readFileSync(path.join(__dirname, '../src/services/purchaseReturnService.js'), 'utf8');
   // ① 报货主表建行处必须展开这一份字段（扫码补货与供应商报单都走 `confirmPurchaseRequest`）
   assert.ok(webhook.includes('...batchQuantityFields(plan.items)'),
-    '报货建行点要写「录入数量」（两条报货入口共用这一处）');
+    '报货建行点要写「报货数量」（两条报货入口共用这一处）');
   assert.ok(webhook.includes("require('../config/purchaseBatchQuantity')"), '取值口径来自配置模块');
   // ② 退货路（同一列，另一个建行点）也要写，且值用已算好的 takenCount
   assert.ok(ret.includes('quantity: takenCount'), '退货路把这一批的合计传下去');
@@ -156,22 +156,22 @@ test('AC-PQ4 数量缺失 / 0 ⇒ 那一列不写（不写空值、也不写 0�
 
 test('AC-PQ5 9 点推送读它 ⇒ 能读到这次的数字（回归：读取口径没变）', () => {
   const reader = fs.readFileSync(path.join(__dirname, '../src/services/purchasePendingBatchService.js'), 'utf8');
-  assert.ok(reader.includes('table?.fields?.quantity'), '9 点推送仍从同一个语义键读「录入数量」');
+  assert.ok(reader.includes('table?.fields?.quantity'), '9 点推送仍从同一个语义键读「报货数量」');
   assert.ok(reader.includes('textValue('), '读取侧对数字 / 文本都能读（textValue）');
   // 映射本身没改名（闸门按名字核）
-  assert.equal(QUANTITY_FIELD, '录入数量');
+  assert.equal(QUANTITY_FIELD, '报货数量');
 });
 
-test('AC-PQ6 既有「实际数量 / 货单金额」两条路不回归（到货核对那条写入点一行没动）', () => {
+test('AC-PQ6 既有「到货数量 / 货单金额」两条路不回归（到货核对那条写入点一行没动）', () => {
   const orderBatches = fs.readFileSync(path.join(__dirname, '../src/services/purchaseOrderBatchService.js'), 'utf8');
   for (const key of ['writeAcceptance', 'actualQuantity', 'actualAmount']) {
     assert.ok(orderBatches.includes(key), `到货那条链路仍在：${key}`);
   }
-  // 「录入数量」的写入点**只有**退货建行那一处（不许散到到货链路里）
+  // 「报货数量」的写入点**只有**退货建行那一处（不许散到到货链路里）
   const hits = (orderBatches.match(/batchQuantityFields\(\[\{ quantity \}\]\)/g) || []).length;
   assert.equal(hits, 1, `退货建行只有一个展开点（实际 ${hits}）`);
   assert.equal(orderBatches.includes('writeAcceptance') && /writeAcceptance[\s\S]{0,400}batchQuantityFields/.test(orderBatches),
-    false, '到货核对那条写入点不许碰「录入数量」');
+    false, '到货核对那条写入点不许碰「报货数量」');
 });
 
 test('AC-PQ7 哨兵：值类型按配置（默认数字；`text` 档才写字符串），口径只在一处', () => {

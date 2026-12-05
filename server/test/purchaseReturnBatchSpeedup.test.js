@@ -522,7 +522,7 @@ test('AC-RB2b ⭐ 多货品退货：批次 1 行 · 明细 N 行 · 每行货品
     assert.equal(batches[0].fields['货单金额'], 399, '「货单金额」= 整单金额');
     // ⭐ 2026-10-17：主表行为列真表已改名「发生行为」（她逐字）
     assert.deepEqual(batches[0].fields['发生行为'], ['bh_return_purchase']);
-    assert.equal(batches[0].fields['录入数量'], 6, '录入数量 = 实退合计');
+    assert.equal(batches[0].fields['报货数量'], 6, '报货数量 = 实退合计');
 
     // 2026-11-18：退货只留批次/库存流水，不再写采购明细。
     assert.equal(rowsOf(h, 'purchaseRequest').length, 0, '退货不写采购明细');

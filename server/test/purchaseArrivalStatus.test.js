@@ -129,7 +129,7 @@ test('⑧ 到货日不是合法时间：不写半截，返回 invalid_arrival_da
   assert.deepEqual((await gateway.get('purchaseOrderBatch', BATCH_RECORD_ID)).fields['发生行为'], ['beh_report']);
 });
 
-test('writeAcceptance：实际数量 / 货单金额 / 差异分析照写，不写到货状态', async () => {
+test('writeAcceptance：到货数量 / 货单金额 / 差异分析照写，不写到货状态', async () => {
   const records = { purchaseOrderBatch: [{ record_id: BATCH_RECORD_ID, fields: { 报货批次号: BATCH_NO } }] };
   const gateway = makeGateway(records);
   const service = new PurchaseOrderBatchService({ gateway });
@@ -140,7 +140,7 @@ test('writeAcceptance：实际数量 / 货单金额 / 差异分析照写，不�
   });
   assert.equal(result.updated, true);
   const fields = (await gateway.get('purchaseOrderBatch', BATCH_RECORD_ID)).fields;
-  assert.equal(fields['实际数量'], 3);
+  assert.equal(fields['到货数量'], 3);
   assert.equal(fields['货单金额'], 1680);
   assert.equal(fields['差异分析'], '应到 3 双 / 实到 3 双 / 多到 0 双');
   assert.equal('到货状态' in fields, false);

@@ -9,7 +9,7 @@
  *    **「采购入库.采购到货批次」字段删除了，不需要了**，你重新看下～」
  *
  * 这张文件把**改动之后的验收标准**一条条钉住（按 brief 给的六条 + 两条补充）：
- *   □ ① 到货确认之后：**批次行**上有 到货状态=已到货 ＋ 实际数量 ＋ 发生金额
+ *   □ ① 到货确认之后：**批次行**上有 到货状态=已到货 ＋ 到货数量 ＋ 发生金额
  *        ⛔ 2026-10-09：「验收原话」「确认状态」两列在生产真表上**也没有了**
  *          （业务负责人的只读核对：报货批次 12 列里找不到）⇒ 它们**一个字都不写**；
  *          schema 映射、写入点（`markConfirmed`）、读取投影与单选取值契约一起退场。
@@ -233,8 +233,8 @@ test('① 点「是」之后：到货信息的落点 = **「报货批次」那�
   assert.equal('确认状态' in fields, false, '「确认状态」那一列已从真表删除，不许再写');
   assert.deepEqual(fields['发生行为'], ['bhv_in'], '验收成功改为入库行为');
   assert.ok(fields['到货日'], '到货日 = 点击验收时间');
-  // ⭐⭐ 2026-10-08：「实际数量」（代码算出来的）= 申请 2 + 2；「发生金额」= 她填的整批金额。
-  assert.equal(fields['实际数量'], 4, '实际数量 = plan.rows 的 actual 合计（代码算，不用她填）');
+  // ⭐⭐ 2026-10-08：「到货数量」（代码算出来的）= 申请 2 + 2；「发生金额」= 她填的整批金额。
+  assert.equal(fields['到货数量'], 4, '到货数量 = plan.rows 的 actual 合计（代码算，不用她填）');
   assert.equal(fields['货单金额'], AMOUNT, '发生金额 = 她在卡片表单里填的整批金额');
   // 批次行上的「报货批次号」一个字没动。
   assert.equal(fields['报货批次号'], BATCH_NO);
@@ -302,7 +302,7 @@ test('④-1 重复点「是」（飞书重投）：批次行 / 库存 都不重�
     '到货确认不新建任何业务表记录');
   assert.equal('验收原话' in batchFields(harness.records), false, '那两列已被真表删除，重投也不许写');
   assert.equal('确认状态' in batchFields(harness.records), false);
-  assert.equal(batchFields(harness.records)['实际数量'], 4);
+  assert.equal(batchFields(harness.records)['到货数量'], 4);
 });
 
 test('④-2 崩溃恢复：本地进度丢了 → 重放仍用**同一个幂等来源**（不会变成"又加一批"）', async () => {
@@ -348,10 +348,10 @@ test('④-2 崩溃恢复：本地进度丢了 → 重放仍用**同一个幂等�
 test('④-3 批次行写入本身也是幂等的：重跑写的是同一个值（不新建、不追加）', async () => {
   const harness = makeHarness({ parseResult: { complete: true, same: true, differences: [] } });
   const { taskId } = await arriveAndConfirm(harness);
-  // ⚠️ 2026-10-09 起那次 update 写的是「实际数量 / 发生金额」（「验收原话」已从真表删除）。
+  // ⚠️ 2026-10-09 起那次 update 写的是「到货数量 / 发生金额」（「验收原话」已从真表删除）。
   const acceptanceWrites = writesTo(harness.gateway, 'purchaseOrderBatch')
-    .filter((item) => item.values['实际数量'] !== undefined);
-  assert.equal(acceptanceWrites.length, 1, '「实际数量 / 发生金额」只写一次');
+    .filter((item) => item.values['到货数量'] !== undefined);
+  assert.equal(acceptanceWrites.length, 1, '「到货数量 / 发生金额」只写一次');
 
   // 再跑一次 confirmArrival（任务已经被置成 posted，直接早退 —— 连写都不发）。
   const before = writesTo(harness.gateway, 'purchaseOrderBatch').length;
@@ -364,7 +364,7 @@ test('④-3 批次行写入本身也是幂等的：重跑写的是同一个值�
 // □ ⑤ 到货核对全链路：12 件那种多行的
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('⑤ 12 件全链路：3 行实际 0 双 → 其余 9 行**加库存**，批次行照旧落实（已到货 + 实际数量/金额）', async () => {
+test('⑤ 12 件全链路：3 行实际 0 双 → 其余 9 行**加库存**，批次行照旧落实（已到货 + 到货数量/金额）', async () => {
   const products = ['p1', 'p2', 'p3'];
   const rows = products.flatMap((productId, index) => [37, 38, 39, 40].map((size) => ({
     record_id: `req_${index}_${size}`, productId, size,
@@ -411,8 +411,8 @@ test('⑤ 12 件全链路：3 行实际 0 双 → 其余 9 行**加库存**，�
   assert.equal('确认状态' in fields, false, '「确认状态」那一列已从真表删除，不许再写');
   assert.deepEqual(fields['发生行为'], ['bhv_in']);
   assert.ok(fields['到货日']);
-  // ⭐ 2026-10-08：实际数量 = 12 行 − 3 行 0 双 = 9（0 双的行加 0 ⇒ 与库存口径一致）。
-  assert.equal(fields['实际数量'], 9, '实际数量只数真的到货的那些（0 双的行不影响合计）');
+  // ⭐ 2026-10-08：到货数量 = 12 行 − 3 行 0 双 = 9（0 双的行加 0 ⇒ 与库存口径一致）。
+  assert.equal(fields['到货数量'], 9, '到货数量只数真的到货的那些（0 双的行不影响合计）');
   assert.equal(fields['货单金额'], AMOUNT);
   // 「报货信息」（采购申请表）一个字都没写。
   assert.deepEqual(writesTo(harness.gateway, 'purchaseRequest'), []);
@@ -543,5 +543,5 @@ test('⭐ 自定义尺码：整条 confirmBatchArrival 链路把它带进入库�
   const custom = harness.inventory.calls.find((call) => Number(call.size) === 40);
   assert.ok(custom, '自定义尺码要走到库存入库 ✓');
   assert.equal(Number(custom.quantity), 1);
-  assert.equal(batchFields(harness.records)['实际数量'], 3, '实际数量 = 原申请实到 2 + 自定义 1 ✓');
+  assert.equal(batchFields(harness.records)['到货数量'], 3, '到货数量 = 原申请实到 2 + 自定义 1 ✓');
 });

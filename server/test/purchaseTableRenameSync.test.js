@@ -147,13 +147,14 @@ test('A3 schema 里**不再有**「到货验收」表；到货落点 = 「报货
   // ② 落点：到货信息写在「报货批次」那一行上 ——
   //    ⛔ 2026-10-09：「验收原话」「确认状态」两列在生产真表上**也没有了**
   //      （她当天的只读核对：报货批次 12 列里找不到）⇒ 映射 + 写入点 + 读取投影一起删除。
-  //    ⭐ 保留下来的结构化验收是「到货状态」＋「实际数量」＋「发生金额」。
+  //    ⭐ 保留下来的结构化验收是「到货状态」＋「到货数量」＋「发生金额」。
   const batch = V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields;
   assert.equal(Object.prototype.hasOwnProperty.call(batch, 'acceptanceText'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(batch, 'confirmStatus'), false);
   assert.equal(batch.arrivalStatus, undefined, '到货状态已删除');
   assert.equal(batch.arrivalDate, '到货日', '到货日由代码写点击验收时间');
-  assert.equal(batch.actualQuantity, '实际数量');
+  assert.equal(batch.quantity, '报货数量', '生产真表已把「录入数量」改为「报货数量」');
+  assert.equal(batch.actualQuantity, '到货数量', '生产真表已把「实际数量」改为「到货数量」');
   assert.equal(batch.actualAmount, '货单金额');
 
   // ③ 验收人现在是可写人员字段；到货日由验收链路写。

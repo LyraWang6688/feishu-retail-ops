@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { createProcurementModifyService } = require('../src/services/procurementModifyService');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 
-test('修改批次：更新数量 / 删除明细 / 新增明细 / 重算录入数量 / 进入出单回调', async () => {
+test('修改批次：更新数量 / 删除明细 / 新增明细 / 重算报货数量 / 进入出单回调', async () => {
   const calls = { updates: [], deletes: [], creates: [], deliveries: [] };
   const current = [
     { record_id: 'd1', product_record_id: 'p1', product_item_no: 'A1', product_color: '黑', size: 40, quantity: 2, supplier_record_id: 's1', supplier_name: '供应商A', behavior_code: 'PURCHASE_ORDER' },
