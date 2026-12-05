@@ -2,7 +2,7 @@
 
 /**
  * 扫码页「会话 / 后台 / 幂等」（拆分第 3 刀，从 `routes/scanPage/index.js` 搬出，**只搬不改**）：
- *   · 多货品「还没开放提交的那一单」的暂存：读 / 写 / 清（落在**引擎同一份会话**里，按链分段）
+ *   · 多货品「还没开放提交的那一单」的暂存：读 / 写 / 清（**退货走 30 天长期草稿**；其他链仍走引擎会话）
  *   · 「后台那一跑」的排程（幂等键原样透传）
  *
  * 存储/后台件由调用方注入（`writeService` / `multiItemOrderConfig` / `purchaseBackground`），
@@ -10,10 +10,20 @@
  */
 
 /** 多货品暂存（与引擎同一容器、不同键 ⇒ 不会互相覆盖）。 */
-const createMultiItemPending = ({ writeService, multiItemOrderConfig }) => {
+const createMultiItemPending = ({ writeService, multiItemOrderConfig, returnDraftStore = null }) => {
   const multiItemPendingKey = (chain) => `${String(chain || '')}:pending`;
+  const longStoreFor = (chain) => (chain === 'return' ? returnDraftStore : null);
 
   const readMultiItemPending = async (openId, chain) => {
+    const longStore = longStoreFor(chain);
+    if (longStore) {
+      const row = await longStore.get(openId).catch(() => null);
+      const entry = row?.multi_items?.[multiItemPendingKey(chain)] || {};
+      return {
+        orderKey: String(entry.orderKey || ''),
+        items: Array.isArray(entry.items) ? entry.items : [],
+      };
+    }
     if (!writeService || !writeService.sessions || !openId) return { orderKey: '', items: [] };
     const { store, idOf } = writeService.sessions;
     if (!store || typeof store.get !== 'function' || typeof idOf !== 'function') return { orderKey: '', items: [] };
@@ -27,6 +37,18 @@ const createMultiItemPending = ({ writeService, multiItemOrderConfig }) => {
   };
 
   const writeMultiItemPending = async (openId, chain, { orderKey, items }) => {
+    const longStore = longStoreFor(chain);
+    if (longStore) {
+      await longStore.update(openId, (current) => {
+        const orders = { ...(current.multi_items || {}) };
+        const key = multiItemPendingKey(chain);
+        const next = { ...(orders[key] || {}), items: Array.isArray(items) ? items : [] };
+        if (orderKey) next.orderKey = String(orderKey);
+        orders[key] = next;
+        return { multi_items: orders };
+      });
+      return;
+    }
     if (!writeService || !writeService.sessions || !openId) return;
     const { store, idOf } = writeService.sessions;
     if (!store || typeof store.update !== 'function' || typeof idOf !== 'function') return;
@@ -48,6 +70,17 @@ const createMultiItemPending = ({ writeService, multiItemOrderConfig }) => {
 
   /** 清掉那一段暂存（提交走掉 / 这一单结束时叫）—— 不留残留，免得下一单看见上一单的 ✓。 */
   const clearMultiItemPending = async (openId, chain) => {
+    const longStore = longStoreFor(chain);
+    if (longStore) {
+      const row = await longStore.get(openId).catch(() => null);
+      if (!row) return;
+      await longStore.update(openId, (current) => {
+        const orders = { ...(current.multi_items || {}) };
+        delete orders[multiItemPendingKey(chain)];
+        return { multi_items: orders };
+      });
+      return;
+    }
     if (!writeService || !writeService.sessions || !openId) return;
     const { store, idOf } = writeService.sessions;
     if (!store || typeof store.update !== 'function' || typeof idOf !== 'function') return;
@@ -76,11 +109,16 @@ const createPurchaseScheduler = ({ purchaseBackground }) => ({
     }),
 });
 
-/** 退货当前页草稿（数量 + 金额）—— 与多货品暂存同一个会话容器，不新建存储。 */
-const createReturnDraft = ({ writeService } = {}) => {
+/** 退货当前页草稿（数量 + 金额 + 原因）—— 默认走 30 天长期草稿；注入会话夹具时保持旧路径。 */
+const createReturnDraft = ({ writeService, returnDraftStore = null } = {}) => {
   const FIELD = 'return_draft';
   const storeOf = () => writeService?.sessions || null;
   const readReturnDraft = async (openId) => {
+    if (returnDraftStore) {
+      const row = await returnDraftStore.get(openId).catch(() => null);
+      const draft = row && row[FIELD];
+      return draft && Number(draft.version) === 1 ? draft : null;
+    }
     const sessions = storeOf();
     if (!sessions || !openId) return null;
     const { store, idOf } = sessions;
@@ -91,30 +129,37 @@ const createReturnDraft = ({ writeService } = {}) => {
     return draft;
   };
   const writeReturnDraft = async (openId, draft) => {
-    const sessions = storeOf();
-    if (!sessions || !openId) return null;
-    const { store, idOf } = sessions;
-    if (!store || typeof store.update !== 'function' || typeof idOf !== 'function') return null;
     const returnReason = String(draft?.return_reason || '').slice(0, 200);
     if (!draft || Number(draft.version) !== 1
       || !Array.isArray(draft.entries) || (!draft.entries.length && !returnReason.trim())) {
       await clearReturnDraft(openId);
       return null;
     }
-    if (typeof sessions.ensure === 'function') await sessions.ensure(openId).catch(() => null);
-    const savedAt = new Date().toISOString();
     const value = {
       version: 1,
       product_record_id: String(draft.product_record_id || ''),
       entries: draft.entries,
       amount_cents: Number.isInteger(draft.amount_cents) ? draft.amount_cents : null,
       return_reason: returnReason,
-      saved_at: savedAt,
+      saved_at: new Date().toISOString(),
     };
+    if (returnDraftStore) {
+      await returnDraftStore.update(openId, () => ({ [FIELD]: value }));
+      return value;
+    }
+    const sessions = storeOf();
+    if (!sessions || !openId) return null;
+    const { store, idOf } = sessions;
+    if (!store || typeof store.update !== 'function' || typeof idOf !== 'function') return null;
+    if (typeof sessions.ensure === 'function') await sessions.ensure(openId).catch(() => null);
     await store.update(idOf(openId), { [FIELD]: value });
     return value;
   };
   const clearReturnDraft = async (openId) => {
+    if (returnDraftStore) {
+      await returnDraftStore.clearField(openId, FIELD);
+      return;
+    }
     const sessions = storeOf();
     if (!sessions || !openId) return;
     const { store, idOf } = sessions;
