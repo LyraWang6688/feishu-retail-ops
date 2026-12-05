@@ -62,6 +62,7 @@ export function mountReturnWorkspace(host) {
   const load = async () => {
     const data = await api.get(UI.api.draft);
     state.draft = { items: Array.isArray(data.items) ? data.items : [], totalQuantity: data.totalQuantity || 0, totalAmountCents: data.totalAmountCents || 0 };
+    if (state.draft.items.length && !state.product) state.tab = 'preview';
     render();
   };
   const productTitle = (product) => [product && (product.itemNo || product.number), product && product.color].filter(Boolean).join(' · ');
