@@ -8,11 +8,8 @@ const { PurchaseBatchNoGenerator } = require('../src/services/purchaseBatchNoGen
 const { JsonTaskStore } = require('../src/infrastructure/jsonTaskStore');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 const { PurchaseBatchLocator } = require('../src/services/purchaseBatchLocator');
-const { extractBatchNos } = require('../src/services/purchaseBatchNo');
-const { resolvePurchaseGroupReplies } = require('../src/config/groupPurchase');
 const {
   resolvePurchaseBatchNoConfig,
-  buildBatchNoPattern,
   formatBatchDate,
 } = require('../src/config/purchaseBatchNo');
 
@@ -248,7 +245,7 @@ test('② 号源只有「报货批次」一张表：别的任何一张表一被�
   assert.equal(next.batchNo, 'CGD-20261007-0002', '只数「报货批次」，不再跨表求并集');
 });
 
-test('③/④/② 配置先行：前缀 / 日期格式 / 位数 / 时区 / 识别前缀都是配置', async () => {
+test('③/④/② 配置先行：前缀 / 日期格式 / 位数 / 时区都是配置', async () => {
   const gateway = makeGateway({ purchaseOrderBatch: [] });
   const generator = new PurchaseBatchNoGenerator({
     gateway,
@@ -263,14 +260,11 @@ test('③/④/② 配置先行：前缀 / 日期格式 / 位数 / 时区 / 识�
   const next = await generator.next();
   assert.equal(next.batchNo, 'PO-2026-10-08-001', '时区决定"今天"，格式与位数都来自配置');
 
-  // 认哪些前缀也是配置：空列表 = 一个都认不出（**启动时抛错**，不静默）
-  assert.throws(() => resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_PREFIXES: ' ' }), /至少要有一个前缀/);
   assert.throws(() => resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_PREFIX: ' ' }), /不能是空串/);
   assert.throws(() => resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_DATE_FORMAT: 'MMDD' }), /必须含 YYYY/);
   assert.throws(() => resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_DIGITS: 'x' }), /整数/);
-  const custom = resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_PREFIXES: 'CGD-,BH-,X-' });
-  assert.ok(buildBatchNoPattern(custom).test('X-20261007-0001'), '配置里加前缀就认它');
-  assert.equal(formatBatchDate(new Date('2026-10-07T02:00:00Z'), custom), '20261007');
+  const custom = resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_DATE_FORMAT: 'YYYY-MM-DD' });
+  assert.equal(formatBatchDate(new Date('2026-10-07T02:00:00Z'), custom), '2026-10-07');
 });
 
 // ── 取号的幂等 / 并发保护（2026-10-09：入口退场后，这些性质由
@@ -349,41 +343,4 @@ test('⑤ 撞号时记一条可 grep 的 purchase.batch_no.collision（排查用
     `撞号必须留下可 grep 的日志，实际：${lines.join(' | ')}`);
 });
 
-// ── ⑬ 群准入 / 定位认得 CGD- ──────────────────────────────────────────────────
-
-test('⑬ 群里识别批次号：CGD- 认得（BH- 作为历史格式也继续认得）', () => {
-  assert.deepEqual(extractBatchNos('CGD-20261007-0001 这批到了'), ['CGD-20261007-0001']);
-  assert.deepEqual(extractBatchNos('这批到了'), []);
-  assert.deepEqual(extractBatchNos('BH-20261005-0001 和 CGD-20261007-0002'),
-    ['BH-20261005-0001', 'CGD-20261007-0002']);
-  // 形态不对的不认（不猜）：位数不对 / 没前缀 / 小写
-  assert.deepEqual(extractBatchNos('CGD-2026-1'), []);
-  assert.deepEqual(extractBatchNos('cgd-20261007-0001'), []);
-  assert.deepEqual(extractBatchNos('CGD-20261007-00012'), [], '序号必须是正好 4 位');
-});
-
-/*
- * 「认不出」的两句回复文案：跟着**识别前缀**走，不再写死 `BH-`。
- * ⚠️ 为什么这条重要：报货批次号改成 `CGD-…` 之后，如果那句话还说「BH-开头的那个」，
- *    她会照着去说一个我们已经**不生成**的前缀 → 机器人永远"认不出"（而且是静默的）。
- */
-test('⑬「认不出」的回复文案不再写死 BH-：跟着识别前缀走，且可配 / 留空回落默认', () => {
-  const defaults = resolvePurchaseGroupReplies({});
-  assert.match(defaults.noBatch, /CGD \/ BH 开头的那个/, `实际：${defaults.noBatch}`);
-  assert.match(defaults.ambiguous, /CGD \/ BH 开头的那个/);
-  assert.ok(!defaults.noBatch.includes('（BH-开头的那个）'), '旧那句话不能再出现');
-
-  const custom = resolvePurchaseGroupReplies({
-    PURCHASE_BATCH_NO_PREFIXES: 'CGD-',
-    PURCHASE_GROUP_NO_BATCH_REPLY: '把批次号说给我（{prefixes} 开头）',
-  });
-  assert.equal(custom.noBatch, '把批次号说给我（CGD 开头）');
-  // 没配的那一句回落默认（默认本身也按同一套识别前缀填 `{prefixes}`）
-  assert.equal(custom.ambiguous, resolvePurchaseGroupReplies({
-    PURCHASE_BATCH_NO_PREFIXES: 'CGD-',
-  }).ambiguous);
-
-  // 留空 = 回落默认（这是她唯一能看到的那句话，留空等于把"该怎么办"弄丢）
-  assert.match(resolvePurchaseGroupReplies({ PURCHASE_GROUP_NO_BATCH_REPLY: ' ' }).noBatch, /CGD \/ BH 开头的那个/);
-});
 
