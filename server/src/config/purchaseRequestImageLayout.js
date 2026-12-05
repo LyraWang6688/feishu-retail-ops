@@ -121,9 +121,11 @@ const CELL_PADDING = 16;
 // ⭐ 2026-11-27：退货单专用三列（颜色 / 尺码×数量 / 金额）——**采购申请单仍用下面两列**，
 //   只有退货出图传 showAmounts:true 才换这一份。金额按 record ID（货号+颜色）落在颜色行。
 const RETURN_COLUMNS = [
-  { key: 'color', label: '颜色', width: 180, align: 'start' },
-  { key: 'sizeQuantity', label: SIZE_QUANTITY_LABEL, width: 480, align: 'start', wrap: true },
-  { key: 'amount', label: '金额', width: 160, align: 'end' },
+  { key: 'color', label: '颜色', width: 140, align: 'start' },
+  { key: 'sizeQuantity', label: SIZE_QUANTITY_LABEL, width: 340, align: 'start', wrap: true },
+  { key: 'amount', label: '金额', width: 120, align: 'end' },
+  // 2026-12-05：每个退货货品的退货原因；一色一行，原因跟着这一行。
+  { key: 'return_reason', label: '退货原因', width: 220, align: 'start', wrap: true },
 ].map((column) => ({ ...column, maxWidth: column.width - CELL_PADDING * 2 }));
 
 const COLUMNS = [

@@ -88,6 +88,7 @@ test('A(2026-11-10) 主表「供应商」= Lookup 只读映射；生产已无「
   const detail = V1_BITABLE_SCHEMA.tables.purchaseRequest.fields;
   // ⭐ 2026-11-10（业务负责人重新加回）：主表「供应商」是 Lookup（type 19，只读），只读不写。
   assert.equal(batch.supplier, '供应商', '主表供应商 = Lookup（只读映射）');
+  assert.equal(batch.returnReason, '退货原因', '主表退货原因 = 文本列');
   assert.equal(Object.prototype.hasOwnProperty.call(batch, 'arrivedSuppliers'), false, '生产已无「已到货供应商」');
   assert.equal(detail.supplier, '供应商', '「采购明细.供应商」自动字段必须映射（只读）');
 

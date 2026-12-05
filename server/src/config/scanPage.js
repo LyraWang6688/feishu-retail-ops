@@ -714,6 +714,7 @@ const RETURN_FORM = Object.freeze({
   sizesLimitText: '一次填了太多尺码，请分批退',
   // 数量输入框的占位（只在数量模式用；空值 = 这一码不退 ✓）
   quantityPlaceholder: '不填 / 填 0 = 不退',
+  returnReasonLabel: '退货原因（可不填）', returnReasonPlaceholder: '选填，例如：尺码不合 / 颜色不对',
   // ⭐⭐ 2026-10-29（业务负责人 HTML 批注：「这里如果我不填金额可以提交吗？前端有没有必填的拦截啊」）：
   //   退货「整单金额」**前端就拦**（不再让她先跑一趟服务器再看 400 页）；人话走配置 ✓
   //   ⚠️ 服务端那道闸门**照旧在**（`purchaseAmountMissing/Invalid` ⇒ 400 + 人话 + 零写入）——

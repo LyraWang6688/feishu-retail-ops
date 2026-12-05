@@ -418,6 +418,7 @@ const multiItemsJson = (groups) => JSON.stringify(groups.map((group) => ({
   color: String(group.color || ''),
   supplier_record_id: String(group.supplier_record_id || ''),
   ...(Number.isInteger(group.amount_cents) ? { amount_cents: group.amount_cents } : {}),
+  ...(group.return_reason ? { return_reason: String(group.return_reason) } : {}),
   entries: (group.entries || []).map((entry) => ({ size: String(entry.size), quantity: Number(entry.quantity) })),
 })));
 const postReturn = async (base, {
@@ -452,14 +453,14 @@ test('AC-RS1 ⭐⭐ 一单退货 2 个货品（不同供应商）⇒ **2 个独�
     const submitKey = await returnKey(h);
     await withServer(formApp(h), async (base) => {
       const response = await postReturn(base, {
-        form: { submitKey, return_qty_41: '1' },
+        form: { submitKey, return_qty_41: '1', return_reason: '尺码不合' },
         multiItems: [
           // ⚠️ 这是**扫码页真实给出的**形状：`supplier_record_id` 是空的（见 AC-RS3 的只读核查）
           {
-            product_record_id: 'prod_A', number: NUMBER_A, item_no: 'KA', color: '黑色', supplier_record_id: 'sup_a', amount_cents: 39900, entries: [],
+            product_record_id: 'prod_A', number: NUMBER_A, item_no: 'KA', color: '黑色', supplier_record_id: 'sup_a', amount_cents: 39900, return_reason: '尺码不合', entries: [],
           },
           {
-            product_record_id: 'prod_B', number: NUMBER_B, item_no: 'KB', color: '黑色', supplier_record_id: 'sup_b', amount_cents: 10000, entries: [{ size: '41', quantity: '1' }],
+            product_record_id: 'prod_B', number: NUMBER_B, item_no: 'KB', color: '黑色', supplier_record_id: 'sup_b', amount_cents: 10000, return_reason: '颜色不对', entries: [{ size: '41', quantity: '1' }],
           },
         ],
       });
@@ -485,6 +486,9 @@ test('AC-RS1 ⭐⭐ 一单退货 2 个货品（不同供应商）⇒ **2 个独�
       [100, 399],
       '每个批次只写本供应商 record ID 金额（399 / 100）',
     );
+    const reasonByAmount = new Map(batches.map((batch) => [Number(batch.fields['货单金额']), batch.fields['退货原因']]));
+    assert.equal(reasonByAmount.get(399), '尺码不合', '每个批次的退货原因只汇总本批货品');
+    assert.equal(reasonByAmount.get(100), '颜色不对');
 
     // ② 2026-11-18：退货不写采购明细；批次保留，库存流水关联退货批次。
     assert.equal(entriesOf(h, 'purchaseRequest').length, 0, '退货不写采购明细');

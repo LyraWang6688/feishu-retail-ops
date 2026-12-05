@@ -32,6 +32,11 @@ async function handlePurchaseReturn(ctx) {
           });
         }
         const entries = parseReturnEntries(body, fields, writeConfig);
+        // 2026-12-05：每个货品自己的退货原因（选填；原文保留，最多配置上限）。
+        const rawReturnReason = String(body[fields.returnReason] ?? '');
+        const returnReason = rawReturnReason.trim()
+          ? rawReturnReason.slice(0, Number(writeConfig.purchaseReturn.returnReasonMaxLength) || 200)
+          : '';
         // ⭐⭐ 2026-10-14 晚（她逐字）：「**退货整单金额（必填），与补货同一套配置**」
         //   ⇒ 与补货**同一个**闸门（一套配置 ✓ 不写两套 ✗）：空 ⇒ 400 + 人话 + **零写入** ✓；
         //     ⭐ 2026-10-15：**不是数字**也拦（要落数字列 ⇒ 不许假成功 ✗）。
@@ -79,6 +84,8 @@ async function handlePurchaseReturn(ctx) {
         //     （那要新文案 ⇒ 越界 ✗）。
         //   · 🔴 **`≤1` 组一个字都不变** ⇒ 照旧走下面那条老路径 ✓。
         const groups = mergeFirstItemEntries(parseMultiItemGroups(body, multiItemOrderConfig), entries);
+        // 当前页的退货原因属于首件（其它件在加货时已各自存进草稿）。
+        if (groups.length) groups[0].return_reason = returnReason;
         // 2026-11-27：多货品退货按唯一 record ID 汇总各页金额（分）；
         // 缺任何一件 ⇒ 当场 400，绝不按 0 或只取最后一页。
         const currentReturnAmount = String(body[fields.purchaseAmount] ?? '').trim();
@@ -156,6 +163,7 @@ async function handlePurchaseReturn(ctx) {
             // 同上：按真实动作名修正（原来恒 undefined）。
             action: writeConfig.actions.purchaseReturn,
             orderAmount: returnOrderAmount,
+            returnReason,
             supplierGroups,
             idempotencyBase: body[fields.submitKey],
             delistProductIds: delistIds,
@@ -180,6 +188,7 @@ async function handlePurchaseReturn(ctx) {
             productRecordId: view.product_record_id,
             number: view.number,
             orderAmount: returnOrderAmount,
+            ...(returnReason ? { returnReason } : {}),
             entries,
             delistProductIds: delistIds,
           },

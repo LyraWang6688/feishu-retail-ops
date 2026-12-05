@@ -290,12 +290,25 @@ const createPurchaseReturnService = (options = {}) => {
           // 出图按 record ID 去重，不会乘尺码数。
           ...(Number.isInteger(item?.amount_cents) ? { amount_cents: item.amount_cents } : {}),
         } : {}),
+        ...(String(item.return_reason || draft.return_reason || '').trim()
+          ? { return_reason: String(item.return_reason || draft.return_reason) } : {}),
         size: Number(item.size), declared, available, taken, shortfall: declared - taken,
       });
     }
     const supplierName = String(draft.supplier_name || draft.supplierName || '').trim()
       || await supplierNameOf(batchSupplierRecordId);
+    // 批次级「退货原因」= 每个退货货品的原文，按货品首次出现顺序用「；」拼起来；不编、不去重。
+    const reasonSeen = new Set();
+    const batchReasons = [];
+    for (const item of planned) {
+      const productKey = String(item.product_record_id || draft.product_record_id || '').trim();
+      if (productKey && reasonSeen.has(productKey)) continue;
+      if (productKey) reasonSeen.add(productKey);
+      const reason = String(item.return_reason || '');
+      if (reason.trim()) batchReasons.push(reason);
+    }
     const plan = { version: 1, batch_no: draft.batch_no || (await nextBatchNo(supplierName)), items: planned };
+    if (batchReasons.length) plan.return_reason = batchReasons.join('；');
     // ⭐ task-64：草稿里**没带**「采购行为」时（= 引擎那条多货品载荷的形状）按本链路的配置解析一次，
     //   并**冻进计划**（重试逐字复用 ✓）。单货品那条老路草稿里本来就带着 ⇒ 这里一行都不走 ✓。
     if (!String(draft.behavior_record_id || '').trim()) {
@@ -376,6 +389,7 @@ const createPurchaseReturnService = (options = {}) => {
     const batch = await orderBatches.createForReturnBatch(plan.batch_no,
       {
         correlation,
+        returnReason: plan.return_reason || draft.return_reason || '',
         // ⭐ task-64：草稿里没带行为时用**计划里冻结**的那一个（多货品那条引擎载荷的形状 ✓）；
         //   单货品那条老路草稿里本来就带着 ⇒ 逐字不变（`undefined` ⇒ 网关跳过该列 ✓）。
         behaviorRecordId: draft.behavior_record_id || plan.behavior_record_id,
@@ -506,6 +520,7 @@ const createPurchaseReturnService = (options = {}) => {
         // ⭐ 每行**自带自己的供应商** ⇒ 既有出图链路（`deliverSupplierImages` →
         //   `supplierSplitService.groupItemsBySupplier`）据此按供应商分组 ✓（**不另造第二套** ✗）
         supplier_record_id: line.supplier_record_id,
+        ...(String(item.return_reason || '').trim() ? { return_reason: String(item.return_reason) } : {}),
       });
     }
 

@@ -161,6 +161,8 @@ const createMultiItemOrderService = (options = {}) => {
       entries: (Array.isArray(item.entries) ? item.entries : []).map((entry) => ({
         size: String(entry?.size ?? '').trim(), quantity: entry?.quantity ?? '',
       })),
+      ...(String(item.return_reason || '').trim()
+        ? { return_reason: String(item.return_reason).slice(0, 200) } : {}),
     };
     if (at >= 0) next.items[at] = { ...next.items[at], ...normalized }; else next.items.push(normalized);
     await writeDraft(openId, orderKey, () => next);
@@ -321,6 +323,7 @@ const createMultiItemOrderService = (options = {}) => {
           item_no: item.item_no || '',
           color: item.color || '',
           supplier_record_id: item.supplier_record_id || '',
+          ...(String(item.return_reason || '').trim() ? { return_reason: String(item.return_reason) } : {}),
           size: entry.size,
           quantity: entry.quantity,
           ...(chainConfig.payload?.withItemAmount && Number.isInteger(item.amount_cents)

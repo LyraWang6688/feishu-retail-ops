@@ -219,6 +219,11 @@ const installScanPageActionRoutes = ({ router, ctx }) => {
           return purchaseAmountInvalidPage(req, res, requestId, realm);
         }
         added.amount_cents = amountCents;
+        // 2026-12-05：当前这一件的退货原因随它一起存进多货品草稿。
+        const rawReason = String(body[fields.returnReason] ?? '');
+        added.return_reason = rawReason.trim()
+          ? rawReason.slice(0, Number(writeConfig.purchaseReturn.returnReasonMaxLength) || 200)
+          : '';
       }
       const at = pending.items.findIndex((item) => keyOfItem(item) === keyOfItem(added));
       const items = pending.items.slice();
