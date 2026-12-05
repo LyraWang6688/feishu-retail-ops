@@ -1,9 +1,12 @@
 'use strict';
 
 /**
- * 采购「按供应商分组 / 出图分组身份」—— 2026-10-18 从 `services/purchaseWebhookService.js`
+ * 采购「按供应商出图分组身份」—— 2026-10-18 从 `services/purchaseWebhookService.js`
  * **原样搬出**（文件大小门禁，见 task-6）。分桶口径仍在 `services/supplierSplitService.js`
- * （唯一一处），这里只做"从计划里取键 / 现算兜底"的薄编排，一字未改。
+ * （唯一一处）。
+ *
+ * 2026-12-04：不再读取 `supplier_groups` 字段（新计划也不再冻结），
+ * 分组只按 `task.draft.items` 现算；批次号/组键/单据键由纯函数 `splitBySupplier` 给。
  */
 const { textValue } = require('../v1BitableGateway');
 const { splitBySupplier, groupItemsBySupplier: groupItemsBySupplierOf } = require('../supplierSplitService');
@@ -23,31 +26,21 @@ const supplierGroups = {
   /**
    * ⭐⭐ 2026-10-16（供应商拆分 · 业务负责人拍板 **ⓐ**）：**这一次要出的报货单 = 按供应商分的几组**。
    *
-   * 组的**顺序与键**优先取「计划冻结」里那一份（= **生成报货单那一步**算好的 ✓，
-   * `ensurePostingPlan` → `plan.supplier_groups`）；拿不到（老计划 / 冻结计划没有那两个字段）
-   * 就按**同一条口径**现算（同一个纯函数 ✓ 不会漂）。
+   * 2026-12-04：不再读 `supplier_groups` 字段（新计划也不再冻结）
+   *   ⇒ 只按 items 现算（同一个纯函数 ✓ 不会漂）。
    *
-   * 🔴 **批次号仍然是同一个**（她选的 ⓐ）⇒ 这里**只分组、不换号**：
+   * 🔴 **批次号仍然是同一个** ⇒ 这里**只分组、不换号**：
    *   所有组共用 `posting.batch_no`，出图那一步把每组的图都挂到**同一行**的「单据」上 ✓。
-   * 🔴 **不做"哪一组不在计划里就丢掉"** 这种事 ✗：草稿里有的供应商**必须都出图**
-   *   （丢一组 = 那一家的货没人去报，是最坏的一种静默失败）。
    *
    * @returns {Array<{key:string, supplierRecordId:string, items:Array, indexes:Array<number>,
-   *                  groupKey:string, documentKey:string, planned:boolean}>}
+   *                  groupKey:string, documentKey:string}>}
    */
   supplierReportGroups(task, posting = {}) {
     const draft = task?.draft || {};
     const items = Array.isArray(draft.items) ? draft.items : [];
     const batchNo = posting.batch_no || draft.batch_no || '';
-    const plan = task?.posting_plan || {};
-    const batchKey = String(posting.batch_key || plan.batch_key || '');
-    const planned = Array.isArray(posting.supplier_groups) && posting.supplier_groups.length
-      ? posting.supplier_groups
-      : (Array.isArray(plan.supplier_groups) ? plan.supplier_groups : []);
-    const byKey = new Map((planned || []).map((group) => [String(group?.supplier_key || ''), group]));
+    const batchKey = String(posting.batch_key || task?.posting_plan?.batch_key || '');
     return this.groupItemsBySupplier(items).map((group) => {
-      const match = byKey.get(String(group.key || '')) || null;
-      // 计划里有 ⇒ **逐字用它那把键**（那是"这一组"的身份）；没有 ⇒ 按同一条模板现算 ✓
       const computed = splitBySupplier({
         items: group.items,
         batchNo,
@@ -59,9 +52,8 @@ const supplierGroups = {
         supplierRecordId: group.supplierRecordId,
         items: group.items,
         indexes: group.indexes,
-        groupKey: String(match?.group_key || computed.group_key || ''),
-        documentKey: String(match?.document_key || computed.document_key || ''),
-        planned: Boolean(match),
+        groupKey: String(computed.group_key || ''),
+        documentKey: String(computed.document_key || ''),
       };
     });
   },

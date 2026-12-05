@@ -423,18 +423,9 @@ class PurchaseWebhookService {
    * **都已删除**（业务负责人逐条批准），`sendCard` 更早随私聊链路一起删——三条都得从
    * git 历史里取回（`git log -S 'purchaseRequestConfirmationCard'`）。
    */
-  async publishPurchaseRequest(taskId, task, options = {}) {
+  async publishPurchaseRequest(taskId, task) {
     // 免确认路径没有卡片消息可更新，明确跳过一次卡片 patch（否则会打无意义的告警日志）。
-    return this.confirmPurchaseRequest(taskId, task, {}, {
-      skipCardUpdate: true,
-      // ⭐⭐ 2026-10-16（供应商拆分 · 她选的 ⓐ）：**调用方（引擎）在"调写入口之前"已经算好的
-      //   那一份分组** —— 原样带进写入口。
-      //   🔴 为什么必须由调用方给：她要的是"**生成报货单之前**就把组算好"（生成完再拆就晚了 ✗）。
-      //     本服务在"计划冻结"那一步**优先用它**，且会**交叉核对**（两边不一致 ⇒ 当场 warn ✓
-      //     见 `ensurePostingPlan`）——**不是**两边各算一份然后随便挑一个 ✗。
-      //   ⚠️ 缺省 `null` ⇒ 写入口按草稿**自己按同一条口径算**（老入口 / 单货品那条路 ✓ 逐字等价）。
-      supplierGroups: options.supplierGroups || null,
-    });
+    return this.confirmPurchaseRequest(taskId, task, {}, { skipCardUpdate: true });
   }
 
 
@@ -496,9 +487,7 @@ class PurchaseWebhookService {
   async confirmPurchaseRequest(taskId, task, event = {}, options = {}) {
     const draft = task.draft;
     const isBatch = draft.is_batch === true;
-    // ⭐ 2026-10-16（供应商拆分）：把**调用方在调写入口之前算好的分组**交给"计划冻结"那一步
-    //   （它会优先用它、并交叉核对；见 `ensurePostingPlan`）。缺省 ⇒ 按草稿自己算（老入口 ✓）。
-    const plan = await this.ensurePostingPlan(taskId, task, { supplierGroups: options.supplierGroups });
+    const plan = await this.ensurePostingPlan(taskId, task);
     // ⭐ 2026-10-29（A 方案·安全并行）：计划冻结后立刻并行渲染各组 PNG（与下面的写表同时进行）。
     //   只渲染；发送/回填仍在写表成功之后 —— 编排与重放/失败口径见 `purchase/preparedImages.js`。
     const preparedImagesPromise = startPreparedImages({ service: this, taskId, task, plan });
@@ -707,12 +696,7 @@ class PurchaseWebhookService {
       request_id_by_item_key: requestIdByItemKey,
       batch_record_id: batchRecordId,
       batch_no: plan.batch_no,
-      // 批次幂等键（**组级幂等键** `supplier_group:{batchKey}:{supplierKey}` 的一半就是它 ✓）
       batch_key: plan.batch_key,
-      // ⭐⭐ 2026-10-16（供应商拆分 · 她选的 ⓐ）：**同一个批次号下**按供应商分的几组 ——
-      //   在"计划冻结"那一步就算好了（**任何远端写入之前** ✓），这里原样交给出图那一步
-      //   ⇒ 出图的每一组与计划里的每一组**一一对应**（不多一组、不少一组，组键也不漂 ✓）。
-      supplier_groups: plan.supplier_groups || [],
     };
     // 采购事实已经落地之后的收尾动作：按供应商出图 → 发给她 → 写回附件。
     // 现场出图失败也只记日志（方法内部已吞异常），绝不把任务判成失败。

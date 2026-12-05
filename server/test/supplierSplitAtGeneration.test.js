@@ -1,28 +1,22 @@
 /**
- * ⭐⭐ **「生成报货单时按供应商拆分/分组」的验收标准** —— 2026-10-16（业务负责人当天拍板：**选 ⓐ** ✓）。
+ * ⭐⭐ **「一个采购批次只能一个供应商」的验收标准**（2026-12-04 收口）。
  *
- * ── 权威口径（逐字，**别自己解释** ✗）────────────────────────────────────────
- *   「在**同一个报货批次号**里面，有可能会**混杂着不同的供应商**。我们在**生成报货单**的时候，
- *    需要**按照供应商进行拆分和分组**。因为这个报货单是我们要**对接供应商**的，
- *    所以**必须按照供应商进行分组**。」
- *   ⭐ 追问后她明确 **ⓐ「同一批次号下按供应商分组」** ✓（**不是** ⓑ"每个供应商各开一个新批次号"✗）。
+ * 背景：2026-10-16 曾按「同一批次号下按供应商分组」实现（她选的 ⓐ）；
+ * 2026-11-27 补货扫码页退场，采购页/退货改为提交时按供应商拆独立批次；
+ * 2026-12-04 清理同批多供应商分组遗留：新计划不再冻结 supplier_groups，
+ * `ensurePostingPlan` 在取号前拒绝多供应商批次。
  *
- * ── 先写「按我们的链路应该实现的效果」，再跑，再逐条对照（她定的流程）────────────
+ * AC-SS1 混 3 个供应商 ⇒ 当场拒绝、零写入、不取号（能真红：去掉闸门 ⇒ 不抛）
+ * AC-SS2 单供应商 ⇒ 载荷逐字不变；引擎不再预算 supplierGroups
+ * AC-SS2b 单供应商走真链路 ⇒ 1 张图、主表 1 行、单据 1 个
+ * AC-SS3 拒绝发生在取号前 ⇒ 主表 0 行、号源 0 次
+ * AC-SS4 单供应商重放 ⇒ 0 张图 / 0 群消息 / 0 个新附件
+ * AC-SS5 混 3 个供应商 ⇒ 生成时拒绝（不再同批拆组）
+ * AC-SS6 helper 仍稳定：`same_batch_no` 配置 / 组键 / 单据文件名
+ * AC-SS7 冻结件逐字节没动；分组模块不认识飞书
  *
- *  AC-SS1 一个批次号下 **3 个供应商** ⇒ 生成时报货单**按供应商分成 3 组**（每组只含该供应商的行）✓
- *  AC-SS2 **单供应商** ⇒ 与今天**逐字一致**（生成前递给写入口的**载荷逐字相同** ＋ 出图/附件/主表行数不变）✓
- *  AC-SS3 分组**不新增批次号**（她选的 ⓐ）：**主表只 1 行**、号源**只取 1 次**（能真红：多一个号 ⇒ 红）✓
- *  AC-SS4 **幂等**：同一组重复生成 ⇒ **只出一次**（重放那一次 0 张图、0 条群消息、0 个新附件）✓
- *  AC-SS5 **存草稿阶段零副作用**：混 3 个供应商的草稿 ⇒ 不发群 / 不出图 / 不写库存 / 不出报货单 ✓
- *         （⚠️ **成对迁移过一次**：她 2026-10-16 另外拍了「**草稿也写明细**」⇒ 明细**会**写，
- *           判据改钉"草稿明细用**草稿专用**幂等键前缀" —— 见下面那一段的逐字留痕 ✓）
- *  AC-SS6 ⭐ **口径落定哨兵**：`scanDraft` 里那个 S1 留的 `supplierSplit.batchNoPolicy` **不再是
- *         `undecided`**，而是她选的 `same_batch_no`；ⓑ（每供应商一个新号）**不是可选项**（配了就抛 ✓）
- *  AC-SS7 🔴 **源码哨兵**：`services/scanWriteService.js`（余量 0 的冻结件）**逐字节没动**
- *         ＋ 新分组模块**不认识飞书**（不 require gateway / schema、不写表）✓
- *
- * 每条都写明"**去掉哪一句就该红**"（见文件末 `MUTATION` 注释与 PR 说明）——
- * 避免"名字出现过 = 有判据"那种假绿（AGENTS.md 第 1b 条③）。
+ * 计划只认 items；`supplier_groups` 字段不再读取，多供应商在复用计划前就被拒绝
+ * （单供应商附件用例见 `test/purchaseAttachmentSingleSupplier.test.js`）。
  */
 'use strict';
 
@@ -256,10 +250,9 @@ const DOCUMENT_FIELD = V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields.docume
 // AC-SS1 一个批次号下 3 个供应商 ⇒ 3 组（每组只含该供应商的行）
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-SS1 ⭐⭐ 一个批次号下 3 个供应商 ⇒ 报货单**按供应商分成 3 组**（每组只含该供应商的行）', async () => {
+test('AC-SS1 ⭐⭐ 一个批次号下混 3 个供应商 ⇒ 当场拒绝（一批只能一个供应商）', async () => {
   const h = reportHarness();
   const task = await seedTask(h.service, 't_ss1', reportTask({
-    // 批次级供应商按"一单多货品"的形状留空（N>1 时没有"一个供应商"可言 ✓）
     supplierRecordId: '',
     items: [
       line('sup_a', 40, 2), line('sup_a', 41, 1),
@@ -267,36 +260,16 @@ test('AC-SS1 ⭐⭐ 一个批次号下 3 个供应商 ⇒ 报货单**按供应�
       line('sup_c', 42, 1), line('sup_c', 43, 2),
     ],
   }));
-  const result = await h.service.publishPurchaseRequest('t_ss1', task);
-
-  // ① 出图那一步**分成 3 组**（每一组只含该供应商的行 ✓）
-  assert.equal(h.renders.length, 3, '3 个供应商 ⇒ 3 张报货单（能真红：不分组 ⇒ 只渲染 1 次）');
-  const bySupplier = h.renders.map((render) => ({
-    suppliers: new Set(render.items.map((item) => item.supplier_record_id)),
-    lines: render.items.length,
-  }));
-  for (const render of bySupplier) {
-    assert.equal(render.suppliers.size, 1, '每一组**只含一个供应商**的行（混进去 ⇒ 红）');
-  }
-  assert.deepEqual(
-    bySupplier.map((render) => [...render.suppliers][0]).sort(), ['sup_a', 'sup_b', 'sup_c'],
-    '3 个供应商各出一张、一个不多一个不少 ✓',
+  await assert.rejects(
+    () => h.service.publishPurchaseRequest('t_ss1', task),
+    /一个采购批次只能包含一个供应商/,
+    '混供应商必须当场抛（能真红：去掉闸门 ⇒ 不抛）',
   );
-  assert.deepEqual(bySupplier.map((render) => render.lines), [2, 1, 2], '每组只带自己的行（顺序 = 明细里第一次出现的顺序）');
-  // ② 三张图都挂在**同一个批次号**的主表行上（「单据」是附件列，支持多文件 ✓）
-  assert.equal(h.gateway.tables.purchaseOrderBatch.length, 1, '主表只有一行 ✓');
-  assert.deepEqual(h.gateway.tables.purchaseOrderBatch[0].fields[V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields.reportedBy], [{ id: 'ou_1' }], '报货人 = 当前操作人');
-  const cell = h.gateway.tables.purchaseOrderBatch[0].fields[DOCUMENT_FIELD];
-  assert.equal(attachmentNames(cell).length, 3, '「单据」里 3 张（每家一张）✓');
-  // ③ 群消息也是每家一套（图 + @经办人那句）
-  assert.equal(h.messages.length, 6, '3 家 × （1 张图 + 1 条 @文字）= 6 条 ✓');
-  assert.equal(result.image_delivery.sent.length, 3, '3 组都发出去了 ✓');
-  assert.equal(result.image_delivery.group_count, 3);
-  assert.equal(result.image_delivery.batch_count, 1, '她选的 ⓐ：**批次号仍然只有一个** ✓');
-  // 计划里冻结的那 3 组也随结果交出来（"生成那一步就算好了"的证据 ✓）
-  assert.equal(result.supplier_groups.length, 3);
-  assert.deepEqual(result.supplier_groups.map((group) => group.supplier_key), ['sup_a', 'sup_b', 'sup_c']);
-  assert.equal(new Set(result.supplier_groups.map((group) => group.group_key)).size, 3, '每组一把组级幂等键 ✓');
+  assert.equal(h.renders.length, 0, '拒绝 ⇒ 一张图都不渲染');
+  assert.equal(h.messages.length, 0, '拒绝 ⇒ 不往群里发');
+  assert.equal((h.gateway.tables.purchaseOrderBatch || []).length, 0, '拒绝 ⇒ 主表零写入');
+  assert.equal((h.gateway.tables.purchaseRequest || []).length, 0, '拒绝 ⇒ 明细零写入');
+  assert.equal(h.batchNoCalls(), 0, '拒绝发生在取号之前 ⇒ 号源一次都不取');
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -347,10 +320,10 @@ test('AC-SS2 ⭐⭐ 单供应商 ⇒ 递给写入口的**载荷逐字相同**（
       },
     ],
   }, '载荷必须**逐字不变**（能真红：往载荷里塞一个 supplier_groups ⇒ 红 ✓）');
-  // 分组只有 1 组（= 今天那种情况），且**批次号只有 1 个**
-  assert.equal(plan.supplierGroups.length, 1, '单供应商 ⇒ 只有 1 组 ✓');
+  // 2026-12-04：引擎不再预算 supplierGroups；批次号仍只有 1 个
+  assert.equal(plan.supplierGroups, undefined, '引擎不再预算 supplierGroups');
   assert.equal(plan.batchCount, 1);
-  assert.equal(plan.summary.supplier_group_count, 1);
+  assert.equal(plan.summary.supplier_group_count, undefined, 'summary 也不再带供应商组');
 });
 
 test('AC-SS2b 单供应商走真链路 ⇒ 只出 1 张图、主表 1 行、单据 1 个（与今天逐字一致）', async () => {
@@ -367,47 +340,43 @@ test('AC-SS2b 单供应商走真链路 ⇒ 只出 1 张图、主表 1 行、单�
   assert.equal(h.messages.length, 2, '图 + @文字（与今天逐字一致 ✓）');
   assert.equal(result.image_delivery.batch_count, 1);
   assert.equal(result.image_delivery.group_count, 1);
-  assert.equal(result.supplier_groups.length, 1, '单供应商 ⇒ 计划里也只有 1 组 ✓');
+  assert.equal(result.supplier_groups, undefined, '新计划不再冻结 supplier_groups');
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
 // AC-SS3 分组**不新增批次号**（她选的 ⓐ）
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-SS3 🔴 分组**不新增批次号**：3 个供应商 ⇒ 主表只 1 行、号源只取 1 次（能真红：多一个号 ⇒ 红）', async () => {
+test('AC-SS3 🔴 混供应商在取号前就拒：主表 0 行、号源 0 次', async () => {
   const h = reportHarness();
   const task = await seedTask(h.service, 't_ss3', reportTask({
     supplierRecordId: '',
     items: [line('sup_a', 40, 1), line('sup_b', 40, 1), line('sup_c', 40, 1)],
   }));
-  const result = await h.service.publishPurchaseRequest('t_ss3', task);
-  assert.equal(h.gateway.tables.purchaseOrderBatch.length, 1, '🔴 只许有**一行**主表（ⓑ 会变成 3 行 ⇒ 红）');
-  assert.equal(h.batchNoCalls(), 1, '🔴 号源**只许取一次**（每个供应商各开一个新号 = 她没选的 ⓑ ✗）');
-  const rows = h.gateway.tables.purchaseOrderBatch;
-  assert.equal(String(rows[0].fields[BATCH_FIELD]), result.batch_no, '那一个批次号就是计划的号 ✓');
-  // 明细行的「报货批次号」都指向**同一个**批次记录（一批多供应商，明细各带自己的供应商 ✓）
-  const detailLinks = new Set(
-    (h.gateway.tables.purchaseRequest || []).map((record) => JSON.stringify(record.fields['报货批次号'])),
+  await assert.rejects(
+    () => h.service.publishPurchaseRequest('t_ss3', task),
+    /一个采购批次只能包含一个供应商/,
   );
-  assert.equal(detailLinks.size, 1, '3 行明细挂在**同一个批次行**上 ✓');
-  // 纯函数那一层也钉住：`batchCount` 恒为 1（ⓐ 的物理含义）
+  assert.equal((h.gateway.tables.purchaseOrderBatch || []).length, 0, '拒绝 ⇒ 主表一行都不建');
+  assert.equal(h.batchNoCalls(), 0, '拒绝发生在取号之前 ⇒ 号源一次都不取');
+  // 纯函数那一层仍钉住：一个批次号只对应一个批次（不再是"同批多组"）
   const split = splitBySupplier({
-    items: [{ supplier_record_id: 'a' }, { supplier_record_id: 'b' }], batchNo: 'CGD-1', batchKey: 'purchase_batch:t',
+    items: [{ supplier_record_id: 'a' }], batchNo: 'CGD-1', batchKey: 'purchase_batch:t',
   });
   assert.equal(split.batchCount, 1);
   assert.equal(split.batchNo, 'CGD-1');
-  assert.equal(split.groups.length, 2, '同一个批次号下的 2 组 ✓');
+  assert.equal(split.groups.length, 1);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
 // AC-SS4 幂等：同一组重复生成 ⇒ 只出一次
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-SS4 🔴 幂等：同一组重复生成 ⇒ **只出一次**（重放 0 张图 / 0 条群消息 / 0 个新附件）', async () => {
+test('AC-SS4 🔴 幂等：单供应商重复生成 ⇒ **只出一次**（重放 0 张图 / 0 条群消息 / 0 个新附件）', async () => {
   const h = reportHarness();
   const task = await seedTask(h.service, 't_ss4', reportTask({
-    supplierRecordId: '',
-    items: [line('sup_a', 40, 1), line('sup_b', 40, 1), line('sup_c', 40, 1)],
+    supplierRecordId: 'sup_only',
+    items: [line('sup_only', 40, 1), line('sup_only', 41, 1)],
   }));
   await h.service.publishPurchaseRequest('t_ss4', task);
   const rendersAfterFirst = h.renders.length;
@@ -416,9 +385,9 @@ test('AC-SS4 🔴 幂等：同一组重复生成 ⇒ **只出一次**（重放 0
   const documentsAfterFirst = attachmentNames(
     h.gateway.tables.purchaseOrderBatch[0].fields[DOCUMENT_FIELD],
   ).length;
-  assert.deepEqual([rendersAfterFirst, messagesAfterFirst, uploadsAfterFirst, documentsAfterFirst], [3, 6, 3, 3]);
+  assert.deepEqual([rendersAfterFirst, messagesAfterFirst, uploadsAfterFirst, documentsAfterFirst], [1, 2, 1, 1]);
 
-  // 重放同一次提交（同一个 task ⇒ 同一份计划；与 `test/purchaseDetailId.test.js` 的 AC-ID4 同形）
+  // 重放同一次提交（同一个 task ⇒ 同一份计划）
   const again = await h.service.store.get('t_ss4');
   const replay = await h.service.publishPurchaseRequest('t_ss4', again);
   assert.equal(h.renders.length, rendersAfterFirst, '🔴 重放**一张图都不许再出**（能真红：去掉"已经出过"那一步 ⇒ 红）');
@@ -426,11 +395,11 @@ test('AC-SS4 🔴 幂等：同一组重复生成 ⇒ **只出一次**（重放 0
   assert.equal(h.gateway.calls.upload.length, uploadsAfterFirst, '附件也不用再传一次 ✓');
   assert.equal(
     attachmentNames(h.gateway.tables.purchaseOrderBatch[0].fields[DOCUMENT_FIELD]).length,
-    documentsAfterFirst, '「单据」里还是那 3 张、不重复 ✗',
+    documentsAfterFirst, '「单据」里还是那 1 张、不重复 ✗',
   );
   assert.deepEqual(replay.image_delivery.sent, [], '这一次一组都没发 ✓');
-  assert.deepEqual(replay.image_delivery.already_reported.slice().sort(), ['丙供应商', '乙供应商', '甲供应商'].sort(),
-    '如实报"这三组都已经出过"（`already_reported` 与 `sent` **分开报** ✓ 不混为一谈 ✗）');
+  assert.deepEqual(replay.image_delivery.already_reported.slice().sort(), ['独供应商'],
+    '如实报"这一组已经出过"（`already_reported` 与 `sent` **分开报** ✓）');
   assert.equal(h.gateway.tables.purchaseOrderBatch.length, 1, '重放也不会多一行主表 ✓');
   assert.equal(h.batchNoCalls(), 1, '重放不取新号 ✓');
 });
@@ -458,26 +427,22 @@ test('AC-SS4b 探针：判据不是空跑 —— 把"单据"里那张图去掉 �
 //       （旧断言会与 main 上那条口径**打架**，而且它本来就**不是**她点名的那三个副作用之一 ✓）。
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-SS5 ⭐ 混 3 个供应商 ⇒ 拆分发生在【生成报货单】那一步（她选的 ⓐ：同一批次号）', async () => {
-  // ⚠️ **成对迁移（改前逐字 → 改后逐字 → 依据）**：
-  //   改前逐字：`AC-SS5 ⭐ 存草稿（混 3 个供应商）⇒ 不发群 / 不出图 / 不写库存 / 不出报货单（明细按 #735 的新口径会写）`
-  //     —— 它证的是"**存草稿阶段不拆**"；而**存草稿那条链已整件退场** ✗ ⇒ 被测对象不存在了
-  //   改后逐字：本行 —— **改钉同一条语义的另一半**：拆分发生在**生成**那一步、且**不新增批次号** ✓
-  //   依据 = 业务负责人 2026-10-16 22:0x 逐字：「**存草稿的功能都删除吧，不需要了，前端和后端都不需要了，整个链路都删除**」✓
+test('AC-SS5 ⭐ 混 3 个供应商 ⇒ 生成时拒绝（不再同批拆组）', async () => {
   const cfg = resolveSupplierSplitConfig({});
-  assert.equal(cfg.stage, SPLIT_STAGE, '拆的那一步 = 生成报货单 ✓');
-  assert.equal(cfg.batchNoPolicy, BATCH_NO_POLICIES.sameBatchNo, '同一批次号下按供应商分组（她选的 ⓐ）✓');
+  assert.equal(cfg.stage, SPLIT_STAGE, '拆的那一步 = 生成报货单（历史口径，helper 仍在）');
+  assert.equal(cfg.batchNoPolicy, BATCH_NO_POLICIES.sameBatchNo, '配置仍认 same_batch_no（helper 历史口径）');
 
-  // ① 行为（**既有生成链**，与 AC-SS1 同一套夹具）：混 3 个供应商 ⇒ **生成时**分成 3 组
+  // ① 行为：混 3 个供应商 ⇒ 生成时直接拒绝，不再按供应商拆组
   const h = reportHarness();
   const task = await seedTask(h.service, 't_ss5', reportTask({
     supplierRecordId: '',
     items: [line('sup_a', 40, 2), line('sup_b', 41, 1), line('sup_c', 42, 1)],
   }));
-  await h.service.publishPurchaseRequest('t_ss5', task);
-  assert.equal(h.renders.length, 3, '生成那一步才拆：3 个供应商 ⇒ 3 张（能真红：不拆 ⇒ 只 1 张 ✗）');
-  const suppliers = h.renders.map((render) => [...new Set(render.items.map((item) => item.supplier_record_id))].join(','));
-  assert.deepEqual(suppliers.sort(), ['sup_a', 'sup_b', 'sup_c'], '每组只含自己那个供应商的行 ✓');
+  await assert.rejects(
+    () => h.service.publishPurchaseRequest('t_ss5', task),
+    /一个采购批次只能包含一个供应商/,
+  );
+  assert.equal(h.renders.length, 0, '拒绝 ⇒ 一张图都不出');
 
   // ② ⭐ 源码哨兵：**拆分只在服务端生成那条路上**（页面 / 路由那条"装配 · 草稿"的路**一个调用点都不许有** ✗）
   const callers = [];

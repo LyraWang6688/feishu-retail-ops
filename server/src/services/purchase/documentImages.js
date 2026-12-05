@@ -115,18 +115,21 @@ const documentImages = {
     if (!items.length) return null;
     const startedAt = Date.now();
     try {
-      const planned = Array.isArray(plan?.supplier_groups) ? plan.supplier_groups : [];
-      const groups = planned.length
-        ? planned.map((group) => ({
-          groupKey: String(group?.group_key || ''),
-          supplierRecordId: String(group?.supplier_record_id || ''),
-          items: (Array.isArray(group?.indexes) ? group.indexes : []).map((index) => items[index]).filter(Boolean),
-        })).filter((group) => group.items.length)
-        : this.supplierReportGroups(task, {
-          batch_no: batchNo,
-          batch_key: plan?.batch_key || '',
-          supplier_groups: [],
-        }).map((group) => ({ groupKey: group.groupKey, supplierRecordId: group.supplierRecordId, items: group.items }));
+      // 2026-12-04：新计划不再冻结 supplier_groups ⇒ 统一按 items 现算；
+      // supplierReportGroups 只按 items 现算（`supplier_groups` 字段不再读取）。
+      // ⚠️ 组的 items 要按 indexes 映射回**已补展示字段**的 items（货号/颜色），
+      //    否则预渲染图又会缺货号（2026-11-09 真机那个老问题）。
+      const groups = this.supplierReportGroups(task, {
+        batch_no: batchNo,
+        batch_key: plan?.batch_key || '',
+        supplier_groups: [],
+      }).map((group) => {
+        const indexes = Array.isArray(group.indexes) ? group.indexes : [];
+        const groupItems = indexes.length
+          ? indexes.map((index) => items[index]).filter(Boolean)
+          : withDraftPresentation(group.items, draft.items);
+        return { groupKey: group.groupKey, supplierRecordId: group.supplierRecordId, items: groupItems };
+      });
       const prepared = new Map();
       // 各组**并行**渲染（互不依赖）；单组时等价于原来的串行渲染。
       await Promise.all(groups.map(async (group) => {
@@ -211,8 +214,8 @@ const documentImages = {
     // 群里那条话术的**文案**（含 @ 标记 / 供应商占位 / 双数占位 / 未标注供应商的兜底写法）
     // 全在 `config/purchaseGroupNoticeText`：**调用时才解析**（不在模块加载时求值）。
     const noticeConfig = resolvePurchaseGroupNoticeConfig();
-    // ⭐ 分组 = `supplierReportGroups`（**同一个批次号下的几组** ✓ 她选的 ⓐ）——
-    //   组键 / 单据键优先取**生成报货单那一步冻结好的计划**（见 `ensurePostingPlan`）。
+    // 2026-12-04：计划不再冻结 supplier_groups ⇒ 按 items 现算；
+    // `supplier_groups` 字段也不再读取，同样只认 items。
     const reportGroups = this.supplierReportGroups(task, posting);
     if (reportGroups.length > 1) {
       logInfo(this.supplierSplit.events.grouped, {

@@ -3,14 +3,13 @@
  *
  * 故障链（业务负责人 2026-10-29 授权解冻修复）：
  *   扫码页 → 补货 → 一次扫多个货品 → 页面「提交成功」
- *   → `multiItemOrderService` 调写入件 `writer(taskId, **扁平 payload**, { supplierGroups })`
+ *   → `multiItemOrderService` 调写入件 `writer(taskId, **扁平 payload**)`
  *   → `multiItemWriters().purchase` 原样转手 → `publishPurchaseRequest` 读 `task.draft` ⇒ undefined
  *   → `Cannot read properties of undefined (reading 'is_batch')` ⇒ 采购批次/明细**零写入**（假成功）。
  *
  * 判据（**都能真红**）：
  *   AC-SMF1 新形状：写入件交给 publisher 的必须是 `task.draft`（扁平 payload 在 `task.draft` 里），
- *           且本地任务记录 `{task_id, kind:'scan_replenish', status:'posting', draft}` 真的建了；
- *           `options.supplierGroups` 原样透传。
+ *           且本地任务记录 `{task_id, kind:'scan_replenish', status:'posting', draft}` 真的建了。
  *   AC-SMF2 同一 task 重放 ⇒ **复用/更新同一条本地任务**（不新建第二条）。
  *   AC-SMF3 反向探针：把扁平 payload 直接当 task 调 publisher ⇒ **必须抛 `is_batch`**
  *           （证明 AC-SMF1 不是空跑：改回旧形状 ⇒ AC-SMF1 立刻红）。
@@ -85,18 +84,16 @@ test('AC-SMF1 新形状：写入件把扁平 payload 包进 `task.draft` 再调�
   const taskStore = makeTaskStore();
   const writers = buildWrite({ taskStore, calls }).multiItemWriters();
   const payload = flatPayload();
-  const supplierGroups = [{ supplier_key: 'sup_1', indexes: [0], detail_count: 1, pair_count: 1 }];
 
-  await writers.purchase('task_scan_multi_001', payload, { supplierGroups });
+  await writers.purchase('task_scan_multi_001', payload);
 
   assert.equal(calls.length, 1, '写入件必须调一次既有 publish ✓');
-  const { taskId, task, options } = calls[0];
+  const { taskId, task } = calls[0];
   assert.equal(taskId, 'task_scan_multi_001');
   assert.equal(task.kind, 'scan_replenish', '本地任务 kind 与单货品补货同形 ✓');
   assert.equal(task.status, 'posting', '本地任务状态 = posting（既有 publish 会 update 它）✓');
   assert.equal(task.draft, payload, '🔴 交给 publisher 的**必须是 `task.draft`**（扁平 payload 原样放里面）✓');
   assert.equal(task.draft.is_batch, true, '`is_batch` 真实值 ✓');
-  assert.deepEqual(options.supplierGroups, supplierGroups, '供应商分组原样透传（既有拆分口径 ✓）');
   assert.equal(taskStore.records.size, 1, '本地任务记录必须真的落地 ✓');
 });
 
@@ -182,7 +179,6 @@ test('AC-SMF4 引擎真跑：一单多货补货 ≥2 货品 ⇒ publisher 收到
   assert.equal(draft.is_batch, true);
   assert.equal(draft.items.length, 2, '一单多货：2 个货品 × 1 行 = 2 行 ✓');
   assert.deepEqual(draft.items.map((one) => [one.product_record_id, one.size, one.quantity]), [['recA', 39, 1], ['recB', 41, 2]]);
-  assert.ok(Array.isArray(calls[0].options.supplierGroups) && calls[0].options.supplierGroups.length >= 1, '供应商分组要透传给 publisher ✓');
 
   // 同一单重放 ⇒ 幂等（引擎 reused，不再调写入件）
   const again = await engine.submitDraft({ openId: 'ou_test', chain: 'replenish', orderKey: orderKey, submitKey: orderKey, behavior });

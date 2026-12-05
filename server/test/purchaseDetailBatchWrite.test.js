@@ -38,7 +38,7 @@
  *   AC-PB4c 失败**文案**不变（只快、不改变"告诉人什么"）：重复幂等键 ⇒ 与逐条路径
  *           **同一句**错（`… 在远端命中 N 条记录，属于重复业务事实，已停止自动处理，请人工核对`）
  *           ／ 换一句文案 ⇒ 红
- *   AC-PB5  ⭐ 出图 / 发群不变：3 个供应商 ⇒ **每组一张图**、群消息**条数与改前相同**、
+ *   AC-PB5  ⭐ 出图 / 发群不变：单供应商 ⇒ **1 张图**、群消息**条数与改前相同**、
  *           附件名与逐条路径**逐字一致** ／ 少一组 / 多一条消息 / 附件名变形 ⇒ 红
  *   AC-PB6  ⭐ 库存：补货这条链**零库存写入**（`applyPurchase` / `applyPurchaseBatch` 都不许被调到）
  *           ／ 顺手"加个库存" ⇒ 红
@@ -267,7 +267,7 @@ const line = (supplier, size, quantity, product = 'prod_1') => ({
   size, quantity, supplier_record_id: supplier, behavior_record_id: 'bh_request',
 });
 
-/** 「一单多货品」的报货草稿（3 家 A ÷ 2 家 B ⇒ 顺便覆盖 AC-PB5 的分组）。 */
+/** 「一单多货品」的报货草稿（2026-12-04 起一批一供应商 ⇒ 默认全用 sup_a）。 */
 const reportDraft = (items) => ({
   is_batch: true,
   operator_open_id: 'ou_1',
@@ -275,7 +275,7 @@ const reportDraft = (items) => ({
   behavior_record_id: 'bh_request',
   items: items || [
     line('sup_a', 40, 2), line('sup_a', 41, 1), line('sup_a', 42, 3),
-    line('sup_b', 43, 1), line('sup_b', 44, 2),
+    line('sup_a', 43, 1), line('sup_a', 44, 2),
   ],
 });
 
@@ -303,7 +303,7 @@ test('AC-PB1 ⭐ N 条明细 ⇒ 整表读**恰好 1 次**（与 N 无关）、�
   for (const count of [5, 12]) {
     const h = reportHarness({ batchCapable: true });
     const task = await seedTask(h.service, `t_pb1_${count}`, reportDraft(
-      ALL_SIZES.slice(0, count).map((size, index) => line(index % 2 ? 'sup_b' : 'sup_a', size, index % 3 + 1)),
+      ALL_SIZES.slice(0, count).map((size, index) => line('sup_a', size, index % 3 + 1)),
     ));
     const result = await h.service.publishPurchaseRequest(`t_pb1_${count}`, task);
     const counts = callCounts(h.gateway);
@@ -331,7 +331,7 @@ test('AC-PB1b 常绿对照：同输入走**逐条基线** ⇒ 整表读 = N+1、
   for (const count of [5, 12]) {
     const h = reportHarness({ batchCapable: false });
     const task = await seedTask(h.service, `t_pb1b_${count}`, reportDraft(
-      ALL_SIZES.slice(0, count).map((size, index) => line(index % 2 ? 'sup_b' : 'sup_a', size, index % 3 + 1)),
+      ALL_SIZES.slice(0, count).map((size, index) => line('sup_a', size, index % 3 + 1)),
     ));
     await h.service.publishPurchaseRequest(`t_pb1b_${count}`, task);
     const counts = callCounts(h.gateway);
@@ -567,10 +567,10 @@ test('AC-PB4c 失败**文案**不变：重复幂等键 ⇒ 与逐条路径同一
 // AC-PB5 出图 / 发群不变
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-PB5 ⭐ 3 个供应商 ⇒ 每组一张图、群消息条数与改前相同、附件名逐字一致', async () => {
+test('AC-PB5 ⭐ 单供应商 ⇒ 1 张图、群消息条数与改前相同、附件名逐字一致', async () => {
   const draft = reportDraft([
     line('sup_a', 40, 2), line('sup_a', 41, 1),
-    line('sup_b', 42, 3), line('sup_a', 43, 1), line('sup_b', 44, 2),
+    line('sup_a', 42, 3), line('sup_a', 43, 1), line('sup_a', 44, 2),
   ]);
   const legacy = reportHarness({ batchCapable: false });
   const legacyTask = await seedTask(legacy.service, 't_pb5', draft);
@@ -580,18 +580,18 @@ test('AC-PB5 ⭐ 3 个供应商 ⇒ 每组一张图、群消息条数与改前�
   const batchedTask = await seedTask(batched.service, 't_pb5', draft);
   const batchedResult = await batched.service.publishPurchaseRequest('t_pb5', batchedTask);
 
-  assert.equal(batched.renders.length, 2, '2 个供应商 ⇒ 2 张报货单（不分组 ⇒ 只 1 张 ⇒ 红）');
+  assert.equal(batched.renders.length, 1, '单供应商 ⇒ 1 张报货单');
   for (const render of batched.renders) {
     assert.equal(new Set(render.items.map((item) => item.supplier_record_id)).size, 1,
-      '每一组只含一个供应商的行');
+      '这一组只含一个供应商的行');
   }
   assert.deepEqual(batched.renders.map((render) => render.items.length),
-    legacy.renders.map((render) => render.items.length), '每组的行数与改前相同');
+    legacy.renders.map((render) => render.items.length), '行数与改前相同');
   assert.deepEqual(batched.renders.map((render) => render.supplierName),
     legacy.renders.map((render) => render.supplierName), '组名与顺序与改前相同');
   assert.equal(batched.messages.length, legacy.messages.length,
     `群消息条数必须与改前**相同**（改前 ${legacy.messages.length} / 改后 ${batched.messages.length}）`);
-  assert.equal(batched.messages.length, 4, '2 组 × （1 张图 + 1 条 @文字）= 4 条');
+  assert.equal(batched.messages.length, 2, '1 组 × （1 张图 + 1 条 @文字）= 2 条');
   // 「单据」附件列（文件名 = 这一组的报货单身份）也要逐字一致
   assert.deepEqual(batched.gateway.tables.purchaseOrderBatch[0].fields[F('purchaseOrderBatch').document],
     legacy.gateway.tables.purchaseOrderBatch[0].fields[F('purchaseOrderBatch').document],

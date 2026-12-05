@@ -69,19 +69,17 @@ const payloadOf = () => ({
 });
 const baseWriteService = () => ({ multiItemWriters: () => ({ behavior: async () => ({ recordId: 'recBeh' }) }) });
 
-test('AC-W1 适配层：扁平 payload → 本地 task（含 draft）→ 既有 publish；supplierGroups 原样透传', async () => {
+test('AC-W1 适配层：扁平 payload → 本地 task（含 draft）→ 既有 publish', async () => {
   const store = makeStore();
   const publisher = makePublisher();
   const writers = createProcurementPurchaseWriters({
     gateway: {}, writeService: baseWriteService(), store, webhooks: publisher, config,
   });
-  const supplierGroups = [{ supplier_key: 's1', indexes: [0] }];
-  const result = await writers.purchase('task_1', payloadOf(), { supplierGroups });
+  const result = await writers.purchase('task_1', payloadOf());
   assert.equal(result.ok, true);
   assert.equal(publisher.calls.length, 1);
   assert.equal(publisher.calls[0].taskId, 'task_1');
   assert.deepEqual(publisher.calls[0].task.draft.items, payloadOf().items);
-  assert.deepEqual(publisher.calls[0].options.supplierGroups, supplierGroups, 'supplierGroups 必须透传');
   const task = await store.get('task_1');
   assert.equal(task.kind, config.draft.taskKind, '本地任务 kind 与单货品那条路一致');
   assert.equal(task.status, 'posting');

@@ -75,7 +75,7 @@
  *     `multiItemOrderService` 调写入件时传的是**扁平 payload**，而 `publishPurchaseRequest` 读 `task.draft`
  *     ⇒ `Cannot read properties of undefined (reading 'is_batch')` ⇒ 页面成功但采购批次/明细零写入。
  *     修法：`multiItemWriters().purchase` 先建/更新本地 task（`{task_id, kind:'scan_replenish', status:'posting', draft}`）
- *     再调既有 `publishPurchaseRequest(taskId, task, { supplierGroups })`（与单货品 `submitReplenish` 逐字同形）。
+ *     再调既有 `publishPurchaseRequest(taskId, task)`（与单货品 `submitReplenish` 逐字同形）。
  *     边界：**只改 `purchase` 一个写入件**；`purchaseReturn` / 单货品补货路径 / 其他链路**一个字没动**。
  * ⚠️ 本文件**只读**那个文件（`readFileSync`），**不写入、不改行为、不加开关** ✓
  */

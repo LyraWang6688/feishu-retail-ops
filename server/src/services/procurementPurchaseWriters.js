@@ -5,7 +5,7 @@
  *
  * 🔴 为什么需要它（2026-10-28 真测试 Base 集成验证发现的 Bug-1 / P0）：
  *   `multiItemOrderService.submitDraft` 调写入件时传的是**扁平 payload**
- *   （`writer(taskId, plan.payload, { supplierGroups })`），而既有
+ *   （`writer(taskId, plan.payload)`），而既有
  *   `PurchaseWebhookService.publishPurchaseRequest(taskId, task)` 期望的是
  *   **本地任务记录** `task`（`task.draft` 才是那份 payload）。
  *   直接把 payload 当 task 传进去 ⇒ `Cannot read properties of undefined (reading 'is_batch')`
@@ -14,7 +14,7 @@
  * 本层只做**形状适配**（与单货品 `submitReplenish` 那条路逐字同形），不新开写库路径：
  *   ① 先建/更新**本地采购任务记录**（`{ task_id, kind, status:'posting', draft }`）——
  *      既有 `ensurePostingPlan` 会 `store.update(taskId, …)`，没有这条记录就走不下去；
- *   ② 再调**既有** `publishPurchaseRequest(taskId, task, { supplierGroups })`。
+ *   ② 再调**既有** `publishPurchaseRequest(taskId, task)`。
  * 🔴 真正写业务表的一行代码都不在这里（全部仍在 `purchaseWebhookService`）。
  *
  * ⚠️ 这是对 PR #904 的**最小修复**（只解采购页）；扫码页「一单多货」同形状 bug 另行处理。
@@ -48,8 +48,8 @@ const createProcurementPurchaseWriters = ({
     return publisher;
   };
 
-  /** 引擎写入件：`(taskId, payload, { supplierGroups })` → 形状正确的本地 task → 既有 publish。 */
-  const purchase = async (taskId, payload, options = {}) => {
+  /** 引擎写入件：`(taskId, payload)` → 形状正确的本地 task → 既有 publish。 */
+  const purchase = async (taskId, payload) => {
     const draft = payload && typeof payload === 'object' ? payload : {};
     const existing = await taskStore.get(taskId).catch(() => null);
     const task = existing
@@ -61,11 +61,8 @@ const createProcurementPurchaseWriters = ({
       task_id: taskId,
       existed: Boolean(existing),
       lines: Array.isArray(draft.items) ? draft.items.length : 0,
-      supplier_groups: Array.isArray(options.supplierGroups) ? options.supplierGroups.length : 0,
     });
-    return publisherOf().publishPurchaseRequest(taskId, task, {
-      supplierGroups: Array.isArray(options.supplierGroups) ? options.supplierGroups : null,
-    });
+    return publisherOf().publishPurchaseRequest(taskId, task);
   };
 
   return {

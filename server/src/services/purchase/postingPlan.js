@@ -3,12 +3,11 @@
 /**
  * 采购「出单计划冻结」（幂等键的唯一来源）＋ 兜底取号 —— 2026-10-18 从
  * `services/purchaseWebhookService.js` **原样搬出**（文件大小门禁，见 task-6）。
- * 计划形状 / 幂等键 / 落盘时机 / 供应商分组冻结口径**全部逐字保留**。
+ * 计划形状 / 幂等键 / 落盘时机**保留**；2026-12-04 起**不再冻结 supplier_groups**。
  *
  * ⚠️ mixin：`this` = `PurchaseWebhookService` 实例（facade 保留同名薄委托方法）。
  */
-const { splitBySupplier } = require('../supplierSplitService');
-const { logInfo, logWarn } = require('../../utils/logger');
+const { logWarn } = require('../../utils/logger');
 
 const postingPlan = {
   /**
@@ -20,22 +19,38 @@ const postingPlan = {
    *
    * 所以它必须在任何远端写入之前落盘；落盘失败就不能开始写。
    *
-   * ⭐⭐ 2026-10-16（供应商拆分 · 业务负责人拍板 **ⓐ**）：**「按供应商分组」也在这里冻结** ✓
-   *   —— 它在**任何远端写入之前**（建批次行 / 建明细 / 出图都在它之后）⇒ 正合她的口径
-   *   「生成报货单那一下就要分好组」（生成完再拆就晚了 ✗）。落进 `plan.supplier_groups`：
-   *     · **批次号仍然只有一个**（`batch_count` 恒为 1 ✓ 她选的 ⓐ —— 不是"每个供应商一个新号"✗）；
-   *     · 每组带 `group_key`（组级幂等键）与 `document_key`（这一组那张报货单的幂等键），
-   *       且**跟着计划一起落盘** ⇒ 重试时逐字复用（重试换键等于没有幂等 ✗）。
-   *
-   * options.supplierGroups：调用方（多货品引擎）**在调写入口之前**已经算好的那一份分组
-   *   —— 优先用它；两边算出来的**供应商组不一致**时**当场 warn**（不静默挑一个 ✗），
-   *   并按**草稿（= 真正要写的事实）**这一份继续（写谁就以谁为准）。
+   * ⭐⭐ 2026-10-16（供应商拆分 · 业务负责人拍板 **ⓐ**）：曾在这里冻结
+   *   `plan.supplier_groups`（组键 / 单据键随计划落盘，重试逐字复用）。
+   * 2026-12-04：一批一供应商（采购页/退货都在提交时拆独立批次）⇒ **不再冻结
+   *   supplier_groups**；计划里只留 batch/items，出图时按 items 现算。
+   *   `supplier_groups` 字段**不再读取**；计划只认 items，
+   *   复用已冻结的计划前同样先过「多供应商 ⇒ 当场拒绝」的闸门。
    */
-  async ensurePostingPlan(taskId, task, options = {}) {
-    if (task.posting_plan?.version === 1) return task.posting_plan;
+  async ensurePostingPlan(taskId, task) {
     const draft = task.draft || {};
+    // 2026-12-04：一批一供应商。取号 / 写库 / 复用已冻结的计划之前都先校验（零写入）。
+    const assertSingleSupplier = (list) => {
+      const rows = Array.isArray(list) ? list : [];
+      const supplierIds = new Set(rows
+        .map((item) => String(item.supplier_record_id || draft.supplier_record_id || '').trim())
+        .filter(Boolean));
+      if (supplierIds.size > 1) {
+        logWarn(this.supplierSplit.events.multiSupplierBatch, {
+          task_id: taskId,
+          supplier_ids: [...supplierIds],
+          item_count: rows.length,
+          note: '一个采购批次只能包含一个供应商；请按供应商拆开后再提交',
+        });
+        throw new Error(this.supplierSplit.texts.multiSupplierBatch);
+      }
+    };
+    if (task.posting_plan?.version === 1) {
+      assertSingleSupplier(task.posting_plan.items || []);
+      return task.posting_plan;
+    }
     const items = draft.items || [];
     if (!items.length) throw new Error('采购申请草稿没有任何明细，无法生成采购计划');
+    assertSingleSupplier(items);
     const plan = {
       version: 1,
       batch_key: `purchase_batch:${taskId}`,
@@ -65,46 +80,6 @@ const postingPlan = {
         behavior_record_id: item.behavior_record_id || draft.behavior_record_id || '',
       })),
     };
-    // ⭐⭐ 供应商拆分：**同一个批次号下**按供应商分组（她选的 ⓐ）—— 组顺序 = 明细里第一次出现的顺序。
-    const split = splitBySupplier({
-      items: plan.items,
-      batchNo: plan.batch_no,
-      batchKey: plan.batch_key,
-      taskId,
-      config: this.supplierSplit,
-    });
-    // 计划里只留**组的身份与键**（不塞一份明细副本进本地任务文件 —— 明细已经在 `plan.items` 里 ✓）。
-    plan.supplier_groups = split.groups.map((group) => ({
-      supplier_record_id: group.supplier_record_id,
-      supplier_key: group.supplier_key,
-      group_key: group.group_key,
-      document_key: group.document_key,
-      indexes: group.indexes,
-      detail_count: group.detail_count,
-      pair_count: group.pair_count,
-    }));
-    // 调用方（引擎）也算过一遍 ⇒ **交叉核对**：不一致就是真 bug（比如两边读的明细不是同一份），
-    // 如实吵一条，谁也别静默挑一个 ✗。写出去的那一份**以草稿为准**（写谁就以谁为准 ✓）。
-    const supplied = Array.isArray(options.supplierGroups) ? options.supplierGroups : [];
-    if (supplied.length) {
-      const suppliedKeys = supplied.map((group) => String(group?.supplier_key || '')).join('|');
-      if (suppliedKeys !== split.summary.supplier_keys.join('|')) {
-        logWarn(this.supplierSplit.events.mismatch, {
-          task_id: taskId, batch_no: plan.batch_no,
-          supplied_supplier_keys: suppliedKeys,
-          draft_supplier_keys: split.summary.supplier_keys.join('|'),
-          note: '调用方在调写入口之前算的那一组 与 写入口按草稿算的这一组 对不上，按草稿写',
-        });
-      }
-    }
-    // 单供应商（今天绝大多数情况）**不打**这条 —— 免得日常日志被刷屏（她只关心"混了供应商"那种）✓
-    if (split.groupCount > 1) {
-      logInfo(this.supplierSplit.events.grouped, {
-        task_id: taskId, batch_no: plan.batch_no, batch_count: split.batchCount,
-        group_count: split.groupCount, supplier_keys: split.summary.supplier_keys,
-        group_keys: split.summary.group_keys, policy: split.policy, stage: split.stage,
-      });
-    }
     const updated = await this.store.update(taskId, { posting_plan: plan, posting_stage: 'posting_plan_created' });
     return updated.posting_plan;
   },
