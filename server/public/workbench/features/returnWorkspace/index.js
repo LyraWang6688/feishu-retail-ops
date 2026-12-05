@@ -122,8 +122,7 @@ export function mountReturnWorkspace(host) {
       ? `<div class="return-card"><p>${escapeHtml(T.currentDraft)}</p><a class="return-link" href="/r/${encodeURIComponent(current.product_record_id)}?from=purchase_return">${escapeHtml(T.currentDraftLink)}</a></div>`
       : '';
     box.innerHTML = `${currentHtml}<div class="return-card"><p class="return-empty">${escapeHtml(T.empty)}</p>`
-      + `<div class="return-actions"><button class="btn primary" type="button" data-return-scan>${escapeHtml(T.scan)}</button>`
-      + `${state.draft.items.length ? `<button class="btn" type="button" data-return-tab="preview">${escapeHtml(T.tabPreview)}</button>` : ''}</div></div>`;
+      + `<div class="return-actions"><button class="btn primary" type="button" data-return-scan>${escapeHtml(T.scan)}</button></div></div>`;
   };
 
   const render = () => {
