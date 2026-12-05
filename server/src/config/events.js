@@ -190,6 +190,7 @@ const EVENTS = Object.freeze([
   'procurement.delete.rejected',
   'procurement.delete.requested',
   'procurement.delete.snapshot_failed',
+  'procurement.page.manual_product_loaded',
   'procurement.page.new_products_loaded',
   'procurement.page.replenish_loaded',
   'procurement.page.submit_accepted',
