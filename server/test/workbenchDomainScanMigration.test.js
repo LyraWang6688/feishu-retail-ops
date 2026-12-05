@@ -52,7 +52,7 @@ test('新 IA：销售 / 供应直接是卡片；分析 5 张卡；库存直接�
   assert.match(supplyBlock, /title: '鞋类'[\s\S]*actionColumns: 2/, '鞋类必须是 2 列宽卡');
   assert.match(supplyBlock, /label: '采购', href: '\/workbench\/procurement\.html'/, '采购必须打开采购页');
   assert.match(supplyBlock, /label: '验收', href: '\/workbench\/purchase-acceptance\.html'/, '验收必须跳独立验收页');
-  assert.match(supplyBlock, /label: '退货', scanRealm: 'purchase_return'/, '退货必须接领域扫码');
+  assert.match(supplyBlock, /label: '退货', href: '\/workbench\/return\.html'/, '退货进入退货工作台页，不再一点就扫码');
   assert.match(supplyBlock, /label: '货款', href: PURCHASE_TRANSACTION_FORM_URL/, '货款必须有表单落点');
   const actionLabels = ['采购', '验收', '退货', '货款'].map((label) => supplyBlock.indexOf("label: '" + label + "'"));
   assert.deepEqual(actionLabels, [...actionLabels].sort((a, b) => a - b), '鞋类按钮顺序必须是采购/验收/退货/货款');

@@ -1,0 +1,28 @@
+/* 退货工作台：仿当季调整的购物车式页面。 */
+.return-page { max-width: 960px; margin: 0 auto; padding: 16px; }
+.return-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.return-head h1 { font-size:20px; margin:0; }
+.return-tabs { display:flex; gap:8px; margin-bottom:12px; }
+.return-tab { border:1px solid var(--border); background:var(--surface); border-radius:999px; padding:6px 14px; font-size:14px; }
+.return-tab.active { background:var(--primary); color:var(--surface); border-color:var(--primary); }
+.return-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
+.return-product-title { font-weight:600; margin-bottom:10px; }
+.return-row { display:grid; grid-template-columns: 64px 1fr 120px; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--border-light); }
+.return-row:last-child { border-bottom:0; }
+.return-stock { color:var(--text-secondary); font-size:13px; }
+.return-row input, .return-field input, .return-field textarea { width:100%; box-sizing:border-box; padding:8px; border:1px solid var(--border); border-radius:8px; font:inherit; }
+.return-field { display:block; margin-top:10px; }
+.return-field span { display:block; font-size:13px; color:var(--text-secondary); margin-bottom:4px; }
+.return-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.return-actions .btn { width:auto; }
+.return-hint { color:var(--warning); font-size:13px; margin:6px 0 0; }
+.return-link { border:0; background:none; color:var(--primary); padding:0; text-decoration:underline; font:inherit; }
+.return-item { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--border-light); }
+.return-item:last-child { border-bottom:0; }
+.return-item-main { min-width:0; }
+.return-item-sub { color:var(--text-secondary); font-size:13px; margin-top:4px; }
+.return-empty { text-align:center; padding:36px 12px; color:var(--text-secondary); }
+.return-bottom { position:sticky; bottom:0; background:var(--surface); border-top:1px solid var(--border); padding:12px 0; display:flex; gap:8px; align-items:center; justify-content:space-between; }
+.return-total { font-weight:600; }
+.return-bottom .btn { width:auto; }
+.return-busy { opacity:.6; pointer-events:none; }

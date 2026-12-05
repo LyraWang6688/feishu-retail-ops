@@ -254,6 +254,29 @@ const CHAINS = Object.freeze({
 
   // ⭐ #1210：点「打印」只记**打印意图**（不写业务表）——
   //   落点是本地异步 job 文件：print_intent / print_job_id；真正的打印任务另由打印队列生成。
+  'UI.api.item': {
+    fe: 'features/returnWorkspace/index.js', feKey: 'api.post(UI.api.item',
+    route: 'src/routes/workbenchReturnWorkspace.js', routeKey: /router\.post\('\/items'/,
+    service: 'src/services/workbenchReturnWorkspaceService.js', serviceKey: /longDraftStore\.update/,
+    externalLanding: [{ tableName: '本地长期退货草稿（data/return_drafts）', column: 'multi_items.return:pending' }],
+  },
+  'UI.api.clear': {
+    fe: 'features/returnWorkspace/index.js', feKey: 'api.post(UI.api.clear',
+    route: 'src/routes/workbenchReturnWorkspace.js', routeKey: /router\.post\('\/clear'/,
+    service: 'src/services/workbenchReturnWorkspaceService.js', serviceKey: /const clear = async/,
+    externalLanding: [{ tableName: '本地长期退货草稿（data/return_drafts）', column: 'multi_items.return:pending' }],
+  },
+  'UI.api.submit': {
+    fe: 'features/returnWorkspace/index.js', feKey: 'api.post(UI.api.submit',
+    route: 'src/routes/workbenchReturnWorkspace.js', routeKey: /router\.post\('\/submit'/,
+    service: 'src/services/workbenchReturnWorkspaceService.js', serviceKey: /engineInstance\.submitDraft/,
+    landing: [
+      ['purchaseOrderBatch', 'batchNo'], ['purchaseOrderBatch', 'behavior'],
+      ['purchaseOrderBatch', 'quantity'], ['purchaseOrderBatch', 'actualAmount'],
+      ['purchaseOrderBatch', 'returnReason'], ['inventoryLedger', 'quantityChange'],
+    ],
+  },
+
   '`/api/workbench/inventory/adjustments/pairs/${encodeURIComponent(state.inventoryJobId)}/print-intent`': {
     fe: 'features/inventory/adjustment.js', feKey: '/print-intent',
     route: 'src/routes/workbenchInventoryAdjustment.js', routeKey: /router\.post\('\/pairs\/:jobId\/print-intent'/,
