@@ -39,7 +39,7 @@
 | 售后退货 #943/#947 | `services/afterSalesAsyncService.js` + `routes/workbenchOrderActions.js` | `after_sales_job_*`（同一 id）；owner = 工作台登录人 | 有（既有循环，分类器统一） | ✔（`#947` 的页面提示由它取代） |
 | 采购补货 #946 | 扫码页 `routes/scanPage/handlers/purchase.js` + `purchaseWriteBackgroundService` | `purchase_replenish_job_*` | 有（适配器统一循环） | ✔ |
 | 采购退货 | 扫码页同上（`purchase_return` 链） | `purchase_return_job_*` | 有 | ✔ |
-| 采购验收 #944 F3 | `routes/workbench/purchase.js`（确认到货） | `purchase_acceptance_job_*`；owner / 操作人 / 批次号都从路由带下来 | 有 | ✔ |
+| 采购验收 #944 F3 | `routes/workbench/purchase.js`（`/purchase/arrivals/accept`；历史 confirm 已删除） | `purchase_acceptance_job_*`；owner / 操作人 / 批次号都从路由带下来 | 有 | ✔ |
 | **交割单交付** | `routes/workbenchSalesDelivery.js` → `salesDeliveryAsyncService` | `delivery_job_*`；owner = 工作台登录人 | 有（业务异常不重试；瞬时写由飞书写调度器重试） | ✔（`failed` / `partial_failed`） |
 | **交割单付款** | 同上 | `payment_job_*`；owner = 工作台登录人 | 同上 | 同上 |
 

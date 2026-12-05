@@ -52,12 +52,12 @@ test('AC-AN4 配置里**0 孤儿**（能真红：把 `arrivalNote:` 塞回配置
     assert.equal(used.test(feature), false, `⛔ 渲染处不许再有 ${gone} 这一项 ✗`);
     assert.equal(new RegExp(`\\bT\\.${gone}\\b`).test(feature), false, `⛔ 不许再引用 T.${gone} ✗`);
   }
-  // 工作台这条**不再传** `acceptanceText`（路由 / 服务各一处）
-  const route = read('src/routes/workbench.js');
-  const service = read('src/services/workbenchPurchaseArrivalService.js');
-  assert.equal(/acceptanceText:\s*req\.body/.test(route), false, '⛔ 路由不许再转参 ✗');
-  assert.equal(/acceptanceText\s*=/.test(service), false, '⛔ 工作台到货服务不许再收入参 ✗');
-  assert.equal(/^\s*acceptanceText,\s*$/m.test(service), false, '⛔ 也不许再透传 ✗');
+  // 2026-12-05：confirm-only 的 `workbenchPurchaseArrivalService.js` 已删除；
+  // 当前验收路由是 purchase.js，整条 confirm 链路都不许再带 acceptanceText。
+  const route = read('src/routes/workbench/purchase.js');
+  const servicePath = path.join(ROOT, 'src/services/workbenchPurchaseArrivalService.js');
+  assert.equal(fs.existsSync(servicePath), false, '⛔ confirm-only 服务已删除 ✗');
+  assert.equal(/acceptanceText/.test(route), false, '⛔ 工作台验收路由不许再带 acceptanceText ✗');
 });
 
 test('AC-AN2 ⭐⭐「验收原话」整条概念已删净（真表无此列；能真红：塞回即红）', () => {

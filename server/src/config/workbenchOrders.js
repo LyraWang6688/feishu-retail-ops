@@ -63,36 +63,12 @@ const WORKBENCH_SETTLEMENT_LABELS = Object.freeze({
 });
 
 /**
- * ⭐ 2026-10-09 追加：「订单列表 · **采购**子 tab」的「**验收到货**」入口（业务负责人逐字：
- *   「**采购**，按照**采购订单**，有**验收到货**的按钮」）。
- *
- * 这一组是**服务端**给页面的人话（页面把 `error` 原样显示出来）。
- * 到货判断统一看供应主表的**发生行为**（`PURCHASE_IN`），不再使用到货状态配置。
- */
-const WORKBENCH_ARRIVAL_TEXTS = Object.freeze({
-  needBatchNo: '请选择要验收的采购批次（这一行没有报货批次号）',
-  noRequestRows: '这一批没找到采购申请明细（采购退货单不能验收到货）',
-});
-
-/**
  * ⭐⭐ 2026-10-11（业务负责人 20:30 确认）：工作台「订单列表 → 待补充」里那条
  * **待补样品**待办的**人话**（服务端 → 页面直接显示）。
  *
  * 业务事实：**样品被卖掉、她又没指定用哪个码的门盒补** ⇒ 待办；她选一个码 ⇒ 补掉（门盒→样品，1 双）。
  * ⚠️ 这些不是业务状态（状态取值仍在各自的配置里），只是"这一步成没成、为什么没成"的话。
  */
-
-/**
- * 「她填错了」这一类拒绝（= HTTP 400，**一个字节都没写**）的 reason 白名单。
- * ⚠️ 其余（读不到 / 算不出 / 入库失败）按"业务没做成"处理（502），
- *    但**原因照样原样回到页面** —— 判据是"页面上看不看得见原因"，不是状态码。
- */
-const WORKBENCH_ARRIVAL_INPUT_REASONS = Object.freeze([
-  'no_batch_no',
-  'no_request_rows',
-  'amount_missing',
-  'amount_invalid',
-]);
 
 /**
  * ⭐⭐ 2026-10-12：**订单列表的读取优化**（业务负责人：「它一直说正在读取订单」）。
@@ -178,8 +154,6 @@ module.exports = {
   WORKBENCH_ORIGINAL_TEXT_PREFIX,
   WORKBENCH_ORDERS_TEXTS,
   WORKBENCH_SETTLEMENT_LABELS,
-  WORKBENCH_ARRIVAL_TEXTS,
-  WORKBENCH_ARRIVAL_INPUT_REASONS,
   DEFAULT_ORDERS_CACHE_MS,
   ORDER_FIELD_KEYS,
   ORDER_SUPPORT_FIELD_KEYS,

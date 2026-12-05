@@ -84,7 +84,6 @@ export const ORDERS_API = {
   drafts: '/api/workbench/sales/drafts',
   // 采购验收：读采购申请 + 按批次确认到货（既有路由）。
   purchaseRequests: '/api/workbench/purchase/requests',
-  arrivalConfirm: '/api/workbench/purchase/arrivals/confirm',
 };
 
 /**

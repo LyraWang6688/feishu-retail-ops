@@ -196,7 +196,6 @@ test('AC-AR2 ⭐⭐ 验收链路**没有**金额闸门（回归哨兵：别被�
   // ① 源码哨兵：验收相关配置/服务里**不读** `PURCHASE_AMOUNT`（那是补货/退货那一套 ✓）
   const arrivalFiles = [
     'src/services/scanArrivalService.js',
-    'src/services/workbenchPurchaseArrivalService.js',
     'src/services/purchaseArrivalConversationService.js',
   ];
   for (const rel of arrivalFiles) {
@@ -204,7 +203,8 @@ test('AC-AR2 ⭐⭐ 验收链路**没有**金额闸门（回归哨兵：别被�
     assert.equal(/PURCHASE_AMOUNT|requiredByRealm/.test(src), false, `⛔ 验收链路不许引入金额闸门 ✗（${rel}）`);
   }
   // ② 端到端那条：验收提交**不带金额字段**也能走（它自己那条链的必填只有"发生金额"，与补货那套**不同源** ✓）
-  const accept = fs.readFileSync(path.join(SERVER_DIR, 'src/services/workbenchPurchaseArrivalService.js'), 'utf8');
+  //   2026-12-05：confirm-only 服务已删除；当前 /accept 路由仍用 actualAmount。
+  const accept = fs.readFileSync(path.join(SERVER_DIR, 'src/routes/workbench/purchase.js'), 'utf8');
   assert.match(accept, /actualAmount/, '验收那条仍是 `actualAmount`（=到货发生金额 ✓ 另一套语义 ✓）');
 });
 

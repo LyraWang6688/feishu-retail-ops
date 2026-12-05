@@ -41,7 +41,7 @@
 - 工作台「采购 → 验收」**已经是工作台自己的页**（`kind:'orders'` / `mode:'purchase'`）✓；
   **只有一颗【扫码验收】按钮**会跳 `/s/accept`（`features/orders/index.js:378`）✗
 - ⭐ 改造 = 把这颗按钮做成**工作台内的一屏**（批次明细只读 ＋ 实际金额/验收原话 ⇒【确认到货】
-  走**既有** `POST /api/workbench/purchase/arrivals/confirm` ⇒ 加库存走**既有** `InventoryService.applyPurchase`）✓
+  走**既有** `POST /api/workbench/purchase/arrivals/accept`（2026-12-05 起；历史 confirm 已删除）⇒ 加库存走**既有** `InventoryService.applyPurchase`）✓
 - 🔴 **「扫码」那一步物理上仍在扫码页** `/s/{编号}` —— 因为**标签二维码印的就是那个 URL**（不换标签绕不开）✓
   ⇒ `/s/accept` **保留、仍能用**（**不许删** ✗）；详见 `docs/acceptance-into-workbench-2026-10-14.md`
 
