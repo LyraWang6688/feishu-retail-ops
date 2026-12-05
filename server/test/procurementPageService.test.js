@@ -320,7 +320,8 @@ test('config 可注入：把补货窗口改成 1 天 ⇒ 筛选公式跟着变�
   const gateway = makeGateway({ sales: [], products: [], behaviors: [] });
   const service = createProcurementPageService({ gateway, config: custom, now: () => NOW, logger: {} });
   await service.loadReplenish({});
-  assert.match(gateway.calls[0].filter, /TODAY\(\)-1/);
+  const salesCall = gateway.calls.find((call) => call.kind === 'listByFilter' && call.tableKey === 'salesDetail');
+  assert.match(salesCall.filter, /TODAY\(\)-1/);
 });
 
 test('补货读 salesDetail 遇到 1254607 会短重试，成功后正常返回', async () => {
