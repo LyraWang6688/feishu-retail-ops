@@ -159,7 +159,7 @@ test('AC-P4 关联记录里认不出编码、显示文本是「现货/预订」�
 });
 
 // ── 2026-11-21：采购明细「已入库数量」Lookup → 未到货 ─────────────────────
-const P = Object.freeze({ product: '编号', size: '尺码', quantity: '数量', arrivedQuantity: '已入库数量' });
+const P = Object.freeze({ product: '编号', size: '尺码', quantity: '数量', arrivedQuantity: '入库数量' });
 const pendingRow = ({ product = 'recA', size = 39, quantity = 1, arrived = '' } = {}) => ({
   record_id: 'pd_' + Math.random().toString(36).slice(2, 8),
   fields: {

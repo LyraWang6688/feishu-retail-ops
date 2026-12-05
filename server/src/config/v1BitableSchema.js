@@ -547,10 +547,10 @@ const V1_BITABLE_SCHEMA = {
         //   只读（type=20 Formula）—— 代码只读、不写，用于 9 点采购推送的供应商行。
         supplier: '供应商',
       },
-      // 2026-11-21：生产新增「已入库数量」= 库存流水 Lookup（按报货批次号 + 库存键）；
-      // 只读，补货用来算「数量 - 已入库数量」。
+      // 2026-11-21：生产新增库存流水 Lookup（按报货批次号 + 库存键）；只读，补货算「数量 - 已入库数量」。
+      // 2026-12-05 真表已改名「入库数量」；schema 不跟真表走 ⇒ fieldNames 裁剪 FieldNameNotFound（补货 502）。
       readOnlyFields: Object.freeze({
-        arrivedQuantity: Object.freeze({ name: '已入库数量', type: 19, uiType: 'Lookup', writable: false }),
+        arrivedQuantity: Object.freeze({ name: '入库数量', type: 19, uiType: 'Lookup', writable: false }),
         // 双向关联反向字段；修改批次减少数量时读取已关联销售明细。
         salesDetails: Object.freeze({ name: '销售明细', type: 21, uiType: 'DuplexLink', writable: false }),
       }),
