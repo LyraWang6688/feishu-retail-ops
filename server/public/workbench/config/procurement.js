@@ -55,7 +55,7 @@ export const PROCUREMENT_UI = Object.freeze({
     authFailed: '工作台启动失败：',
     supplierLabel: '供应商',
     supplierUnassigned: '未标注',
-    manualAdded: '手动添加',
+    manualAdded: '扫码补报',
     addCustomSize: '＋ 添加尺码',
     stockCustomOnlyHint: '当前尺码有库存，不显示标准尺码；需要补货请添加自定义尺码。',
     customSizePlaceholder: '尺码',

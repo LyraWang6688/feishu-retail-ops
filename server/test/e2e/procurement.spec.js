@@ -560,7 +560,7 @@ test('AC-P33 扫码不在列表：自动加手动卡，数量进入提交 payloa
   await openPage(page);
   await page.locator('[data-pr-scan]').click();
   await expect(page.getByText('88888 · 蓝色')).toBeVisible();
-  await expect(page.getByText('手动添加')).toBeVisible();
+  await expect(page.getByText('扫码补报')).toBeVisible();
   await qtyOf(page, 'recManual', 39).fill('2');
   await page.locator('[data-pr-submit]').click();
   await expect.poll(() => calls.submit.length).toBe(1);
