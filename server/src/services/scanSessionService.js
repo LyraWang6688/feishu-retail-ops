@@ -297,6 +297,9 @@ const createScanSessionService = (options = {}) => {
           ...sale,
           status: sessionConfig.statuses.draft,
           lines: [],
+          // 清空本单 = 这一单的临时输入全部作废；下一单不要带上一单的备注。
+          remark: '',
+          draft_form: null,
           master_record_id: '',
           order_no: '',
           detail_ids: [],
@@ -424,6 +427,9 @@ const createScanSessionService = (options = {}) => {
           lines: [],
           // 这一单已提交 ⇒ 草稿已消费；不要在草稿箱里留一份可再次提交的副本。
           draft_id: '',
+          // 备注/草稿快照属于**这一单**；提交后清掉，下一单不要回填旧备注。
+          remark: '',
+          draft_form: null,
           master_record_id: '',
           order_no: '',
           detail_ids: [],
