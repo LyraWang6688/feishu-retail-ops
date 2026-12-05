@@ -261,14 +261,16 @@ test('AC-AR2 🔴 扫码页那条"完成验收"的写入入口已退场（**源�
   assert.equal(/handleAcceptFinishRows/.test(routes), false, '它的 handler 也必须已退场 ✗');
   assert.equal(/renderAcceptancePage/.test(rendererSource()), false, '验收页渲染函数已退场 ✓');
   const workbench = readWorkbenchRoutes();
-  assert.match(workbench, /router\.post\('\/purchase\/arrivals\/confirm'/, '仍成立：工作台"确认到货"照旧 ✓');
+  assert.match(workbench, /router\.post\(arrivalTab\.api\.accept/, '仍成立：工作台验收走当前 /accept ✓');
+  assert.equal(workbench.includes("router.post('/purchase/arrivals/confirm'"), false, '历史 confirm 已删除 ✓');
 });
 
-test('AC-AR3 🔴 那条"到货状态/金额/幂等"的验收标准已随验收页退场（能力仍在工作台那条路上）', async () => {
-  // ⭐ 仍成立的部分（**照旧不许动** ✓）：工作台「确认到货」接口 + 加库存通路都在 ✓
+test('AC-AR3 🔴 那条"到货状态/金额/幂等"的验收标准已随验收页退场（能力仍在工作台 /accept）', async () => {
+  // ⭐ 仍成立的部分（**照旧不许动** ✓）：工作台 /accept 验收 + 加库存通路都在 ✓
   const SRC = path.join(__dirname, '../src');
   const routes = readWorkbenchRoutes();
-  assert.match(routes, /router\.post\('\/purchase\/arrivals\/confirm'/, '工作台"确认到货"仍在 ✓');
+  assert.match(routes, /router\.post\(arrivalTab\.api\.accept/, '工作台验收 /accept 仍在 ✓');
+  assert.equal(routes.includes("router.post('/purchase/arrivals/confirm'"), false, '历史 confirm 已删除 ✓');
   const inventory = fs.readFileSync(path.join(SRC, 'services/inventoryService.js'), 'utf8');
   assert.match(inventory, /applyPurchase/, '加库存仍走 `InventoryService.applyPurchase` ✓');
   // 而扫码页那条验收渲染/会话入口**必须没有** ✓

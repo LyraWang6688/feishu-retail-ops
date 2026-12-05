@@ -554,8 +554,6 @@ const EVENTS = Object.freeze([
   'workbench.purchase.acceptance_doc.failed',
   'workbench.purchase.arrival_accept.failed',
   'workbench.purchase.arrival_accept.print_intent_flush_failed',
-  'workbench.purchase.arrival_confirm.failed',
-  'workbench.purchase.arrival_confirm.rejected',
   'workbench.purchase.arrival_detail.failed',
   'workbench.purchase.requests.failed',
   'workbench.purchase.supplier_balances.failed',

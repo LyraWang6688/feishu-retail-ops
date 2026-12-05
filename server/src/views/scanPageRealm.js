@@ -99,7 +99,7 @@ const REALMS = Object.freeze([
   //     ＋ Lead 切的 cut A（路由 / 渲染 / 会话入口先退场 ⇒ 已进 main）／cut B（**领域本身**退场，本刀）
   //   ⚠️ 旧 `?from=accept` ⇒ 按既有口径「**认不出的值一律回落缺省（库存）**」✓（与已退役的
   //      `?from=purchase` / `?from=accessory` / `?from=new` 同一条，不报错、不白屏 ✓）
-  //   ⚠️ 能力**不是删功能** ✗：验收仍在**工作台**那条路上（`/api/workbench/purchase/arrivals/confirm` ✓）。
+  //   ⚠️ 能力**不是删功能** ✗：验收仍在**工作台**那条路上（当前 `/api/workbench/purchase/arrivals/accept`）。
 ]);
 
 /** 切换条上的 tab = 全部领域（旧「标签」`product` 已整块删除）。 */

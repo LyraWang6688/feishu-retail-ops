@@ -81,13 +81,12 @@
 | --- | --- | --- | --- |
 | 销售 · 销售建单 | 扫码页销售领域 `GET/POST /s/{编号}?from=sales` → `scanWriteService` → `SalesEntryService.createSalesEntryWithOrderNo` | **扫码建单**（群聊入口与扫码入口共用同一份建单 / 单号逻辑） | `src/services/scanWriteService.js:71-89`（`createEntry = options.createSalesEntry \|\| createSalesEntryWithOrderNo`） |
 | 库存 · 单款查询 | 扫码页库存领域 `GET /s/{编号}?from=inventory`（只读看库存） | **扫一扫**（她用手机扫码看单款） | `src/routes/scanPage.js`（`from=inventory` 领域仍在） |
-| 采购 · 验收到货 | ① 服务端 HTTP：`POST /api/workbench/purchase/arrivals/confirm` → `WorkbenchPurchaseArrivalService.confirmArrival`；② 底层链路：`PurchaseArrivalConversationService.confirmBatchArrival` → `buildPlan` → `confirmLocked` → `PurchaseWebhookService.confirmArrival` → 逐条 `InventoryService.applyPurchase` + `PurchaseOrderBatchService.markArrived` | **扫码验收**（`/s/{编号}` 的验收模式）与**群话题对话式核对**共用**同一条**会话 / 入库链路 | `src/services/scanArrivalService.js:9-10`（文件头就写明调 `confirmBatchArrival`）、同文件 `:270` 调 `conversation.confirmBatchArrival(...)`；`src/routes/workbench.js:64-95` |
+| 采购 · 验收到货 | ⭐ 2026-12-05 更新：历史 `POST /purchase/arrivals/confirm` 已删除；当前唯一验收 HTTP 入口是 `POST /purchase/arrivals/accept`。底层链路不变：`PurchaseArrivalConversationService.confirmBatchArrival` → `buildPlan` → `confirmLocked` → `PurchaseWebhookService.confirmArrival` → 逐条 `InventoryService.applyPurchase` + `PurchaseOrderBatchService.markArrived` | **扫码验收**（`/s/{编号}` 的验收模式）与**群话题对话式核对**共用**同一条**会话 / 入库链路 | `src/services/scanArrivalService.js:9-10`（文件头就写明调 `confirmBatchArrival`）、同文件 `:270` 调 `conversation.confirmBatchArrival(...)`；`src/routes/workbench/purchase.js` |
 | （顺带）「验收到货」的**独有价值** | 工作台那一下 = **「按采购申请数全额到货」的一键确认**（`ARRIVAL_CONFIRM.defaultAcceptanceText = '工作台 · 验收到货：按采购申请数全部到货'`，由她确认 / 可改） | 扫码验收 = **逐个扫码 + 填实际数量**（实际到货与申请数不一致时用它） | `public/workbench/config/orders.js:137` |
 
-⚠️ **如实说清**：`POST /api/workbench/purchase/arrivals/confirm` 这条 **HTTP 接口当前没有 UI 调用方了**
-（唯一的调用方是工作台「验收到货」那个界面，`features/orders/index.js:738`）——
-但**它下面的链路、`features/orders` 的采购模式、《config/orders.js》里的验收文案都原样保留**
-（既没删也没改）：将来若要把「一键按申请数全额到货」加回来，**加回一条配置入口即可**，不用重写。
+⚠️ **2026-12-05 更新**：`POST /api/workbench/purchase/arrivals/confirm` 已在确认无调用方后**删除**；
+当前验收只走 `/purchase/arrivals/accept`（实际到货数量 + 验收入库）。
+下面关于 confirm 的描述是 2026-10-12 的历史留痕，不再是现行入口。
 
 ---
 
@@ -171,8 +170,8 @@
    「不是，我的意思是说，**我们的验收还是只在扫码页呀，我不需要在工作台呀**」）
    ⇒ 采购 tab 现在只有「订单列表」（占位）与「供应商往来款」（占位）两个子页；
    **验收动作与它的入口都在扫码页**（`/s/accept`，由扫码那条线负责）；
-   后端验收接口 `POST /api/workbench/purchase/arrivals/confirm` 与既有验收台代码**保留**（见第 3 节），
-   但**工作台不再提供任何通往它的按钮 / 表单**。
+   后端历史验收接口 `POST /api/workbench/purchase/arrivals/confirm` 已于 2026-12-05 删除；
+   当前验收只走 `/purchase/arrivals/accept`。
 8. **`features/purchase/**`（老「采购管理」页）** 自 2026-10-09 起**没有任何页面挂载**
    （页面 `purchase.html` / `purchase-return.html` 已按她口令删除），模块先留着没删。
 9. **工作台 HTML 里不再有品牌行 / 页面主标题**（2026-10-12）：`index.html` 的

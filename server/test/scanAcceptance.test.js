@@ -238,9 +238,9 @@ test('AC-A1 工作台的扫码验收入口**已改造进工作台**（不再跳 
   //   依据：业务负责人 2026-10-15 逐字「（一键确认按申请数）……**实际到多少就是到多少**」
   //     ⇒ 前端**不再有**"按申请数一键确认"的调用路径 ✗（那条自述「全部按申请数到货」⇒ 会把少到的补齐 ✗）
   //     ⇒ 一律走 `accept`、提交她填的**实际值** ✓。
-  //   ⚠️ **判据没丢**：这条的本意是"这一页**确实通过某个接口提交**"⇒ 换接口名后**仍然钉着同一件事** ✓；
-  //      `POST /purchase/arrivals/confirm` 端点/服务与 `ORDERS_API.arrivalConfirm` 常量**保留** ✓
-  //      （下面那条 `assert.match(config, /arrivalConfirm: .../)` 照旧 ✓）。
+  //   ⚠️ **判据没丢**：这条的本意是"这一页**确实通过某个接口提交**"⇒ 换接口名后**仍然钉着同一件事** ✓。
+  //   ⭐ 2026-12-05：历史 `POST /purchase/arrivals/confirm` 与 `arrivalConfirm` 常量已删除
+  //      （前端没有调用方、生产日志没有 POST；只保留当前 /accept）。
   for (const needle of [
     'data-view="arrival-submit"',
     'data-field="arrival-amount"',
@@ -251,7 +251,7 @@ test('AC-A1 工作台的扫码验收入口**已改造进工作台**（不再跳 
   assert.equal(detail.includes('data-field="arrival-note"'), false, '⛔「到货说明」输入框不许再回来 ✗');
   const cardBlock = orders.slice(orders.indexOf('const purchaseBatchCardHtml'), orders.indexOf('const purchaseBatchCardHtml') + 2000);
   assert.equal(cardBlock.includes('data-field="arrival-amount"'), false, '列表页不再原地展开验收表单 ✓');
-  assert.match(config, /arrivalConfirm: '\/api\/workbench\/purchase\/arrivals\/confirm'/);
+  assert.equal(/arrivalConfirm:/.test(config), false, '历史 arrivalConfirm 常量已删除');
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

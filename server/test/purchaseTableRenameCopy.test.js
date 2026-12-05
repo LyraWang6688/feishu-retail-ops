@@ -190,9 +190,11 @@ test('AC-R3 新叫法逐字：给她看的用「采购单」/「采购明细」�
   // ① ⛔ 2026-10-28：原来这里断言 9 点推送的采购区标题（`config/pendingDealPush.js`）——
   //   那条推送已整体删除（业务负责人：「9 点群推送不再需要」）⇒ 没有可断言的标题了。
   //   下面②③④ 那几处**仍在她眼前**的文案照旧逐字钉住（判据没有放宽）。
-  // ② 工作台验收：找不到那一批时的报错
-  const arrival = readSrc('services/workbenchPurchaseArrivalService.js');
-  assert.ok(arrival.includes('没找到采购单 ${wanted} 的采购明细'), '报错用「采购单 X 的采购明细」');
+  // ② 工作台验收：当前 /accept 页面读不到明细/空明细时的报错
+  //   （历史 confirm-only 服务已删除；新叫法仍在工作台验收文案里）
+  const arrival = readSrc('config/workbenchArrival.js');
+  assert.ok(arrival.includes('这一批的采购明细没读到'), '报错仍用「采购明细」');
+  assert.ok(arrival.includes('这一批没有可验收的采购明细'), '空明细仍用「采购明细」');
   assert.equal(arrival.includes('没找到报货批次'), false);
   // ③ 到货入库：找不到那一批时的报错（业务口径）
   //   ⭐ 2026-10-18 成对迁移（task-6 文件大小门禁）：`writeArrivalAcceptance` / `nextBatchNo` /

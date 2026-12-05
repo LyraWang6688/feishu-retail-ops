@@ -7,7 +7,6 @@
 const express = require('express');
 const { V1BitableGateway } = require('../../services/v1BitableGateway');
 const { createPurchaseQueryRouter } = require('../purchaseQuery');
-const { WorkbenchPurchaseArrivalService } = require('../../services/workbenchPurchaseArrivalService');
 const { createPurchaseQueryService } = require('../../services/purchaseQueryService');
 const { PurchaseWebhookService } = require('../../services/purchaseWebhookService');
 const { PurchaseArrivalConversationService, parseActualAmount } = require('../../services/purchaseArrivalConversationService');
@@ -60,12 +59,12 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
   const router = express.Router();
   // 同一批次的「修改 / 删除」共用一把串行队列键 ⇒ 改到一半不会被删掉（反之亦然）。
   const procurementBatchQueue = new KeyedSerialQueue();
-  // 采购/验收到货入口：挂既有鉴权，不新开入库路径；金额必填。
-  let purchaseArrival = options.purchaseArrival || null;
+  // 验收会话只给 /accept 用；历史 /confirm 入口已于 2026-12-05 删除。
+  let purchaseArrivalConversation = options.purchaseArrivalConversation || null;
   // ⭐ 2026-11-17：验收单（对方单据）要在**主体写完之后**再写这一批的附件 —— 必须与验收链路
   //   共用同一个 `PurchaseWebhookService` 实例（同一个 store / gateway）。用例可注入 `options.webhooks`。
   //   🔴 事故修复：`runRest` 曾直接写 `webhooks.orderBatches...`，而 `webhooks` 只是
-  //   `resolvePurchaseArrival()` 里的**局部变量** ⇒ 带验收单提交时后台抛 `webhooks is not defined`
+  //   `resolvePurchaseArrivalConversation()` 里的**局部变量** ⇒ 带验收单提交时后台抛 `webhooks is not defined`
   //   （库存/验收主体已写成功，附件永远没写、任务被标失败）。读实例一律走这个入口。
   let arrivalWebhooks = options.webhooks || null;
   const resolveArrivalWebhooks = (gateway) => {
@@ -76,12 +75,12 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
     }
     return arrivalWebhooks;
   };
-  const resolvePurchaseArrival = () => {
-    if (!purchaseArrival) {
+  const resolvePurchaseArrivalConversation = () => {
+    if (!purchaseArrivalConversation) {
       const arrivalGateway = options.gateway || new V1BitableGateway();
       const webhooks = resolveArrivalWebhooks(arrivalGateway);
       const paymentTransactions = createPurchaseTransactionService({ gateway: arrivalGateway });
-      const arrivalConversation = new PurchaseArrivalConversationService({
+      purchaseArrivalConversation = new PurchaseArrivalConversationService({
         gateway: arrivalGateway,
         // ⚠️ 与采购链路**共用同一个任务存储**：`confirmArrival` 要读的草稿就在那里。
         store: webhooks.store,
@@ -109,12 +108,8 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
           });
         },
       });
-      purchaseArrival = new WorkbenchPurchaseArrivalService({
-        purchaseQuery: createPurchaseQueryService(arrivalGateway),
-        arrivalConversation,
-      });
     }
-    return purchaseArrival;
+    return purchaseArrivalConversation;
   };
   /**
    * ⭐ 2026-11-12（业务负责人）：验收单上传 —— 手机拍照/选图；原始二进制 POST（不改全局 multipart），
@@ -141,25 +136,6 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
         request_id: req.requestId, file_name: rawName, error: error.message,
       });
       return res.status(502).json({ success: false, error: arrivalTab.texts.counterpartyDocUploadFailed });
-    }
-  });
-  router.post('/purchase/arrivals/confirm', async (req, res) => {
-    const batchNo = String(req.body?.batchNo || '').trim();
-    try {
-      const result = await resolvePurchaseArrival().confirmArrival({
-        batchNo,
-        actualAmount: req.body?.actualAmount,
-        operatorOpenId: req.workbenchUser?.open_id,
-      });
-      return res.json({ success: true, ...result });
-    } catch (error) {
-      logError('workbench.purchase.arrival_confirm.failed', {
-        request_id: req.requestId, batch_no: batchNo, error: error.message,
-      });
-      // 失败口径与 `workbenchOrderActions` 同一套：她填错的 400 / 业务拒绝 502，
-      // **两种都把原因原样回到页面**（页面上看得见原因，不许静默）。
-      const status = error?.statusCode === 400 ? 400 : error?.statusCode === 503 ? 503 : 502;
-      return res.status(status).json({ success: false, error: error.message });
     }
   });
   /**
@@ -258,9 +234,9 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
     validateSize: validateArrivalSize,
     config: (options.writeConfig || SCAN_WRITE).acceptance,
     store: options.arrivalStore,
-    // 工作台 accept 直接用 `resolvePurchaseArrival()` 构造的会话（含 markBatchArrived）；
+    // 工作台 accept 直接用 `resolvePurchaseArrivalConversation()` 构造的会话（含 markBatchArrived）；
     // 扫码页那条旧链路不传（保持无这些写口）。
-    arrivalConversation: () => resolvePurchaseArrival().arrivalConversation,
+    arrivalConversation: () => resolvePurchaseArrivalConversation(),
     // ⭐ 2026-10-29（F1/F2）：两条新判据的人话真源在 `config/workbenchArrival.js`
     //   （服务自己的 `texts` 仍以 `SCAN_WRITE.texts` 为基底；这里只覆盖新增那两句 ✓）
     texts: {
