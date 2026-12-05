@@ -30,6 +30,7 @@ const createScanWritePurchase = ({
    */
   const submitPurchaseReturn = async ({
     openId, submitKey, productRecordId = '', number = '', entries = [], requestId = '', orderAmount = '',
+    returnReason = '',
     // ⭐⭐ 2026-10-18（task-2）：可选会话键（机制与 submitReplenish 逐字同源 ✓ 不传 ⇒ 改前行为不变 ✓）
     sessionKey = '',
   }) => {
@@ -123,6 +124,7 @@ const createScanWritePurchase = ({
       const color = textValue(product.fields?.[productFields.color]).trim();
       const items = picked.map(({ size, quantity }) => ({
         size, quantity,
+        ...(String(returnReason || '').trim() ? { return_reason: String(returnReason) } : {}),
         product_record_id: productId,
         product_number: productNumber(product),
         item_no: itemNo,
@@ -142,6 +144,7 @@ const createScanWritePurchase = ({
         //   ⇒ 写进退货批次行的「实际金额」（由 `purchaseReturnService` 在批次行建好后落）。
         //   ⚠️ 页面那道闸门已拦了空与非数字；这里原样透传（不重算 ✗）。
         order_amount: String(orderAmount ?? '').trim(),
+        ...(String(returnReason || '').trim() ? { return_reason: String(returnReason) } : {}),
       };
       // task id 由**这一次提交的幂等键**推出来 ⇒ 重放同一个键 = 同一个任务
       // ⇒ 批次行 / 明细行 / 库存操作都命中既有幂等（只写一次）。

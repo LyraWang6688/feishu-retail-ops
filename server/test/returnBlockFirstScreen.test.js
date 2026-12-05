@@ -110,6 +110,8 @@ test('AC-RF1b 🔴 **首屏**即见：尺码行 + 整单金额 + 生成按钮（
     '最下面那颗提交按钮 = 配置里那句（现为「退货」）✓');
   assert.equal(block.includes('生成采购退货'), false, '🔴 旧按钮名不许回来（塞回即红 ✓）');
   assert.match(block, /data-view="return-stock"/, '每行那个"当前库存数量"列也在 ✓');
+  assert.match(block, /name="return_reason"/, '每个退货货品的退货原因输入框也在 ✓');
+  assert.match(block, /退货原因（可不填）/, '退货原因标签来自配置 ✓');
 });
 
 test('AC-RF1c ⭐ 这一刀**只动退货那一个**：退货那个 `<details>` 已删（塞回 ⇒ 红 ✓）', () => {

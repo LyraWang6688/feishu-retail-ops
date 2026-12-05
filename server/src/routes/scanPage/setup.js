@@ -514,6 +514,7 @@ const createScanPageSetup = ({ options, deps }) => {
           productRecordId: restInput.productRecordId,
           number: restInput.number,
           orderAmount: restInput.orderAmount,
+          ...(restInput.returnReason ? { returnReason: restInput.returnReason } : {}),
           entries: restInput.entries,
           // ⚠️ 同上：旧页面不带这个键（入参形状逐字不变 ✓）
           ...(sessionKey ? { sessionKey } : {}),

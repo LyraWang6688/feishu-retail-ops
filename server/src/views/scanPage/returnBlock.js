@@ -9,6 +9,17 @@ const { delistConfirmHtml } = require('./delistConfirm');
 const { buildReturnPreview } = require('../../services/returnPreviewService');
 
 
+
+/** 每个退货货品的「退货原因」输入（选填；原文保留，批次层按货品顺序汇总）。 */
+const returnReasonRowHtml = (write, rf, value = '') => {
+  const fields = write?.fields || {};
+  const max = Number(SCAN_WRITE.purchaseReturn.returnReasonMaxLength) || 200;
+  return '<div class="form-row form-row--return-reason"><label>' + escapeHtml(rf.returnReasonLabel || '')
+    + '</label><textarea name="' + escapeHtml(fields.returnReason) + '" maxlength="' + escapeHtml(String(max))
+    + '" rows="2" placeholder="' + escapeHtml(rf.returnReasonPlaceholder || '') + '">' + escapeHtml(value || '')
+    + '</textarea></div>';
+};
+
 const previewMoney = (cents) => {
   const amount = Number(cents || 0) / 100;
   return '¥' + (Number.isInteger(amount) ? amount.toLocaleString('en-US') : amount.toFixed(2));
@@ -241,7 +252,7 @@ ${hiddenField(fields.delistProductIds, '')}
 ${sizesNotice}
 <p class="hint" data-view="${escapeHtml(rf.hintView)}" hidden></p>
 ${rows}
-${sizes.length ? `${purchaseAmountRowHtml(write)}
+${sizes.length ? `${purchaseAmountRowHtml(write)}${returnReasonRowHtml(write, rf, view.return_reason || '')}
 <p class="hint" data-return-draft-status role="status" aria-live="polite"></p>
 ${multiItemBlockHtml(write, view, 'return', page)}
 <button type="submit" class="btn btn--primary"${submitFeedbackAttrs(write)}>${escapeHtml(rf.submitLabel)}</button>

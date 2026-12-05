@@ -59,6 +59,10 @@ const multiItemPayloadJson = (items = [], mode = '') => JSON.stringify(
     if (mode === 'return' && item && item.supplier_name) {
       out.supplier_name = String(item.supplier_name);
     }
+    // 2026-12-05：每个退货货品自己的退货原因（原文保留；空值不加）。
+    if (mode === 'return' && item && item.return_reason) {
+      out.return_reason = String(item.return_reason);
+    }
     out.entries = (Array.isArray((item || {}).entries) ? item.entries : []).map((entry) => {
       const line = {};
       for (const key of MULTI_ITEM_ENTRY_KEYS) {
@@ -129,6 +133,7 @@ const multiItemBlockHtml = (write, view = {}, mode = '', page = {}) => {
     ...(mode === 'return' && view.supplier_name ? { supplier_name: view.supplier_name } : {}), entries: [],
     ...(mode === 'return' && view.stock_total !== undefined && view.stock_total !== null
       ? { stock_total: view.stock_total } : {}),
+    ...(mode === 'return' && view.return_reason ? { return_reason: String(view.return_reason) } : {}),
   };
   const already = Array.isArray(view.multi_items) ? view.multi_items : [];
   const attr = (name, value) => (value === undefined || value === null || value === ''

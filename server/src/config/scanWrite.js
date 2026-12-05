@@ -210,6 +210,8 @@ const FIELDS = Object.freeze({
   // ⭐⭐ 2026-10-14 晚：**整单金额**（她：「**只写一个整单金额**（一次填一个总额，和补货一样～）」）
   //   —— 补货 / 退货**共用同一个 `name`**（唯一来源 = `PURCHASE_AMOUNT.field` ✓ 不抄两份 ✗）。
   purchaseAmount: PURCHASE_AMOUNT.field, delistProductIds: 'delist_product_ids', stockSnapshot: 'stock_snapshot', delistConfirmed: 'delist_confirmed', delistPick: 'delist_pick', delistPicked: 'delist_picked',
+  // 2026-12-05：退货页「每个货品」的退货原因（选填，原文写入批次汇总）。
+  returnReason: 'return_reason',
   // 扫码验收：单选一个尺码 + 一个数量 + 最后一步的「发生金额」。
   acceptSize: 'accept_size',
   acceptQuantity: 'accept_quantity',
@@ -445,6 +447,8 @@ const PURCHASE_RETURN = Object.freeze({
   // 单次最多勾几个尺码 / 单个尺码最多几双。
   maxSizes: readInt(process.env, 'SCAN_RETURN_MAX_SIZES', 30, { min: 1, max: 100 }),
   maxQuantity: readInt(process.env, 'SCAN_RETURN_MAX_QUANTITY', 99, { min: 1, max: 999 }),
+  // 每个货品的退货原因最多多少字（选填；批次汇总按原样拼接）。
+  returnReasonMaxLength: readInt(process.env, 'SCAN_RETURN_REASON_MAX_LENGTH', 200, { min: 1, max: 1000 }),
   // 勾了尺码但没填数量 ⇒ 按 1 双算。
   defaultQuantity: readInt(process.env, 'SCAN_RETURN_DEFAULT_QUANTITY', 1, { min: 1, max: 99 }),
   // 退货单出图：与采购申请单共用渲染器，只换标题与文件名后缀（既有出图链路支持这两个参数）。

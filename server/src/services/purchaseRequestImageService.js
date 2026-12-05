@@ -224,6 +224,8 @@ const normalizeItems = (items, { showAmounts = false } = {}) => (Array.isArray(i
       product_record_id: String(item?.product_record_id || item?.record_id || '').trim(),
       amount_cents: Number.isInteger(item?.amount_cents) ? item.amount_cents : null,
       amount: formatAmountCents(item?.amount_cents),
+      // 2026-12-05：退货单每行展示这一货品的退货原因（原文，空串就不画字）。
+      return_reason: String(item?.return_reason || item?.returnReason || '').trim(),
     } : {}),
   }))
   .filter((item) => item.item_no || item.size);
@@ -367,6 +369,9 @@ const mergeSizesByColor = (rows) => {
       // 2026-11-27：同一颜色（record ID）多尺码共用一个金额；不按行相加。
       ...(ordered.some((row) => Object.prototype.hasOwnProperty.call(row, 'amount'))
         ? { amount: ordered.map((row) => row.amount).find(Boolean) || '' } : {}),
+      // 2026-12-05：同一货品多尺码共用同一个原因。
+      ...(ordered.some((row) => Object.prototype.hasOwnProperty.call(row, 'return_reason'))
+        ? { return_reason: ordered.map((row) => row.return_reason).find(Boolean) || '' } : {}),
       sizeQuantity: sizeQuantities.join(SIZE_QUANTITY_SEPARATOR),
       sizeQuantities,
     };

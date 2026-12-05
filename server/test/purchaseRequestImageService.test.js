@@ -899,3 +899,13 @@ test('合并版表高：列头 + Σ（分组行 + **折行后的**明细段高�
   assert.equal(wrapFrame.height, wrapTableHeight, '折行的那一行必须按两行高占位');
   assert.equal(wrapHeight, TABLE_TOP + wrapTableHeight + LAYOUT.BOTTOM_PADDING, '折行后的表高 + 底部留白');
 });
+
+test('2026-12-05 退货单：新增「退货原因」列，按货品原因渲染', () => {
+  const svg = buildPurchaseRequestSvg({
+    supplierName: '七匹狼吉祥鸟',
+    items: [{ item_no: '8088', color: '黑色', size: 41, quantity: 1, return_reason: '尺码不合' }],
+    showAmounts: true,
+  });
+  assert.ok(svg.includes('退货原因'), '退货单必须有退货原因列');
+  assert.ok(svg.includes('尺码不合'), '退货原因要渲染到图上');
+});

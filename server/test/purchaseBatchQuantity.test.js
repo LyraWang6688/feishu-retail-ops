@@ -97,6 +97,18 @@ test('AC-PQ1 报货路：报货批次那一行的「录入数量」== 这一批�
     '供应商是 Lookup/公式只读列，退货建行不许写');
 });
 
+
+test('AC-PQ5 退货原因：每个货品的原因集合写入「退货原因」', async () => {
+  const gateway = fakeGateway();
+  const service = serviceFor(gateway);
+  const result = await service.createForReturnBatch(BATCH_NO, {
+    quantity: 2, returnReason: '尺码不合；颜色不对',
+  });
+  assert.ok(result.recordId);
+  const fields = gateway.created[0];
+  assert.equal(fields[V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields.returnReason], '尺码不合；颜色不对');
+});
+
 test('AC-PQ1b 报货路的字段是按「明细数量合计」算出来的（plan.items ⇒ 合计）', () => {
   const items = [{ quantity: 2 }, { quantity: '2' }, { quantity: 1 }, { quantity: 0 }, { quantity: null }];
   assert.equal(totalQuantityOf(items), 5, '2 + 2 + 1 + 0 + 认不出的 = 5（0 / 空不计）');
