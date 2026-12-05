@@ -47,7 +47,7 @@ const COOKIE = (() => {
 /** ⭐ 她的真实形状（日志：total:1 · sizes:10 · missing:9）⇒ 只 1 个尺码有数 ✓ */
 const herView = () => ({
   found: true, number: NUMBER, item_no: 'JX2181-8', color: '米色', category_name: '休闲鞋',
-  price_text: '¥399', total: 1, columns: [{ key: '门盒', label: '门盒' }], missing_count: 9,
+  price_text: '¥399', cost_amount: 80, total: 1, columns: [{ key: '门盒', label: '门盒' }], missing_count: 9,
   sizes_degraded: false, notes: [], updated_at_text: '2026-10-16 01:0x',
   rows: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45'].map((size, index) => ({
     size_text: size, cells: index === 4 ? [{ count: 1 }] : [], total: index === 4 ? 1 : 0, missing: index !== 4,
@@ -115,6 +115,7 @@ test('AC-RF1b 🔴 **首屏**即见：尺码行 + 整单金额 + 生成按钮（
     '退货草稿 URL 的后缀必须在 query 之前（否则会 POST 回当前页）');
   assert.match(block, /data-return-reason-field="return_reason"/,
     '自动保存脚本要能按字段名找退货原因');
+  assert.match(block, /data-product-cost="80"/, '货品成本要挂到金额输入框，供自动算金额');
   assert.match(block, /退货原因（可不填）/, '退货原因标签来自配置 ✓');
 });
 

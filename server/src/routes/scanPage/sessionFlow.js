@@ -135,11 +135,15 @@ const createReturnDraft = ({ writeService, returnDraftStore = null } = {}) => {
       await clearReturnDraft(openId);
       return null;
     }
+    const amountSource = draft.amount_source === 'auto'
+      ? 'auto'
+      : (draft.amount_source === 'manual' || Number.isInteger(draft.amount_cents) ? 'manual' : 'auto');
     const value = {
       version: 1,
       product_record_id: String(draft.product_record_id || ''),
       entries: draft.entries,
       amount_cents: Number.isInteger(draft.amount_cents) ? draft.amount_cents : null,
+      amount_source: amountSource,
       return_reason: returnReason,
       saved_at: new Date().toISOString(),
     };

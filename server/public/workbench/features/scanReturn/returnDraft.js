@@ -42,6 +42,44 @@ export const mountReturnDraftAutoSave = () => {
     const value = Number(text);
     return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
   };
+  const costAmount = () => {
+    const input = amountInput();
+    const raw = String((input && input.getAttribute('data-product-cost')) || '').trim();
+    if (raw === '') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  };
+  const amountHint = form.querySelector('[data-return-amount-hint]');
+  const amountReset = form.querySelector('[data-return-amount-reset]');
+  let manualAmount = false;
+  let settingAmount = false;
+  const formatCents = (cents) => (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
+  const autoAmountCents = () => {
+    const cost = costAmount();
+    if (cost === null) return null;
+    const quantity = inputs().reduce((sum, input) => {
+      const value = Number(input.value);
+      return sum + (Number.isInteger(value) && value > 0 ? value : 0);
+    }, 0);
+    return Math.round(cost * 100) * quantity;
+  };
+  const syncAmountUi = () => {
+    if (amountHint) amountHint.hidden = costAmount() !== null || String((amountInput() && amountInput().value) || '').trim() !== '';
+    if (amountReset) amountReset.hidden = !manualAmount || costAmount() === null;
+  };
+  const setAmountText = (text) => {
+    const input = amountInput();
+    if (!input || input.value === text) return;
+    settingAmount = true;
+    input.value = text;
+    settingAmount = false;
+  };
+  const applyAutoAmount = () => {
+    if (manualAmount) return;
+    const cents = autoAmountCents();
+    setAmountText(cents === null ? '' : formatCents(cents));
+    syncAmountUi();
+  };
   const snapshot = () => {
     const entries = inputs().map((input) => ({
       size: Number(String(input.name || '').slice(prefix.length)),
@@ -51,6 +89,7 @@ export const mountReturnDraftAutoSave = () => {
     const reasonEl = reasonInput();
     return {
       version, product_record_id: productRecordId, entries, amount_cents: readAmount(),
+      amount_source: manualAmount ? 'manual' : 'auto',
       return_reason: String((reasonEl && reasonEl.value) || '').slice(0, 200),
     };
   };
@@ -75,20 +114,21 @@ export const mountReturnDraftAutoSave = () => {
       input.value = String(entry.quantity);
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    if (Number.isInteger(draft.amount_cents)) {
-      const input = amountInput();
-      if (input) {
-        input.value = String(draft.amount_cents / 100);
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      }
+    const savedCents = Number.isInteger(draft.amount_cents) ? draft.amount_cents : null;
+    manualAmount = draft.amount_source === 'manual'
+      || (!draft.amount_source && savedCents !== null);
+    if (manualAmount) {
+      if (savedCents !== null) setAmountText(formatCents(savedCents));
+    } else {
+      const auto = autoAmountCents();
+      if (auto !== null) setAmountText(formatCents(auto));
+      else if (savedCents !== null) setAmountText(formatCents(savedCents));
     }
     if (typeof draft.return_reason === 'string') {
       const input = reasonInput();
-      if (input) {
-        input.value = draft.return_reason;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      }
+      if (input) input.value = draft.return_reason;
     }
+    syncAmountUi();
     if (draft.saved_at) showStatus('saved', { savedAt: draft.saved_at });
   };
 
@@ -113,8 +153,27 @@ export const mountReturnDraftAutoSave = () => {
     maxWaitMs: Number(form.getAttribute('data-draft-max-wait')) || 5000,
   });
   restore();
-  form.addEventListener('input', () => autoSave.schedule());
-  form.addEventListener('change', () => autoSave.schedule());
+  syncAmountUi();
+  const onFieldChange = (event) => {
+    const target = event.target;
+    if (target && target === amountInput()) {
+      if (!settingAmount) manualAmount = true;
+      syncAmountUi();
+    } else if (target && inputs().some((input) => input === target) && !manualAmount) {
+      applyAutoAmount();
+    }
+    autoSave.schedule();
+  };
+  form.addEventListener('input', onFieldChange);
+  form.addEventListener('change', onFieldChange);
+  form.addEventListener('click', (event) => {
+    const button = event.target && event.target.closest ? event.target.closest('[data-return-amount-reset]') : null;
+    if (!button) return;
+    manualAmount = false;
+    applyAutoAmount();
+    syncAmountUi();
+    autoSave.schedule();
+  });
   form.addEventListener('submit', (event) => {
     // 校验失败时提交反馈脚本会 preventDefault；那一次不要停掉草稿，让她改完还能自动存。
     if (event.defaultPrevented) return;

@@ -4,13 +4,23 @@ const { realmScanConfigHtml } = require('../scanRealmScan');
 const { escapeHtml } = require('./fields');
 const { submitFeedbackAttrs } = require('./script');
 
-const purchaseAmountRowHtml = (write) => {
+const purchaseAmountRowHtml = (write, options = {}) => {
   const texts = write?.texts || {};
   const fields = write?.fields || {};
+  const value = options.value === undefined || options.value === null ? '' : String(options.value);
+  const cost = options.costAmount === undefined || options.costAmount === null ? '' : String(options.costAmount);
+  const reset = options.resetLabel
+    ? `<button type="button" class="btn" data-return-amount-reset hidden style="width:auto;min-height:0;margin:6px 0 0;padding:0;background:none;border:0;color:var(--primary);font-size:var(--font-size-sm);text-align:left;text-decoration:underline">${escapeHtml(options.resetLabel)}</button>`
+    : '';
+  const hint = options.costMissingText
+    ? `<p class="hint" data-return-amount-hint hidden>${escapeHtml(options.costMissingText)}</p>`
+    : '';
   return `<div class="form-row"><label>${escapeHtml(texts.purchaseAmountLabel || '')}</label>`
     + `<input name="${escapeHtml(fields.purchaseAmount)}" inputmode="decimal"`
+    + (value ? ` value="${escapeHtml(value)}"` : '')
+    + (cost !== '' ? ` data-product-cost="${escapeHtml(cost)}"` : '')
     + ` placeholder="${escapeHtml(texts.purchaseAmountPlaceholder || '')}"`
-    + ` aria-label="${escapeHtml(texts.purchaseAmountLabel || '')}"></div>`;
+    + ` aria-label="${escapeHtml(texts.purchaseAmountLabel || '')}">${reset}</div>${hint}`;
 };
 
 /**

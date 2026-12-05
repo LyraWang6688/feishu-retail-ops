@@ -397,7 +397,7 @@ test('AC-PA5 源码哨兵：退货走同一个闸门；开关读配置；金额�
   //       ⇒ 渲染层那段注释**刻意不抄代码原文** ✓。
   const defCalls = viewSrc.split('const purchaseAmountRowHtml = ').length - 1;
   assert.equal(defCalls, 1, '那个片段仍**只有一处定义**（改一处两边一起变 ✓）');
-  const rowCalls = viewSrc.split('purchaseAmountRowHtml(write)').length - 1;
+  const rowCalls = viewSrc.split('purchaseAmountRowHtml(write,').length - 1;
   assert.equal(rowCalls, 1, '⭐ **退货**那一处仍是**无条件**的（逐字未动 ✓ 谁给它也加开关 ⇒ 红 ✓）');
   assert.equal(viewSrc.includes('rp.amountRow'), false,
     '🔴 补货扫码页已删除 ⇒ 渲染层不许再有补货专用的金额行开关（塞回 ⇒ 红 ✓）');

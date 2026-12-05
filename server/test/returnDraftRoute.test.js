@@ -37,13 +37,14 @@ test('退货草稿接口：合法数量/金额写当前会话', async () => {
   try {
     const response = await fetch(`http://127.0.0.1:${port}/r/rec_a/return-draft`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ version: 1, product_record_id: 'rec_a', entries: [{ size: 39, quantity: 2 }], amount_cents: 10000, return_reason: '尺码不合' }),
+      body: JSON.stringify({ version: 1, product_record_id: 'rec_a', entries: [{ size: 39, quantity: 2 }], amount_cents: 10000, amount_source: 'auto', return_reason: '尺码不合' }),
     });
     assert.equal(response.status, 200);
     assert.equal((await response.json()).success, true);
     assert.equal(calls[0][0], 'save');
     assert.equal(calls[0][1], 'sess_a');
     assert.deepEqual(calls[0][2].entries, [{ size: 39, quantity: 2 }]);
+    assert.equal(calls[0][2].amount_source, 'auto');
     assert.equal(calls[0][2].return_reason, '尺码不合');
   } finally { server.close(); }
 });
@@ -56,6 +57,7 @@ test('退货草稿接口：非法数量 / 版本 ⇒ 400，不写会话', async 
       { version: 1, product_record_id: 'rec_a', entries: [{ size: 39, quantity: 0 }] },
       { version: 1, product_record_id: 'rec_a', entries: [{ size: 39, quantity: 2 }], amount_cents: -1 },
       { version: 1, product_record_id: 'rec_a', entries: [{ size: 39, quantity: 2 }], return_reason: 'x'.repeat(201) },
+      { version: 1, product_record_id: 'rec_a', entries: [{ size: 39, quantity: 2 }], amount_source: 'bad' },
       { version: 0, product_record_id: 'rec_a', entries: [{ size: 39, quantity: 2 }] },
     ]) {
       const response = await fetch(`http://127.0.0.1:${port}/r/rec_a/return-draft`, {

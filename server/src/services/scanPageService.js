@@ -1159,6 +1159,8 @@ const createScanPageService = (rawGateway, options = {}) => {
       // 「品类」（休闲鞋 / 单鞋…）：优先「货品信息.品类」，再退「实时库存.品类」公式。
       category_name: (categoryNameField ? textValue(product?.fields?.[categoryNameField]).trim() : '') || inventoryCategory,
       price_text: formatPrice(asAmount(readField(schema, 'product', product, 'price')), config),
+      // 2026-12-05：退货金额自动带出用（成本价；商品没有成本 ⇒ null，前端不自动填 0）。
+      cost_amount: asAmount(readField(schema, 'product', product, 'cost')),
       total,
       columns: columns.map((column) => ({ key: column.key, label: column.label })),
       rows: viewRows,

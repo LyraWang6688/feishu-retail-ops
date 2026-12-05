@@ -28,6 +28,7 @@ test('退货草稿：保存 / 读取 / 清空；当前页数量金额进现有�
   assert.equal(saved.entries[0].quantity, 2);
   const read = await service.readReturnDraft('ou_a');
   assert.equal(read.amount_cents, 10000);
+  assert.equal(read.amount_source, 'manual', '老草稿没有来源 ⇒ 按手填金额保留');
   await service.clearReturnDraft('ou_a');
   assert.equal(await service.readReturnDraft('ou_a'), null);
 });
@@ -39,6 +40,14 @@ test('退货草稿：空条目 = 清空；按会话隔离', async () => {
   await service.writeReturnDraft('ou_a', { ...draft(2), entries: [] });
   assert.equal(await service.readReturnDraft('ou_a'), null);
   assert.equal((await service.readReturnDraft('ou_b')).entries[0].quantity, 3);
+});
+
+test('退货草稿：金额来源 auto / manual 原样保存', async () => {
+  const service = make();
+  await service.writeReturnDraft('ou_a', { ...draft(2), amount_source: 'auto' });
+  assert.equal((await service.readReturnDraft('ou_a')).amount_source, 'auto');
+  await service.writeReturnDraft('ou_a', { ...draft(2), amount_source: 'manual' });
+  assert.equal((await service.readReturnDraft('ou_a')).amount_source, 'manual');
 });
 
 test('退货草稿：只有退货原因也会保存，刷新后能恢复', async () => {

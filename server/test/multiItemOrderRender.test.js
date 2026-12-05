@@ -125,7 +125,7 @@ test('AC-MIR3 ⭐ N=1 逐字不变：**没有开关** ⇒ 那一块永远渲染�
   // ③ 顺序：退货表单里 **rows → 整单金额行 → 多货品块 → 提交按钮**（相对顺序不动 ✓）
   const returnSrc = rendererSrcText.slice(rendererSrcText.indexOf('const returnFormHtml'));
   const atRows = returnSrc.indexOf('${rows}');
-  const atAmount = returnSrc.indexOf('${purchaseAmountRowHtml(write)}');
+  const atAmount = returnSrc.indexOf('${purchaseAmountRowHtml(write,');
   const atMulti = returnSrc.indexOf("multiItemBlockHtml(write, view, 'return'");
   const atButton = returnSrc.indexOf('<button type="submit"');
   assert.ok(atRows >= 0 && atAmount > atRows && atMulti > atAmount && atButton > atMulti,
