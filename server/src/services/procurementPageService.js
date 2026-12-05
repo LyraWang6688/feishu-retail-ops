@@ -222,7 +222,7 @@ const createProcurementPageService = (options = {}) => {
   const loadManualProduct = async ({ productRecordId = '', requestId = '' } = {}) => {
     const id = String(productRecordId || '').trim();
     if (!id) throw badRequest(config.texts.productMissing);
-    const products = await enricher.enrich([id]);
+    const products = await enricher.enrich([id], { preferBatch: true });
     const dto = products.get(id);
     if (!dto) throw badRequest(config.texts.productMissing);
     if (dto.delisted) throw badRequest(config.texts.productDelisted);

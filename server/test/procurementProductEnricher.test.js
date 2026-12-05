@@ -87,6 +87,25 @@ test('AC-E2 batchTextOf：公式形状解包、关联列无文本时返回空串
   assert.equal(batchTextOf(null), '');
 });
 
+
+test('AC-E4 手动扫码 preferBatch：只按 recordId 批量读货品，不整表读', async () => {
+  let listed = false;
+  let batchCalls = 0;
+  const gateway = {
+    async listAll(tableKey) { if (tableKey === 'product') listed = true; return []; },
+    async getBatch(tableKey, ids) {
+      if (tableKey === 'color') return [colorRecord('recColorKa', '咖色')];
+      batchCalls += 1;
+      return (ids || []).map((id) => batchProduct({ id })).filter((one) => one.record_id === 'recA');
+    },
+  };
+  const enricher = createProductEnricher({ gateway, schema: V1_BITABLE_SCHEMA });
+  const dto = (await enricher.enrich(['recA'], { preferBatch: true })).get('recA');
+  assert.equal(dto.itemNo, '66133-15');
+  assert.equal(batchCalls, 1, '手动扫码只发一次 product batch_get');
+  assert.equal(listed, false, '手动扫码绝不再整表读 product');
+});
+
 test('AC-E3 空输入 ⇒ 零请求（不读飞书）', async () => {
   let calls = 0;
   const enricher = createProductEnricher({

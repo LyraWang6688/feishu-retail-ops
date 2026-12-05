@@ -363,6 +363,8 @@ test('AC-P25 扫码不在列表：按 recordId 返回手动添加卡（类别/�
   const service = createProcurementPageService({ gateway, config, now: () => NOW });
   const result = await service.loadManualProduct({ productRecordId: 'recManual', requestId: 'req_manual' });
   assert.equal(result.ok, true);
+  assert.ok(gateway.calls.some((call) => call.kind === 'getBatch' && call.tableKey === 'product'), '手动卡必须按 recordId batch_get');
+  assert.equal(gateway.calls.some((call) => call.kind === 'listAll' && call.tableKey === 'product'), false, '手动卡不许整表读 product');
   assert.equal(result.group.productRecordId, 'recManual');
   assert.equal(result.group.manual, true);
   assert.equal(result.group.itemNo, '86822');
