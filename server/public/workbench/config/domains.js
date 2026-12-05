@@ -136,7 +136,7 @@ export const DOMAIN_TABS = [
             actions: [
               { label: '采购', href: '/workbench/procurement.html' },
               { label: '验收', href: '/workbench/purchase-acceptance.html' },
-              { label: '退货', scanRealm: 'purchase_return' },
+              { label: '退货', href: '/workbench/return.html' },
               { label: '货款', href: PURCHASE_TRANSACTION_FORM_URL },
             ],
           },

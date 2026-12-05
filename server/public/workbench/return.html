@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <title>邯美工作台 · 退货</title>
+  <link rel="stylesheet" href="/workbench/styles/tokens.css">
+  <link rel="stylesheet" href="/workbench/styles/base.css">
+  <link rel="stylesheet" href="/workbench/return-workspace.css?v=20261205-1">
+</head>
+<body>
+  <main id="return-app" class="shell return-page"></main>
+  <script src="/workbench/shared/ui-tap.js"></script>
+  <script>if (window.dshUiTap) window.dshUiTap.bind({ path: '/api/workbench/ui-tap', page: 'workbench' });</script>
+  <script type="module">
+    import { syncUserTitle } from '/workbench/core/userTitle.js';
+    syncUserTitle();
+  </script>
+  <script type="module">
+    import { mountReturnWorkspace } from '/workbench/features/returnWorkspace/index.js';
+    mountReturnWorkspace(document.getElementById('return-app'));
+  </script>
+</body>
+</html>
