@@ -368,7 +368,7 @@ test('⑦ 报货批次号：号源只有「报货批次」，别的表一被读�
     settings: resolvePurchaseBatchNoConfig({}),
   });
   const next = await generator.next();
-  assert.equal(next.batchNo, 'CGD-20261007-0002');
+  assert.equal(next.batchNo, '未标注-20261007-0002');
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

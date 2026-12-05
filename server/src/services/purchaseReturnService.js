@@ -199,11 +199,20 @@ const createPurchaseReturnService = (options = {}) => {
   };
 
   /** 取下一个批次号（与既有报货那条同一个生成器、同一把串行锁）。 */
-  const nextBatchNo = async () => {
+  const nextBatchNo = async (supplierName = '') => {
     const generated = await batchNoGenerator.runExclusive(
-      async () => batchNoGenerator.next({ source: 'scan_return' }),
+      async () => batchNoGenerator.next({ source: 'scan_return', supplierName }),
     );
     return generated.batchNo;
+  };
+
+  /** 退货批次号前缀用的供应商名（取不到 ⇒ 空串，生成器会落「未标注」）。 */
+  const supplierNameOf = async (supplierRecordId) => {
+    const id = String(supplierRecordId || '').trim();
+    if (!id) return '';
+    const table = gateway.table('supplier');
+    const record = await gateway.get('supplier', id).catch(() => null);
+    return textValue(record?.fields?.[table?.fields?.name]).trim();
   };
 
   /**
@@ -284,7 +293,9 @@ const createPurchaseReturnService = (options = {}) => {
         size: Number(item.size), declared, available, taken, shortfall: declared - taken,
       });
     }
-    const plan = { version: 1, batch_no: draft.batch_no || (await nextBatchNo()), items: planned };
+    const supplierName = String(draft.supplier_name || draft.supplierName || '').trim()
+      || await supplierNameOf(batchSupplierRecordId);
+    const plan = { version: 1, batch_no: draft.batch_no || (await nextBatchNo(supplierName)), items: planned };
     // ⭐ task-64：草稿里**没带**「采购行为」时（= 引擎那条多货品载荷的形状）按本链路的配置解析一次，
     //   并**冻进计划**（重试逐字复用 ✓）。单货品那条老路草稿里本来就带着 ⇒ 这里一行都不走 ✓。
     if (!String(draft.behavior_record_id || '').trim()) {
@@ -365,7 +376,6 @@ const createPurchaseReturnService = (options = {}) => {
     const batch = await orderBatches.createForReturnBatch(plan.batch_no,
       {
         correlation,
-        supplierRecordId: batchSupplierRecordId,
         // ⭐ task-64：草稿里没带行为时用**计划里冻结**的那一个（多货品那条引擎载荷的形状 ✓）；
         //   单货品那条老路草稿里本来就带着 ⇒ 逐字不变（`undefined` ⇒ 网关跳过该列 ✓）。
         behaviorRecordId: draft.behavior_record_id || plan.behavior_record_id,

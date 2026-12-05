@@ -25,7 +25,8 @@ const attachmentList = (cell) => (Array.isArray(cell) ? cell : [])
   .filter((item) => item.fileToken);
 
 const dayKeyOfBatchNo = (batchNo) => {
-  const match = String(batchNo || '').match(/^CGD-(\d{4})(\d{2})(\d{2})-/);
+  // 新格式：供应商名-YYYYMMDD-0001；日期取最后一个 `-YYYYMMDD-` 段。
+  const match = String(batchNo || '').match(/-(\d{4})(\d{2})(\d{2})-/);
   return match ? `${match[1]}-${match[2]}-${match[3]}` : '';
 };
 

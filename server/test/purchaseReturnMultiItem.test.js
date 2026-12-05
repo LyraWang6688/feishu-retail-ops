@@ -545,7 +545,7 @@ test('AC-RS1b ⭐ 未标注供应商单独一个退货批次（不塞进有供�
     const batches = entriesOf(h, 'purchaseOrderBatch');
     assert.equal(batches.length, 2, '有供应商 + 未标注 ⇒ 2 个独立批次');
     const supplierValues = batches.map((batch) => batch.fields['供应商']).filter(Boolean).flat();
-    assert.deepEqual(supplierValues, ['sup_a'], '未标注那一批不写供应商，单独成批');
+    assert.deepEqual(supplierValues, [], '供应商列只读，退货建行不写；供应商由批次号前缀表达');
     assert.equal(h.renders.length, 2, '两批各自出图');
   } finally { h.cleanup(); }
 });
