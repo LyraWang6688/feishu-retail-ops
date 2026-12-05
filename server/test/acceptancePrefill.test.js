@@ -38,7 +38,7 @@ test('AC-AP1 明细逐字预填 ⇒ 改钉「工作台那条只读明细」＋ �
   assert.match(WB_ROUTES, /purchase\/arrivals\/detail/, '工作台有只读明细入口');
   assert.match(ARRIVAL, /listPurchaseRequests/, '明细仍从既有只读查询来（不另起一套）');
 });
-test('AC-AP2/AP3/AP6 改数量 / 改 0 / 实际数量 ⇒ 改钉「服务里的行处理」仍在', () => {
+test('AC-AP2/AP3/AP6 改数量 / 改 0 / 到货数量 ⇒ 改钉「服务里的行处理」仍在', () => {
   assert.match(ARRIVAL, /addScan/, '按行加（自定义/改数量那条路）仍在服务里');
   assert.match(ARRIVAL, /setScans/, '整张清单落会话的能力仍在');
   assert.equal(RENDERER.includes('accept-row-qty'), false, '那一屏的行输入已退场');

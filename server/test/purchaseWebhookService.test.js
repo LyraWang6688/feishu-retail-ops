@@ -327,7 +327,7 @@ const seedArrivalTask = async (store, {
   batchRecordId = '',
   batchNo = '',
   acceptanceText = '',
-  // ⭐ 2026-10-09：「实际数量 / 货单金额」是到货核对那一步算好、放在草稿上的两个值
+  // ⭐ 2026-10-09：「到货数量 / 货单金额」是到货核对那一步算好、放在草稿上的两个值
   //   （「验收原话」那一列已被生产表删除，不再落库）。
   actualQuantity,
   actualAmount,
@@ -408,14 +408,14 @@ test('到货确认：加库存 + 到货信息写到**批次行**（不回写采�
   // 「报货信息」（采购申请表）**一个字都不动**：到货状态这一列**没有**被写过。
   assert.equal((await gateway.get('purchaseRequest', 'req_1')).fields.到货状态, undefined,
     '采购申请表的「到货状态」不许被到货链路回写');
-  // ⭐ 到货信息的落点 = 批次行：**2026-10-09 起只写「实际数量」「货单金额」**。
+  // ⭐ 到货信息的落点 = 批次行：**2026-10-09 起只写「到货数量」「货单金额」**。
   //    ⛔ 「验收原话」「确认状态」两列在生产真表上**已经被删掉**（她 2026-10-09 的只读核对：
   //       报货批次真表 12 列里找不到）⇒ 本用例按新口径改：那两列**一个字都不写**
   //       （写入点与 schema 映射都已经删除）。
   const batch = await gateway.get('purchaseOrderBatch', 'batch_1');
   assert.equal('验收原话' in batch.fields, false, '「验收原话」这一列已从真表删除，代码不许再写');
   assert.equal('确认状态' in batch.fields, false, '「确认状态」这一列已从真表删除，代码不许再写');
-  assert.equal(batch.fields.实际数量, 1, '实际数量 = 草稿算出来的实际到货数合计');
+  assert.equal(batch.fields.到货数量, 1, '到货数量 = 草稿算出来的实际到货数合计');
   assert.equal(batch.fields.货单金额, 1680, '货单金额 = 她填的整批金额（原样照写，不重算）');
   // 到货日仍是飞书自动字段；验收人现在是可写人员字段，写当前操作人。
   assert.equal('到货日' in batch.fields, false);
@@ -444,7 +444,7 @@ test('到货确认：明细缺货品 record_id ⇒ 拒绝，且**批次行与库
     '缺货品记录的明细必须明确拒绝');
   const batch = await gateway.get('purchaseOrderBatch', 'batch_1');
   assert.equal(batch.fields.到货状态, '未到货', '拒绝发生在写批次行之前');
-  assert.equal('实际数量' in batch.fields, false, '拒绝时不许写实际数量');
+  assert.equal('到货数量' in batch.fields, false, '拒绝时不许写到货数量');
   assert.equal('货单金额' in batch.fields, false, '拒绝时不许写货单金额');
   assert.equal(inventory.calls.length, 0, '拒绝时一条库存都不许动');
 });

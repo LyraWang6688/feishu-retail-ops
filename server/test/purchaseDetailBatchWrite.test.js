@@ -363,7 +363,7 @@ test('AC-PB2 ⭐⭐ 同样的输入 ⇒ 批 与 逐条 ⇒ 四份结果**逐字�
   assert.deepEqual(physicalRows(batched.gateway, 'purchaseRequest'),
     physicalRows(legacy.gateway, 'purchaseRequest'),
     '采购明细表必须逐字节相同（少一行 / 少一列 / 幂等键或明细ID 漂了 ⇒ 红）');
-  // ② 报货批次表（含「录入数量」「采购行为」「单据」附件列）
+  // ② 报货批次表（含「报货数量」「采购行为」「单据」附件列）
   assert.deepEqual(physicalRows(batched.gateway, 'purchaseOrderBatch'),
     physicalRows(legacy.gateway, 'purchaseOrderBatch'),
     '报货批次那一行必须逐字节相同');
