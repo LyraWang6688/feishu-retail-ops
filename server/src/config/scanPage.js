@@ -755,6 +755,16 @@ const RETURN_FORM = Object.freeze({
   previewTotal: '合计',
   previewEntry: '{size}码×{qty}',
   previewQtyUnit: '双', previewSeparator: '、',
+  // 2026-12-05：退货当前页草稿自动保存（数量 + 金额；落现有 scan_sessions）。
+  draftVersion: 1,
+  draftDebounceMs: 1000,
+  draftMaxWaitMs: 5000,
+  draftSaving: '保存中…',
+  draftSaved: '已保存',
+  draftSavedAt: '已保存 {time}',
+  draftUnsaved: '有未保存修改',
+  draftSaveFailed: '草稿保存失败，稍后自动重试',
+  draftRestored: '已恢复上次填写',
 });
 
 // 🔴 2026-11-27：`REPLENISH_FORM`（补货 tab 的按钮文案 ＋ 金额行开关）随补货扫码页一起删除。

@@ -15,7 +15,7 @@ const installScanPageActionRoutes = ({ router, ctx }) => {
     multiItemWire, notFoundPage, openIdOf, options, pageSessionKey, parseMultiItemGroups, parsePaymentRows,
     parseReturnEntries, postActionFor, purchaseAmountInvalid,
     purchaseAmountInvalidPage, purchaseAmountMissing, purchaseAmountMissingPage, purchaseEntryInvalidPage,
-    purchaseEntryViolation, purchaseWriteDisabledError, readMultiItemPending, realmOfAction, renderScan,
+    purchaseEntryViolation, purchaseWriteDisabledError, readMultiItemPending, clearReturnDraft, realmOfAction, renderScan,
     resolveRealm, respondFailure, respondSettlementBlock, respondWriteFailure,
     salesRuntime, scanTargetOf, schedulePurchaseWrite, sellableSizeTexts, sendHtml, sendHuman, sendPaymentStep,
     service, uiTapResultMiddleware, unknownActionFailure, voucherPayments, withPageSession, writeConfig,
@@ -224,6 +224,8 @@ const installScanPageActionRoutes = ({ router, ctx }) => {
       const items = pending.items.slice();
       if (at >= 0) items[at] = added; else items.push(added);
       await writeMultiItemPending(sessionId, draftChain, { orderKey: pending.orderKey, items });
+      // 当前页已经并进多货品暂存 ⇒ 清掉“当前页草稿”，避免 303 回来又把它回填一遍。
+      if (draftChain === 'return' && typeof clearReturnDraft === 'function') await clearReturnDraft(sessionId);
       // ⭐⭐ 2026-10-16（task-61 · ①「补充日志和埋点」）：**加货那一刻**的那一条
       //   —— 她当时问的是「扫了 B 但页面上没看到 A」：是**没存进去**、还是**存了没读出来** ✗✓
       //   ⇒ 这一条说"存进去了几件、存的是哪一件"；渲染那一条（`scan.multi_item.render`）说"读出来几件"。

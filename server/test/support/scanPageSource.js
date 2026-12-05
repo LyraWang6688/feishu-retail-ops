@@ -134,6 +134,7 @@ const scanPageSource = () => {
     .replace(/require\('\.\/sessionFlow'\)/g, "require('./scanPage/sessionFlow')")
     // ⭐ 2026-10-18（task-2 会话按页面/设备隔离）：per-page token 助手（拆出去的新子文件）——
     //   聚合文本会被**当模块编译**（编译路径 = 拆分前那一份 `src/routes/scanPage.js`）⇒ 深度要换回去 ✓
+    .replace(/require\('\.\/returnDraft'\)/g, "require('./scanPage/returnDraft')")
     .replace(/require\('\.\/pageToken'\)/g, "require('./scanPage/pageToken')")
     .replace(/require\('\.\/routes'\)/g, "require('./scanPage/routes')")
     .replace(/require\('\.\/setup'\)/g, "require('./scanPage/setup')")

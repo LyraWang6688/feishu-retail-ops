@@ -74,5 +74,6 @@ test('源码哨兵：实现搬走，路由只保留工厂（塞回 ⇒ 红）', 
   assert.equal(/const readMultiItemPending = async \(openId, chain\) => \{/.test(index), false);
   assert.equal(/const schedulePurchaseWrite = \(\{ chain, requestId/.test(index), false);
   const flow = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'scanPage', 'sessionFlow.js'), 'utf8');
-  assert.match(flow, /module\.exports = \{ createMultiItemPending, createPurchaseScheduler \}/);
+  assert.match(flow, /module\.exports = \{ createMultiItemPending, createPurchaseScheduler, createReturnDraft \}/);
+  assert.match(index, /createReturnDraftOf\(\{ writeService \}\)/);
 });

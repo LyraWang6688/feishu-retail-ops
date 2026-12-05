@@ -76,4 +76,51 @@ const createPurchaseScheduler = ({ purchaseBackground }) => ({
     }),
 });
 
-module.exports = { createMultiItemPending, createPurchaseScheduler };
+/** 退货当前页草稿（数量 + 金额）—— 与多货品暂存同一个会话容器，不新建存储。 */
+const createReturnDraft = ({ writeService } = {}) => {
+  const FIELD = 'return_draft';
+  const storeOf = () => writeService?.sessions || null;
+  const readReturnDraft = async (openId) => {
+    const sessions = storeOf();
+    if (!sessions || !openId) return null;
+    const { store, idOf } = sessions;
+    if (!store || typeof store.get !== 'function' || typeof idOf !== 'function') return null;
+    const session = await store.get(idOf(openId)).catch(() => null);
+    const draft = session && session[FIELD];
+    if (!draft || Number(draft.version) !== 1) return null;
+    return draft;
+  };
+  const writeReturnDraft = async (openId, draft) => {
+    const sessions = storeOf();
+    if (!sessions || !openId) return null;
+    const { store, idOf } = sessions;
+    if (!store || typeof store.update !== 'function' || typeof idOf !== 'function') return null;
+    if (!draft || Number(draft.version) !== 1 || !Array.isArray(draft.entries) || !draft.entries.length) {
+      await clearReturnDraft(openId);
+      return null;
+    }
+    if (typeof sessions.ensure === 'function') await sessions.ensure(openId).catch(() => null);
+    const savedAt = new Date().toISOString();
+    const value = {
+      version: 1,
+      product_record_id: String(draft.product_record_id || ''),
+      entries: draft.entries,
+      amount_cents: Number.isInteger(draft.amount_cents) ? draft.amount_cents : null,
+      saved_at: savedAt,
+    };
+    await store.update(idOf(openId), { [FIELD]: value });
+    return value;
+  };
+  const clearReturnDraft = async (openId) => {
+    const sessions = storeOf();
+    if (!sessions || !openId) return;
+    const { store, idOf } = sessions;
+    if (!store || typeof store.get !== 'function' || typeof store.update !== 'function' || typeof idOf !== 'function') return;
+    const session = await store.get(idOf(openId)).catch(() => null);
+    if (!session || !session[FIELD]) return;
+    await store.update(idOf(openId), { [FIELD]: null });
+  };
+  return { readReturnDraft, writeReturnDraft, clearReturnDraft };
+};
+
+module.exports = { createMultiItemPending, createPurchaseScheduler, createReturnDraft };

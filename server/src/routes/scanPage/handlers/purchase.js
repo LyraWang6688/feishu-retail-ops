@@ -24,7 +24,7 @@ const returnStockTotalOfView = (view) => (Array.isArray(view?.rows) ? view.rows 
  */
 
 async function handlePurchaseReturn(ctx) {
-  const { action, backTargetFor, body, buildWriteContext, fields, invalidateInventorySnapshot, markRealmUsed, mergeFirstItemEntries, multiItemOrderConfig, notFoundPage, openId, openIdOf, parseMultiItemGroups, purchaseAmountInvalid, purchaseAmountInvalidPage, purchaseAmountMissing, purchaseAmountMissingPage, purchaseEntryInvalidPage, purchaseEntryViolation, purchaseWriteDisabledError, realm, realmOfAction, renderScan, req, requestId, res, respondWriteFailure, scanTargetOf, schedulePurchaseWrite, sendHtml, service, submitMultiItemOrder, writeConfig, config, parseReturnEntries, lookupInputOf, sendHuman, badNumberPage, respondFailure, unknownActionFailure } = ctx;
+  const { action, backTargetFor, body, buildWriteContext, clearReturnDraft, fields, invalidateInventorySnapshot, markRealmUsed, mergeFirstItemEntries, multiItemOrderConfig, notFoundPage, openId, openIdOf, parseMultiItemGroups, purchaseAmountInvalid, purchaseAmountInvalidPage, purchaseAmountMissing, purchaseAmountMissingPage, purchaseEntryInvalidPage, purchaseEntryViolation, purchaseWriteDisabledError, realm, realmOfAction, renderScan, req, requestId, res, respondWriteFailure, scanTargetOf, schedulePurchaseWrite, sendHtml, service, sessionIdOf, submitMultiItemOrder, writeConfig, config, parseReturnEntries, lookupInputOf, sendHuman, badNumberPage, respondFailure, unknownActionFailure } = ctx;
         const view = await service.lookup({ ...lookupInputOf(req), requestId });
         if (!view.found) {
           return notFoundPage(res, requestId, {
@@ -150,6 +150,7 @@ async function handlePurchaseReturn(ctx) {
           }
         }
         if (groups.length > 1) {
+          if (typeof clearReturnDraft === 'function') await clearReturnDraft(sessionIdOf(req));
           return submitMultiItemOrder({
             req, res, requestId, chain: 'return', groups,
             // 同上：按真实动作名修正（原来恒 undefined）。
@@ -183,6 +184,8 @@ async function handlePurchaseReturn(ctx) {
             delistProductIds: delistIds,
           },
         });
+        // 已经排后台 ⇒ 当前页草稿不再需要；清掉，避免提交后又被回填。
+        if (typeof clearReturnDraft === 'function') await clearReturnDraft(sessionIdOf(req));
         // ⭐ 退货**真的动了库存** ⇒ 立刻作废「实时库存」内存快照（她：库存必须准确）。
         invalidateInventorySnapshot(requestId, 'scan_purchase_return_submitted');
         markRealmUsed(openIdOf(req), realmOfAction(writeConfig.actions.purchaseReturn));

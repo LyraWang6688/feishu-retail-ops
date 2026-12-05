@@ -5,6 +5,7 @@
  */
 const { installScanPagePublicRoutes } = require('./public');
 const { installScanPageGetRoutes } = require('./pages');
+const { installScanPageReturnDraftRoutes } = require('./returnDraft');
 const { installScanPageActionRoutes } = require('./actionRoutes');
 const { installScanPageErrorRoutes } = require('./errors');
 
@@ -36,6 +37,7 @@ const installScanPageRoutes = ({ router, ctx }) => {
 
   installScanPagePublicRoutes({ router, ctx: routeCtx });
   installScanPageGetRoutes({ router, ctx: routeCtx });
+  installScanPageReturnDraftRoutes({ router, ctx: routeCtx });
   installScanPageActionRoutes({ router, ctx: routeCtx });
   installScanPageErrorRoutes({ router, ctx: routeCtx });
 };
