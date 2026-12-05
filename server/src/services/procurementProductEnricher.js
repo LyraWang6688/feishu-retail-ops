@@ -96,19 +96,25 @@ const createProductEnricher = ({ gateway, schema, logger = { logWarn } } = {}) =
    * 按 record_id 批量反查并归一化（返回 `Map<recordId, dto>`）。
    * @param {string[]} recordIds
    */
-  const enrich = async (recordIds = []) => {
+  const enrich = async (recordIds = [], options = {}) => {
     const ids = [...new Set((recordIds || []).filter(Boolean))];
     if (!ids.length) return new Map();
     let records = [];
-    try {
-      const allProducts = await getConfigRows({ gateway, tableKey: 'product' });
-      const byId = new Map((allProducts || []).map((record) => [String(record.record_id), record]));
-      records = ids.map((id) => byId.get(String(id))).filter(Boolean);
-    } catch (error) {
-      // 兼容只有 getBatch 的旧替身；生产正常走统一配置快照。
-    }
-    if (!records.length && typeof gateway.getBatch === 'function') {
+    const preferBatch = options.preferBatch === true && typeof gateway.getBatch === 'function';
+    if (preferBatch) {
+      // 手动扫码只认单个 recordId：直接 batch_get，避免为一条货品整表读 728 行。
       records = await gateway.getBatch('product', ids);
+    } else {
+      try {
+        const allProducts = await getConfigRows({ gateway, tableKey: 'product' });
+        const byId = new Map((allProducts || []).map((record) => [String(record.record_id), record]));
+        records = ids.map((id) => byId.get(String(id))).filter(Boolean);
+      } catch (error) {
+        // 兼容只有 getBatch 的旧替身；生产正常走统一配置快照。
+      }
+      if (!records.length && typeof gateway.getBatch === 'function') {
+        records = await gateway.getBatch('product', ids);
+      }
     }
     const colorIds = (records || []).flatMap((record) => linkedRecordIds(record?.fields?.[productFields().color]));
     const colorNames = await colorNamesOf(colorIds);
