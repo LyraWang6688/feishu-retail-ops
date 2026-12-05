@@ -166,4 +166,30 @@ test('AC-SQ10 销售数量：已交付按交付日（含换货补发）+ 预定�
   assert.deepEqual(result.summary.undelivered, { count: 1, amount: 60 });
   assert.deepEqual(result.summary.after_sales.returns, { orders: 1, items: 1, refund_amount: 40, retained_amount: 20 });
   assert.deepEqual(result.summary.after_sales.exchanges, { orders: 1, items: 1 });
+  assert.deepEqual(result.summary.after_sales_rows, []);
 });
+
+test('AC-SQ13 售后流水按售后完成日读取，并覆盖售后数量/金额', async () => {
+  const calls = [];
+  const ledgerRows = [
+    { action: '退货', order_no: 'A-1', money: { action: '退款', amount: 40 } },
+    { action: '退货', order_no: 'A-2', money: { action: '留存', amount: 20 } },
+    { action: '换货', order_no: 'A-1', money: { action: '补差价', amount: 10 } },
+  ];
+  const svc = createSalesQueryService({
+    gateway: {},
+    deliveryRead: { listDeliveryData: async () => fixture() },
+    afterSalesLedgerRead: {
+      listByCompletedAt: async (range) => { calls.push(range); return ledgerRows; },
+    },
+    now: () => TODAY,
+  });
+  const data = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
+  assert.deepEqual(calls[0], { from: '2026-11-18', to: '2026-11-18', today: '2026-11-18' });
+  assert.deepEqual(data.summary.after_sales_rows, ledgerRows);
+  assert.deepEqual(data.summary.after_sales.returns, {
+    orders: 2, items: 2, refund_amount: 40, retained_amount: 20,
+  });
+  assert.deepEqual(data.summary.after_sales.exchanges, { orders: 1, items: 1 });
+});
+

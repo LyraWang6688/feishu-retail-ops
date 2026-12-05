@@ -57,6 +57,14 @@
 .sq-after-row > span { min-width:48px; color:var(--text-secondary); }
 .sq-after-row b { font-variant-numeric:tabular-nums; }
 .sq-after-row small { color:var(--text-muted); font-size:var(--font-size-xs); }
+.sq-after-list { display:grid; gap:8px; margin-bottom:var(--space-3); }
+.sq-after-card { border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface-soft); padding:10px 12px; }
+.sq-after-card-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.sq-after-card-head b { color:var(--text); font-size:var(--font-size-sm); }
+.sq-after-card-head span { color:var(--text-muted); font-size:var(--font-size-xs); white-space:nowrap; }
+.sq-after-card-line { margin-top:4px; color:var(--text-secondary); font-size:var(--font-size-sm); line-height:1.5; }
+.sq-after-money { margin-top:4px; color:var(--text); font-size:var(--font-size-sm); font-variant-numeric:tabular-nums; }
+.sq-after-remark { margin-top:3px; color:var(--text-muted); font-size:var(--font-size-xs); line-height:1.4; }
 .sq-breakdown { display:grid; grid-template-columns:1fr; gap:var(--space-3); }
 .sq-card .sq-section-head { margin-top:0; }
 .sq-table { width:100%; border-collapse:collapse; font-size:var(--font-size-sm); }

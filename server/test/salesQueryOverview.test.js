@@ -76,3 +76,37 @@ test('AC-SQ11 销售数量：已交付 / 预定未交付 / 退换货三张卡', 
   assert.ok(afterSales > html.indexOf('按类别'), '售后情况必须在按类别卡片之后');
   assert.ok(afterSales > html.indexOf('按品类'), '售后情况必须在按品类卡片之后');
 });
+
+test('AC-SQ12 售后流水：逐条展示原成交、退款/留存、换货新鞋与差价', async () => {
+  const { overviewHtml } = await load();
+  const html = overviewHtml({ summary: summary({
+    after_sales_rows: [
+      {
+        action: '退货',
+        completed_at: Date.UTC(2026, 11, 4, 2, 0),
+        original: { sold_at: Date.UTC(2026, 11, 1, 2, 0), amount: 200, item_no: '3002', color: '黑色', size: 38 },
+        money: { action: '退款', amount: 200, method: '微信扫码' },
+        exchange: null,
+        operator: '赵瑞玲',
+        remark: '',
+      },
+      {
+        action: '换货',
+        completed_at: Date.UTC(2026, 11, 4, 3, 0),
+        original: { sold_at: Date.UTC(2026, 10, 27, 2, 0), amount: 79, item_no: '66015', color: '黑色', size: 38 },
+        money: { action: '补差价', amount: 10, method: '现金' },
+        exchange: { item_no: '86822', color: '黑色', size: 39, amount: 89, diff_amount: 10 },
+        operator: '赵瑞玲',
+        remark: '',
+      },
+    ],
+  }) });
+  assert.match(html, /售后 12-04/);
+  assert.match(html, /原成交 12-01 · 3002 · 黑色 · 38码 · ¥200/);
+  assert.match(html, /退款 · ¥200 · 微信扫码/);
+  assert.match(html, /换为 86822 · 黑色 · 39码 · ¥89/);
+  assert.match(html, /补差价 · ¥10 · 现金/);
+  assert.match(html, /售后人 赵瑞玲/);
+  assert.doesNotMatch(html, /退货 0 单 · 0 双/);
+});
+
