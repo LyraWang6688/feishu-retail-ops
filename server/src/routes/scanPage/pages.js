@@ -10,7 +10,7 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
   const {
     buildWriteContext, PURCHASE_RETURN_REALM, SCAN_PAGE,
     SUBMIT_TOAST, badNumberPage, candidatePaymentMethods, config, gateway, logInfo, logRendered,
-    logWarn, lookupInputOf, notFoundPage, openIdOf, readMultiItemPending, realmScanPageConfig,
+    logWarn, lookupInputOf, notFoundPage, openIdOf, readMultiItemPending, readReturnDraft, realmScanPageConfig,
     renderFlowOf, renderScan, renderScanSkeleton, resolveRealm, respondFailure,
     scanTargetOf, sendHtml, sendHuman, sendPaymentStep, service, sessionIdOf, writeConfig, writeService,
   } = ctx;
@@ -248,6 +248,9 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
       if (multiItemChain && writeService?.sessions) {
         const pending = await readMultiItemPending(sessionIdOf(req), multiItemChain).catch(() => ({ items: [] }));
         if (pending.items.length) view.multi_items = pending.items;
+        const returnDraft = typeof readReturnDraft === 'function'
+          ? await readReturnDraft(sessionIdOf(req)).catch(() => null) : null;
+        if (returnDraft) view.return_draft = returnDraft;
       }
       // ⭐ 2026-10-11：把 UA 交给渲染层 —— 它只用来决定本单条上【继续扫下一个】
       //    是"飞书客户端内的扫一扫 AppLink"还是那句如实的人话（`canScanNextWithFeishu`）。

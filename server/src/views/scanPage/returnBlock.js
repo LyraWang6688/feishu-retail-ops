@@ -119,6 +119,16 @@ const returnFormHtml = (view, write, page = {}, config = SCAN_PAGE) => {
   //   ③ 表单上挂几个 `data-*`（字段名 / 上限 / 三句人话）⇒ 那段**唯一**脚本据此拦截 ✓
   //      （脚本里**不写死任何字段名/文字** ✗ —— 她 2026-10-09 白屏之后"只许一段脚本"那条规矩照旧 ✓）。
   const rf = SCAN_PAGE.returnForm;
+  const draft = view.return_draft && String(view.return_draft.product_record_id || '') === String(view.product_record_id || '')
+    ? view.return_draft : null;
+  const draftJson = draft ? JSON.stringify({
+    version: Number(draft.version) || 1,
+    product_record_id: String(draft.product_record_id || ''),
+    entries: Array.isArray(draft.entries) ? draft.entries : [],
+    amount_cents: Number.isInteger(draft.amount_cents) ? draft.amount_cents : null,
+    saved_at: String(draft.saved_at || ''),
+  }) : '';
+  const draftUrl = `${String(write.postAction || '').replace(/\/$/, '')}/return-draft`;
   const returnConfig = SCAN_WRITE.purchaseReturn;
   const previewItems = Array.isArray(view.multi_items) ? view.multi_items : [];
   const previewModel = buildReturnPreview({ items: previewItems });
@@ -201,6 +211,16 @@ const returnFormHtml = (view, write, page = {}, config = SCAN_PAGE) => {
 <div data-return-panel="return">
 <form method="post" action="${escapeHtml(write.postAction)}" class="write-form"
 data-view="purchase-return"
+data-return-product="${escapeHtml(String(view.product_record_id || ''))}"
+data-return-draft-url="${escapeHtml(draftUrl)}"
+data-draft-version="${escapeHtml(String(rf.draftVersion || 1))}"
+data-draft-debounce="${escapeHtml(String(rf.draftDebounceMs || 1000))}"
+data-draft-max-wait="${escapeHtml(String(rf.draftMaxWaitMs || 5000))}"
+data-draft-saving="${escapeHtml(rf.draftSaving)}"
+data-draft-saved="${escapeHtml(rf.draftSaved)}"
+data-draft-saved-at="${escapeHtml(rf.draftSavedAt)}"
+data-draft-unsaved="${escapeHtml(rf.draftUnsaved)}"
+data-draft-error="${escapeHtml(rf.draftSaveFailed)}"
 data-return-qty-prefix="${escapeHtml(fields.returnQuantityPrefix)}"
 data-return-max-sizes="${escapeHtml(String(returnConfig.maxSizes))}"
 data-return-max-quantity="${escapeHtml(String(returnConfig.maxQuantity))}"
@@ -214,6 +234,7 @@ data-amount-hint-view="${escapeHtml(rf.amountHintView)}"
 data-amount-hint-text="${escapeHtml(rf.amountRequiredText)}"
 >
 ${hiddenField(fields.action, write.actions.purchaseReturn)}${pageBuildField()}
+<div hidden data-return-draft data-json="${escapeHtml(draftJson)}"></div>
 ${hiddenField(fields.submitKey, write.returnKey)}
 ${hiddenField(fields.stockSnapshot, stockTotal == null ? '' : String(stockTotal))}
 ${hiddenField(fields.delistProductIds, '')}
@@ -221,6 +242,7 @@ ${sizesNotice}
 <p class="hint" data-view="${escapeHtml(rf.hintView)}" hidden></p>
 ${rows}
 ${sizes.length ? `${purchaseAmountRowHtml(write)}
+<p class="hint" data-return-draft-status role="status" aria-live="polite"></p>
 ${multiItemBlockHtml(write, view, 'return', page)}
 <button type="submit" class="btn btn--primary"${submitFeedbackAttrs(write)}>${escapeHtml(rf.submitLabel)}</button>
 </form>${delistConfirmHtml({ order: write.delistConfirm, fields, action: write.postAction, config: SCAN_PAGE })}

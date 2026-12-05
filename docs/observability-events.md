@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **602** 个事件。按前缀分组：
+共 **605** 个事件。按前缀分组：
 
 ## accessory
 
@@ -547,6 +547,9 @@
 | `scan.realm_scan.report` | 1 | src/routes/scanPage/public.js |
 | `scan.realm_scan.signature_failed` | 1 | src/routes/scanPage/public.js |
 | `scan.realm_scan.signature_ok` | 1 | src/routes/scanPage/public.js |
+| `scan.return_draft.cleared` | 1 | src/routes/scanPage/returnDraft.js |
+| `scan.return_draft.save_failed` | 1 | src/routes/scanPage/returnDraft.js |
+| `scan.return_draft.saved` | 1 | src/routes/scanPage/returnDraft.js |
 | `scan.sale.amount_mismatch` | 1 | src/config/scanWrite.js |
 | `scan.sale.async.done` | 1 | src/services/salesAsyncWorker.js |
 | `scan.sale.async.enqueue_failed` | 4 | src/config/alerts.js<br>src/services/salesAsyncWorker.js<br>src/services/scanWrite/saleAsyncSubmit.js |

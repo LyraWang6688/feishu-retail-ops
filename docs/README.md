@@ -28,6 +28,7 @@
 | [customer-funds-summary-one-row-2026-12-04.md](customer-funds-summary-one-row-2026-12-04.md) | ⭐ **客户往来三张汇总卡手机一行三张**（业务负责人 2026-12-04）：≤520px 也保持三列，压缩间距/内边距/金额字号；判据 390px 下三卡同 y、不超视口 |
 | [accessory-purchase-placeholder-2026-12-04.md](accessory-purchase-placeholder-2026-12-04.md) | ⭐ **供应「配品」占位卡 + 鞋类四按钮**（业务负责人 2026-12-04）：鞋类宽卡 2×2（采购/验收/退货/货款），配品宽卡两个按钮「报货/验收」只提示待建设，不跳页、不写库 |
 | [procurement-draft-autosave-2026-12-05.md](procurement-draft-autosave-2026-12-05.md) | ⭐ **采购草稿自动保存**（2026-12-05）：无开关始终开启；本地即时存 + 服务端 1 秒防抖/5 秒上限/单飞/hash 跳过/pagehide keepalive；底部状态；提交/清空竞态保护；服务端 version 3 校验；本地 dirty / 服务端新旧恢复规则；退货 PR2 复用同一核心、落点仍走 scan_sessions |
+| [return-draft-autosave-2026-12-05.md](return-draft-autosave-2026-12-05.md) | ⭐ **退货扫码草稿自动保存**（2026-12-05）：复用采购 autoSave 核心；当前页尺码数量 + 整单金额写现有 `scan_sessions.return_draft`（TTL 12h，不新建存储）；刷新服务端渲染回填；加货/提交清草稿；不写采购表/库存/P交易 |
 | [supply-overview-2026-12-05.md](supply-overview-2026-12-05.md) | ⭐⭐ **供应总览（2026-12-05）**：总采购/净采购/总销售/净销售（金额+数量）；采购到货日、销售交付日、退货按退货月；数量走库存流水四行为，金额走采购主表/P交易/销售明细/S交易；供应商拆解 + 未分类；接口 GET /api/workbench/purchase/supply-overview；生产实测四指标与单据/流水对账 |
 | [after-sales-exchange-confirm-gating-2026-12-03.md](after-sales-exchange-confirm-gating-2026-12-03.md) | ⭐ **售后换尺码「确认」显示时机**（业务负责人 2026-12-03）：读取中 / 读取失败 / 未选新尺码 / 只有样品未选补样品 ⇒ 不渲染确认；全部做完才出现；提交校验保留为兜底 |
 | [scan-sale-remark-2026-12-03.md](scan-sale-remark-2026-12-03.md) | ⭐ **扫码销售「备注」**（业务负责人 2026-12-03）：销售主表.备注 在货品页金额下面、多行、非必填、最长 200 字；会话 → 资金页 → 同步/异步 payload → 建单/收口写库；空不写；保存草稿/下架确认层都保留 |

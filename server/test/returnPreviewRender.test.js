@@ -26,3 +26,20 @@ test('退货页渲染退货 / 预览双区，预览按供应商并标明生成�
   assert.match(block, /data-view="return-preview-data"/);
   assert.equal(block.includes('data-view="purchase-return"'), true, '既有退货表单锚点仍在');
 });
+
+test('退货草稿：当前货品的数量/金额挂到表单，供自动保存与刷新回填', () => {
+  const localView = {
+    ...view,
+    product_record_id: 'rec_a',
+    return_draft: {
+      version: 1, product_record_id: 'rec_a', entries: [{ size: 39, quantity: 2 }],
+      amount_cents: 10000, saved_at: '2026-12-05T09:00:00.000Z',
+    },
+  };
+  const block = returnFormHtml(localView, write, {}, SCAN_PAGE);
+  assert.match(block, /data-return-product="rec_a"/);
+  assert.match(block, /data-return-draft-url="#\/return-draft"/);
+  assert.match(block, /data-return-draft-status/);
+  assert.match(block, /data-return-draft data-json="[^"]*product_record_id/);
+  assert.match(block, /2026-12-05T09:00:00.000Z/);
+});

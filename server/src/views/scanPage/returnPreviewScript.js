@@ -108,6 +108,14 @@ const returnPreviewScriptSource = () => `(function(){
   form.addEventListener('input', function(){ if (active === 'preview') build(); });
   form.addEventListener('change', function(){ if (active === 'preview') build(); });
   show('return');
+  // 2026-12-05: return current-page draft auto-save (reuses workbench core/autoSave.js).
+  // Dynamic import keeps the single business script tag invariant.
+  if (typeof window !== 'undefined' && !window.__returnDraftAutoSaveMounted) {
+    window.__returnDraftAutoSaveMounted = true;
+    import('/workbench/features/scanReturn/returnDraft.js')
+      .then(function (mod) { if (mod && mod.mountReturnDraftAutoSave) mod.mountReturnDraftAutoSave(); })
+      .catch(function () { /* auto-save load failure must not block the return form */ });
+  }
 })();`;
 
 module.exports = { returnPreviewScriptSource };
