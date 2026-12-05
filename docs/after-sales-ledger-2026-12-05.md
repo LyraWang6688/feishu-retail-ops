@@ -50,6 +50,17 @@ FEISHU_ALLOW_PRODUCTION_WRITE=true node server/scripts/backfill-after-sales-ledg
 补录读取 `data/after_sales_returns` / `data/after_sales_exchanges` 的已完成任务；
 按任务 `completed_at` 写售后完成日，按 `请求ID` 幂等，重复跑不会多行。
 
+## 销售分析读取
+
+- `afterSalesLedgerReadService.listByCompletedAt({ from, to, today })`；
+- 过滤字段 = `售后完成日`，只读一张表 + Lookup；
+- 返回每条：
+  - `action` / `completed_at` / `order_no`；
+  - `original`：原成交日、金额、货号、颜色、尺码；
+  - `money`：资金处理、金额、方式、S收付日；
+  - `exchange`：新货号、颜色、尺码、金额、差价；
+- 概览逐条展示；流水为空/读失败时退回旧汇总。
+
 ## 配置
 
 ```text

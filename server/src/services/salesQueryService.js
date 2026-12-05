@@ -1,8 +1,11 @@
 'use strict';
 
 const { createSalesDeliveryReadService } = require('./salesDeliveryReadService');
+const { createAfterSalesLedgerReadService } = require('./afterSalesLedgerReadService');
 const { SALES_QUERY } = require('../config/salesQuery');
 const { ACCESSORY_SALE } = require('../config/accessorySale');
+const { AFTER_SALES_LEDGER } = require('../config/afterSalesLedger');
+const { logWarn } = require('../utils/logger');
 
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const toDate = (value) => {
@@ -24,9 +27,17 @@ const inRange = (value, from, to) => {
   return key >= from && key <= to;
 };
 
-const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date() } = {}) => {
+const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, now = () => new Date() } = {}) => {
   if (!gateway && !deliveryRead) throw new Error('SalesQueryService requires gateway');
   const reader = deliveryRead || createSalesDeliveryReadService({ gateway });
+  let ledgerReader = afterSalesLedgerRead || null;
+  if (!ledgerReader) {
+    try {
+      if (gateway?.table?.('afterSalesLedger')?.tableId) ledgerReader = createAfterSalesLedgerReadService({ gateway });
+    } catch (error) {
+      ledgerReader = null;
+    }
+  }
 
   const getSalesQuery = async ({ from = '', to = '', productRecordId = '' } = {}) => {
     const today = todayKey(toDate(now()) || new Date());
@@ -162,14 +173,43 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
     const moneyOfOrder = (rows, orderIds) => round2(rows
       .filter((row) => orderIds.has(row.sales_entry_record_id))
       .reduce((sum, row) => sum + Number(row.amount || 0), 0));
-    const returns = {
+    let returns = {
       orders: returnOrders.size,
       items: returnItems.length,
       refund_amount: moneyOfOrder(refundRows, returnOrders),
       retained_amount: moneyOfOrder(retainedRows, returnOrders),
     };
     const exchangeOrders = new Set(exchangeRows.map((row) => row.order_id).filter(Boolean));
-    const exchanges = { orders: exchangeOrders.size, items: exchangeRows.length };
+    let exchanges = { orders: exchangeOrders.size, items: exchangeRows.length };
+
+    // 售后流水按「售后完成日」取明细；读不到/空表时保留上面的旧汇总兜底。
+    let afterSalesRows = [];
+    if (ledgerReader) {
+      try {
+        afterSalesRows = await ledgerReader.listByCompletedAt({ from: fromText, to: toText, today });
+      } catch (error) {
+        logWarn('workbench.sales.after_sales.ledger_read_failed', {
+          from: fromText, to: toText, error: String(error?.message || error).slice(0, 200),
+        });
+      }
+    }
+    if (afterSalesRows.length) {
+      const ledgerReturns = afterSalesRows.filter((row) => row.action === SALES_QUERY.returnType);
+      const ledgerExchanges = afterSalesRows.filter((row) => row.action === SALES_QUERY.exchangeType);
+      const sumMoney = (rows, action) => round2(rows
+        .filter((row) => row.money?.action === action)
+        .reduce((sum, row) => sum + Number(row.money?.amount || 0), 0));
+      returns = {
+        orders: new Set(ledgerReturns.map((row) => row.order_no).filter(Boolean)).size,
+        items: ledgerReturns.length,
+        refund_amount: sumMoney(ledgerReturns, AFTER_SALES_LEDGER.moneyAction.refund),
+        retained_amount: sumMoney(ledgerReturns, AFTER_SALES_LEDGER.moneyAction.retained),
+      };
+      exchanges = {
+        orders: new Set(ledgerExchanges.map((row) => row.order_no).filter(Boolean)).size,
+        items: ledgerExchanges.length,
+      };
+    }
 
     const productId = String(productRecordId || '').trim();
     const ordersInRange = (data.orders || [])
@@ -234,6 +274,7 @@ const createSalesQueryService = ({ gateway, deliveryRead, now = () => new Date()
         delivered,
         undelivered,
         after_sales: { returns, exchanges },
+        after_sales_rows: afterSalesRows,
         by_category: groupDetails('category_type'),
         by_type: groupDetails('category_name'),
       },

@@ -12,6 +12,41 @@ const dateKey = (date) => {
   return `${get('year')}-${get('month')}-${get('day')}`;
 };
 const todayKey = () => dateKey(new Date());
+const shortDate = (value) => {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return '';
+  return dateKey(new Date(number)).slice(5);
+};
+const itemText = (part = {}) => [
+  part.item_no,
+  part.color,
+  part.size ? `${part.size}${PAGE.texts.sizeUnit}` : '',
+].filter(Boolean).join(' · ');
+
+function afterSalesDetailHtml(rows) {
+  return `<div class="sq-after-list">${rows.map((row) => {
+    const original = row.original || {};
+    const money = row.money || {};
+    const exchange = row.exchange || null;
+    const moneyLine = [
+      money.action,
+      money.amount == null ? '' : amountText(money.amount),
+      money.method,
+    ].filter(Boolean).join(' · ');
+    const exchangeLine = exchange
+      ? `${PAGE.texts.exchangeTo} ${itemText(exchange)} · ${amountText(exchange.amount)}`
+      : '';
+    return `<div class="sq-after-card">
+      <div class="sq-after-card-head"><b>${escapeHtml(row.action || '')}</b><span>${escapeHtml(PAGE.texts.afterSalesAt)} ${escapeHtml(shortDate(row.completed_at))}</span></div>
+      <div class="sq-after-card-line">${escapeHtml(PAGE.texts.originalSaleAt)} ${escapeHtml(shortDate(original.sold_at))} · ${escapeHtml(itemText(original))} · ${escapeHtml(amountText(original.amount))}</div>
+      ${exchangeLine ? `<div class="sq-after-card-line">${escapeHtml(exchangeLine)}</div>` : ''}
+      ${moneyLine ? `<div class="sq-after-money">${escapeHtml(moneyLine)}</div>` : ''}
+      ${row.remark ? `<div class="sq-after-remark">${escapeHtml(row.remark)}</div>` : ''}
+      ${row.operator ? `<div class="sq-after-remark">${escapeHtml(PAGE.texts.afterSalesByLabel)} ${escapeHtml(row.operator)}</div>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+
 const TABS = Array.isArray(PAGE.texts.tabs) ? PAGE.texts.tabs : [];
 
 function methodsHtml(methods, pendingMethods, revenue) {
@@ -100,10 +135,12 @@ export function overviewHtml(data) {
       </div>
     </div>
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.afterSalesTitle)}</h2></div>
-    <div class="sq-after-sales">
+    ${Array.isArray(summary.after_sales_rows) && summary.after_sales_rows.length
+      ? afterSalesDetailHtml(summary.after_sales_rows)
+      : `<div class="sq-after-sales">
       <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.returnsLabel)}</span><b>${returns.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${returns.items} ${escapeHtml(PAGE.texts.itemsUnit)}</b>${returnsMoney.length ? `<small>${escapeHtml(returnsMoney.join(' · '))}</small>` : ''}</div>
       <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.exchangesLabel)}</span><b>${exchanges.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${exchanges.items} ${escapeHtml(PAGE.texts.itemsUnit)}（补发）</b></div>
-    </div>`;
+    </div>`}`;
 }
 
 function detailsHtml(data, product) {
