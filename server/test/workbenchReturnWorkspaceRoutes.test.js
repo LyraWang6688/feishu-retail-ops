@@ -23,6 +23,7 @@ test('退货工作台 API：读草稿 / 加货 / 删货 / 提交', async () => {
     async submit(openId, body) { calls.push(['submit', openId, body]); return { ok: true, batches: [] }; },
   };
   const server = await listen(makeApp(service));
+  server.keepAliveTimeout = 1;
   const base = `http://127.0.0.1:${server.address().port}/api/workbench/purchase/returns`;
   try {
     assert.equal((await (await fetch(`${base}/draft`)).json()).success, true);

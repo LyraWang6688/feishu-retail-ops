@@ -20,6 +20,8 @@ const RETURN_WORKSPACE = Object.freeze({
     submitMissing: '还没有可提交的退货货品。',
     submitFailed: '退货提交没成功，请稍后重试。',
     submitPartial: '有一部分退货提交成功，另一部分失败；请不要重复提交已成功的货品。',
+    unauthorized: '请先登录',
+    genericFailed: '退货工作台出错了',
   }),
 });
 

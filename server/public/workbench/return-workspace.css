@@ -4,7 +4,7 @@
 .return-head h1 { font-size:20px; margin:0; }
 .return-tabs { display:flex; gap:8px; margin-bottom:12px; }
 .return-tab { border:1px solid var(--border); background:var(--surface); border-radius:999px; padding:6px 14px; font-size:14px; }
-.return-tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+.return-tab.active { background:var(--primary); color:var(--surface); border-color:var(--primary); }
 .return-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
 .return-product-title { font-weight:600; margin-bottom:10px; }
 .return-row { display:grid; grid-template-columns: 64px 1fr 120px; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--border-light); }
