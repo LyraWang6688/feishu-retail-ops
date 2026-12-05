@@ -468,7 +468,7 @@ test('AC-RB1b ⭐ 「冻结退货计划」整表读实时库存只 1 次、尺�
     const pairs = SCENARIOS.multi.pairs;
     const taskId = 'scan_return_rb1b';
     await h.purchaseReturn.store.create({
-      task_id: taskId, kind: 'scan_purchase_return', status: 'posting', draft: draftFor(pairs),
+      task_id: taskId, kind: 'scan_purchase_return', status: 'posting', draft: draftFor(pairs, { supplier_name: '甲供应商' }),
     });
     // 只跑「冻结计划」那一步（`:82/:85` 那一段）
     await h.purchaseReturn.ensurePlan(taskId, await h.purchaseReturn.store.get(taskId));

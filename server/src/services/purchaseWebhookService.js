@@ -311,8 +311,8 @@ class PurchaseWebhookService {
     return arrival.writeArrivalAcceptance.call(this, options);
   }
 
-  async nextBatchNo() {
-    return postingPlan.nextBatchNo.call(this);
+  async nextBatchNo(supplierName = '') {
+    return postingPlan.nextBatchNo.call(this, supplierName);
   }
 
   // ⛔⛔ 2026-10-09：**「信息填写」报单/退货入口整条链路已从这里删除**。

@@ -14,10 +14,10 @@ const {
 } = require('../src/config/purchaseBatchNo');
 
 // ⭐ 2026-10-07 业务负责人：报货批次号**不再手填**，改由后端代码生成
-//   （格式 `CGD-20261007-0003` = 前缀 + 上海日期 + 4 位补零序号，每天归零）。
+//   （格式 `七匹狼吉祥鸟-20261007-0003` = 供应商 + 上海日期 + 4 位补零序号，每天归零）。
 //
 // 这个文件把验收标准逐条钉住（编号与 task brief 一致）：
-//   ① 一批（一包）只出一个号、格式逐字 `CGD-20261007-0001`
+//   ① 一批（一包）只出一个号、格式逐字 `七匹狼吉祥鸟-20261007-0001`
 //   ② 同天第 2 包 → `0002`
 //   ③ 跨天归零
 //   ④ 补零（第 10 个 → `0010`）
@@ -106,7 +106,7 @@ const makeService = (options = {}) => {
     //    （那份配置 2026-10-09 随表单入口一起删除）⇒ `src/` 里**零读取点**，留着会让人以为还能配。
     batchLocatorStore: options.batchLocatorStore,
     // ⭐ 注入固定时钟（照 ④ 的写法）：批次号的"今天"取自**真实时钟**，
-    //    不钉住它，跨午夜后断言里的 `CGD-20261007-…` 会变成 `CGD-20261008-…`（②/⑥ 曾因此变红）。
+    //    不钉住它，跨午夜后断言里的 `未标注-20261007-…` 会变成 `CGD-20261008-…`（②/⑥ 曾因此变红）。
     batchNoGenerator: options.now
       ? new PurchaseBatchNoGenerator({
         gateway, now: options.now, settings: resolvePurchaseBatchNoConfig({}),
@@ -122,30 +122,42 @@ const makeService = (options = {}) => {
 
 // ── 生成器本身：格式 / 计数 / 跨天 / 补零 ───────────────────────────────────────
 
-test('① 格式逐字：CGD- + 上海日期 + 4 位补零序号（今天的第一个号就是 0001）', async () => {
+test('① 格式逐字：供应商-上海日期-4 位补零序号（今天的第一个号就是 0001）', async () => {
   // 2026-10-07 10:00（上海）= 02:00Z
   const now = () => new Date('2026-10-07T02:00:00Z');
   const gateway = makeGateway({ purchaseOrderBatch: [] });
   const generator = new PurchaseBatchNoGenerator({
     gateway, now, settings: resolvePurchaseBatchNoConfig({}),
   });
-  const first = await generator.next({ source: 'intake', taskId: 'task_1' });
-  assert.equal(first.batchNo, 'CGD-20261007-0001');
+  const first = await generator.next({ source: 'intake', taskId: 'task_1', supplierName: '七匹狼吉祥鸟' });
+  assert.equal(first.batchNo, '七匹狼吉祥鸟-20261007-0001');
   assert.equal(first.sequence, 1);
   assert.equal(first.todayCount, 0);
   assert.equal(first.attempts, 1);
   assert.equal(first.datePart, '20261007');
 });
 
+
+test('①b 全公司当天统一递增：不同供应商也共用序号', async () => {
+  const gateway = makeGateway({ purchaseOrderBatch: [] });
+  const generator = new PurchaseBatchNoGenerator({
+    gateway, now: () => new Date('2026-10-07T02:00:00Z'), settings: resolvePurchaseBatchNoConfig({}),
+  });
+  const first = await generator.next({ supplierName: '七匹狼吉祥鸟' });
+  const second = await generator.next({ supplierName: '三星' });
+  assert.equal(first.batchNo, '七匹狼吉祥鸟-20261007-0001');
+  assert.equal(second.batchNo, '三星-20261007-0002');
+});
+
 test('① 号源只有「报货批次」一张表：表里今天的号参与计数，生成 0002', async () => {
   const gateway = makeGateway({
-    purchaseOrderBatch: [{ record_id: 'bat_1', fields: { 报货批次号: 'CGD-20261007-0001', 幂等键: 'k1' } }],
+    purchaseOrderBatch: [{ record_id: 'bat_1', fields: { 报货批次号: '未标注-20261007-0001', 幂等键: 'k1' } }],
   });
   const generator = new PurchaseBatchNoGenerator({
     gateway, now: () => new Date('2026-10-07T02:00:00Z'), settings: resolvePurchaseBatchNoConfig({}),
   });
   const next = await generator.next();
-  assert.equal(next.batchNo, 'CGD-20261007-0002');
+  assert.equal(next.batchNo, '未标注-20261007-0002');
   assert.equal(next.todayCount, 1, '只数「报货批次」那一张表');
 });
 
@@ -153,15 +165,15 @@ test('② 同一天取 max+1（不是条数+1）：已有 0001 / 0003 → 下一
   const gateway = makeGateway({
     // 两条号、中间有空洞（某号作废）：条数+1 会给出 0003（撞号），max+1 才安全。
     purchaseOrderBatch: [
-      { record_id: 'bat_1', fields: { 报货批次号: 'CGD-20261007-0001', 幂等键: 'k1' } },
-      { record_id: 'bat_3', fields: { 报货批次号: 'CGD-20261007-0003', 幂等键: 'k3' } },
+      { record_id: 'bat_1', fields: { 报货批次号: '未标注-20261007-0001', 幂等键: 'k1' } },
+      { record_id: 'bat_3', fields: { 报货批次号: '未标注-20261007-0003', 幂等键: 'k3' } },
     ],
   });
   const generator = new PurchaseBatchNoGenerator({
     gateway, now: () => new Date('2026-10-07T02:00:00Z'), settings: resolvePurchaseBatchNoConfig({}),
   });
   const next = await generator.next();
-  assert.equal(next.batchNo, 'CGD-20261007-0004');
+  assert.equal(next.batchNo, '未标注-20261007-0004');
   assert.equal(next.sequence, 4);
   assert.equal(next.todayCount, 2);
 });
@@ -169,7 +181,7 @@ test('② 同一天取 max+1（不是条数+1）：已有 0001 / 0003 → 下一
 test('④ 补零：今天第 10 个 → 0010', async () => {
   const existing = Array.from({ length: 9 }, (_, index) => ({
     record_id: `bat_${index + 1}`,
-    fields: { 报货批次号: `CGD-20261007-000${index + 1}`, 幂等键: `k${index}` },
+    fields: { 报货批次号: `未标注-20261007-000${index + 1}`, 幂等键: `k${index}` },
   }));
   const gateway = makeGateway({ purchaseOrderBatch: existing });
   const generator = new PurchaseBatchNoGenerator({
@@ -178,7 +190,7 @@ test('④ 补零：今天第 10 个 → 0010', async () => {
     settings: resolvePurchaseBatchNoConfig({}),
   });
   const next = await generator.next();
-  assert.equal(next.batchNo, 'CGD-20261007-0010');
+  assert.equal(next.batchNo, '未标注-20261007-0010');
   assert.equal(next.sequence, 10);
   assert.equal(next.todayCount, 9);
 });
@@ -186,7 +198,7 @@ test('④ 补零：今天第 10 个 → 0010', async () => {
 test('③ 跨天归零：昨天到 0009，今天第一个仍然是 0001', async () => {
   const gateway = makeGateway({
     purchaseOrderBatch: [
-      { record_id: 'bat_y', fields: { 报货批次号: 'CGD-20261006-0009', 幂等键: 'ky' } },
+      { record_id: 'bat_y', fields: { 报货批次号: '未标注-20261006-0009', 幂等键: 'ky' } },
     ],
   });
   const generator = new PurchaseBatchNoGenerator({
@@ -195,18 +207,16 @@ test('③ 跨天归零：昨天到 0009，今天第一个仍然是 0001', async 
     settings: resolvePurchaseBatchNoConfig({}),
   });
   const next = await generator.next();
-  assert.equal(next.batchNo, 'CGD-20261007-0001');
+  assert.equal(next.batchNo, '未标注-20261007-0001');
   assert.equal(next.todayCount, 0, '只数"同一天"的号');
 });
 
-test('⑫ 旧号零改动、且不参与计数：手填的 202610071 / 202610072 与 BH- 都不匹配', async () => {
+test('⑫ 旧号不主动改，但当天已有号仍参与 max+1，避免迁移前撞号', async () => {
   const gateway = makeGateway({
     purchaseOrderBatch: [
-      // 今天已经存在的**旧格式**号：纯数字（她手填的）与 BH- 前缀的
       { record_id: 'bat_old_1', fields: { 报货批次号: '202610071', 幂等键: 'k1' } },
       { record_id: 'bat_old_2', fields: { 报货批次号: '202610072', 幂等键: 'k2' } },
       { record_id: 'bat_old_3', fields: { 报货批次号: 'BH-20261007-0001', 幂等键: 'k3' } },
-      // 位数不对的也不许参与（5 位序号）
       { record_id: 'bat_old_4', fields: { 报货批次号: 'CGD-20261007-00012', 幂等键: 'k4' } },
     ],
   });
@@ -216,10 +226,8 @@ test('⑫ 旧号零改动、且不参与计数：手填的 202610071 / 202610072
     settings: resolvePurchaseBatchNoConfig({}),
   });
   const next = await generator.next();
-  // ⇒ 今天下一个新号仍然是 0001（旧号不匹配、不参与）
-  assert.equal(next.batchNo, 'CGD-20261007-0001');
-  assert.equal(next.todayCount, 0);
-  // 旧记录**一个字都没动**
+  assert.equal(next.batchNo, '未标注-20261007-0002');
+  assert.equal(next.todayCount, 1, 'BH 老号当天仍被计入，避免迁移前撞号');
   assert.deepEqual(
     (await gateway.listAll('purchaseOrderBatch')).map((row) => row.fields['报货批次号']),
     ['202610071', '202610072', 'BH-20261007-0001', 'CGD-20261007-00012'],
@@ -228,7 +236,7 @@ test('⑫ 旧号零改动、且不参与计数：手填的 202610071 / 202610072
 
 test('② 号源只有「报货批次」一张表：别的任何一张表一被读就抛，生成照常', async () => {
   const gateway = makeGateway({
-    purchaseOrderBatch: [{ record_id: 'bat_1', fields: { 报货批次号: 'CGD-20261007-0001' } }],
+    purchaseOrderBatch: [{ record_id: 'bat_1', fields: { 报货批次号: '未标注-20261007-0001' } }],
   });
   const originalListAll = gateway.listAll;
   // ⭐ 2026-10-09：号源收窄成**一张表** —— 原先还要并上「信息填写」那一列
@@ -242,25 +250,23 @@ test('② 号源只有「报货批次」一张表：别的任何一张表一被�
     gateway, now: () => new Date('2026-10-07T02:00:00Z'), settings: resolvePurchaseBatchNoConfig({}),
   });
   const next = await generator.next();
-  assert.equal(next.batchNo, 'CGD-20261007-0002', '只数「报货批次」，不再跨表求并集');
+  assert.equal(next.batchNo, '未标注-20261007-0002', '只数「报货批次」，不再跨表求并集');
 });
 
-test('③/④/② 配置先行：前缀 / 日期格式 / 位数 / 时区都是配置', async () => {
+test('③/④/② 配置先行：日期格式 / 位数 / 时区都是配置', async () => {
   const gateway = makeGateway({ purchaseOrderBatch: [] });
   const generator = new PurchaseBatchNoGenerator({
     gateway,
     now: () => new Date('2026-10-07T16:30:00Z'), // 上海 = 2026-10-08 00:30（跨天由时区决定）
     settings: resolvePurchaseBatchNoConfig({
-      PURCHASE_BATCH_NO_PREFIX: 'PO-',
       PURCHASE_BATCH_NO_DATE_FORMAT: 'YYYY-MM-DD',
       PURCHASE_BATCH_NO_DIGITS: '3',
       PURCHASE_BATCH_NO_TIMEZONE: 'Asia/Shanghai',
     }),
   });
-  const next = await generator.next();
-  assert.equal(next.batchNo, 'PO-2026-10-08-001', '时区决定"今天"，格式与位数都来自配置');
+  const next = await generator.next({ supplierName: '测试供应商' });
+  assert.equal(next.batchNo, '测试供应商-2026-10-08-001', '时区决定"今天"，格式与位数都来自配置');
 
-  assert.throws(() => resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_PREFIX: ' ' }), /不能是空串/);
   assert.throws(() => resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_DATE_FORMAT: 'MMDD' }), /必须含 YYYY/);
   assert.throws(() => resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_DIGITS: 'x' }), /整数/);
   const custom = resolvePurchaseBatchNoConfig({ PURCHASE_BATCH_NO_DATE_FORMAT: 'YYYY-MM-DD' });
@@ -286,6 +292,19 @@ const seedPostingTask = async (store, taskId = 'task_freeze') => store.create({
   },
 });
 
+
+test('①c 报货计划取号：用本批供应商名做前缀', async () => {
+  const gateway = makeGateway({
+    purchaseOrderBatch: [],
+    supplier: [{ record_id: 'sup_1', fields: { [V1_BITABLE_SCHEMA.tables.supplier.fields.name]: '七匹狼吉祥鸟' } }],
+  });
+  const { service, store } = makeService({ gateway, now: () => new Date('2026-10-07T02:00:00Z') });
+  const task = await seedPostingTask(store, 'task_supplier_prefix');
+  assert.equal(await service.resolveSupplierName('sup_1'), '七匹狼吉祥鸟');
+  const plan = await service.ensurePostingPlan('task_supplier_prefix', task);
+  assert.equal(plan.batch_no, '七匹狼吉祥鸟-20261007-0001');
+});
+
 test('⑤ 重投不换号：posting_plan 冻结批次号，ensurePostingPlan 跑两次拿到同一个号', async () => {
   const gateway = makeGateway({ purchaseOrderBatch: [] });
   const { service, store } = makeService({ gateway, now: () => new Date('2026-10-07T02:00:00Z') });
@@ -293,22 +312,21 @@ test('⑤ 重投不换号：posting_plan 冻结批次号，ensurePostingPlan 跑
   const first = await service.ensurePostingPlan('task_freeze', task);
   // 重试（本地已经落盘）：拿回**同一份**计划，号不变、也不再多取一个号。
   const second = await service.ensurePostingPlan('task_freeze', await store.get('task_freeze'));
-  assert.equal(first.batch_no, 'CGD-20261007-0001');
+  assert.equal(first.batch_no, '未标注-20261007-0001');
   assert.equal(second.batch_no, first.batch_no, '重试不许换号');
   assert.deepEqual(second.items.map((item) => item.request_key), first.items.map((item) => item.request_key));
 });
 
-test('⑤ 本进程同一个号绝不发第二遍：表里读不到刚发的号 → 重算下一个并记 collision', async () => {
-  // 远端不落库（模拟"写回失败 / 复制延迟"）：第二次算号仍会读到同名 max ⇒ 算出同一个号。
+test('⑤ 表里还没落库时，本进程已发序号也参与 max+1', async () => {
   const gateway = makeGateway({ purchaseOrderBatch: [] });
   const generator = new PurchaseBatchNoGenerator({
     gateway, now: () => new Date('2026-10-07T02:00:00Z'), settings: resolvePurchaseBatchNoConfig({}),
   });
   const first = await generator.next();
   const second = await generator.next();
-  assert.equal(first.batchNo, 'CGD-20261007-0001');
-  assert.equal(second.batchNo, 'CGD-20261007-0002', '同一个号绝不发第二遍（进程内已发集合兜底）');
-  assert.equal(second.attempts, 2, '第二次是重算出来的');
+  assert.equal(first.batchNo, '未标注-20261007-0001');
+  assert.equal(second.batchNo, '未标注-20261007-0002', '同一个号绝不发第二遍');
+  assert.equal(second.attempts, 1, '序号已递增，不需要 collision 重算');
 });
 
 test('⑥ 并发不重号：runExclusive 串行算号，两包各拿一个号', async () => {
@@ -322,7 +340,7 @@ test('⑥ 并发不重号：runExclusive 串行算号，两包各拿一个号', 
     generator.runExclusive(() => generator.next()),
   ]);
   const values = numbers.map((item) => item.batchNo).sort();
-  assert.deepEqual(values, ['CGD-20261007-0001', 'CGD-20261007-0002']);
+  assert.deepEqual(values, ['未标注-20261007-0001', '未标注-20261007-0002']);
 });
 
 test('⑤ 撞号时记一条可 grep 的 purchase.batch_no.collision（排查用）', async () => {
@@ -334,7 +352,8 @@ test('⑤ 撞号时记一条可 grep 的 purchase.batch_no.collision（排查用
   const originalWarn = console.warn;
   console.warn = (...args) => { lines.push(args.map(String).join(' ')); };
   try {
-    await generator.next();
+    // 模拟串行被绕过：已发集合里有号，但表里还没有、序号集合里也没有。
+    generator.assigned.add('未标注-20261007-0001');
     await generator.next();
   } finally {
     console.warn = originalWarn;

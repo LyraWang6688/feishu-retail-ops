@@ -93,6 +93,8 @@ test('AC-PQ1 报货路：报货批次那一行的「录入数量」== 这一批�
   assert.equal(fields[V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields.idempotencyKey], `purchase_batch:${BATCH_NO}`,
     '幂等键照旧');
   assert.equal(fields[V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields.batchNo], BATCH_NO, '批次号照旧');
+  assert.equal(Object.prototype.hasOwnProperty.call(fields, V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields.supplier), false,
+    '供应商是 Lookup/公式只读列，退货建行不许写');
 });
 
 test('AC-PQ1b 报货路的字段是按「明细数量合计」算出来的（plan.items ⇒ 合计）', () => {

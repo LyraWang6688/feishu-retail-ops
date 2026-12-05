@@ -51,11 +51,15 @@ const postingPlan = {
     const items = draft.items || [];
     if (!items.length) throw new Error('采购申请草稿没有任何明细，无法生成采购计划');
     assertSingleSupplier(items);
+    const supplierId = String(items
+      .map((item) => String(item.supplier_record_id || draft.supplier_record_id || '').trim())
+      .find(Boolean) || '').trim();
+    const supplierName = await this.resolveSupplierName(supplierId);
     const plan = {
       version: 1,
       batch_key: `purchase_batch:${taskId}`,
       // 批次号也只生成一次：重试时重新取号会变成一个已存在批次的新号。
-      batch_no: draft.batch_no || (await this.nextBatchNo()),
+      batch_no: draft.batch_no || (await this.nextBatchNo(supplierName)),
       items: items.map((item, index) => ({
         // item_key 是「计划里第几条」的稳定标识，随计划一起持久化，
         // 因此重试时不会因为数组顺序变化而换键。
@@ -96,11 +100,11 @@ const postingPlan = {
    *   （见 `PurchaseBatchNoGenerator` 文件头 ②），所以兜底路径占掉的号也不会被别人重发。
    * ⚠️ 走串行队列 + 生成器内部的"本进程已发集合"：即便是兜底，也不会连发两个同号。
    */
-  async nextBatchNo() {
+  async nextBatchNo(supplierName = '') {
     const table = this.gateway.table('purchaseOrderBatch');
     if (!table.tableId) throw new Error('未配置「采购主表」的表 ID：FEISHU_V1_PURCHASE_ORDER_BATCH_TABLE_ID');
     return this.batchNoGenerator.runExclusive(async () => {
-      const generated = await this.batchNoGenerator.next({ source: 'fallback' });
+      const generated = await this.batchNoGenerator.next({ source: 'fallback', supplierName });
       return generated.batchNo;
     });
   },

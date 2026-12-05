@@ -1,19 +1,18 @@
-// 「报货批次号」的**格式**配置（业务负责人 2026-10-07 拍板：不再手填、后端代码生成）。
-//
-// 她的口径（逐字）：
-//   「我们之前的**报货批次号是用手工填写的，后续要改为由后端代码来填写**」
-//   「**就不会让用户自己填了，自动生成就可以了**」
-// 补的格式样例：**`CGD-20261007-0003`**（前缀 `CGD-` + 上海日期 + 4 位补零序号，每天归零）。
+// 「报货批次号」的**格式**配置（2026-12-05 业务负责人定稿）：
+//   `供应商名-YYYYMMDD-0001`，例如 `七匹狼吉祥鸟-20261205-0001`。
+//   · 供应商名放最前，采购/退货共用；
+//   · 全公司当天统一递增，每天归零；
+//   · 不再兼容 `CGD-` / `BH-` 旧格式。
 //
 // ⚠️ 为什么单独一个配置文件（AGENTS.md《底层工程原则》的「配置先行」）：
-//   前缀 / 日期格式 / 位数 / 时区 —— **都是会改的口径**。
-//   改的时候只动这里（或环境变量），**逻辑里一行都不写死 `CGD-`、也不写死日期格式**。
+//   日期格式 / 位数 / 时区 / 供应商名清洗 —— **都是会改的口径**。
 
 const { readString, readInt } = require('./envValue');
 
-// 生成前缀（含分隔符）。默认 `CGD-`（她的样例）。
-const PURCHASE_BATCH_NO_PREFIX_ENV_KEY = 'PURCHASE_BATCH_NO_PREFIX';
-const DEFAULT_PURCHASE_BATCH_NO_PREFIX = 'CGD-';
+// 供应商名最多保留多少字（太长会拖累批次号/文件名）。
+const PURCHASE_BATCH_NO_SUPPLIER_MAX_ENV_KEY = 'PURCHASE_BATCH_NO_SUPPLIER_MAX';
+const DEFAULT_PURCHASE_BATCH_NO_SUPPLIER_MAX = 16;
+const DEFAULT_UNKNOWN_SUPPLIER = '未标注';
 
 // 日期部分的格式。只认三个占位符：`YYYY` / `MM` / `DD`（顺序随便，分隔符随便）。
 const PURCHASE_BATCH_NO_DATE_FORMAT_ENV_KEY = 'PURCHASE_BATCH_NO_DATE_FORMAT';
@@ -68,10 +67,6 @@ const formatBatchDate = (date, { dateFormat, timeZone }) => {
  * 而不是等到她提交报单时才失败（那时没人看着日志）。
  */
 const resolvePurchaseBatchNoConfig = (env = process.env) => {
-  const prefix = readString(env, PURCHASE_BATCH_NO_PREFIX_ENV_KEY, DEFAULT_PURCHASE_BATCH_NO_PREFIX);
-  if (!String(prefix || '').trim()) {
-    throw new Error(`${PURCHASE_BATCH_NO_PREFIX_ENV_KEY} 不能是空串（它是报货批次号的开头，空串会拼出认不出的号）`);
-  }
   const dateFormat = readString(
     env, PURCHASE_BATCH_NO_DATE_FORMAT_ENV_KEY, DEFAULT_PURCHASE_BATCH_NO_DATE_FORMAT,
   );
@@ -84,23 +79,40 @@ const resolvePurchaseBatchNoConfig = (env = process.env) => {
     timeZone: readString(env, PURCHASE_BATCH_NO_TIMEZONE_ENV_KEY, DEFAULT_PURCHASE_BATCH_NO_TIMEZONE),
   });
   return Object.freeze({
-    prefix: String(prefix),
     dateFormat: String(dateFormat),
     digits: readInt(env, PURCHASE_BATCH_NO_DIGITS_ENV_KEY, DEFAULT_PURCHASE_BATCH_NO_DIGITS, { min: 1, max: 10 }),
     timeZone: readString(env, PURCHASE_BATCH_NO_TIMEZONE_ENV_KEY, DEFAULT_PURCHASE_BATCH_NO_TIMEZONE),
+    supplierMaxLength: readInt(env, PURCHASE_BATCH_NO_SUPPLIER_MAX_ENV_KEY, DEFAULT_PURCHASE_BATCH_NO_SUPPLIER_MAX, { min: 1, max: 40 }),
+    unknownSupplier: DEFAULT_UNKNOWN_SUPPLIER,
   });
 };
 
+/**
+ * 供应商名 → 批次号第一段：去掉文件名/URL 不友好字符与空白，限长；空值用「未标注」。
+ * 保留中文/字母/数字；连字符保留（解析时按最后一个 `-日期-序号` 取供应商）。
+ */
+const sanitizeSupplierSegment = (value, settings = {}) => {
+  const clean = String(value || '')
+    .trim()
+    .replace(/[\\/:*?"<>|\r\n\t]/g, '')
+    .replace(/\s+/g, '')
+    .replace(/^-+|-+$/g, '');
+  const max = Number(settings.supplierMaxLength) || DEFAULT_PURCHASE_BATCH_NO_SUPPLIER_MAX;
+  return clean.slice(0, max) || settings.unknownSupplier || DEFAULT_UNKNOWN_SUPPLIER;
+};
+
 module.exports = {
-  PURCHASE_BATCH_NO_PREFIX_ENV_KEY,
+  PURCHASE_BATCH_NO_SUPPLIER_MAX_ENV_KEY,
   PURCHASE_BATCH_NO_DATE_FORMAT_ENV_KEY,
   PURCHASE_BATCH_NO_DIGITS_ENV_KEY,
   PURCHASE_BATCH_NO_TIMEZONE_ENV_KEY,
-  DEFAULT_PURCHASE_BATCH_NO_PREFIX,
+  DEFAULT_PURCHASE_BATCH_NO_SUPPLIER_MAX,
+  DEFAULT_UNKNOWN_SUPPLIER,
   DEFAULT_PURCHASE_BATCH_NO_DATE_FORMAT,
   DEFAULT_PURCHASE_BATCH_NO_DIGITS,
   DEFAULT_PURCHASE_BATCH_NO_TIMEZONE,
   escapeRegExp,
   formatBatchDate,
   resolvePurchaseBatchNoConfig,
+  sanitizeSupplierSegment,
 };

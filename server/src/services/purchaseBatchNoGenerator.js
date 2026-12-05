@@ -4,6 +4,7 @@ const {
   resolvePurchaseBatchNoConfig,
   escapeRegExp,
   formatBatchDate,
+  sanitizeSupplierSegment,
 } = require('../config/purchaseBatchNo');
 const { logInfo, logWarn } = require('../utils/logger');
 
@@ -42,6 +43,8 @@ class PurchaseBatchNoGenerator {
     this.queue = queue || new KeyedSerialQueue();
     // 本进程发出去过的号（防"串行被绕过"的第二道）。
     this.assigned = new Set();
+    // 本进程已发出的序号（按日期）—— 表里还没落库时也要保证"全公司当天统一递增"。
+    this.assignedSequences = new Map();
   }
 
   /** 串行键：算号（＋当天那次写）必须整体互斥（见文件头 ③）。 */
@@ -57,12 +60,12 @@ class PurchaseBatchNoGenerator {
   }
 
   /**
-   * 「同前缀 + 同一天 + 正好 N 位」的匹配式。**锚定**两端：
-   * `202610071`（9 位纯数字）与 `CGD-20261007-00012`（5 位）都不匹配。
+   * 「供应商 + 同一天 + 正好 N 位」的匹配式。**锚定**两端；
+   * 供应商名允许带连字符，日期前取**最后一段**。
    */
   patternFor(datePart) {
-    const { prefix, digits } = this.settings;
-    return new RegExp(`^${escapeRegExp(prefix)}${escapeRegExp(datePart)}-(\\d{${digits}})$`);
+    const { digits } = this.settings;
+    return new RegExp(`^(.+)-${escapeRegExp(datePart)}-(\\d{${digits}})$`);
   }
 
   /**
@@ -89,24 +92,25 @@ class PurchaseBatchNoGenerator {
   /**
    * 取下一个号。**只负责算号**（落库由调用方在同一个串行块里做，见 PurchaseWebhookService）。
    *
-   * @param {{ source?: string, taskId?: string }} options
-   *   `source` 只进日志：现在只有 `fallback` 一种（入口退场之后没有"按包写回"那条路了；
-   *   保留这个字段是为了日志口径不乱改）。
+   * @param {{ source?: string, taskId?: string, supplierName?: string }} options
+   *   `supplierName` 拼在批次号最前面；空值用「未标注」。
    * @returns {Promise<{ batchNo: string, sequence: number, todayCount: number, attempts: number, datePart: string }>}
    */
-  async next({ source = 'intake', taskId = '' } = {}) {
+  async next({ source = 'intake', taskId = '', supplierName = '' } = {}) {
     const datePart = this.todayPart();
+    const supplierSegment = sanitizeSupplierSegment(supplierName, this.settings);
     const existing = await this.collectTodayNumbers(datePart);
     const pattern = this.patternFor(datePart);
     const todayCount = existing.length;
     let max = 0;
     for (const item of existing) {
       const match = item.batchNo.match(pattern);
-      if (match) max = Math.max(max, Number(match[1]));
+      if (match) max = Math.max(max, Number(match[2]));
     }
+    for (const sequence of this.assignedSequences.get(datePart) || []) max = Math.max(max, sequence);
     let attempts = 1;
     let sequence = max + 1;
-    let batchNo = this.compose(datePart, sequence);
+    let batchNo = this.compose(datePart, sequence, supplierSegment);
     // ⚠️ 第二道：本进程内同一个号绝不发第二遍（见文件头 ③）。
     // 正常路径永远进不来（串行 + max+1）；进来就说明有人绕过了串行（多实例 / 手滑）。
     while (this.assigned.has(batchNo) && attempts <= 5) {
@@ -116,11 +120,15 @@ class PurchaseBatchNoGenerator {
       });
       attempts += 1;
       sequence += 1;
-      batchNo = this.compose(datePart, sequence);
+      batchNo = this.compose(datePart, sequence, supplierSegment);
     }
     this.assigned.add(batchNo);
+    const assignedForDate = this.assignedSequences.get(datePart) || new Set();
+    assignedForDate.add(sequence);
+    this.assignedSequences.set(datePart, assignedForDate);
     logInfo('purchase.batch_no.generated', {
       batch_no: batchNo,
+      supplier: supplierSegment,
       sequence,
       today_count: todayCount,
       // `task_id` 拿不到就不传（`correlationFields` 那套白名单会丢掉空值，这里显式写成 undefined）。
@@ -132,9 +140,9 @@ class PurchaseBatchNoGenerator {
     return { batchNo, sequence, todayCount, attempts, datePart };
   }
 
-  compose(datePart, sequence) {
-    const { prefix, digits } = this.settings;
-    return `${prefix}${datePart}-${String(sequence).padStart(digits, '0')}`;
+  compose(datePart, sequence, supplierSegment) {
+    const { digits } = this.settings;
+    return `${supplierSegment}-${datePart}-${String(sequence).padStart(digits, '0')}`;
   }
 
   /** 在串行队列里跑一段"算号 + 写回"（见文件头 ③）。 */
