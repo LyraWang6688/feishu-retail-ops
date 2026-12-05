@@ -95,7 +95,9 @@ const createReturnDraft = ({ writeService } = {}) => {
     if (!sessions || !openId) return null;
     const { store, idOf } = sessions;
     if (!store || typeof store.update !== 'function' || typeof idOf !== 'function') return null;
-    if (!draft || Number(draft.version) !== 1 || !Array.isArray(draft.entries) || !draft.entries.length) {
+    const returnReason = String(draft?.return_reason || '').slice(0, 200);
+    if (!draft || Number(draft.version) !== 1
+      || !Array.isArray(draft.entries) || (!draft.entries.length && !returnReason.trim())) {
       await clearReturnDraft(openId);
       return null;
     }
@@ -106,6 +108,7 @@ const createReturnDraft = ({ writeService } = {}) => {
       product_record_id: String(draft.product_record_id || ''),
       entries: draft.entries,
       amount_cents: Number.isInteger(draft.amount_cents) ? draft.amount_cents : null,
+      return_reason: returnReason,
       saved_at: savedAt,
     };
     await store.update(idOf(openId), { [FIELD]: value });

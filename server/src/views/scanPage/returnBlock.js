@@ -137,6 +137,7 @@ const returnFormHtml = (view, write, page = {}, config = SCAN_PAGE) => {
     product_record_id: String(draft.product_record_id || ''),
     entries: Array.isArray(draft.entries) ? draft.entries : [],
     amount_cents: Number.isInteger(draft.amount_cents) ? draft.amount_cents : null,
+    return_reason: String(draft.return_reason || ''),
     saved_at: String(draft.saved_at || ''),
   }) : '';
   // ⚠️ postAction 可能带 `?from=purchase_return`：后缀必须加在 query **之前**，
@@ -228,6 +229,7 @@ const returnFormHtml = (view, write, page = {}, config = SCAN_PAGE) => {
 data-view="purchase-return"
 data-return-product="${escapeHtml(String(view.product_record_id || ''))}"
 data-return-draft-url="${escapeHtml(draftUrl)}"
+data-return-reason-field="${escapeHtml(fields.returnReason)}"
 data-draft-version="${escapeHtml(String(rf.draftVersion || 1))}"
 data-draft-debounce="${escapeHtml(String(rf.draftDebounceMs || 1000))}"
 data-draft-max-wait="${escapeHtml(String(rf.draftMaxWaitMs || 5000))}"
@@ -256,7 +258,7 @@ ${hiddenField(fields.delistProductIds, '')}
 ${sizesNotice}
 <p class="hint" data-view="${escapeHtml(rf.hintView)}" hidden></p>
 ${rows}
-${sizes.length ? `${purchaseAmountRowHtml(write)}${returnReasonRowHtml(write, rf, view.return_reason || '')}
+${sizes.length ? `${purchaseAmountRowHtml(write)}${returnReasonRowHtml(write, rf, (draft && draft.return_reason) || view.return_reason || '')}
 <p class="hint" data-return-draft-status role="status" aria-live="polite"></p>
 ${multiItemBlockHtml(write, view, 'return', page)}
 <button type="submit" class="btn btn--primary"${submitFeedbackAttrs(write)}>${escapeHtml(rf.submitLabel)}</button>
