@@ -13,6 +13,7 @@ test('退货工作台：进入页面先显示长期草稿，不自动扫码；�
     const { mountReturnWorkspace } = await import('/workbench/features/returnWorkspace/index.js');
     mountReturnWorkspace(document.getElementById('app'));
   });
+  await page.getByRole('button', { name: '已加货品' }).click();
   await expect(page.getByText('A1 · 黑色')).toBeVisible();
   await expect(page.getByText('合计 2 双 · 160 元')).toBeVisible();
   await page.getByRole('button', { name: '提交退货' }).click();
