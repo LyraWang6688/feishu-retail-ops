@@ -68,19 +68,30 @@ const createProcurementPageService = (options = {}) => {
     ...Object.fromEntries(Object.entries(schema.tables?.product?.readOnlyFields || {})
       .map(([key, value]) => [key, value?.name || value])),
   });
+  const productPurchaseFieldNames = () => {
+    const fields = productFields();
+    const readOnly = productReadFields();
+    return [fields.number, fields.itemNo, fields.color, fields.category, fields.supplier, fields.createdAt,
+      fields.delisted, fields.completeness, fields.tagCompleteness, fields.sampleImage, readOnly.realtimeStockStatus]
+      .filter(Boolean);
+  };
   // #1707 P0：页面读预算（单次 8s / 整页 12s），复用统一瞬时判据；异步 job 不经过这里。
   const pageRead = options.pageReadPolicy || createPageReadPolicy({
     sleep: options.sleep,
     retry: options.readRetry || undefined,
   });
   // 上层统一重试；gateway 内层必须关闭，避免 1254607 时嵌套成 4 次、每次十几秒。
-  const listByFilterWithRetry = (tableKey, filter) => pageRead.read(
+  const listByFilterWithRetry = (tableKey, filter, fieldNames = []) => pageRead.read(
     `procurement_filter:${tableKey}`,
-    () => gateway.listByFilter(tableKey, filter, { retry: false }),
+    () => gateway.listByFilter(tableKey, filter, {
+      retry: false, ...(fieldNames.length ? { fieldNames } : {}),
+    }),
   );
-  const listAllWithRetry = (tableKey) => pageRead.read(
+  const listAllWithRetry = (tableKey, fieldNames = []) => pageRead.read(
     `procurement:${tableKey}`,
-    () => gateway.listAll(tableKey, { retry: false }),
+    () => gateway.listAll(tableKey, {
+      retry: false, ...(fieldNames.length ? { fieldNames } : {}),
+    }),
   );
 
   // ── 行为表索引（记录ID → 行为编码）—— 唯一用途：把「销售明细.交易类型」的关联解析成现货/预订 ──
@@ -111,13 +122,20 @@ const createProcurementPageService = (options = {}) => {
     const filter = fill(config.filters.replenish, {
       stockField: fields.stockQuantity, dateField: fields.soldAt, days: config.window.replenishDays,
     });
-    const records = await listByFilterWithRetry('salesDetail', filter);
-    // 补货来源 B：采购明细中「已入库数量 < 数量」的行；读失败如实让页面失败，不静默少来源。
+    // 四路互相独立 ⇒ 并行读；产品 enrich 依赖销售/采购结果，放在后面。
+    const salesFieldNames = [fields.product, fields.size, fields.stockQuantity, fields.soldAt, fields.tradeType].filter(Boolean);
     const pendingFieldNames = purchaseFields();
-    const behaviorIndex = await loadBehaviorIndex();
-    const pendingRows = await listAllWithRetry('purchaseRequest');
-    const batches = await listAllWithRetry('purchaseOrderBatch');
+    const pendingReadFields = [pendingFieldNames.batchNo, pendingFieldNames.product, pendingFieldNames.size,
+      pendingFieldNames.quantity, pendingFieldNames.arrivedQuantity].filter(Boolean);
     const batchFields = purchaseBatchFields();
+    const batchReadFields = [batchFields.behavior].filter(Boolean);
+    const [records, behaviorIndex, pendingRows, batches, supplierNames] = await Promise.all([
+      listByFilterWithRetry('salesDetail', filter, salesFieldNames),
+      loadBehaviorIndex(),
+      listAllWithRetry('purchaseRequest', pendingReadFields),
+      listAllWithRetry('purchaseOrderBatch', batchReadFields),
+      loadSupplierNames(),
+    ]);
     const batchById = new Map((batches || []).map((row) => [row.record_id, row]));
     const pendingRecords = (pendingRows || []).filter((row) => {
       const batchIds = linkedRecordIds(row?.fields?.[pendingFieldNames.batchNo]);
@@ -136,7 +154,6 @@ const createProcurementPageService = (options = {}) => {
     // 补货卡片要用「货号 / 颜色」—— 从「货品信息」按记录 ID 批量反查并**归一化**
     // （getBatch 的形状与列表接口不同：颜色是关联列无显示文本 ⇒ 由 enricher 解析颜色名）
     const products = await enricher.enrich([...new Set(productIds.filter(Boolean))]);
-    const supplierNames = await loadSupplierNames();
     const productsWithSupplier = new Map([...products].map(([id, dto]) => [id, {
       ...dto,
       supplierName: supplierNames.get(String(dto?.supplierRecordId || '')) || dto?.supplierName || '',
@@ -187,7 +204,7 @@ const createProcurementPageService = (options = {}) => {
       days: Math.max(0, Number(config.window.newProductsDays || 1) - 1),
     });
     // 上新建议同样排除已下架货品（与补货建议同一份生命周期判据）。
-    const records = filterActiveProductsFor(await listByFilterWithRetry('product', filter), 'purchasePicker');
+    const records = filterActiveProductsFor(await listByFilterWithRetry('product', filter, productPurchaseFieldNames()), 'purchasePicker');
     const view = buildNewProductsView({ records, fields, config, now: now() });
     info(config.events.newProductsLoaded, {
       request_id: requestId,

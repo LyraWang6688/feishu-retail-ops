@@ -50,21 +50,22 @@ export function mountProcurementPage(host) {
   };
   const refreshNumbers = () => { for (const tab of DATA_TABS) { if (!state.bodies[tab] || state.errors[tab]) continue; panels[tab].refresh(host, { body: state.bodies[tab], draft, store }); } submitCtl.renderBottom(host, draft); };
   const loadData = async (tab, force = false) => {
-    if (!force && state.bodies[tab]) return;
-    state.errors[tab] = '';
+    if (!force && state.bodies[tab]) return null; state.errors[tab] = '';
     try {
       const result = await panels[tab].load({ api: remote, store, draft, force });
       if (tab === 'replenish') result.body = { ...result.body, groups: manual?.merge(result.body?.groups || []) || result.body?.groups || [] };
       state.bodies[tab] = result.body;
       state.loadedAt[tab] = Date.now();
-      setDraft(result.draft);
+      return { tab, body: result.body };
     } catch (error) {
       state.errors[tab] = error?.message || config.texts.loadFailed;
+      return null;
     }
   };
   const loadAll = async (force = false) => {
-    await loadData('replenish', force); paint(); refreshNumbers();
-    await loadData('new', force); paint(); refreshNumbers();
+    const results = await Promise.all([loadData('replenish', force), loadData('new', force)]);
+    const next = results.reduce((acc, result) => (result ? store.seedDefaults(acc, result.tab, result.body.groups || []) : acc), draft);
+    setDraft(next); paint(); refreshNumbers();
   };
   const refresher = createRefresher({ host, config, panels, remote, getStore: () => store, getDraft: () => draft, state, setDraft: (next) => setDraft(next), paint, refreshNumbers, submitCtl, reload: () => loadAll(true) });
   const metaOf = (recordId) => metaOfState(state, recordId);
