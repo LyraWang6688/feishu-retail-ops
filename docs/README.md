@@ -27,6 +27,7 @@
 | [daily-cash-role-permission-2026-12-04.md](daily-cash-role-permission-2026-12-04.md) | ⭐ **每日现金只给「结算人」**（业务负责人 2026-12-04）：权限矩阵 `sales.dailyCash.read` 仅结算人（管理员也不放行）；导航卡不渲染、接口 403、独立页无权限提示 |
 | [customer-funds-summary-one-row-2026-12-04.md](customer-funds-summary-one-row-2026-12-04.md) | ⭐ **客户往来三张汇总卡手机一行三张**（业务负责人 2026-12-04）：≤520px 也保持三列，压缩间距/内边距/金额字号；判据 390px 下三卡同 y、不超视口 |
 | [accessory-purchase-placeholder-2026-12-04.md](accessory-purchase-placeholder-2026-12-04.md) | ⭐ **供应「配品」占位卡 + 鞋类四按钮**（业务负责人 2026-12-04）：鞋类宽卡 2×2（采购/验收/退货/货款），配品宽卡两个按钮「报货/验收」只提示待建设，不跳页、不写库 |
+| [supply-overview-2026-12-05.md](supply-overview-2026-12-05.md) | ⭐⭐ **供应总览（2026-12-05）**：总采购/净采购/总销售/净销售（金额+数量）；采购到货日、销售交付日、退货按退货月；数量走库存流水四行为，金额走采购主表/P交易/销售明细/S交易；供应商拆解 + 未分类；接口 GET /api/workbench/purchase/supply-overview；生产实测四指标与单据/流水对账 |
 | [after-sales-exchange-confirm-gating-2026-12-03.md](after-sales-exchange-confirm-gating-2026-12-03.md) | ⭐ **售后换尺码「确认」显示时机**（业务负责人 2026-12-03）：读取中 / 读取失败 / 未选新尺码 / 只有样品未选补样品 ⇒ 不渲染确认；全部做完才出现；提交校验保留为兜底 |
 | [scan-sale-remark-2026-12-03.md](scan-sale-remark-2026-12-03.md) | ⭐ **扫码销售「备注」**（业务负责人 2026-12-03）：销售主表.备注 在货品页金额下面、多行、非必填、最长 200 字；会话 → 资金页 → 同步/异步 payload → 建单/收口写库；空不写；保存草稿/下架确认层都保留 |
 | [sales-query-quantity-after-sales-2026-12-03.md](sales-query-quantity-after-sales-2026-12-03.md) | ⭐ **销售分析「销售数量 + 售后情况」口径**（业务负责人 2026-12-03）：已交付按交付日（含换货补发）· 预定未交付按销售日且交付日为空 · 售后情况只做总数（退货按退款/留存收付日：单数/双数/退款/留存；换货按新行交付日：单数/补发双数；赔货不展示）· 已知边界（无售后发生日、纯退货无金钱无法归期） |

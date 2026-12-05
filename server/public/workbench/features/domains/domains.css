@@ -508,3 +508,53 @@
 .salary-note{margin:0;font-size:12px;color:var(--text-secondary)}
 .salary-row-meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--text-secondary);border-top:1px solid var(--border-light);padding-top:6px}
 @media (max-width:520px){.salary-form{grid-template-columns:1fr}.salary-preview{grid-template-columns:repeat(2,minmax(0,1fr))}.salary-row-meta{flex-direction:column}}
+
+/* 2026-12-05 供应总览（总/净采购、总/净销售） */
+.so-page{display:grid;gap:12px;padding:10px 0 20px}
+.so-controls{display:grid;gap:8px}
+.so-granularity{display:flex;gap:6px;padding:4px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.so-granularity button{flex:1 1 0;min-height:34px;border:0;border-radius:8px;background:transparent;color:var(--text-secondary);font-size:13px}
+.so-granularity button.active{background:var(--primary-soft);color:var(--primary);font-weight:700}
+.so-range{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.so-range input{flex:1 1 120px;min-width:0;min-height:34px;border:1px solid var(--control-border);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--text)}
+.so-range button{min-height:34px;padding:0 14px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:var(--surface);font-weight:600}
+.so-error{margin:0;color:var(--danger);font-size:13px}
+.so-empty{margin:16px 0;color:var(--text-secondary);text-align:center;font-size:13px}
+.so-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.so-card{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--border-light);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-card)}
+.so-card-label{font-size:12px;color:var(--text-secondary)}
+.so-card-amount{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+.so-card-qty{font-size:12px;color:var(--text-secondary)}
+.so-card.is-purchase .so-card-amount{color:var(--primary)}
+.so-card.is-sales .so-card-amount{color:var(--success)}
+.so-card.is-net{background:var(--surface-soft)}
+.so-return-line{margin:0;font-size:12px;line-height:1.7;color:var(--text-secondary)}
+.so-switch{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.so-switch-group{display:inline-flex;padding:3px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.so-switch button{min-height:30px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--text-secondary);font-size:12px}
+.so-switch button.active{background:var(--primary-soft);color:var(--primary);font-weight:700}
+.so-trend{display:grid;gap:10px;padding:12px;border:1px solid var(--border-light);border-radius:12px;background:var(--surface)}
+.so-trend-row{display:grid;gap:4px}
+.so-trend-label{font-size:12px;color:var(--text-secondary)}
+.so-trend-label em{font-style:normal;color:var(--warning-text);font-size:11px}
+.so-trend-bars{display:grid;gap:4px}
+.so-bar-line{display:grid;grid-template-columns:34px minmax(0,1fr) 92px;align-items:center;gap:6px;font-size:11px;color:var(--text-secondary)}
+.so-bar-track{height:10px;border-radius:999px;background:var(--surface-sunken);overflow:hidden}
+.so-bar{display:block;height:100%;border-radius:999px}
+.so-bar.purchase{background:var(--primary)}
+.so-bar.sales{background:var(--success)}
+.so-bar.is-negative{background:var(--danger)}
+.so-bar-value{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+.so-suppliers{display:grid;gap:8px}
+.so-supplier-card{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--border-light);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-card)}
+.so-supplier-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.so-supplier-head b{font-size:14px;overflow-wrap:anywhere}
+.so-supplier-head span{font-size:11px;color:var(--text-secondary);white-space:nowrap}
+.so-supplier-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.so-supplier-metric{display:grid;gap:1px;padding:6px 8px;border-radius:8px;background:var(--surface-soft)}
+.so-supplier-metric span{font-size:11px;color:var(--text-secondary)}
+.so-supplier-metric b{font-size:13px;font-variant-numeric:tabular-nums}
+.so-supplier-metric small{font-size:11px;color:var(--text-secondary)}
+.so-muted{margin:0;font-size:12px;color:var(--text-secondary)}
+.so-warn{margin:0;font-size:12px;color:var(--danger);line-height:1.6}
+@media (max-width:520px){.so-card-amount{font-size:18px}.so-bar-line{grid-template-columns:30px minmax(0,1fr) 78px}.so-page{padding-bottom:16px}}

@@ -54,6 +54,7 @@ const { uploadAcceptanceDocument, safeFileName } = require('../../services/accep
 const { createPurchaseAcceptanceSampleService } = require('../../services/purchaseAcceptanceSampleService');
 const { SizeReferenceService } = require('../../services/sizeReferenceService');
 const { createSupplierBalanceService } = require('../../services/supplierBalanceService');
+const { registerSupplyOverviewRoute } = require('./supplyOverview');
 
 const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
   const router = express.Router();
@@ -791,9 +792,9 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
       return res.status(502).json({ success: false, error: 'supplier_balances_failed' });
     }
   });
-
+  // 「供应分析 → 供应总览」只读：总/净采购、总/净销售（金额 + 数量）。
+  registerSupplyOverviewRoute(router, { options });
   router.use('/purchase', createPurchaseQueryRouter({ gateway: options.gateway || new V1BitableGateway() }));
   return router;
 };
-
 module.exports = { createWorkbenchPurchaseRoutes };

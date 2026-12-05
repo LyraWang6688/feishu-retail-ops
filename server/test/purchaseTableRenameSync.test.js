@@ -269,6 +269,9 @@ test('A4 schema 同步「创建时间」→「报货日」；到货日由验收�
       'src/services/procurementSubmittedService.js',
       // ⭐ 2026-11-11：FIFO 只读「实时库存.创建时间」（自动字段），入参里没有 createdAt:。
       'src/services/inventory/liveStock.js',
+      // ⭐ 2026-12-05：供应总览只读「采购主表.报货日」作为到货日缺失时的兜底；
+      //   **入参里没有 createdAt:**，也不写这一列。
+      'src/services/supplyOverviewService.js',
     ];
     if (/\bcreatedAt\b/.test(codeOnly)
       && !CREATED_AT_READONLY_FILES.includes(rel.replaceAll('\\', '/'))) {

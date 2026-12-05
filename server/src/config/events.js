@@ -559,6 +559,7 @@ const EVENTS = Object.freeze([
   'workbench.purchase.arrival_detail.failed',
   'workbench.purchase.requests.failed',
   'workbench.purchase.supplier_balances.failed',
+  'workbench.purchase.supply_overview.failed',
   'workbench.salary.employees.failed',
   'workbench.salary.list.failed',
   'workbench.salary.preview.failed',
