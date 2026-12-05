@@ -10,6 +10,7 @@ const createScanPageSetup = ({ options, deps }) => {
   // #948：统一异步任务（重试 / 失败发运营群）—— 适配器与单例都在这里 require（不塞进 index.js 的巨型 deps 列表）
   const { createAsyncJobPurchaseRunner } = require('../../services/asyncJobPurchaseRunner');
   const { getAsyncJobService } = require('../../services/asyncJobRuntime');
+  const { createReturnLongDraftStore } = require('../../services/returnLongDraftStore');
 
   const config = options.config || SCAN_PAGE;
   const {
@@ -268,10 +269,15 @@ const createScanPageSetup = ({ options, deps }) => {
   //     与渲染半那份（模块级 `MULTI_ITEM_ORDER`）**同一个 env 源**，两边不会漂 ✓。
   // ══════════════════════════════════════════════════════════════════════════
   const multiItemOrderConfig = resolveMultiItemOrderConfig();
-  // 拆分第 3 刀：多货品暂存的读/写/清搬到 `./sessionFlow.js`（容器仍是引擎同一份会话）。
+  // 2026-12-05：退货要跨多天凑单 ⇒ 当前页草稿 + 一单多货清单单独长期存（默认 30 天），
+  // 不再跟 12 小时的扫码会话共用生命周期。测试注入假 writeService 时默认仍走会话（保持既有夹具）。
+  const returnDraftStore = options.returnDraftStore !== undefined
+    ? options.returnDraftStore
+    : (writeService && !options.writeService ? createReturnLongDraftStore() : null);
+  // 拆分第 3 刀：多货品暂存的读/写/清搬到 `./sessionFlow.js`（退货走长期草稿，其他链仍走会话）。
   const { multiItemPendingKey, readMultiItemPending, writeMultiItemPending, clearMultiItemPending } =
-    createMultiItemPendingOf({ writeService, multiItemOrderConfig });
-  const { readReturnDraft, writeReturnDraft, clearReturnDraft } = createReturnDraftOf({ writeService });
+    createMultiItemPendingOf({ writeService, multiItemOrderConfig, returnDraftStore });
+  const { readReturnDraft, writeReturnDraft, clearReturnDraft } = createReturnDraftOf({ writeService, returnDraftStore });
   // ⭐⭐ 2026-10-16（task-59 · **加/删货那一半**）：加货 / 删除那两颗 submit 的**字段名 / 动作名**。
   //   🔴 **缺省 = `null` ⇒ 渲染层照旧是今天那颗 `<a href="?add=1">`** ⇒ **一个字都不变** ✓
   //     （既有判据 `multiItemOrderRender.test.js:73` / `multiItemOrderReturnTrim.test.js:166` 原样绿 ✓）。
