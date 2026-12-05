@@ -24,9 +24,10 @@ test('采购草稿接口：GET / POST / DELETE 走当前登录人', async () => 
   const { server, port } = await listen(app);
   try {
     const base = `http://127.0.0.1:${port}/procurement/draft`;
-    const saved = await (await fetch(base, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ snapshot: { products: { a: { entries: { 39: 2 } } } } }) })).json();
+    const saved = await (await fetch(base, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ snapshot: { version: 3, products: { a: { entries: { 39: 2 } } } } }) })).json();
     assert.equal(saved.success, true);
     assert.equal(saved.draft.savedAt, '2026-11-25T02:00:00.000Z');
+    assert.equal(saved.draft.version, 3);
     const got = await (await fetch(base)).json();
     assert.equal(got.draft.snapshot.products.a.entries['39'], 2);
     assert.equal((await (await fetch(base, { method: 'DELETE' })).json()).success, true);

@@ -3,14 +3,15 @@ import { ensureProcurementAuth } from './auth.js';
 import { describeError } from '../../core/ui.js';
 import { PROCUREMENT_UI as config } from '../../config/procurement.js';
 import { createApi } from './api.js';
-import { computeTotals, createDraftStore } from './store.js';
+import { createDraftStore } from './store.js';
 import { shellHtml, errorHtml, emptyHtml } from './render.js';
 import { createReplenishPanel } from './replenish.js';
 import { createNewProductsPanel } from './newProducts.js';
 import { createSubmitController } from './submit.js';
 import { createRefresher } from './refresh.js';
 import { customSizeErrorMessage, customRowsError } from './customSize.js';
-import { restoreProcurementDraft, saveProcurementDraft } from './draftController.js';
+import { restoreProcurementDraft, startProcurementDraftAutoSave, createDraftMarker } from './draftController.js';
+import { saveDraftFromClick, clearDraftFromClick, submitDraftFromClick } from './draftActions.js';
 import { createCustomSizeModal } from './customSizeModal.js';
 import { pendingListHtml, supplierNameMap } from './pending.js';
 import { createProcurementSearch, scrollGroupBelowHeader, highlightGroup } from './search.js';
@@ -26,11 +27,10 @@ export function mountProcurementPage(host) {
   host.innerHTML = shellHtml(config);
   const remote = createApi(config); const panels = { replenish: createReplenishPanel(config), new: createNewProductsPanel(config) };
   const state = { tab: 'suggested', bodies: {}, manualGroups: [], errors: {}, loadedAt: {}, supplierId: '', todayOnly: false, submitted: [], submittedTotal: 0, submittedExpanded: new Set(), submittedDetailLoading: new Set(), submittedListLoading: false };
-  let store = null; let draft = null;
+  let store = null; let draft = null; let autoSave = null; let manual = null;
   const submitCtl = createSubmitController({ config, api: remote, getStore: () => store }); const modal = createCustomSizeModal({ host, config });
   let submittedCtl = null; const panelEl = (tab) => host.querySelector('[data-pr-panel="' + tab + '"]'); const rangeHost = host.querySelector('[data-pr-range-host]'); const rangeRow = host.querySelector('[data-pr-range-row]'); const queryRow = host.querySelector('.pr-query-row'); const setDraft = (next) => { draft = next; submitCtl.renderBottom(host, draft, { canClear: !modifyCtl?.active?.() }); };
-  let manual = null;
-  const markDirty = (next) => store.save({ ...next, dirty: true });
+  const markDirty = createDraftMarker({ getStore: () => store, getAutoSave: () => autoSave });
   const currentFilterIds = () => new Set([...DATA_TABS.flatMap((tab) => (state.bodies[tab]?.groups || []).map((group) => String(group.productRecordId))), ...(manual?.ids() || [])]);
   const mergedBody = () => buildSuggestedBody({ replenishBody: state.bodies.replenish, newBody: state.bodies.new, config }); const displayBody = () => displayBodyOf({ todayOnly: state.todayOnly, replenishBody: state.bodies.replenish, mergedBody });
   const paint = () => {
@@ -100,7 +100,7 @@ export function mountProcurementPage(host) {
       const batch = await submittedCtl.prepareModify(batchNo);
       if (!batch) return submitCtl.toast(host, config.texts.detailLoadFailed);
       const started = modifyCtl.start(batch);
-      if (!started.ok) return submitCtl.toast(host, started.error);
+      if (!started.ok) return submitCtl.toast(host, started.error); autoSave?.schedule();
       state.supplierId = batch.supplier_record_id || ''; await activate('suggested'); return;
     }
     if (handleTodayClick(event, { state, paint, refreshNumbers })) return;
@@ -136,24 +136,21 @@ export function mountProcurementPage(host) {
     }
     if (event.target.closest('[data-pr-retry]')) { await loadAll(true); return; }
     if (event.target.closest('[data-pr-refresh]')) { await refresher.refresh(); return; }
-    if (event.target.closest('[data-pr-save]')) { await saveProcurementDraft({ host, draft, store, api: remote, config, toast: (message) => submitCtl.toast(host, message), setDraft }); return; }
+    if (event.target.closest('[data-pr-save]')) {
+      await saveDraftFromClick({ autoSave, host, config, toast: (message) => submitCtl.toast(host, message) }); return;
+    }
     if (event.target.closest('[data-pr-clear]')) {
-      if (!modifyCtl.active() && computeTotals(draft).total > 0 && window.confirm(config.texts.clearDraftConfirm)) {
-        await remote.deleteDraft().catch(() => undefined);
-        store.clear(); setDraft(store.ensure()); paint(); refreshNumbers();
-      }
-      return;
+      await clearDraftFromClick({ autoSave, api: remote, store, draft, config, setDraft, paint, refreshNumbers, modifyActive: () => modifyCtl.active() }); return;
     }
     if (event.target.closest('[data-pr-submit]')) {
-      const error = customSizeErrorMessage({ draft, bodies: state.bodies, tabs: DATA_TABS, store }, config);
-      if (error) { submitCtl.toast(host, error); return; }
-      if (modifyCtl.active()) {
-        const changed = await modifyCtl.submit(draft);
-        if (changed.ok) { setDraft(store.ensure()); }
-        return;
-      }
-      const result = await submitCtl.submit(host, draft);
-      if (result.ok) { setDraft(store.ensure()); paint(); refreshNumbers(); }
+      await submitDraftFromClick({
+        autoSave, draft,
+        validate: (value) => customSizeErrorMessage({ draft: value, bodies: state.bodies, tabs: DATA_TABS, store }, config),
+        modify: modifyCtl.active() ? (value) => modifyCtl.submit(value) : null,
+        submit: (value) => submitCtl.submit(host, value),
+        onError: (message) => submitCtl.toast(host, message),
+        onSuccess: (modified) => { autoSave?.dispose(); setDraft(store.ensure()); if (!modified) { paint(); refreshNumbers(); } },
+      });
     }
   });
   host.addEventListener('input', (event) => {
@@ -187,7 +184,10 @@ export function mountProcurementPage(host) {
     const openId = String(user.open_id || '');
     if (!openId) { panelEl('suggested').innerHTML = errorHtml(config.texts.loadFailed, config); return; }
     store = createDraftStore({ openId, config });
-    setDraft(await restoreProcurementDraft({ store, api: remote }));
+    setDraft(await restoreProcurementDraft({ store, api: remote, config }));
+    autoSave = startProcurementDraftAutoSave({
+      host, store, api: remote, config, getDraft: () => draft, setDraft,
+    });
     const restoredModify = modifyCtl.restore(draft);
     if (restoredModify) state.supplierId = restoredModify.supplierRecordId || '';
     submitCtl.renderBottom(host, draft, { canClear: !modifyCtl.active() });

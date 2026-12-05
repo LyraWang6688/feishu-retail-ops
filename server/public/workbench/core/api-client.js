@@ -107,7 +107,7 @@ export const api = {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
   },
-  post(path, body) {
+  post(path, body, options = {}) {
     // ⭐⭐ 2026-10-14 晚（埋点 P0 ②）：把"这次写请求是哪一次点击引起的"带上 ——
     //   服务端（`utils/uiTapReport.js` 的 `uiTapResultMiddleware`）据此记一条
     //   `ui.tap.result`（状态 + 原因码 + 耗时）。
@@ -118,6 +118,6 @@ export const api = {
     const payload = tap.tapId && tap.field
       ? { ...(body || {}), [tap.field]: tap.tapId }
       : (body || {});
-    return request(path, { method: 'POST', body: JSON.stringify(payload) });
+    return request(path, { method: 'POST', body: JSON.stringify(payload), ...options });
   },
 };

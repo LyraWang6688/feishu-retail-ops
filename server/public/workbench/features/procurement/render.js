@@ -180,7 +180,8 @@ export const shellHtml = (config) => {
   ${customSizeModalHtml(config)}
   <div class="pr-bottom"><div class="pr-bottom-inner">
     <div class="pr-picked"><span>${escapeHtml(config.units.pickedLabel)}</span><b data-pr-total>0 ${escapeHtml(config.units.pair)}</b>
-      <small data-pr-breakdown></small></div>
+      <small data-pr-breakdown></small>
+      <small class="pr-draft-status" data-pr-draft-status role="status" aria-live="polite"></small></div>
     <button type="button" class="pr-save" data-pr-save>${escapeHtml(config.texts.saveDraft)}</button>
     <button type="button" class="pr-clear" data-pr-clear hidden>${escapeHtml(config.texts.clearDraft)}</button>
     <button type="button" class="pr-submit" data-pr-submit>${escapeHtml(config.texts.submit)}</button>
