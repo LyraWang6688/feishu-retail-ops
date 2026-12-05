@@ -79,6 +79,37 @@ const mockApi = async (page, {
     if (path.startsWith('/api/workbench/customer-funds/') && route.request().method() === 'POST') {
       return route.fulfill(json({ success: true, jobId: 'customer_funds_job_e2e', redirect_url: '/workbench/?toast=%E6%95%B0%E6%8D%AE%E6%8F%90%E4%BA%A4%E6%88%90%E5%8A%9F%EF%BC%8C%E5%90%8E%E5%8F%B0%E8%87%AA%E5%8A%A8%E5%86%99%E5%85%A5' }, 202));
     }
+    if (path === '/api/workbench/purchase/supply-overview') {
+      const metric = (amount, qty) => ({ amount, qty });
+      const side = (gross, ret, net) => ({ gross, return: ret, net });
+      return route.fulfill(json({
+        success: true,
+        asOf: '2026-12-05T03:00:00.000Z',
+        range: { granularity: 'month', from: '2026-11-01', to: '2026-12-04', days: 34, label: '月' },
+        buckets: [{
+          key: '2026-11', label: '2026-11', start: '2026-11-01', end: '2026-11-30', partial: false,
+          purchase: side(metric(16692, 211), metric(1340, 13), metric(15352, 198)),
+          sales: side(metric(42046, 272), metric(2852, 23), metric(39193, 249)),
+        }, {
+          key: '2026-12', label: '2026-12', start: '2026-12-01', end: '2026-12-31', partial: true,
+          purchase: side(metric(0, 0), metric(0, 0), metric(0, 0)),
+          sales: side(metric(0, 0), metric(0, 0), metric(0, 0)),
+        }],
+        totals: {
+          purchase: side(metric(16692, 211), metric(1340, 13), metric(15352, 198)),
+          sales: side(metric(42046, 272), metric(2852, 23), metric(39193, 249)),
+        },
+        suppliers: [{
+          key: '七匹狼/吉祥鸟', name: '七匹狼/吉祥鸟',
+          purchase: side(metric(11109, 107), metric(1160, 10), metric(9949, 97)),
+          sales: side(metric(23450, 99), metric(1526, 7), metric(21925, 92)),
+          ratio: 2.2,
+        }],
+        refunds: { amount: 666, count: 6 },
+        reconciliation: { ok: true, rows: [] },
+        missing: { purchase_unknown_supplier: 0, sales_unknown_supplier: 0, ledger_unknown_supplier: 0, unmatched_sales_returns: 0 },
+      }));
+    }
     if (path === '/api/workbench/purchase/supplier-balances') {
       return route.fulfill(json({
         success: true,
@@ -379,7 +410,11 @@ test('分析 → 供应分析：交易流水 / 供应总览', async ({ page }) =
   await expect(page.locator('[data-sb-card]')).toHaveCount(1);
   await expect(page.locator('[data-sb-card]')).toContainText('恒安利');
   await page.locator('[data-sb-tab="overview"]').click();
-  await expect(page.getByText('供应总览正在建设中。')).toBeVisible();
+  await expect(page.locator('.so-card')).toHaveCount(4);
+  await expect(page.locator('[data-so-body]')).toContainText('总采购');
+  await expect(page.locator('[data-so-body]')).toContainText('净销售');
+  await expect(page.locator('.so-supplier-card')).toContainText('七匹狼/吉祥鸟');
+  await expect(page.locator('[data-so-granularity]')).toHaveText(['日', '周', '月', '季', '年']);
 });
 
 test('每日现金：录单子卡片、期初已填写状态', async ({ page }) => {

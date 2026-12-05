@@ -1,6 +1,7 @@
 /** 「供应 → 供应分析」：交易流水（供应商最新余额 + 最近 30 天 P 交易） / 供应总览占位。 */
 import { api } from '../../core/api-client.js';
 import { SUPPLIER_BALANCE_API, SUPPLIER_BALANCE_TEXTS as T } from '../../config/supplierBalance.js';
+import { createSupplyOverviewModule } from './supplyOverview.js';
 import { showPageError } from '../../core/ui.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -73,7 +74,7 @@ export function createSupplierBalanceModule() {
             <div class="sb-tabs" role="tablist" aria-label="${esc(T.tabsLabel)}">${tabsHtml()}</div>
           </div>
           <div data-sb-panel="overview" hidden>
-            <div class="sb-placeholder"><p>${esc(T.overviewBuilding)}</p></div>
+            <div data-so-mount></div>
           </div>
           <div data-sb-panel="transactions">
             <div class="pp-search">
@@ -90,6 +91,8 @@ export function createSupplierBalanceModule() {
       const count = host.querySelector('[data-sb-count]');
       const empty = host.querySelector('[data-sb-empty]');
       const input = host.querySelector('[data-sb-search]');
+      const overview = createSupplyOverviewModule();
+      let overviewMounted = false;
       let suppliers = [];
       const render = () => {
         const query = String(input?.value || '').trim().toLowerCase();
@@ -127,6 +130,14 @@ export function createSupplierBalanceModule() {
         host.querySelectorAll('[data-sb-panel]').forEach((panel) => {
           panel.hidden = panel.dataset.sbPanel !== id;
         });
+        if (id === 'overview') {
+          if (!overviewMounted) {
+            const target = host.querySelector('[data-so-mount]');
+            if (target) overview.mount(target);
+            overviewMounted = true;
+          }
+          overview.load();
+        }
       });
       input?.addEventListener('input', render);
       load();
