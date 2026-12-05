@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **598** 个事件。按前缀分组：
+共 **599** 个事件。按前缀分组：
 
 ## accessory
 
@@ -314,6 +314,7 @@
 | `procurement.delete.rejected` | 1 | src/config/procurementPage.js |
 | `procurement.delete.requested` | 1 | src/config/procurementPage.js |
 | `procurement.delete.snapshot_failed` | 1 | src/services/procurementDeleteService.js |
+| `procurement.page.manual_product_loaded` | 1 | src/config/procurementPage.js |
 | `procurement.page.new_products_loaded` | 1 | src/config/procurementPage.js |
 | `procurement.page.replenish_loaded` | 1 | src/config/procurementPage.js |
 | `procurement.page.submit_accepted` | 1 | src/config/procurementPage.js |

@@ -232,7 +232,7 @@ const createProcurementPageService = (options = {}) => {
     const supplierNames = await loadSupplierNames();
     const allSizes = [...sizeDef.normal, ...sizeDef.special];
     const sizes = allSizes.map((size) => ({ size, spotSold: 0, prepaidSold: 0, notArrived: 0 }));
-    info('procurement.page.manual_product_loaded', {
+    info(config.events.manualProductLoaded, {
       request_id: requestId, product_record_id: id, category, sizes: allSizes.length,
     });
     return {
