@@ -2,7 +2,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { saleFormHtml } = require('../src/views/scanPage/paymentBlock');
+const { createScanSessionService } = require('../src/services/scanSessionService');
 const { SCAN_PAGE } = require('../src/config/scanPage');
 const { SCAN_WRITE } = require('../src/config/scanWrite');
 const { prepareSubmitDraft } = require('../src/services/scanWrite/submitDraft');
@@ -73,4 +77,31 @@ test('AC-RMK5 销售 payload 带 remark（异步链路也会冻结）', () => {
   });
   assert.equal(out.ok, true);
   assert.equal(out.payload.remark, '放门口');
+});
+
+test('AC-RMK6 同一订单内备注保留；提交成功 / 清空本单后不再带旧备注', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sale-remark-clear-'));
+  try {
+    const sessions = createScanSessionService({ config: SCAN_WRITE, dir });
+    const openId = 'ou_remark_clear';
+
+    // 同一单：货品页提交后备注还在（整单备注）。
+    await sessions.saveSaleProgress(openId, { remark: '上一单的备注', draft_form: { remark: '快照里的旧备注' } });
+    assert.equal((await sessions.get(openId)).sale.remark, '上一单的备注');
+
+    // 提交成功：备注和草稿快照都要清，下一单不能回填。
+    await sessions.completeSale(openId, { key: 'scan_sale:test:1', result: {} });
+    const afterComplete = (await sessions.get(openId)).sale;
+    assert.equal(afterComplete.remark, '');
+    assert.equal(afterComplete.draft_form, null);
+
+    // 清空本单：同样清掉。
+    await sessions.saveSaleProgress(openId, { remark: '加错一双前的备注', draft_form: { remark: '旧快照' } });
+    await sessions.clearSale(openId);
+    const afterClear = (await sessions.get(openId)).sale;
+    assert.equal(afterClear.remark, '');
+    assert.equal(afterClear.draft_form, null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
