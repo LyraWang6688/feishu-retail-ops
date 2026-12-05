@@ -36,7 +36,7 @@
 | `SCAN_WRITE.texts.replenishQuantityLabel` | **退货块**在用它当数量标签 |
 | `SCAN_PAGE.REALM_SIZE_BEHAVIOR.replenish` | 退货块 `purchaseSizeLines` 的默认参数 |
 | `ASYNC_JOB_TYPES.PURCHASE_REPLENISH` | 采购页提交的后台任务类型 |
-| `config/supplierSplit.js` / `supplierSplitService.js` | 当前**唯一**出单路径（只是今天恒为 1 组）；`documentFileNameOf` 还是附件去重判据 |
+| `config/supplierSplit.js` / `supplierSplitService.js` | 只用于**单组出图 / 文件名去重**；2026-12-04 起新计划不再冻结 `supplier_groups`，多供应商批次在写入口直接拒绝 |
 
 ## 四、判据变化（没有放宽，只有换方向）
 

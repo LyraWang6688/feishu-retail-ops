@@ -107,8 +107,8 @@ const resolveChains = (env) => ({
       isBatch: true,
       // 补货的明细带「采购行为」两列；退货**不写行为列**（与 `AC-R2` 同口径 ✓）
       withBehavior: true,
-      // 采购申请仍需要“同批次按供应商分组”（一组一张图）。
-      withSupplierGroups: true,
+      // 2026-12-04：一批一供应商（采购页/退货已在提交时拆独立批次）⇒
+      // 不再需要「同批内按供应商分组」这个开关；出图在写入口按 items 现算。
     }),
   }),
   return: Object.freeze({
@@ -132,9 +132,8 @@ const resolveChains = (env) => ({
       withBehavior: false,
       // 2026-11-27：退货的多货品载荷带「每个 record ID 的金额（分）」；补货不带。
       withItemAmount: true,
-      // 2026-11-27：退货已在路由层按供应商拆独立批次，本批次只有一个供应商，
-      // 不再计算/传递 supplierGroups（旧的同批多供应商分支已删）。
-      withSupplierGroups: false,
+      // 2026-11-27：退货已在路由层按供应商拆独立批次，本批次只有一个供应商。
+      // 2026-12-04：同批多供应商分组已退场，本批次只有一个供应商。
     }),
   }),
   /**

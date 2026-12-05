@@ -443,7 +443,7 @@ const EVENTS = Object.freeze([
   'stock.delist.intent.request_failed',
   'supplier.split.group_already_reported',
   'supplier.split.grouped',
-  'supplier.split.mismatch',
+  'supplier.split.multi_supplier_batch',
   'supply.document.sync.done',
   'supply.document.sync.failed',
   'supply.document.sync.file',

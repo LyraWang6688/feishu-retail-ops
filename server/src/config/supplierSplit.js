@@ -1,6 +1,10 @@
 /**
  * ⭐⭐ **「生成报货单时按供应商拆分/分组」的配置** —— 业务负责人 2026-10-16 **当天拍板：选 ⓐ** ✓。
  *
+ * ⚠️ 2026-12-04 收口（现行事实）：线上已是一批一供应商（采购页/退货在提交时拆独立批次）。
+ *   本文件只服务**单组出图 / 文件名去重**；新批次混供应商会在
+ *   `ensurePostingPlan` 取号前被拒。下面引用的「同批次可能混多个供应商」是历史口径。
+ *
  * ── 她的口径（逐字，**权威**；本文件是它在代码里的唯一落点）────────────────────────
  *   「在**同一个报货批次号**里面，有可能会**混杂着不同的供应商**。我们在**生成报货单**的时候，
  *    需要**按照供应商进行拆分和分组**。因为这个报货单是我们要**对接供应商**的，
@@ -96,8 +100,18 @@ const resolveSupplierSplitConfig = (env = process.env) => {
       groupAlreadyReported: readString(
         env, 'SUPPLIER_SPLIT_EVENT_ALREADY_REPORTED', 'supplier.split.group_already_reported',
       ),
-      // 调用方（引擎）算出来的组 与 写入口按草稿算出来的组**对不上** ⇒ 如实吵（不静默选一个 ✗）
-      mismatch: readString(env, 'SUPPLIER_SPLIT_EVENT_MISMATCH', 'supplier.split.mismatch'),
+      // 一个采购批次混了多个供应商 —— 现在直接拒绝（2026-12-04 起一批一供应商）
+      multiSupplierBatch: readString(
+        env, 'SUPPLIER_SPLIT_EVENT_MULTI_SUPPLIER', 'supplier.split.multi_supplier_batch',
+      ),
+    }),
+    // 用户可见/任务错误文案（配置先行；逻辑里不写死中文）
+    texts: Object.freeze({
+      multiSupplierBatch: readString(
+        env,
+        'SUPPLIER_SPLIT_TEXT_MULTI_SUPPLIER',
+        '一个采购批次只能包含一个供应商，请按供应商拆开后再提交。',
+      ),
     }),
   });
 };

@@ -627,7 +627,7 @@
 | --- | --- | --- |
 | `supplier.split.group_already_reported` | 1 | src/config/supplierSplit.js |
 | `supplier.split.grouped` | 1 | src/config/supplierSplit.js |
-| `supplier.split.mismatch` | 1 | src/config/supplierSplit.js |
+| `supplier.split.multi_supplier_batch` | 1 | src/config/supplierSplit.js |
 
 ## supply
 
