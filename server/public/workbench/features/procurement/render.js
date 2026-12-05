@@ -110,7 +110,7 @@ export const replenishGroupHtml = (group, draft, store, config, options = {}) =>
   const picked = quantityOfProduct(draft, group.productRecordId) > 0;
   return `<section class="pr-group${picked ? ' is-picked' : ''}" data-pr-group="${escapeHtml(group.productRecordId)}">
   <div class="pr-group-head">
-    <div class="pr-group-title-wrap"><h2 class="pr-group-name">${escapeHtml(titleOf(group, config))}</h2>${productActionsHtml(group, config)}</div>
+    <div class="pr-group-title-wrap"><h2 class="pr-group-name">${escapeHtml(titleOf(group, config))}${group.manual ? ` <small class="pr-tag pr-tag-manual">${escapeHtml(config.texts.manualAdded)}</small>` : ''}</h2>${productActionsHtml(group, config)}</div>
     <div class="pr-group-total" data-pr-group-total="${escapeHtml(group.productRecordId)}">${totalTemplateHtml(config.card.replenishTotal, 0)}</div>
   </div>
   ${stockStatusHtml(group, config)}

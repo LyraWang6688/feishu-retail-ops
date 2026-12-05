@@ -1,6 +1,13 @@
 /** 采购页行级纯工具（从 index.js 拆出，保持入口模块 ≤200 行）。 */
 import { quantityOfProduct } from './store.js';
 export const metaOf = (state, recordId) => {
+  for (const group of state.manualGroups || []) {
+    if (group.productRecordId !== recordId) continue;
+    return {
+      productRecordId: recordId, source: 'replenish', number: group.number,
+      itemNo: group.itemNo, color: group.color, supplierRecordId: group.supplierRecordId, supplierName: group.supplierName,
+    };
+  }
   for (const tab of ['replenish', 'new']) {
     for (const group of state.bodies[tab]?.groups || []) {
       if (group.productRecordId !== recordId) continue;

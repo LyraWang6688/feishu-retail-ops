@@ -232,6 +232,14 @@ test('AC-P19/P22 草稿纯函数：默认选中 / 合计 / items / submitKey 轮
   assert.equal(draftStore.quantityOf(draft, 'recB', 34), 0);
   assert.deepEqual(store.computeTotals(draft), { total: 3, replenish: 3, newProducts: 0 });
 
+  // 扫码手动添加的货品：先登记空草稿，数量由她填；刷新/预览靠它保留
+  draft = draftStore.registerProduct(draft, {
+    productRecordId: 'recManual', source: 'replenish', itemNo: 'M1', color: '黑色', supplierRecordId: 's1', supplierName: '供应商甲',
+  });
+  assert.deepEqual(draft.products.recManual.entries, {}, '手动卡登记时不预填数量');
+  draft = draftStore.setQuantity(draft, { productRecordId: 'recManual', source: 'replenish' }, 40, 2);
+  assert.equal(draftStore.quantityOf(draft, 'recManual', 40), 2);
+
   // 提交成功才换 submitKey（这里显式调 rotate；清理 = 新草稿 + 新键）
   draftStore.clear();
   const fresh = draftStore.rotateSubmitKey(draftStore.ensure());

@@ -532,3 +532,23 @@ test('AC-P28c 扫码定位：搜索/扫码同一行，统计范围下一行，�
   await expect(page.locator('[data-pr-group="recNewB"]')).toHaveClass(/is-scan-target/);
   await expect(search).toHaveValue('');
 });
+
+test('AC-P33 扫码不在列表：自动加手动卡，数量进入提交 payload', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.h5sdk = { config: async () => {}, ready: (done) => done() };
+    window.tt = { scanCode: ({ success }) => success({ result: '/r/recManual?from=procurement' }) };
+  });
+  const calls = await mockApi(page);
+  await page.reload();
+  await openPage(page);
+  await page.locator('[data-pr-scan]').click();
+  await expect(page.getByText('88888 · 蓝色')).toBeVisible();
+  await expect(page.getByText('手动添加')).toBeVisible();
+  await qtyOf(page, 'recManual', 39).fill('2');
+  await page.locator('[data-pr-submit]').click();
+  await expect.poll(() => calls.submit.length).toBe(1);
+  const item = calls.submit[0].items.find((row) => row.productRecordId === 'recManual');
+  expect(item).toBeTruthy();
+  expect(item.entries).toContainEqual({ size: 39, quantity: 2 });
+});
+

@@ -22,6 +22,7 @@ export const createApi = (config) => {
     cache.newProducts = body;
     return body;
   };
+  const loadManualProduct = async (productRecordId) => api.get(`${config.endpoints.manualProduct}?productRecordId=${encodeURIComponent(productRecordId)}`);
   const loadSubmitted = async ({ offset = 0, limit = 20 } = {}) => api.get(`${config.endpoints.submitted}?offset=${encodeURIComponent(offset)}&limit=${encodeURIComponent(limit)}`);
   const loadSubmittedDetail = async (batchNo) => api.get(`${config.endpoints.submitted}/${encodeURIComponent(batchNo)}`);
   const submit = async ({ submitKey, items }) => api.post(config.endpoints.submit, { submitKey, items });
@@ -35,6 +36,7 @@ export const createApi = (config) => {
   return {
     loadReplenish,
     loadNewProducts,
+    loadManualProduct,
     loadSubmitted,
     loadSubmittedDetail,
     submit,

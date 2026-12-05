@@ -54,6 +54,7 @@ const buildProcurementPageConfig = (env = process.env) => {
     endpoints: Object.freeze({
       replenish: '/procurement/replenish',
       newProducts: '/procurement/new-products',
+      manualProduct: '/procurement/manual-product',
       submit: '/procurement/submit',
       submitted: '/procurement/submitted',
       modify: '/procurement/modify',
@@ -194,6 +195,7 @@ const buildProcurementPageConfig = (env = process.env) => {
       submitKeyInvalid: readString(env, 'PROCUREMENT_TEXT_SUBMIT_KEY', '这张采购单的提交标识不对，请刷新页面后重试。'),
       itemInvalid: readString(env, 'PROCUREMENT_TEXT_ITEM_INVALID', '有一件货品读不到，请刷新页面后重试。'),
       productMissing: readString(env, 'PROCUREMENT_TEXT_PRODUCT_MISSING', '有一件货品在货品信息里查不到了，请刷新页面后重试。'),
+      productDelisted: readString(env, 'PROCUREMENT_TEXT_PRODUCT_DELISTED', '这个货品已下架，不能加入本次报货。'),
       categoryMissing: readString(env, 'PROCUREMENT_TEXT_CATEGORY_MISSING', '这个货品的类别还没填（男鞋 / 女鞋），先补类别再采购。'),
       loadFailed: readString(env, 'PROCUREMENT_TEXT_LOAD_FAILED', '数据没读到，请稍后重试。'),
     }),
