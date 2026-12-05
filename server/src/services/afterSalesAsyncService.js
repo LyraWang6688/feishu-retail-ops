@@ -51,7 +51,7 @@ const unifiedMeta = ({ type, key, payload }) => ({
 const isRetryable = (error) => classifyThrownError(error, ASYNC_JOBS.retry).retryable;
 
 const createAfterSalesAsyncService = ({
-  execute, onSettled, dir, store: injectedStore, asyncJobs = null,
+  execute, onExecuted, onSettled, dir, store: injectedStore, asyncJobs = null,
   logger = { logInfo, logWarn, logError },
 } = {}) => {
   if (typeof execute !== 'function') throw new Error('AfterSalesAsyncService requires execute');
@@ -99,6 +99,12 @@ const createAfterSalesAsyncService = ({
       for (let attempt = attemptsStart; attempt <= retryAttempts; attempt += 1) {
         try {
           const result = await execute(job.payload || {}, { jobId, correlation: job.correlation });
+          // 业务写完后落「售后流水」；失败则整次 job 重试（业务写入本身幂等，流水按请求ID 幂等）。
+          if (onExecuted) {
+            await onExecuted({
+              payload: job.payload || {}, result: result || {}, jobId, correlation: job.correlation,
+            });
+          }
           await store.update(jobId, {
             status: STATUS.succeeded, result: result || {}, last_error: '',
             attempts: attempt, finished_at: new Date().toISOString(),

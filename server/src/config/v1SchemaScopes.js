@@ -14,7 +14,7 @@ const V1_SCHEMA_SCOPES = {
   // ⭐ 2026-10-17（同一条指令的追加）：「**团购券管理这个数据表也需要**」——
   //   它原来刻意不进闸门（"可选项不拦部署"），现在**进 sales**；schema 里有 5 个字段映射
   //   （券名称 / 售价 / 面值 / 平台结算款 / 销售状态）⇒ 闸门会**逐字段**验 ✓
-  sales: ['product', 'color', 'category', 'accessory', 'paymentMethod', 'salesEntry', 'salesDetail', 'paymentRecord', 'groupBuyVoucher', 'salesSummary', 'customerFunds'],
+  sales: ['product', 'color', 'category', 'accessory', 'paymentMethod', 'salesEntry', 'salesDetail', 'paymentRecord', 'groupBuyVoucher', 'salesSummary', 'customerFunds', 'afterSalesLedger'],
   purchase: [
     'product',
     'supplier',
@@ -74,7 +74,7 @@ const getV1SizeLinkTables = (scope = 'sales') => V1_SIZE_LINK_TABLES[getV1Schema
 //    那张表被她整表删除、prepaid 通路下线 ⇒ 条目删除，但**这一档结构保留**，
 //    等她定下「已留存」的新表再把新表的键列加回来。
 const V1_IDEMPOTENCY_KEY_TABLES = {
-  sales: [],
+  sales: [{ tableKey: 'afterSalesLedger', keyField: 'requestId' }],
   purchase: [
     { tableKey: 'purchaseOrderBatch', keyField: 'idempotencyKey' },
     { tableKey: 'purchaseRequest', keyField: 'idempotencyKey' },

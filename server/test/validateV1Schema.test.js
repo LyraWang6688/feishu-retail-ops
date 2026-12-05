@@ -13,7 +13,7 @@ const sizeLinkedTables = ['salesDetail', 'purchaseRequest', 'inventoryLedger', '
 // ⚠️ 2026-10-08：「客户往来货款.业务事件ID」（售后 prepaid 的幂等键）随那张表**整表被删**一起下线，
 //    sales 这一档因此**暂时没有幂等键要核**（见下面的哨兵用例）。
 const idempotencyKeyFields = {
-  purchaseOrderBatch: '幂等键', purchaseRequest: '幂等键', liveInventory: '库存操作键',
+  purchaseOrderBatch: '幂等键', purchaseRequest: '幂等键', liveInventory: '库存操作键', afterSalesLedger: '请求ID',
 };
 // 每张表的键字段语义名不同：采购用 idempotencyKey，实时库存用 operationItemKey。
 const keyFieldOf = (tableKey) => {
@@ -34,7 +34,9 @@ const gatewayFor = (overrides = {}) => {
     seen,
     table: (key) => key === 'sizeManagement'
       ? { tableName: '尺码管理', tableId: 'size_table', fields: { size: '尺码' } }
-      : { tableName: key, fields: { size: '尺码', name: '行为名称',
+      : key === 'afterSalesLedger'
+        ? { tableName: '售后流水', tableId: 'ledger_table', fields: { requestId: '请求ID' } }
+        : { tableName: key, fields: { size: '尺码', name: '行为名称',
         code: '行为编码', stockDirection: '库存方向', enabled: '是否启用',
         [keyFieldOf(key)]: idempotencyKeyFields[key] || '幂等键' } },
     validateTables: async (keys) => { seen.push(...keys); return keys.map((tableKey) => ({ tableKey })); },
@@ -125,7 +127,7 @@ test('哨兵：「客户往来货款」已随表删除，契约与 sales 范围�
   assert.equal(V1_BITABLE_SCHEMA.tables.customerCredit, undefined);
   assert.equal(V1_SCHEMA_SCOPES.sales.includes('customerCredit'), false);
   assert.equal(V1_SCHEMA_SCOPES.all.includes('customerCredit'), false);
-  assert.deepEqual(getV1IdempotencyKeyTables('sales'), []);
+  assert.deepEqual(getV1IdempotencyKeyTables('sales'), [{ tableKey: 'afterSalesLedger', keyField: 'requestId' }]);
   assert.equal(getV1SchemaScope('sales').tables.includes('customerCredit'), false);
   for (const tableKey of ['staff', 'staffRole', 'attendance']) {
     assert.ok(V1_SCHEMA_SCOPES.all.includes(tableKey), `${tableKey} 必须纳入 all 闸门`);
