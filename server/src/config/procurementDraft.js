@@ -14,7 +14,8 @@ const readInt = (value, fallback, min, max) => {
 };
 
 const PROCUREMENT_DRAFT = Object.freeze({
-  enabled: process.env.PROCUREMENT_DRAFT_ENABLED !== 'false',
+  // 与前端 config/procurement.js 的 storage.version 对齐；旧版快照不许再落盘/恢复。
+  snapshotVersion: 3,
   dir: readString(process.env, 'PROCUREMENT_DRAFT_DIR', '')
     || path.join(__dirname, '../../data/procurement_drafts'),
   ttlDays: readInt(process.env.PROCUREMENT_DRAFT_TTL_DAYS, 30, 1, 365),

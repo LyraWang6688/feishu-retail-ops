@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **599** 个事件。按前缀分组：
+共 **602** 个事件。按前缀分组：
 
 ## accessory
 
@@ -740,8 +740,11 @@
 | `workbench.orders.after_sales.failed` | 6 | src/routes/workbenchOrderActions.js<br>src/services/afterSalesAsyncService.js |
 | `workbench.orders.after_sales.return.total_missing` | 1 | src/services/afterSalesReturnService.js |
 | `workbench.procurement_draft.get_failed` | 1 | src/routes/workbench/procurementDraft.js |
+| `workbench.procurement_draft.loaded` | 1 | src/routes/workbench/procurementDraft.js |
 | `workbench.procurement_draft.remove_failed` | 1 | src/routes/workbench/procurementDraft.js |
 | `workbench.procurement_draft.save_failed` | 1 | src/routes/workbench/procurementDraft.js |
+| `workbench.procurement_draft.saved` | 1 | src/routes/workbench/procurementDraft.js |
+| `workbench.procurement_draft.version_rejected` | 1 | src/routes/workbench/procurementDraft.js |
 | `workbench.procurement.delete.failed` | 1 | src/routes/workbench/procurementDelete.js |
 | `workbench.procurement.manual_product.failed` | 1 | src/routes/workbench/purchase.js |
 | `workbench.procurement.modify.failed` | 1 | src/routes/workbench/procurementModify.js |

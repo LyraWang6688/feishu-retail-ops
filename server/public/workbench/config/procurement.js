@@ -163,6 +163,8 @@ export const PROCUREMENT_UI = Object.freeze({
   // ⭐ 2026-11-17 晚：预订也不自动填数量（全 0）⇒ 再升 version：v2 草稿里可能还带着
   // 自动填的预订数，作废后按新口径（全 0）重新种子。
   storage: Object.freeze({ prefix: 'procurement:draft:v1', version: 3 }),
+  // 自动保存节奏：停止操作 1 秒后存；连续操作最多 5 秒必存一次；失败指数退避。
+  autoSave: Object.freeze({ debounceMs: 1000, maxWaitMs: 5000, retryBaseMs: 2000, retryMaxMs: 30000 }),
   submitKey: Object.freeze({ prefix: 'procurement' }),
   panels: Object.freeze({ replenish: 'replenish', new: 'new' }),
 });

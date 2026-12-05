@@ -47,14 +47,31 @@ const newProductsBody = () => ({
 });
 
 export const mockApi = async (page, options = {}) => {
-  const calls = { replenish: 0, newProducts: 0, submit: [], modify: [], submittedDetail: [], writes: [] };
+  const calls = { replenish: 0, newProducts: 0, submit: [], modify: [], submittedDetail: [], draftSaves: [], draftDeletes: 0, writes: [] };
+  let draft = null;
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const pathname = url.pathname;
-    if (request.method() !== 'GET' && pathname !== '/api/workbench/ui-tap') calls.writes.push(pathname);
+    if (request.method() !== 'GET' && pathname !== '/api/workbench/ui-tap' && pathname !== '/api/workbench/procurement/draft') calls.writes.push(pathname);
     if (pathname === '/api/auth/feishu/me') {
       return route.fulfill(json({ enabled: true, authenticated: true, user: { open_id: 'ou_e2e', name: 'E2E' } }));
+    }
+    if (pathname === '/api/workbench/procurement/draft') {
+      if (request.method() === 'GET') {
+        return route.fulfill(json({ success: true, draft: draft ? { savedAt: draft.savedAt, snapshot: draft.snapshot } : null }));
+      }
+      if (request.method() === 'POST') {
+        const body = JSON.parse(request.postData() || '{}');
+        calls.draftSaves.push(body);
+        draft = { snapshot: body.snapshot || {}, savedAt: '2026-12-05T16:00:00.000Z' };
+        return route.fulfill(json({ success: true, draft: { savedAt: draft.savedAt, version: draft.snapshot.version } }));
+      }
+      if (request.method() === 'DELETE') {
+        calls.draftDeletes += 1;
+        draft = null;
+        return route.fulfill(json({ success: true }));
+      }
     }
     if (pathname === '/api/workbench/procurement/replenish') {
       calls.replenish += 1;

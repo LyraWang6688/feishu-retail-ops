@@ -32,16 +32,19 @@ const createProcurementDraftService = ({ store, config = PROCUREMENT_DRAFT, now 
   };
 
   const get = async ({ openId } = {}) => {
-    if (!config.enabled) return null;
     const record = await clean(openId);
     return record ? clone(record) : null;
   };
 
   const save = async ({ openId, snapshot = {} } = {}) => {
     const owner = text(openId);
-    if (!config.enabled || !owner) return { ok: false, code: 'disabled' };
+    if (!owner) return { ok: false, code: 'invalid_owner' };
     if (!snapshot || typeof snapshot !== 'object' || !snapshot.products || typeof snapshot.products !== 'object') {
       return { ok: false, code: 'invalid_snapshot' };
+    }
+    const expectedVersion = Number(config.snapshotVersion || 3);
+    if (Number(snapshot.version) !== expectedVersion) {
+      return { ok: false, code: 'draft_version_mismatch' };
     }
     const id = draftIdOf(owner);
     const existing = await taskStore.get(id);
@@ -60,7 +63,7 @@ const createProcurementDraftService = ({ store, config = PROCUREMENT_DRAFT, now 
 
   const remove = async ({ openId } = {}) => {
     const owner = text(openId);
-    if (!config.enabled || !owner) return false;
+    if (!owner) return false;
     const record = await clean(owner);
     if (!record) return false;
     await taskStore.remove(record.draft_id);

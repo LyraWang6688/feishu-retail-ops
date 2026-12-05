@@ -291,6 +291,22 @@ test('AC-P19 切 tab / 刷新后草稿保留（同一用户同一浏览器）', 
   expect(draft.products.recProdA.entries['39']).toBe(5);
 });
 
+test('AC-P29 自动保存：停止输入 1 秒后写服务端；清本地后刷新从服务端恢复', async ({ page }) => {
+  const calls = await mockApi(page);
+  await page.reload();
+  await openPage(page);
+  await qtyOf(page, 'recProdA', 39).fill('2');
+  await expect.poll(() => calls.draftSaves.length, { timeout: 5000 }).toBe(1);
+  expect(calls.draftSaves[0].snapshot.version).toBe(3);
+  expect(calls.draftSaves[0].snapshot.products.recProdA.entries['39']).toBe(2);
+  // 模拟换设备 / 本地缓存被清：只剩服务端草稿，刷新必须能恢复。
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await openPage(page);
+  await expect(qtyOf(page, 'recProdA', 39)).toHaveValue('2', { timeout: 5000 });
+  await expect(page.locator('[data-pr-draft-status]')).toContainText('已保存');
+});
+
 test('AC-P22 提交前 0 写请求；点提交只 1 次 POST 且 payload 正确；成功清空草稿', async ({ page }) => {
   const calls = await mockApi(page);
   await page.reload();
@@ -311,6 +327,7 @@ test('AC-P22 提交前 0 写请求；点提交只 1 次 POST 且 payload 正确�
   await page.waitForURL(/\/workbench\/\?toast=/);
   await expect(page.getByText('数据提交成功，后台自动写入')).toBeVisible();
   expect(calls.submit).toHaveLength(1);
+  expect(calls.draftDeletes).toBe(1);
   const payload = calls.submit[0];
   expect(payload.submitKey).toBe(draftBefore.submitKey);
   expect(payload.items.map((item) => item.productRecordId).sort()).toEqual(['recProdA', 'recProdB']);
