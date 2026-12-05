@@ -137,9 +137,13 @@ const returnFormHtml = (view, write, page = {}, config = SCAN_PAGE) => {
     product_record_id: String(draft.product_record_id || ''),
     entries: Array.isArray(draft.entries) ? draft.entries : [],
     amount_cents: Number.isInteger(draft.amount_cents) ? draft.amount_cents : null,
+    amount_source: String(draft.amount_source || ''),
     return_reason: String(draft.return_reason || ''),
     saved_at: String(draft.saved_at || ''),
   }) : '';
+  const viewCost = Number(view.cost_amount);
+  const costAmount = Number.isFinite(viewCost) && viewCost > 0 ? viewCost : null;
+  const draftAmount = draft && Number.isInteger(draft.amount_cents) ? draft.amount_cents / 100 : '';
   // ⚠️ postAction 可能带 `?from=purchase_return`：后缀必须加在 query **之前**，
   //    否则 fetch 会 POST 回当前 record 页（日志里就是 unknown_action）。
   const postAction = String(write.postAction || '');
@@ -258,7 +262,12 @@ ${hiddenField(fields.delistProductIds, '')}
 ${sizesNotice}
 <p class="hint" data-view="${escapeHtml(rf.hintView)}" hidden></p>
 ${rows}
-${sizes.length ? `${purchaseAmountRowHtml(write)}${returnReasonRowHtml(write, rf, (draft && draft.return_reason) || view.return_reason || '')}
+${sizes.length ? `${purchaseAmountRowHtml(write, {
+  value: draftAmount,
+  costAmount,
+  resetLabel: rf.amountResetLabel,
+  costMissingText: costAmount === null ? rf.amountCostMissing : '',
+})}${returnReasonRowHtml(write, rf, (draft && draft.return_reason) || view.return_reason || '')}
 <p class="hint" data-return-draft-status role="status" aria-live="polite"></p>
 ${multiItemBlockHtml(write, view, 'return', page)}
 <button type="submit" class="btn btn--primary"${submitFeedbackAttrs(write)}>${escapeHtml(rf.submitLabel)}</button>
