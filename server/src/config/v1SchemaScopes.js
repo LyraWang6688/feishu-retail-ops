@@ -23,6 +23,7 @@ const V1_SCHEMA_SCOPES = {
     //    口径是**「自然语言 ＋ AI 录入」整套退场** ⇒ 供应商文字报单这条入口退场。
     //    留着它 = 部署闸门去问一张不存在的表、`v1:schema-check:all` 持续判红（就是本次要修的那件事）。
     'purchaseRequest',
+    'accessoryPurchaseDetail',
     'purchaseOrderBatch',
     'paymentTransaction',
     // 「往来款」初始化余额（只读）。纳入采购闸门，漏配 tableId 时部署前就红。

@@ -1,0 +1,19 @@
+'use strict';
+
+const ACCESSORY_PURCHASE_DOCUMENT = Object.freeze({
+  title: '配品采购单',
+  acceptanceTitle: '配品验收单',
+  supplierLabel: '供应商',
+  batchLabel: '报货批次号',
+  totalLabel: '条数',
+  amountLabel: '货单金额',
+  columns: Object.freeze(['配品名称', '规格说明', '数量']),
+  fileSuffix: '配品采购单',
+  acceptanceFileSuffix: '配品验收单',
+  notice: '配品采购单已生成：{batchNo}',
+  acceptanceNotice: '配品验收单已生成：{batchNo}',
+  imageKeyMissing: '配品采购单图片上传失败：无 image_key',
+  imageSendFailed: '配品采购单图片发送失败',
+});
+
+module.exports = { ACCESSORY_PURCHASE_DOCUMENT };

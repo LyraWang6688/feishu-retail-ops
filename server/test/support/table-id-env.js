@@ -56,6 +56,7 @@ const TEST_TABLE_IDS = Object.freeze({
   FEISHU_V1_PRODUCT_GROUP_TABLE_ID: 'tbl_test_product_group',
   FEISHU_V1_PAYMENT_TRANSACTION_TABLE_ID: 'tbl_test_payment_transaction',
   FEISHU_V1_PURCHASE_REQUEST_TABLE_ID: 'tbl_test_purchase_request',
+  FEISHU_V1_ACCESSORY_PURCHASE_DETAIL_TABLE_ID: 'tbl_test_accessory_purchase_detail',
   FEISHU_V1_PURCHASE_ORDER_BATCH_TABLE_ID: 'tbl_test_purchase_order_batch',
   FEISHU_V1_INVENTORY_LEDGER_TABLE_ID: 'tbl_test_inventory_ledger',
   FEISHU_V1_LIVE_INVENTORY_TABLE_ID: 'tbl_test_live_inventory',
