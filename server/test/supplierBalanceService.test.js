@@ -96,9 +96,9 @@ test('供应分析供应商字段与生产 P交易明细 对齐：使用「供�
 
 test('供应商显示：余额非 0 或最近窗口内有交易', async () => {
   const result = await serviceOf({ suppliers: baseSuppliers, inits: baseInits, txs: baseTxs }).list();
-  assert.deepEqual(result.suppliers.map((item) => item.name).sort(), [
-    '七匹狼/吉祥鸟', '一代千金', '信踏', '恒安利', '舒美特',
-  ].sort());
+  assert.deepEqual(result.suppliers.map((item) => item.name), [
+    '信踏', '七匹狼/吉祥鸟', '舒美特', '一代千金', '恒安利',
+  ]);
   assert.equal(result.suppliers.some((item) => item.name === '贵帝'), false, '余额 0 且无交易 ⇒ 不显示');
   assert.equal(result.suppliers.some((item) => item.name === '三星'), false, '余额 0 且无交易 ⇒ 不显示');
   const yidai = result.suppliers.find((item) => item.name === '一代千金');
