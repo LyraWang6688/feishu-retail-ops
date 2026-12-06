@@ -256,7 +256,7 @@ test('五个领域 tab + 销售录单卡片', async ({ page }) => {
   await expect(page.locator('.main-tab')).toHaveText(['销售', '供应', '库存', '分析', '配置']);
   await expect(page.locator('.domain-cards .entry-card')).toHaveCount(7);
   await expect(page.locator('.domain-cards .entry-card h3')).toHaveText([
-    '鞋类销售', '售后单', '交割单', '每日现金', '配品销售', '草稿单', '确认单',
+    '鞋类销售', '售后单', '交割单', '每日现金', '配品销售', '确认单', '草稿单',
   ]);
   expect(orderRequests).toHaveLength(0);
 
