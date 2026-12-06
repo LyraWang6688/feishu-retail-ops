@@ -68,7 +68,14 @@ const createAccessoryPurchaseRouter = ({ options = {} } = {}) => {
   router.post('/accept', async (req, res) => {
     const openId = openIdOf(req);
     if (!openId) return res.status(401).json({ success: false, error: PURCHASE_KIND_TEXTS.unauthorized });
-    try { return res.json({ success: true, ...(await resolve().acceptLine({ openId, ...req.body })) }); } catch (e) { return fail(res, e); }
+    try {
+      const body = req.body || {};
+      const result = await resolve().acceptLines({
+        openId, batchNo: body.batchNo, detailIds: body.detailIds || (body.detailId ? [body.detailId] : []),
+        amount: body.amount, counterpartyDocuments: body.documents || body.counterpartyDocuments || [],
+      });
+      return res.json({ success: true, ...result, ...(result.completed ? { redirect_url: submitToastUrl({}) } : {}) });
+    } catch (e) { return fail(res, e); }
   });
   return router;
 };

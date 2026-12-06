@@ -6,6 +6,7 @@ const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { V1ReferenceResolver, relation } = require('./v1ReferenceResolver');
 const { PurchaseBatchNoGenerator } = require('./purchaseBatchNoGenerator');
 const { createPurchaseTransactionService } = require('./purchaseTransactionService');
+const { PurchaseOrderBatchService } = require('./purchaseOrderBatchService');
 const { createAccessoryPurchaseDocumentService } = require('./accessoryPurchaseDocumentService');
 const { listAccessories: listConfiguredAccessories } = require('./accessoryConfigService');
 const { createOnceByKey } = require('../infrastructure/idempotencyKey');
@@ -90,19 +91,27 @@ const createAccessoryPurchaseService = (options = {}) => {
     return result;
   };
 
-  const acceptLine = async ({ openId, batchNo, detailId, amount } = {}) => {
+  const acceptLines = async ({ openId, batchNo, detailIds = [], amount, counterpartyDocuments = [] } = {}) => {
     const batch = await findBatch(batchNo);
     if (!batch) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.batchNotFound), { statusCode: 404 });
     if (pickText(batch, batchFields().purchaseType) !== kind.label) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.notAccessory), { statusCode: 400 });
+    const wantedIds = [...new Set((Array.isArray(detailIds) ? detailIds : []).map((id) => String(id || '').trim()).filter(Boolean))];
+    if (!wantedIds.length) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.detailNotFound), { statusCode: 400 });
     const lines = await detailsOf(batch.record_id);
-    const detail = lines.find((line) => pickText(line, detailFields().detailId) === String(detailId || ''));
-    if (!detail) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.detailNotFound), { statusCode: 404 });
-    const remaining = lines.filter((line) => line.record_id !== detail.record_id && line.fields?.[detailFields().acceptanceStatus] !== true);
+    const selected = lines.filter((line) => wantedIds.includes(pickText(line, detailFields().detailId)));
+    if (selected.length !== wantedIds.length) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.detailNotFound), { statusCode: 404 });
+    const selectedRecordIds = new Set(selected.map((line) => line.record_id));
+    const remaining = lines.filter((line) => !selectedRecordIds.has(line.record_id)
+      && line.fields?.[detailFields().acceptanceStatus] !== true);
     if (remaining.length) {
-      if (detail.fields?.[detailFields().acceptanceStatus] !== true) {
-        await gateway.update('accessoryPurchaseDetail', detail.record_id, { acceptanceStatus: true }, { correlation: { batch_no: batchNo, detail_id: detailId } });
+      for (const line of selected) {
+        if (line.fields?.[detailFields().acceptanceStatus] !== true) {
+          await gateway.update('accessoryPurchaseDetail', line.record_id, { acceptanceStatus: true }, {
+            correlation: { batch_no: batchNo, detail_id: pickText(line, detailFields().detailId) },
+          });
+        }
       }
-      return { ok: true, completed: false, batchNo, detailId };
+      return { ok: true, completed: false, batchNo, acceptedCount: selected.length, remainingCount: remaining.length };
     }
     const actualAmount = positiveAmount(amount);
     if (!actualAmount) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.amountRequired), { statusCode: 400 });
@@ -117,6 +126,13 @@ const createAccessoryPurchaseService = (options = {}) => {
       batchNo, batchRecordId: batch.record_id, supplierRecordId: supplier.recordId,
       correlation: { batch_no: batchNo, source: 'accessory_acceptance' },
     });
+    if (Array.isArray(counterpartyDocuments) && counterpartyDocuments.length) {
+      const orderBatches = new PurchaseOrderBatchService({ gateway });
+      await orderBatches.writeCounterpartyDocument({
+        batchNo, batchRecordId: batch.record_id, documents: counterpartyDocuments,
+        correlation: { batch_no: batchNo, source: 'accessory_acceptance' },
+      });
+    }
     const document = await documents.deliver({
       batchNo, batchRecordId: batch.record_id, supplierName, amount: actualAmount, acceptance: true, openId,
       rows: lines.map((line) => ({
@@ -125,10 +141,20 @@ const createAccessoryPurchaseService = (options = {}) => {
         quantity: nonEmptyText(line.fields?.[detailFields().quantity]),
       })),
     }).catch((error) => ({ ok: false, reason: error?.message || 'document_failed' }));
-    await gateway.update('accessoryPurchaseDetail', detail.record_id, { acceptanceStatus: true }, { correlation: { batch_no: batchNo, detail_id: detailId } });
+    for (const line of selected) {
+      if (line.fields?.[detailFields().acceptanceStatus] !== true) {
+        await gateway.update('accessoryPurchaseDetail', line.record_id, { acceptanceStatus: true }, {
+          correlation: { batch_no: batchNo, detail_id: pickText(line, detailFields().detailId) },
+        });
+      }
+    }
     logInfo('accessory.purchase.accepted', { batch_no: batchNo, record_id: batch.record_id, amount: actualAmount });
-    return { ok: true, completed: true, batchNo, detailId, amount: actualAmount, document };
+    return { ok: true, completed: true, batchNo, acceptedCount: selected.length, amount: actualAmount, document };
   };
+
+  // 兼容单行验收调用：内部仍走批量入口，避免两套验收逻辑。
+  const acceptLine = async ({ openId, batchNo, detailId, amount, counterpartyDocuments = [] } = {}) =>
+    acceptLines({ openId, batchNo, detailIds: [detailId], amount, counterpartyDocuments });
 
   const createReport = async ({ openId, supplierId, lines = [], requestId = '', submitKey = '' } = {}) => {
     const supplier = (await listSuppliers()).find((row) => row.recordId === String(supplierId || ''));
@@ -182,7 +208,7 @@ const createAccessoryPurchaseService = (options = {}) => {
     return { ok: true, batchNo: generated.batchNo, batchRecordId, reused: batch.reused === true, lineCount: normalized.length, document };
   };
 
-  return { listSuppliers, listAccessories, listPending, createReport, acceptLine };
+  return { listSuppliers, listAccessories, listPending, createReport, acceptLine, acceptLines };
 };
 
 module.exports = { createAccessoryPurchaseService };
