@@ -59,8 +59,10 @@ const createAccessorySaleOrderService = ({ gateway, now = () => Date.now(), orde
     const list = (Array.isArray(items) ? items : []).map((item) => ({
       accessoryRecordId: String(item?.accessoryRecordId || '').trim(),
       quantity: POSITIVE_INT(item?.quantity),
+      amount: Number(item?.amount),
     }));
-    if (!list.length || list.some((item) => !item.accessoryRecordId || !item.quantity)) {
+    if (!list.length || list.some((item) => !item.accessoryRecordId || !item.quantity
+      || !Number.isFinite(item.amount) || item.amount < 0)) {
       return { ok: false, code: 'invalid_items' };
     }
     const unique = new Set(list.map((item) => item.accessoryRecordId));
@@ -119,6 +121,7 @@ const createAccessorySaleOrderService = ({ gateway, now = () => Date.now(), orde
       orderNo: orderNo + '-' + String(index + 1).padStart(2, '0'),
       item: relation(item.accessoryRecordId),
       quantity: item.quantity,
+      amount: Math.round(item.amount * 100) / 100,
       payment: relation(paymentRecordId),
       // 「销售日」是飞书自动字段（创建时间），代码**不写**；occurredAt 只写收款「收付日」。
       ...personPatch({

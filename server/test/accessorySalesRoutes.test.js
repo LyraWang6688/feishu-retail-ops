@@ -58,7 +58,7 @@ test('配品销售：成功后返回统一回执 redirect（文案/落点来自 
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        items: [{ accessoryRecordId: 'acc_1', quantity: 1 }],
+        items: [{ accessoryRecordId: 'acc_1', quantity: 1, amount: 9.9 }],
         amount: 9.9,
         methodRecordId: 'pm_1',
       }),

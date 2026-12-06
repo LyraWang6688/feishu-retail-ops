@@ -102,7 +102,11 @@ export function createAccessorySaleModule() {
   const submit = async () => {
     const host = state.host;
     if (!host || state.busy) return;
-    const items = [...state.cart.values()].map((item) => ({ accessoryRecordId: item.recordId, quantity: item.quantity }));
+    const items = [...state.cart.values()].map((item) => ({
+      accessoryRecordId: item.recordId,
+      quantity: item.quantity,
+      amount: Math.round(Number(item.price || 0) * item.quantity * 100) / 100,
+    }));
     const amount = selectedAmount();
     const methodRecordId = String(host.querySelector('[data-as-method]')?.value || '');
     if (!items.length) { showToast(T.invalidItems); return; }
