@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const json = (body, status = 200) => ({ status, contentType: 'application/json; charset=utf-8', body: JSON.stringify(body) });
 
-test('配品报货页面：必填校验 + 提交', async ({ page }) => {
+test('配品采购页面：必填校验 + 提交', async ({ page }) => {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/workbench/purchase/accessory/options') return route.fulfill(json({ success: true, suppliers: [{ recordId: 'sup1', name: '王丰收' }], accessories: [{ recordId: 'acc1', name: '棉垫' }] }));

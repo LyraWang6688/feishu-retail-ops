@@ -6,7 +6,7 @@ const json = (body, status = 200) => ({
   body: JSON.stringify(body),
 });
 
-test('供应录单：鞋类 2x2 四按钮 + 配品报货/验收入口', async ({ page }) => {
+test('供应录单：鞋类 2x2 四按钮 + 配品采购/验收入口', async ({ page }) => {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/auth/feishu/me') {
@@ -31,10 +31,10 @@ test('供应录单：鞋类 2x2 四按钮 + 配品报货/验收入口', async ({
   const accessoryCard = cards.nth(1);
   await expect(accessoryCard).toContainText('配品');
   await expect(accessoryCard).not.toContainText('采购·配品');
-  await expect(accessoryCard.getByRole('button', { name: '报货' })).toBeVisible();
+  await expect(accessoryCard.getByRole('button', { name: '采购' })).toBeVisible();
   await expect(accessoryCard.getByRole('button', { name: '验收' })).toBeVisible();
 
-  await accessoryCard.getByRole('button', { name: '报货' }).click();
+  await accessoryCard.getByRole('button', { name: '采购' }).click();
   await expect(page).toHaveURL(/accessory-purchase\.html/);
 
   await page.goto('/workbench/?module=purchase&page=purchase-entry');
