@@ -14,7 +14,7 @@ test('配品采购 schema：采购类型 / 配品采购明细 / 配品供应商�
   assert.equal(detail.fields.accessory, '配品名称');
   assert.equal(detail.fields.specification, '规格说明');
   assert.equal(detail.fields.acceptanceStatus, '验收情况');
-  assert.equal(detail.fields.quantity, '数量');
+  assert.equal(detail.fields.quantity, '数量说明');
   assert.equal(V1_BITABLE_SCHEMA.tables.supplier.fields.accessorySupplier, '配品供应商');
   assert.ok(V1_SCHEMA_SCOPES.purchase.includes('accessoryPurchaseDetail'));
 });

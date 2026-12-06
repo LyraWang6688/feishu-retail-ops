@@ -14,7 +14,7 @@ const ACCESSORY_PURCHASE_TABLES = Object.freeze({
       accessory: '配品名称',
       specification: '规格说明',
       acceptanceStatus: '验收情况',
-      quantity: '数量',
+      quantity: '数量说明',
     }),
     readOnlyFields: Object.freeze({
       supplierName: Object.freeze({ name: '供应商', type: 20, uiType: 'Formula', writable: false }),

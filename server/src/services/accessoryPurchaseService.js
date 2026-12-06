@@ -14,12 +14,7 @@ const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
 const { purchaseKindOf, PURCHASE_KIND_TEXTS } = require('../config/purchaseKinds');
 const { logInfo, logWarn } = require('../utils/logger');
 
-const positiveInt = (value) => {
-  const text = String(value ?? '').trim();
-  if (!text) return null;
-  const n = Number(text);
-  return Number.isInteger(n) && n > 0 ? n : null;
-};
+const nonEmptyText = (value) => String(value ?? '').trim();
 const positiveAmount = (value) => {
   const n = Number(String(value ?? '').trim());
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -88,7 +83,7 @@ const createAccessoryPurchaseService = (options = {}) => {
         lines: lines.map((line) => ({
           detailId: pickText(line, detailFields().detailId), detailRecordId: line.record_id,
           accessoryName: pickText(line, detailFields().accessory), specification: pickText(line, detailFields().specification),
-          quantity: Number(line.fields?.[detailFields().quantity] || 0), accepted: line.fields?.[detailFields().acceptanceStatus] === true,
+          quantity: nonEmptyText(line.fields?.[detailFields().quantity]), accepted: line.fields?.[detailFields().acceptanceStatus] === true,
         })),
       });
     }
@@ -127,7 +122,7 @@ const createAccessoryPurchaseService = (options = {}) => {
       rows: lines.map((line) => ({
         accessoryName: pickText(line, detailFields().accessory),
         specification: pickText(line, detailFields().specification),
-        quantity: Number(line.fields?.[detailFields().quantity] || 0),
+        quantity: nonEmptyText(line.fields?.[detailFields().quantity]),
       })),
     }).catch((error) => ({ ok: false, reason: error?.message || 'document_failed' }));
     await gateway.update('accessoryPurchaseDetail', detail.record_id, { acceptanceStatus: true }, { correlation: { batch_no: batchNo, detail_id: detailId } });
@@ -144,7 +139,7 @@ const createAccessoryPurchaseService = (options = {}) => {
     const accessoryById = new Map(accessories.map((row) => [row.recordId, row]));
     const normalized = lines.map((line) => {
       const accessory = accessoryById.get(String(line.accessoryId || ''));
-      const quantity = positiveInt(line.quantity);
+      const quantity = nonEmptyText(line.quantity);
       if (!accessory) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.accessoryRequired), { statusCode: 400 });
       if (!quantity) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.quantityRequired), { statusCode: 400 });
       return { accessory, quantity, specification: String(line.specification || '').trim() };
