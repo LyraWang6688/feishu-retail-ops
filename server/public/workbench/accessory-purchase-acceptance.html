@@ -25,6 +25,7 @@
 <div class="toast" id="toast"></div>
 <script>
 const $ = (id) => document.getElementById(id);
+const submitKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2));
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast = (text) => { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2600); };
 const api = async (url, options = {}) => { const res = await fetch(url, { credentials: 'same-origin', ...options }); const data = await res.json().catch(() => ({})); if (!res.ok || data.success === false) throw new Error(data.error || '请求失败'); return data; };
@@ -75,9 +76,10 @@ $('orders').addEventListener('click', async (event) => {
     const documents = await uploadDocs([...(docInput?.files || [])]);
     const result = await api('/api/workbench/purchase/accessory/accept', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ batchNo, detailIds: checks.map((el) => el.dataset.accept), amount: isComplete ? amount : undefined, documents }),
+      body: JSON.stringify({ batchNo, submitKey, detailIds: checks.map((el) => el.dataset.accept), amount: isComplete ? amount : undefined, documents }),
     });
-    if (result.completed) { window.location.assign(result.redirect_url || '/workbench/?toast=' + encodeURIComponent('数据提交成功，后台自动写入')); return; }
+    if (result.redirect_url) { window.location.assign(result.redirect_url); return; }
+    if (result.completed) { window.location.assign('/workbench/?toast=' + encodeURIComponent('数据提交成功，后台自动写入')); return; }
     toast('已验收选中的配品行');
     await load();
   } catch (error) { button.disabled = false; button.textContent = '提交验收'; toast(error.message || '验收失败'); }
