@@ -27,6 +27,7 @@
 | [daily-cash-role-permission-2026-12-04.md](daily-cash-role-permission-2026-12-04.md) | ⭐ **每日现金只给「结算人」**（业务负责人 2026-12-04）：权限矩阵 `sales.dailyCash.read` 仅结算人（管理员也不放行）；导航卡不渲染、接口 403、独立页无权限提示 |
 | [customer-funds-summary-one-row-2026-12-04.md](customer-funds-summary-one-row-2026-12-04.md) | ⭐ **客户往来三张汇总卡手机一行三张**（业务负责人 2026-12-04）：≤520px 也保持三列，压缩间距/内边距/金额字号；判据 390px 下三卡同 y、不超视口 |
 | [accessory-purchase-placeholder-2026-12-04.md](accessory-purchase-placeholder-2026-12-04.md) | ⭐ **供应「配品」占位卡 + 鞋类四按钮**（业务负责人 2026-12-04）：鞋类宽卡 2×2（采购/验收/退货/货款），配品宽卡两个按钮「报货/验收」只提示待建设，不跳页、不写库 |
+| [accessory-purchase-implementation-2026-12-06.md](accessory-purchase-implementation-2026-12-06.md) | ⭐⭐ **配品采购报货 / 验收（2026-12-06）**：供应主表 = 采购单头，配品采购明细 = 行；报货不写金额 / 验收情况 / 库存；逐行验收，最后一行完成后写头行金额 / 验收人 / 到货日 + P交易一条；配品采购单 / 验收单出图、发群、回填我方单据 |
 | [procurement-draft-autosave-2026-12-05.md](procurement-draft-autosave-2026-12-05.md) | ⭐ **采购草稿自动保存**（2026-12-05）：无开关始终开启；本地即时存 + 服务端 1 秒防抖/5 秒上限/单飞/hash 跳过/pagehide keepalive；底部状态；提交/清空竞态保护；服务端 version 3 校验；本地 dirty / 服务端新旧恢复规则；退货 PR2 复用同一核心、落点仍走 scan_sessions |
 | [return-draft-autosave-2026-12-05.md](return-draft-autosave-2026-12-05.md) | ⭐ **退货扫码草稿自动保存**（2026-12-05）：复用采购 autoSave 核心；当前页尺码数量 + 整单金额写现有 `scan_sessions.return_draft`（TTL 12h，不新建存储）；刷新服务端渲染回填；加货/提交清草稿；不写采购表/库存/P交易 |
 | [supply-overview-2026-12-05.md](supply-overview-2026-12-05.md) | ⭐⭐ **供应总览（2026-12-05）**：总采购/净采购/总销售/净销售（金额+数量）；采购到货日、销售交付日、退货按退货月；数量走库存流水四行为，金额走采购主表/P交易/销售明细/S交易；供应商拆解 + 未分类；接口 GET /api/workbench/purchase/supply-overview；生产实测四指标与单据/流水对账 |
