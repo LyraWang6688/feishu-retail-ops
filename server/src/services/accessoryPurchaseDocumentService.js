@@ -2,7 +2,6 @@
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const sharp = require('sharp');
 const lark = require('@larksuiteoapi/node-sdk');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { getLarkAgentCredentials } = require('../config/larkAgent');
@@ -10,40 +9,25 @@ const { ACCESSORY_PURCHASE_DOCUMENT } = require('../config/accessoryPurchaseDocu
 const { resolveNotification } = require('../config/notifications');
 const messaging = require('./purchase/messaging');
 const { logInfo, logWarn } = require('../utils/logger');
+const { renderFlatDocumentPng } = require('./purchaseRequestImageService');
 
-const esc = (value) => String(value ?? '').replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
-const clip = (value, n) => { const chars = Array.from(String(value || '')); return chars.length > n ? chars.slice(0, n - 1).join('') + '…' : chars.join(''); };
-
-const render = async ({ title, supplierName = '', batchNo = '', rows = [], amount = null } = {}) => {
-  const width = 1000; const margin = 40; const rowH = 46; const headerH = 56;
-  const tableTop = 210; const tableBottom = tableTop + headerH + rows.length * rowH;
-  const height = Math.max(560, tableBottom + (amount === null ? 70 : 110));
-  const cols = [430, 380, 110];
-  const x = [margin, margin + cols[0], margin + cols[0] + cols[1]];
-  const tableWidth = cols.reduce((a, b) => a + b, 0);
-  const rowSvg = rows.map((row, i) => {
-    const y = tableTop + headerH + i * rowH;
-    const cells = [row.accessoryName, row.specification || '—', row.quantity];
-    return cells.map((cell, c) => `<text x="${x[c] + 12}" y="${y + 29}" font-size="20" fill="#1f2937">${esc(clip(cell, c === 1 ? 24 : 18))}</text>`).join('') +
-      `<line x1="${margin}" y1="${y + rowH}" x2="${margin + tableWidth}" y2="${y + rowH}" stroke="#e5e7eb"/>`;
-  }).join('');
-  const amountSvg = amount === null ? '' : `<text x="${margin}" y="${tableBottom + 48}" font-size="20" fill="#1f2937">${esc(ACCESSORY_PURCHASE_DOCUMENT.amountLabel)}：${esc(amount)}</text>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" font-family="Noto Sans CJK SC, Noto Sans SC, WenQuanYi Zen Hei, sans-serif">
-    <rect width="100%" height="100%" fill="#ffffff"/>
-    <text x="${margin}" y="70" font-size="32" font-weight="700" fill="#111827">${esc(title)}</text>
-    <text x="${margin}" y="112" font-size="20" fill="#4b5563">${esc(ACCESSORY_PURCHASE_DOCUMENT.supplierLabel)}：${esc(supplierName || '—')}</text>
-    <text x="${margin}" y="146" font-size="20" fill="#4b5563">${esc(ACCESSORY_PURCHASE_DOCUMENT.batchLabel)}：${esc(batchNo || '—')}</text>
-    <text x="${margin}" y="180" font-size="20" fill="#4b5563">${esc(ACCESSORY_PURCHASE_DOCUMENT.totalLabel)}：${rows.length}</text>
-    <rect x="${margin}" y="${tableTop}" width="${tableWidth}" height="${headerH}" rx="8" fill="#eef4ff"/>
-    ${ACCESSORY_PURCHASE_DOCUMENT.columns.map((label, c) => `<text x="${x[c] + 12}" y="${tableTop + 36}" font-size="20" font-weight="600" fill="#185abd">${esc(label)}</text>`).join('')}
-    ${rowSvg}
-    <line x1="${margin}" y1="${tableTop}" x2="${margin}" y2="${tableBottom}" stroke="#d1d5db"/>
-    <line x1="${margin + cols[0]}" y1="${tableTop}" x2="${margin + cols[0]}" y2="${tableBottom}" stroke="#d1d5db"/>
-    <line x1="${margin + cols[0] + cols[1]}" y1="${tableTop}" x2="${margin + cols[0] + cols[1]}" y2="${tableBottom}" stroke="#d1d5db"/>
-    <line x1="${margin + tableWidth}" y1="${tableTop}" x2="${margin + tableWidth}" y2="${tableBottom}" stroke="#d1d5db"/>
-    ${amountSvg}
-  </svg>`;
-  return sharp(Buffer.from(svg, 'utf8')).png().toBuffer();
+const render = async ({ title, supplierName = "", batchNo = "", rows = [], amount = null, config: documentConfig = ACCESSORY_PURCHASE_DOCUMENT } = {}) => {
+  const keys = ["accessoryName", "specification", "quantity"];
+  const widths = Array.isArray(documentConfig.columnWidths) ? documentConfig.columnWidths : [360, 300, 160];
+  const columns = (documentConfig.columns || []).map((label, index) => ({
+    key: keys[index] || "", label, width: Number(widths[index] || 0),
+    maxWidth: Math.max(0, Number(widths[index] || 0) - 24),
+  }));
+  const subtitle = [
+    `${documentConfig.supplierLabel}：${supplierName || "—"}`,
+    `${documentConfig.batchLabel}：${batchNo || "—"}`,
+    `${documentConfig.totalLabel}：${rows.length}`,
+  ].join(" · ");
+  return renderFlatDocumentPng({
+    title, subtitle, columns, rows,
+    amountText: amount === null ? "" : `${documentConfig.amountLabel}：${amount}`,
+    emptyText: documentConfig.emptyText,
+  });
 };
 
 const createAccessoryPurchaseDocumentService = ({ gateway, client, config = ACCESSORY_PURCHASE_DOCUMENT } = {}) => {
