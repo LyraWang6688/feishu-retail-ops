@@ -152,7 +152,7 @@ const V1_BITABLE_SCHEMA = {
     accessorySale: {
       tableName: '配品销售',
       tableId: getEnv('FEISHU_V1_ACCESSORY_SALE_TABLE_ID'),
-      fields: { orderNo: '配品单号', item: '名称', quantity: '数量', payment: '交易明细', operator: '录单人' },
+      fields: { orderNo: '配品单号', item: '名称', quantity: '数量', amount: '金额', payment: '交易明细', operator: '录单人' },
       readOnlyFields: Object.freeze({ updatedAt: Object.freeze({ name: '更新时间', type: 1002, writable: false }) }),
     },
     behavior: {
