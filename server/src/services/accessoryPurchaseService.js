@@ -163,7 +163,8 @@ const createAccessoryPurchaseService = (options = {}) => {
       },
     });
     const batchRecordId = batch.recordId;
-    if (!batch.reused) {
+    const existingDetails = batch.reused ? await detailsOf(batchRecordId) : [];
+    if (!batch.reused || !existingDetails.length) {
       const rows = normalized.map((line, index) => ({
         detailId: generated.batchNo + '-' + String(index + 1).padStart(2, '0'),
         batchNo: relation(batchRecordId),
