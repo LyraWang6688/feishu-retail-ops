@@ -6,6 +6,7 @@ const { createAccessoryPurchaseRouter } = require('../src/routes/workbench/acces
 
 const listen = (app) => new Promise((resolve) => {
   const server = app.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+  server.keepAliveTimeout = 1;
 });
 
 test('配品采购路由：只受理，返回 202 + 统一 toast 落点，后台再写', async () => {

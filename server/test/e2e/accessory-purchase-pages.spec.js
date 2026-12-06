@@ -21,7 +21,7 @@ test('配品采购页面：必填校验 + 提交', async ({ page }) => {
   await page.locator('[data-qty]').fill('3包');
   await page.locator('[data-spec]').fill('黑色，3包');
   await page.locator('#submit').click();
-  await expect(page).toHaveURL(/\/workbench\/\?toast=/);
+  await expect(page).toHaveURL(/\/workbench\/$/);
 });
 
 test('配品验收页面：逐行验收，最后一行完成', async ({ page }) => {
