@@ -46,7 +46,7 @@ const PURCHASE_KIND_TEXTS = Object.freeze({
   supplierRequired: '配品供应商必须选「配品供应商」',
   linesRequired: '至少填一条配品行',
   accessoryRequired: '配品名称必须选择',
-  quantityRequired: '配品数量必须是正整数',
+  quantityRequired: '配品数量说明必须填写',
   reportLabel: '配品采购单',
   batchNotFound: '没有找到这张配品采购单',
   notAccessory: '这张单不是配品采购单',

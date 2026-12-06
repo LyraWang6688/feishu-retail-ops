@@ -15,8 +15,8 @@ const makeGateway = () => {
       if (key === 'accessory') return [{ record_id: 'acc1', fields: { 名称: '棉垫', 成本: 10 } }];
       if (key === 'purchaseOrderBatch') return batches;
       if (key === 'accessoryPurchaseDetail') return [
-        { record_id: 'd1', fields: { 采购明细ID: 'B-01', 报货批次号: [{ record_ids: ['bat1'] }], 配品名称: [{ record_ids: ['acc1'] }], 规格说明: '1件', 数量: 1, 验收情况: accepted.has('d1') } },
-        { record_id: 'd2', fields: { 采购明细ID: 'B-02', 报货批次号: [{ record_ids: ['bat1'] }], 配品名称: [{ record_ids: ['acc1'] }], 规格说明: '', 数量: 2, 验收情况: accepted.has('d2') } },
+        { record_id: 'd1', fields: { 采购明细ID: 'B-01', 报货批次号: [{ record_ids: ['bat1'] }], 配品名称: [{ record_ids: ['acc1'] }], 规格说明: '1件', 数量说明: '1件', 验收情况: accepted.has('d1') } },
+        { record_id: 'd2', fields: { 采购明细ID: 'B-02', 报货批次号: [{ record_ids: ['bat1'] }], 配品名称: [{ record_ids: ['acc1'] }], 规格说明: '', 数量说明: '2件', 验收情况: accepted.has('d2') } },
       ];
       return [];
     },
@@ -37,8 +37,8 @@ test('配品报货 service：写供应主表头 + 配品采购明细，不写数
   const result = await service.createReport({
     openId: 'ou1', supplierId: 'sup1', submitKey: 'k1',
     lines: [
-      { accessoryId: 'acc1', quantity: 3, specification: '黑色，3包' },
-      { accessoryId: 'acc1', quantity: 1, specification: '' },
+      { accessoryId: 'acc1', quantity: '3包', specification: '黑色' },
+      { accessoryId: 'acc1', quantity: '1件', specification: '' },
     ],
   });
   assert.equal(result.batchNo, '王丰收-20261206-0001');
@@ -48,8 +48,8 @@ test('配品报货 service：写供应主表头 + 配品采购明细，不写数
   assert.equal('actualAmount' in header, false);
   const details = created.find(([key]) => key === 'accessoryPurchaseDetail')[1];
   assert.equal(details.length, 2);
-  assert.equal(details[0].quantity, 3);
-  assert.equal(details[0].specification, '黑色，3包');
+  assert.equal(details[0].quantity, '3包');
+  assert.equal(details[0].specification, '黑色');
   assert.equal('acceptanceStatus' in details[0], false);
 });
 
