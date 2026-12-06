@@ -18,8 +18,21 @@ test('销售查询三标签：概览 / 明细 / 趋势，查询条件和标签�
         pending_methods: [],
         delivered: { count: 1, amount: 258 },
         undelivered: { count: 0, amount: 0 },
+        after_sales: { returns: { items: 0 }, exchanges: { items: 0 } },
         by_category: [{ name: '休闲鞋', delivered_count: 1, undelivered_count: 0, delivered_amount: 258, undelivered_amount: 0 }],
         by_type: [],
+      },
+      trend: {
+        granularity: 'day',
+        points: [{
+          date: '2026-11-22', revenue: 258, net_revenue: 258, refund_amount: 0, retained_amount: 0,
+          unpaid_amount: 0, pending_amount: 0, orders: 1, accessory_sales: 0,
+          delivered_count: 1, delivered_amount: 258, undelivered_count: 0, undelivered_amount: 0,
+          returns_orders: 0, returns_items: 0, returns_refund_amount: 0, returns_retained_amount: 0,
+          exchanges_orders: 0, exchanges_items: 0,
+          by_category: [{ name: '休闲鞋', delivered_count: 1, delivered_amount: 258, undelivered_count: 0, undelivered_amount: 0 }],
+          by_type: [],
+        }],
       },
       orders: [{
         order_no: 'XSD-20261122-0003',
@@ -42,7 +55,9 @@ test('销售查询三标签：概览 / 明细 / 趋势，查询条件和标签�
   await expect(page.getByText('XSD-20261122-0003')).toBeVisible();
   await expect(page.getByRole('heading', { name: '销售金额' })).toHaveCount(0);
   await page.locator('[data-sq-tab="trend"]').click();
-  await expect(page.getByText('趋势分析正在建设中。')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '营业额 / 净额' })).toBeVisible();
+  await expect(page.locator('.sq-trend-kpi')).toHaveCount(9);
+  await expect(page.getByText('趋势分析正在建设中。')).toHaveCount(0);
   await page.locator('[data-sq-tab="overview"]').click();
   await expect(page.getByRole('heading', { name: '销售金额' })).toBeVisible();
 

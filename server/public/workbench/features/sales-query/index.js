@@ -6,6 +6,7 @@ import { bindDateControl, dateFieldHtml } from '../shared/dateField.js';
 import { bindProductSearch, productSearchHtml } from '../shared/productSearch.js';
 import { SALES_QUERY_PAGE as PAGE } from '../../config/salesQuery.js';
 import { amountText, salesOrderCardHtml } from '../shared/salesOrderCard.js';
+import { renderSalesTrend } from './trend.js';
 const dateKey = (date) => {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
   const get = (type) => (parts.find((part) => part.type === type) || {}).value || '';
@@ -149,8 +150,8 @@ function detailsHtml(data, product) {
     <div class="sq-orders">${ordersHtml(data?.orders || [])}</div>`;
 }
 
-function trendHtml() {
-  return `<div class="sq-placeholder"><p>${escapeHtml(PAGE.texts.trendBuilding)}</p></div>`;
+function trendHtml(data) {
+  return renderSalesTrend(data, { PAGE, amountText, escapeHtml });
 }
 
 function tabsHtml() {
@@ -193,7 +194,7 @@ export function createSalesQueryModule() {
     const content = current === 'details'
       ? detailsHtml(state.data, state.product)
       : current === 'trend'
-        ? trendHtml()
+        ? trendHtml(state.data)
         : overviewHtml(state.data);
     body.innerHTML = notice + content;
     if (current === 'details') {
