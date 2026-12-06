@@ -38,7 +38,7 @@ select,input{width:100%;border:1px solid var(--border);border-radius:10px;paddin
 <div class="bottom"><div class="bottom-inner"><strong id="bottom-count">0 条配品行</strong><button class="btn primary" id="submit" type="button">提交配品采购</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
-const state = { suppliers: [], accessories: [], rows: [], busy: false };
+const state = { suppliers: [], accessories: [], rows: [], busy: false, submitKey: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2)) };
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast = (text) => { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2600); };
@@ -64,9 +64,9 @@ $('submit').addEventListener('click', async () => {
   if (!supplierId) { toast('请选择配品供应商'); return; }
   state.busy = true; $('submit').disabled = true; $('submit').textContent = '提交中…';
   try {
-    const data = await api('/api/workbench/purchase/accessory/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplierId, lines: state.rows.map((row) => ({ accessoryId: row.accessoryId, specification: row.specification, quantity: String(row.quantity || '').trim() })) }) });
-    $('result').hidden = false; $('result').textContent = '采购成功：' + data.batchNo + '，共 ' + data.lineCount + ' 条配品行。';
-    toast('采购成功');
+    const data = await api('/api/workbench/purchase/accessory/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplierId, submitKey: state.submitKey, lines: state.rows.map((row) => ({ accessoryId: row.accessoryId, specification: row.specification, quantity: String(row.quantity || '').trim() })) }) });
+    if (data.redirect_url) { window.location.assign(data.redirect_url); return; }
+    $('result').hidden = false; $('result').textContent = data.toast || '提交成功';
   } catch (error) { toast(error.message || '采购失败'); } finally { state.busy = false; $('submit').disabled = false; $('submit').textContent = '提交配品采购'; }
 });
 loadOptions().catch((error) => { toast(error.message || '加载失败'); $('supplier').innerHTML = '<option value="">加载失败</option>'; });

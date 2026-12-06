@@ -6,7 +6,7 @@ test('配品采购页面：必填校验 + 提交', async ({ page }) => {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/workbench/purchase/accessory/options') return route.fulfill(json({ success: true, suppliers: [{ recordId: 'sup1', name: '王丰收' }], accessories: [{ recordId: 'acc1', name: '棉垫' }] }));
-    if (path === '/api/workbench/purchase/accessory/reports') return route.fulfill(json({ success: true, batchNo: '王丰收-20261206-0001', lineCount: 1 }));
+    if (path === '/api/workbench/purchase/accessory/reports') return route.fulfill(json({ success: true, accepted: true, redirect_url: '/workbench/?toast=' + encodeURIComponent('数据提交成功，后台自动写入') }, 202));
     return route.fulfill(json({ success: true }));
   });
   await page.goto('/workbench/accessory-purchase.html');
@@ -21,7 +21,7 @@ test('配品采购页面：必填校验 + 提交', async ({ page }) => {
   await page.locator('[data-qty]').fill('3包');
   await page.locator('[data-spec]').fill('黑色，3包');
   await page.locator('#submit').click();
-  await expect(page.locator('#result')).toContainText('王丰收-20261206-0001');
+  await expect(page).toHaveURL(/\/workbench\/$/);
 });
 
 test('配品验收页面：逐行验收，最后一行完成', async ({ page }) => {
