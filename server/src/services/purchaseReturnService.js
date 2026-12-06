@@ -393,6 +393,7 @@ const createPurchaseReturnService = (options = {}) => {
         // ⭐ task-64：草稿里没带行为时用**计划里冻结**的那一个（多货品那条引擎载荷的形状 ✓）；
         //   单货品那条老路草稿里本来就带着 ⇒ 逐字不变（`undefined` ⇒ 网关跳过该列 ✓）。
         behaviorRecordId: draft.behavior_record_id || plan.behavior_record_id,
+        operatorOpenId: String(draft.operator_open_id || task.operator_open_id || '').trim(),
         quantity: takenCount,
       });
     if (!batch.recordId) {
