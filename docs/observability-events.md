@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **611** 个事件。按前缀分组：
+共 **613** 个事件。按前缀分组：
 
 ## accessory
 
@@ -467,6 +467,8 @@
 
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
+| `sales.accessory_sale.skipped` | 1 | src/services/salesOrderService.js |
+| `sales.accessory_sale.written` | 1 | src/services/salesOrderService.js |
 | `sales.correction.any` | 2 | src/config/permissions.js<br>src/config/salesCorrection.js |
 | `sales.correction.applied` | 1 | src/services/salesCorrectionService.js |
 | `sales.correction.failed` | 1 | src/services/salesCorrectionService.js |

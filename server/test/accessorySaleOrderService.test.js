@@ -38,6 +38,30 @@ test('配品销售：一笔 S交易明细 + 多条明细，编号 PX 主号 + �
   assert.equal(gateway.details[0].fields.operator[0].id, 'ou_a');
 });
 
+test('资金页配品：复用 PX 取号，只写明细，关联已有 S交易明细', async () => {
+  const gateway = makeGateway();
+  gateway.listAll = async (tableKey) => {
+    if (tableKey === 'accessorySale') return [];
+    return tableKey === 'paymentRecord' ? [] : [];
+  };
+  const service = createAccessorySaleOrderService({
+    gateway,
+    orderNoCache: { next: async () => ({ orderNo: 'PX-20261206-0010', sequence: 10 }) },
+  });
+  const result = await service.createDetailsForExistingSale({
+    paymentRecordId: 'pay_existing',
+    items: [{ accessoryRecordId: 'acc_belt', quantity: 2, amount: 78 }],
+    operatorOpenId: 'ou_a',
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.orderNo, 'PX-20261206-0010');
+  assert.equal(gateway.payments.length, 0, '不允许为资金页再建 S交易明细');
+  assert.equal(gateway.details.length, 1);
+  assert.equal(gateway.details[0].fields.orderNo, 'PX-20261206-0010-01');
+  assert.equal(gateway.details[0].fields.amount, 78);
+  assert.equal(gateway.details[0].fields.payment[0], 'pay_existing');
+});
+
 test('配品销售：金额 / 名称 / 重复配品校验', async () => {
   const service = createAccessorySaleOrderService({ gateway: makeGateway(), now: () => Date.now() });
   assert.equal((await service.create({ items: [{ accessoryRecordId: 'a', quantity: 1, amount: 1 }], amount: 0, methodRecordId: 'm' })).code, 'invalid_amount');

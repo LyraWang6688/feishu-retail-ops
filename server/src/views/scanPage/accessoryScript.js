@@ -21,6 +21,7 @@ const accessoryRowsScriptHtml = () => `<script data-view="accessory-rows">
   function recalc() {
     var parts = [];
     var total = 0;
+    var draftRows = [];
     var list = rows.querySelectorAll('[data-accessory-row]');
     for (var i = 0; i < list.length; i++) {
       var select = list[i].querySelector('[data-accessory-name]');
@@ -33,9 +34,17 @@ const accessoryRowsScriptHtml = () => `<script data-view="accessory-rows">
       if (name) {
         parts.push(name + '×' + n);
         total += a;
+        var option = select && select.options[select.selectedIndex];
+        draftRows.push({
+          recordId: option ? String(option.getAttribute('data-record-id') || '') : '',
+          name: name,
+          quantity: String(n),
+          amount: String(a),
+        });
       }
     }
     total = Math.round(total * 100) / 100;
+    if (draftInput) draftInput.value = JSON.stringify(draftRows);
     value.value = parts.join('、');
     if (totalValue) totalValue.value = money(total);
     if (totalNode) totalNode.textContent = money(total);
@@ -86,6 +95,7 @@ const accessoryRowsScriptHtml = () => `<script data-view="accessory-rows">
         var option = document.createElement('option');
         option.value = String(items[i].name || '');
         option.textContent = String(items[i].name || '');
+        option.setAttribute('data-record-id', String(items[i].record_id || items[i].recordId || ''));
         select.appendChild(option);
         if (initial && String(items[i].name || '') === String(initial.name)) known = true;
       }

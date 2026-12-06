@@ -5,6 +5,7 @@ const { readSaleLinkedRecord } = require('./salesRecordReader');
 const { nextId, createState } = require('./salesRecordIds');
 const { withSalesReadRetry } = require('./salesReadRetry');
 const { PaymentService } = require('./paymentService');
+const { createAccessorySaleOrderService, createAccessoryOrderNoCache } = require('./accessorySaleOrderService');
 const { SalesProgressService, cents } = require('./salesProgressService');
 const { createSizeReferenceAccess } = require('./sizeReferenceService');
 const { sellableKindOf } = require('../config/sellableKinds');
@@ -30,7 +31,7 @@ const positiveInteger = (value, label) => {
 };
 
 class SalesOrderService {
-  constructor({ gateway, references, payments, progress, sizeReferences, status } = {}) {
+  constructor({ gateway, references, payments, progress, sizeReferences, status, accessorySales } = {}) {
     if (!gateway) throw new Error('SalesOrderService requires gateway');
     this.gateway = gateway;
     this.references = references || new V1ReferenceResolver(gateway);
@@ -38,6 +39,7 @@ class SalesOrderService {
     this.progress = progress || new SalesProgressService({ gateway });
     // 四个状态维度的唯一写入口（名字与取值都在 config/salesStatusDimensions）。
     this.status = status || new SalesStatusWriter({ gateway });
+    this.accessorySales = accessorySales || null;
     // 「尺码」已改为关联「尺码管理」：写入前要解析出关联记录，幂等比对也要按关联记录比。
     this.getSizeReferences = createSizeReferenceAccess({ gateway: this.gateway, sizeReferences });
     this.queue = Promise.resolve();
@@ -513,6 +515,37 @@ class SalesOrderService {
         onRecordPersisted: (index, id) => input.onRecordPersisted?.('payments', index, id),
         correlation,
       });
+      const accessoryRows = Array.isArray(input.orderAccessoryRows) ? input.orderAccessoryRows : [];
+      if (accessoryRows.length) {
+        // 配品销售行必须挂在本单已有的 S交易明细上；一张单多条时取第一条（业务负责人 2026-12-06 确认）。
+        const paymentRecordId = String(paymentRecordIds?.[0] || '').trim();
+        if (!paymentRecordId) {
+          logWarn('sales.accessory_sale.skipped', {
+            sales_entry_record_id: salesEntryRecordId, reason: 'no_payment_record',
+          });
+        } else {
+          const accessorySales = this.accessorySales || createAccessorySaleOrderService({
+            gateway: this.gateway,
+            orderNoCache: createAccessoryOrderNoCache({ gateway: this.gateway }),
+          });
+          const written = await accessorySales.createDetailsForExistingSale({
+            paymentRecordId,
+            items: accessoryRows,
+            operatorOpenId: input.operatorOpenId,
+            correlation,
+          });
+          if (!written.ok) {
+            throw new Error(`配品销售写入失败：${written.code || written.error || 'unknown'}`);
+          }
+          logInfo('sales.accessory_sale.written', {
+            sales_entry_record_id: salesEntryRecordId,
+            payment_record_id: paymentRecordId,
+            order_no: written.orderNo || '',
+            count: written.details?.length || 0,
+            reused: written.reused === true,
+          });
+        }
+      }
       financialRecorded = true;
       // ⭐⭐ 2026-10-18（第 4 步提速）：`oneShot` 这一跑**不在这儿收口** ——
       //   写入状态 / 进度都留给"库存批量扣 + 履约=已交付"之后那**一次** `finalizeOneShot`：
