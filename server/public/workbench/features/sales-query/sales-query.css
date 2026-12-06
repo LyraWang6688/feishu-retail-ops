@@ -169,7 +169,7 @@
 .sq-trend-legend i.net{background:var(--success)}
 .sq-trend-legend i.undelivered{background:var(--warning)}
 .sq-trend-spark{display:inline-flex;align-items:flex-end;gap:1px;height:22px;min-width:66px}
-.sq-trend-spark i{display:block;flex:1 1 2px;min-width:2px;background:var(--primary-soft);border-radius:1px 1px 0 0}
+.sq-trend-spark i{display:block;flex:1 1 2px;min-width:2px;background:var(--primary);opacity:.45;border-radius:1px 1px 0 0}
 @media (max-width:620px){.sq-trend-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sq-trend-col{flex-basis:15px;min-width:15px}.sq-trend-date{font-size:7px}}
 
 
