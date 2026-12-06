@@ -68,13 +68,34 @@ const createAccessoryPurchaseRouter = ({ options = {} } = {}) => {
   router.post('/accept', async (req, res) => {
     const openId = openIdOf(req);
     if (!openId) return res.status(401).json({ success: false, error: PURCHASE_KIND_TEXTS.unauthorized });
+    const body = req.body || {};
+    const detailIds = Array.isArray(body.detailIds) ? body.detailIds : (body.detailId ? [body.detailId] : []);
+    if (!String(body.batchNo || '').trim() || !detailIds.length) {
+      return res.status(400).json({ success: false, error: PURCHASE_KIND_TEXTS.detailNotFound });
+    }
     try {
-      const body = req.body || {};
-      const result = await resolve().acceptLines({
-        openId, batchNo: body.batchNo, detailIds: body.detailIds || (body.detailId ? [body.detailId] : []),
-        amount: body.amount, counterpartyDocuments: body.documents || body.counterpartyDocuments || [],
+      const submitKey = String(body.submitKey || req.requestId || '').trim();
+      const jobId = asyncJobs && typeof asyncJobs.jobIdFor === 'function'
+        ? asyncJobs.jobIdFor(ASYNC_JOB_TYPES.PURCHASE_ACCEPTANCE, submitKey) : '';
+      void resolveBackground().scheduleCustomRest({
+        chain: 'accept',
+        requestId: req.requestId,
+        submitKey,
+        jobMeta: {
+          ownerOpenId: openId,
+          step: ASYNC_JOBS.texts.stepLabels.purchaseAcceptance,
+          requestId: req.requestId,
+          submitKey,
+        },
+        run: async () => resolve().acceptLines({
+          openId, batchNo: body.batchNo, detailIds,
+          amount: body.amount, counterpartyDocuments: body.documents || body.counterpartyDocuments || [],
+        }),
       });
-      return res.json({ success: true, ...result, ...(result.completed ? { redirect_url: submitToastUrl({}) } : {}) });
+      return res.status(202).json({
+        success: true, accepted: true, job_id: jobId,
+        toast: SUBMIT_TOAST.text, redirect_url: submitToastUrl({}),
+      });
     } catch (e) { return fail(res, e); }
   });
   return router;
