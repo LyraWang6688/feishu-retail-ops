@@ -3,6 +3,7 @@
 const { createSalesDeliveryReadService } = require('./salesDeliveryReadService');
 const { createAfterSalesLedgerReadService } = require('./afterSalesLedgerReadService');
 const { SALES_QUERY } = require('../config/salesQuery');
+const { buildSalesTrend } = require('./salesTrendService');
 const { ACCESSORY_SALE } = require('../config/accessorySale');
 const { AFTER_SALES_LEDGER } = require('../config/afterSalesLedger');
 const { logWarn } = require('../utils/logger');
@@ -226,6 +227,12 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
         && String(payment.receipt_id || '').startsWith(accessoryReceiptPrefix))
       .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
     const accessorySalesAmount = Math.round((bundledAccessoryAmount + standaloneAccessoryAmount) * 100) / 100;
+    const trend = buildSalesTrend({
+      from: fromText, to: toText,
+      payments, refundRows, retainedRows, unpaidRows,
+      pendingRows: allRows.filter((row) => row.status === SALES_QUERY.pendingStatus && row.received_at == null),
+      orders: ordersInRange, deliveredRows, reservedRows, afterSalesRows,
+    });
     const orders = ordersInRange
       .sort((a, b) => (toDate(b.recorded_at)?.getTime() || 0) - (toDate(a.recorded_at)?.getTime() || 0))
       .slice(0, SALES_QUERY.defaultOrderLimit)
@@ -279,6 +286,7 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
         by_type: groupDetails('category_name'),
       },
       orders,
+      trend,
     };
   };
 
