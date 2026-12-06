@@ -98,6 +98,17 @@ test('AC-PQ1 报货路：报货批次那一行的「报货数量」== 这一批�
 });
 
 
+test('退货批次写入录单人（供应主表字段已改名）', async () => {
+  const gateway = fakeGateway();
+  const service = serviceFor(gateway);
+  const result = await service.createForReturnBatch(BATCH_NO, { quantity: 1, operatorOpenId: 'ou_returner' });
+  assert.ok(result.recordId);
+  const fields = gateway.created[0];
+  const field = V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields.reportedBy;
+  assert.equal(field, '录单人');
+  assert.equal(fields[field][0].id, 'ou_returner');
+});
+
 test('AC-PQ5 退货原因：每个货品的原因集合写入「退货原因」', async () => {
   const gateway = fakeGateway();
   const service = serviceFor(gateway);

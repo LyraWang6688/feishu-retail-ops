@@ -130,7 +130,7 @@ class PurchaseOrderBatchService {
    *    ⇒ **按原实现恢复**（只写两列 + 两步幂等），报货那条链路的批次键仍在
    *    `ensurePostingPlan`（`purchase_batch:<task_id>`），两者互不影响。
    */
-  async createForReturnBatch(batchNo, { correlation = {}, behaviorRecordId = '', quantity = 0, returnReason = '' } = {}) {
+  async createForReturnBatch(batchNo, { correlation = {}, behaviorRecordId = '', quantity = 0, returnReason = '', operatorOpenId = '' } = {}) {
     const wanted = String(batchNo || '').trim();
     if (!wanted) {
       // 没有号就**不编**：调用方自己决定怎么提示。
@@ -170,6 +170,8 @@ class PurchaseOrderBatchService {
         // 退货批次不写采购明细 ⇒ 该列由批次号前段（供应商名）用公式提取。
         // 2026-12-05：退货原因（每个货品原文的集合）；空 ⇒ 不写。
         ...(String(returnReason || '').trim() ? { returnReason: String(returnReason) } : {}),
+        // 2026-12-06：退货批次也写录单人（供应主表原「报货人」已改名「录单人」）。
+        ...personPatch({ tableKey: 'purchaseOrderBatch', fieldKey: 'reportedBy', operatorOpenId }),
         // ⭐⭐ 2026-10-12（她测出来的缺口）：「录入数量」= 这一批的**录入数量合计**。
         //    ⚠️ 拿不到 / 0 ⇒ `batchQuantityFields` 返空对象 ⇒ **这一列不写**（不写空、也不写 0）。
         ...batchQuantityFields([{ quantity }]),
