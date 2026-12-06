@@ -646,12 +646,73 @@ const renderPurchaseRequestPng = async (input) => {
   return sharp(Buffer.from(svg, 'utf8')).png().toBuffer();
 };
 
+/**
+ * 通用「平铺明细」单据：与鞋类采购单共用同一套画布、字体、颜色、表格线和标题位置。
+ * 配品 / 验收单只需要给 title、subtitle、columns、rows，不再自己拼 SVG。
+ * 这里不做分组——分组是鞋类适配层的事。
+ */
+const buildFlatDocumentSvg = ({ title, subtitle = "", columns = [], rows = [], amountText = "", emptyText = "" } = {}) => {
+  const list = Array.isArray(rows) ? rows : [];
+  const bodyHeight = list.length === 0 ? ROW_HEIGHT : list.length * ROW_HEIGHT;
+  const tableHeight = HEADER_ROW_HEIGHT + bodyHeight;
+  const height = TABLE_TOP + tableHeight + BOTTOM_PADDING + (amountText ? 42 : 0);
+  const safeColumns = columns.filter((column) => column && column.label);
+  const tableWidth = safeColumns.reduce((sum, column) => sum + Number(column.width || 0), 0);
+  const parts = [];
+  parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">`);
+  parts.push(`<rect x="0" y="0" width="${WIDTH}" height="${height}" fill="#ffffff"/>`);
+  parts.push(`<text x="${WIDTH / 2}" y="${TITLE_BASELINE}" font-family="${FONT_FAMILY}" font-size="34" ` +
+    `font-weight="bold" fill="${COLORS.ink}" text-anchor="middle">${escapeXml(title)}</text>`);
+  if (subtitle) {
+    parts.push(`<text x="${WIDTH / 2}" y="${SUBTITLE_BASELINE}" font-family="${FONT_FAMILY}" font-size="${SUBTITLE_FONT_SIZE}" ` +
+      `fill="${COLORS.muted}" text-anchor="middle">${escapeXml(subtitle)}</text>`);
+  }
+  parts.push(`<rect x="${MARGIN}" y="${TABLE_TOP}" width="${tableWidth}" height="${HEADER_ROW_HEIGHT}" fill="${COLORS.headerBg}"/>`);
+  const headerTextY = TABLE_TOP + HEADER_ROW_HEIGHT / 2 + 7;
+  safeColumns.forEach((column, index) => {
+    parts.push(cellText(column, index, column.label, headerTextY, {
+      fontSize: HEADER_FONT_SIZE, bold: true,
+    }, safeColumns));
+  });
+  if (list.length === 0 && emptyText) {
+    parts.push(`<text x="${WIDTH / 2}" y="${TABLE_TOP + HEADER_ROW_HEIGHT + ROW_HEIGHT / 2 + 7}" ` +
+      `font-family="${FONT_FAMILY}" font-size="${BODY_FONT_SIZE}" fill="${COLORS.muted}" text-anchor="middle">${escapeXml(emptyText)}</text>`);
+  }
+  list.forEach((row, rowIndex) => {
+    const rowTop = TABLE_TOP + HEADER_ROW_HEIGHT + rowIndex * ROW_HEIGHT;
+    if (rowIndex % 2 === 1) {
+      parts.push(`<rect x="${MARGIN}" y="${rowTop}" width="${tableWidth}" height="${ROW_HEIGHT}" fill="${COLORS.stripeBg}"/>`);
+    }
+    const y = rowTop + ROW_HEIGHT / 2 + 7;
+    safeColumns.forEach((column, index) => {
+      parts.push(cellText(column, index, row?.[column.key], y, {}, safeColumns));
+    });
+  });
+  parts.push(`<rect x="${MARGIN}" y="${TABLE_TOP}" width="${tableWidth}" height="${tableHeight}" fill="none" stroke="${COLORS.border}" stroke-width="1.5"/>`);
+  pushColumnLines(parts, TABLE_TOP, TABLE_TOP + tableHeight, safeColumns);
+  parts.push(`<line x1="${MARGIN}" y1="${TABLE_TOP + HEADER_ROW_HEIGHT}" x2="${MARGIN + tableWidth}" ` +
+    `y2="${TABLE_TOP + HEADER_ROW_HEIGHT}" stroke="${COLORS.line}" stroke-width="1"/>`);
+  if (amountText) {
+    parts.push(`<text x="${MARGIN}" y="${TABLE_TOP + tableHeight + 28}" font-family="${FONT_FAMILY}" ` +
+      `font-size="${BODY_FONT_SIZE}" fill="${COLORS.ink}">${escapeXml(amountText)}</text>`);
+  }
+  parts.push("</svg>");
+  return parts.join("\n");
+};
+
+const renderFlatDocumentPng = async (input) => {
+  const svg = buildFlatDocumentSvg(input);
+  return sharp(Buffer.from(svg, "utf8")).png().toBuffer();
+};
+
 module.exports = {
   TITLE,
   RETURN_TITLE,
   FONT_FAMILY,
   buildPurchaseRequestSvg,
   renderPurchaseRequestPng,
+  buildFlatDocumentSvg,
+  renderFlatDocumentPng,
   // 导出这些是为了单测能直接断言「尺码写法」「截断口径」和「合计口径」，
   // 而不是只能对着整段 SVG 字符串做模糊匹配。
   formatSize,
