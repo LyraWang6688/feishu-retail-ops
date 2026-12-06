@@ -145,7 +145,7 @@ export const DOMAIN_TABS = [
             title: '配品',
             fullWidth: true,
             actions: [
-              { label: '报货', href: '/workbench/accessory-purchase.html' },
+              { label: '采购', href: '/workbench/accessory-purchase.html' },
               { label: '验收', href: '/workbench/accessory-purchase-acceptance.html' },
             ],
           },
