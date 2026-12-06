@@ -8,6 +8,7 @@ const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { getLarkAgentCredentials } = require('../config/larkAgent');
 const { ACCESSORY_PURCHASE_DOCUMENT } = require('../config/accessoryPurchaseDocument');
 const { resolveNotification } = require('../config/notifications');
+const messaging = require('./purchase/messaging');
 const { logInfo, logWarn } = require('../utils/logger');
 
 const esc = (value) => String(value ?? '').replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
@@ -74,24 +75,23 @@ const createAccessoryPurchaseDocumentService = ({ gateway, client, config = ACCE
     } finally { await fs.rm(dir, { recursive: true, force: true }).catch(() => null); }
   };
 
-  const sendToGroup = async (png, batchNo, text) => {
+  const sendToGroup = async (png, batchNo, text, operatorOpenId = '') => {
     const cli = larkClient();
     const target = resolveNotification('purchase_request_created');
     const chatId = String(target.receiveId || '').trim();
     if (!chatId) return { sent: false, reason: 'chat_id_unconfigured' };
-    const uploaded = await cli.im.image.create({ data: { image_type: 'message', image: png } });
-    const imageKey = uploaded?.image_key || uploaded?.data?.image_key;
-    if (!imageKey) throw new Error(config.imageKeyMissing);
-    const response = await cli.im.message.create({
-      params: { receive_id_type: 'chat_id' },
-      data: { receive_id: chatId, msg_type: 'image', content: JSON.stringify({ image_key: imageKey }) },
+    // 复用鞋类采购的 messaging：图片先发，文字 @ 报货人并回复到同一话题。
+    const image = await messaging.sendImage.call({ client: cli }, chatId, png, 'chat_id');
+    const mentionText = messaging.mentionOperatorText(operatorOpenId, text || '');
+    const textResult = await messaging.sendText.call({ client: cli }, chatId, mentionText, 'chat_id', {
+      replyToMessageId: image.messageId,
+      inThread: Boolean(image.messageId),
     });
-    if (response?.code !== 0) throw new Error(`${config.imageSendFailed}: ${response?.msg || response?.code}`);
-    if (text && cli.im.message.create) {
-      await cli.im.message.create({ params: { receive_id_type: 'chat_id' }, data: { receive_id: chatId, msg_type: 'text', content: JSON.stringify({ text }) } }).catch(() => null);
-    }
-    logInfo('accessory.purchase.document.group_sent', { batch_no: batchNo, chat_id: chatId, message_id: response?.data?.message_id || '' });
-    return { sent: true, messageId: response?.data?.message_id || '' };
+    logInfo('accessory.purchase.document.group_sent', {
+      batch_no: batchNo, chat_id: chatId,
+      message_id: image.messageId || '', text_message_id: textResult.messageId || '',
+    });
+    return { sent: true, messageId: image.messageId || '', textMessageId: textResult.messageId || '' };
   };
 
   const deliver = async ({ batchNo, batchRecordId, supplierName, rows, amount = null, acceptance = false, openId = '' } = {}) => {
@@ -107,8 +107,11 @@ const createAccessoryPurchaseDocumentService = ({ gateway, client, config = ACCE
       logWarn('accessory.purchase.document.attach_failed', { batch_no: batchNo, error: error?.message });
     }
     try {
-      const text = (acceptance ? config.acceptanceNotice : config.notice).replace('{batchNo}', batchNo || '');
-      const sent = await sendToGroup(png, batchNo, openId ? text : text);
+      const text = (acceptance ? config.acceptanceNotice : config.notice)
+        .replace('{supplier}', supplierName || '')
+        .replace('{lines}', String(Array.isArray(rows) ? rows.length : 0))
+        .replace('{batchNo}', batchNo || '');
+      const sent = await sendToGroup(png, batchNo, text, openId);
       return { ok: true, attached, sent };
     } catch (error) {
       logWarn('accessory.purchase.document.send_failed', { batch_no: batchNo, error: error?.message });

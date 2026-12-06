@@ -10,8 +10,8 @@ const ACCESSORY_PURCHASE_DOCUMENT = Object.freeze({
   columns: Object.freeze(['配品名称', '规格说明', '数量']),
   fileSuffix: '配品采购单',
   acceptanceFileSuffix: '配品验收单',
-  notice: '配品采购单已生成：{batchNo}',
-  acceptanceNotice: '配品验收单已生成：{batchNo}',
+  notice: '{supplier} 配品采购单已生成，共 {lines} 条，图可以直接转给供应商。',
+  acceptanceNotice: '{supplier} 配品验收单已生成，共 {lines} 条，图可以直接转给供应商。',
   imageKeyMissing: '配品采购单图片上传失败：无 image_key',
   imageSendFailed: '配品采购单图片发送失败',
 });
