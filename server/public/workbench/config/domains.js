@@ -140,14 +140,13 @@ export const DOMAIN_TABS = [
               { label: '货款', href: PURCHASE_TRANSACTION_FORM_URL },
             ],
           },
-          // 配品只保留自己的报货 / 验收（占位，待建设）。
           {
             icon: '🛒',
             title: '配品',
             fullWidth: true,
             actions: [
-              { label: '报货', notice: '配品报货功能待建设' },
-              { label: '验收', notice: '配品验收功能待建设' },
+              { label: '报货', href: '/workbench/accessory-purchase.html' },
+              { label: '验收', href: '/workbench/accessory-purchase-acceptance.html' },
             ],
           },
         ],

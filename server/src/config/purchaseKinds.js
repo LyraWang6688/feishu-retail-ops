@@ -48,6 +48,11 @@ const PURCHASE_KIND_TEXTS = Object.freeze({
   accessoryRequired: '配品名称必须选择',
   quantityRequired: '配品数量必须是正整数',
   reportLabel: '配品采购单',
+  batchNotFound: '没有找到这张配品采购单',
+  notAccessory: '这张单不是配品采购单',
+  detailNotFound: '没有找到这条配品行',
+  amountRequired: '最后一条验收完成时必须填货单金额',
+  supplierRecordMissing: '配品供应商在供应商管理里找不到',
 });
 
 const purchaseKindOf = (value) => {

@@ -14,6 +14,10 @@ const createAccessoryPurchaseRouter = ({ options = {} } = {}) => {
     if (!openIdOf(req)) return res.status(401).json({ success: false, error: PURCHASE_KIND_TEXTS.unauthorized });
     try { return res.json({ success: true, suppliers: await resolve().listSuppliers(), accessories: await resolve().listAccessories() }); } catch (e) { return fail(res, e); }
   });
+  router.get('/pending', async (req, res) => {
+    if (!openIdOf(req)) return res.status(401).json({ success: false, error: PURCHASE_KIND_TEXTS.unauthorized });
+    try { return res.json({ success: true, orders: await resolve().listPending() }); } catch (e) { return fail(res, e); }
+  });
   router.post('/reports', async (req, res) => {
     const openId = openIdOf(req);
     if (!openId) return res.status(401).json({ success: false, error: PURCHASE_KIND_TEXTS.unauthorized });
@@ -21,6 +25,11 @@ const createAccessoryPurchaseRouter = ({ options = {} } = {}) => {
       const result = await resolve().createReport({ openId, ...req.body, requestId: req.requestId });
       return res.json({ success: true, ...result });
     } catch (e) { return fail(res, e); }
+  });
+  router.post('/accept', async (req, res) => {
+    const openId = openIdOf(req);
+    if (!openId) return res.status(401).json({ success: false, error: PURCHASE_KIND_TEXTS.unauthorized });
+    try { return res.json({ success: true, ...(await resolve().acceptLine({ openId, ...req.body })) }); } catch (e) { return fail(res, e); }
   });
   return router;
 };

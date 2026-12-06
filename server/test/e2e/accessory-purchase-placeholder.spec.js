@@ -6,7 +6,7 @@ const json = (body, status = 200) => ({
   body: JSON.stringify(body),
 });
 
-test('供应录单：鞋类 2x2 四按钮 + 配品占位卡', async ({ page }) => {
+test('供应录单：鞋类 2x2 四按钮 + 配品报货/验收入口', async ({ page }) => {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/auth/feishu/me') {
@@ -35,8 +35,9 @@ test('供应录单：鞋类 2x2 四按钮 + 配品占位卡', async ({ page }) =
   await expect(accessoryCard.getByRole('button', { name: '验收' })).toBeVisible();
 
   await accessoryCard.getByRole('button', { name: '报货' }).click();
-  await expect(page.locator('[data-view="scan-launch-notice"]')).toHaveText('配品报货功能待建设');
+  await expect(page).toHaveURL(/accessory-purchase\.html/);
 
-  await accessoryCard.getByRole('button', { name: '验收' }).click();
-  await expect(page.locator('[data-view="scan-launch-notice"]')).toHaveText('配品验收功能待建设');
+  await page.goto('/workbench/?module=purchase&page=purchase-entry');
+  await page.locator('.domain-cards .entry-card').nth(1).getByRole('button', { name: '验收' }).click();
+  await expect(page).toHaveURL(/accessory-purchase-acceptance\.html/);
 });

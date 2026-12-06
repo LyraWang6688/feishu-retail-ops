@@ -1,12 +1,14 @@
 'use strict';
 
 /** 配品采购：报货 / 验收。只写供应主表 + 配品采购明细；不碰库存。 */
-const { V1BitableGateway, linkedRecordIds } = require('./v1BitableGateway');
-const { V1ReferenceResolver } = require('./v1ReferenceResolver');
+const { V1BitableGateway, textValue } = require('./v1BitableGateway');
+const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
+const { V1ReferenceResolver, relation } = require('./v1ReferenceResolver');
 const { PurchaseBatchNoGenerator } = require('./purchaseBatchNoGenerator');
+const { createPurchaseTransactionService } = require('./purchaseTransactionService');
+const { createAccessoryPurchaseDocumentService } = require('./accessoryPurchaseDocumentService');
 const { createOnceByKey } = require('../infrastructure/idempotencyKey');
 const { personPatch } = require('./personFieldService');
-const { relation } = require('./v1ReferenceResolver');
 const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
 const { purchaseKindOf, PURCHASE_KIND_TEXTS } = require('../config/purchaseKinds');
 const { logInfo, logWarn } = require('../utils/logger');
@@ -17,31 +19,116 @@ const positiveInt = (value) => {
   const n = Number(text);
   return Number.isInteger(n) && n > 0 ? n : null;
 };
-const pickName = (row, fields) => String(row?.fields?.[fields.name] ?? '').trim();
+const positiveAmount = (value) => {
+  const n = Number(String(value ?? '').trim());
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+const pickText = (row, field) => textValue(row?.fields?.[field]).trim();
 
 const createAccessoryPurchaseService = (options = {}) => {
   const gateway = options.gateway || new V1BitableGateway();
   const kind = options.kind || purchaseKindOf('accessory');
   const batchNoGenerator = options.batchNoGenerator || new PurchaseBatchNoGenerator({ gateway });
   const references = options.references || new V1ReferenceResolver(gateway);
+  const paymentTransactions = options.paymentTransactions || createPurchaseTransactionService({ gateway });
+  const documents = options.documents || createAccessoryPurchaseDocumentService({ gateway, client: options.client });
   const now = options.now || (() => new Date());
 
-  const supplierFields = () => require('../config/v1BitableSchema').V1_BITABLE_SCHEMA.tables.supplier.fields;
-  const detailFields = () => require('../config/v1BitableSchema').V1_BITABLE_SCHEMA.tables.accessoryPurchaseDetail.fields;
-  const batchFields = () => require('../config/v1BitableSchema').V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields;
+  const tables = () => V1_BITABLE_SCHEMA.tables;
+  const supplierFields = () => tables().supplier.fields;
+  const detailFields = () => tables().accessoryPurchaseDetail.fields;
+  const batchFields = () => tables().purchaseOrderBatch.fields;
 
   const listSuppliers = async () => {
     const fields = supplierFields();
     const rows = await gateway.listAll('supplier');
-    return (rows || []).map((row) => ({ recordId: row.record_id, name: pickName(row, fields), accessory: row.fields?.[fields.accessorySupplier] === true }))
+    return (rows || []).map((row) => ({ recordId: row.record_id, name: pickText(row, fields.name), accessory: row.fields?.[fields.accessorySupplier] === true }))
       .filter((row) => row.accessory && row.name);
   };
 
   const listAccessories = async () => {
-    const fields = require('../config/v1BitableSchema').V1_BITABLE_SCHEMA.tables.accessory.fields;
+    const fields = tables().accessory.fields;
     const rows = await gateway.listAll('accessory');
-    return (rows || []).map((row) => ({ recordId: row.record_id, name: pickName(row, fields), cost: row.fields?.[fields.cost] ?? null }))
+    return (rows || []).map((row) => ({ recordId: row.record_id, name: pickText(row, fields.name), cost: row.fields?.[fields.cost] ?? null }))
       .filter((row) => row.name);
+  };
+
+  const findBatch = async (batchNo) => {
+    const wanted = String(batchNo || '').trim();
+    if (!wanted) return null;
+    const rows = await gateway.listAll('purchaseOrderBatch');
+    return (rows || []).find((row) => pickText(row, batchFields().batchNo) === wanted) || null;
+  };
+
+  const detailsOf = async (batchRecordId) => {
+    const fields = detailFields();
+    const rows = await gateway.listAll('accessoryPurchaseDetail');
+    return (rows || []).filter((row) => (relationIds(row.fields?.[fields.batchNo]) || []).includes(String(batchRecordId || '')));
+  };
+
+  const relationIds = (cell) => {
+    if (Array.isArray(cell)) {
+      return cell.flatMap((item) => (Array.isArray(item?.record_ids) ? item.record_ids : [item?.record_id || item?.id]).filter(Boolean));
+    }
+    return [];
+  };
+
+  const listPending = async () => {
+    const batches = await gateway.listAll('purchaseOrderBatch');
+    const accessoryBatches = (batches || []).filter((row) => pickText(row, batchFields().purchaseType) === kind.label);
+    const result = [];
+    for (const batch of accessoryBatches) {
+      const lines = await detailsOf(batch.record_id);
+      const pending = lines.filter((line) => line.fields?.[detailFields().acceptanceStatus] !== true);
+      if (!pending.length) continue;
+      result.push({
+        batchNo: pickText(batch, batchFields().batchNo), batchRecordId: batch.record_id,
+        supplierName: pickText(batch, batchFields().supplier),
+        lines: lines.map((line) => ({
+          detailId: pickText(line, detailFields().detailId), detailRecordId: line.record_id,
+          accessoryName: pickText(line, detailFields().accessory), specification: pickText(line, detailFields().specification),
+          quantity: Number(line.fields?.[detailFields().quantity] || 0), accepted: line.fields?.[detailFields().acceptanceStatus] === true,
+        })),
+      });
+    }
+    return result;
+  };
+
+  const acceptLine = async ({ openId, batchNo, detailId, amount } = {}) => {
+    const batch = await findBatch(batchNo);
+    if (!batch) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.batchNotFound), { statusCode: 404 });
+    if (pickText(batch, batchFields().purchaseType) !== kind.label) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.notAccessory), { statusCode: 400 });
+    const lines = await detailsOf(batch.record_id);
+    const detail = lines.find((line) => pickText(line, detailFields().detailId) === String(detailId || ''));
+    if (!detail) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.detailNotFound), { statusCode: 404 });
+    if (detail.fields?.[detailFields().acceptanceStatus] !== true) {
+      await gateway.update('accessoryPurchaseDetail', detail.record_id, { acceptanceStatus: true }, { correlation: { batch_no: batchNo, detail_id: detailId } });
+    }
+    const remaining = lines.filter((line) => line.record_id !== detail.record_id && line.fields?.[detailFields().acceptanceStatus] !== true);
+    if (remaining.length) return { ok: true, completed: false, batchNo, detailId };
+    const actualAmount = positiveAmount(amount);
+    if (!actualAmount) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.amountRequired), { statusCode: 400 });
+    await gateway.update('purchaseOrderBatch', batch.record_id, {
+      actualAmount, arrivalDate: now().getTime(),
+      ...personPatch({ tableKey: 'purchaseOrderBatch', fieldKey: 'acceptedBy', operatorOpenId: openId }),
+    }, { correlation: { batch_no: batchNo } });
+    const supplierName = pickText(batch, batchFields().supplier);
+    const supplier = (await listSuppliers()).find((row) => row.name === supplierName);
+    if (!supplier) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.supplierRecordMissing), { statusCode: 400 });
+    await paymentTransactions.writeForSupplier({
+      batchNo, batchRecordId: batch.record_id, supplierRecordId: supplier.recordId,
+      correlation: { batch_no: batchNo, source: 'accessory_acceptance' },
+    });
+    const document = await documents.deliver({
+      batchNo, batchRecordId: batch.record_id, supplierName, amount: actualAmount, acceptance: true, openId,
+      rows: lines.map((line) => ({
+        accessoryName: pickText(line, detailFields().accessory),
+        specification: pickText(line, detailFields().specification),
+        quantity: Number(line.fields?.[detailFields().quantity] || 0),
+      })),
+    }).catch((error) => ({ ok: false, reason: error?.message || 'document_failed' }));
+    logInfo('accessory.purchase.accepted', { batch_no: batchNo, record_id: batch.record_id, amount: actualAmount });
+    return { ok: true, completed: true, batchNo, detailId, amount: actualAmount, document };
   };
 
   const createReport = async ({ openId, supplierId, lines = [], requestId = '', submitKey = '' } = {}) => {
@@ -83,11 +170,19 @@ const createAccessoryPurchaseService = (options = {}) => {
       }));
       await gateway.createBatch('accessoryPurchaseDetail', rows, { correlation: { batch_no: generated.batchNo } });
     }
+    let document = null;
+    if (!batch.reused) {
+      document = await documents.deliver({
+        batchNo: generated.batchNo, batchRecordId, supplierName: supplier.name,
+        rows: normalized.map((line) => ({ accessoryName: line.accessory.name, specification: line.specification, quantity: line.quantity })),
+        openId,
+      }).catch((error) => ({ ok: false, reason: error?.message || 'document_failed' }));
+    }
     logInfo('accessory.purchase.reported', { batch_no: generated.batchNo, record_id: batchRecordId, lines: normalized.length });
-    return { ok: true, batchNo: generated.batchNo, batchRecordId, reused: batch.reused === true, lineCount: normalized.length };
+    return { ok: true, batchNo: generated.batchNo, batchRecordId, reused: batch.reused === true, lineCount: normalized.length, document };
   };
 
-  return { listSuppliers, listAccessories, createReport };
+  return { listSuppliers, listAccessories, listPending, createReport, acceptLine };
 };
 
 module.exports = { createAccessoryPurchaseService };

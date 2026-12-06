@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>配品验收</title>
+<style>
+:root{--primary:#185abd;--primary-weak:#eaf1fb;--bg:#f4f6f9;--surface:#fff;--text:#1f2937;--muted:#6b7280;--border:#e5e7eb;--danger:#c62828;--ok:#1d6b36;--radius:14px;--shadow:0 2px 10px rgba(15,23,42,.06)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.5}
+.app{max-width:980px;margin:0 auto;padding:20px 16px 40px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:6px}
+.badge{display:inline-flex;background:var(--primary-weak);color:var(--primary);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:14px}.order-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}.order-title{font-size:16px;font-weight:700}.meta{color:var(--muted);font-size:12px;margin-top:3px}
+.line{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(150px,1.5fr) 90px 120px;gap:8px;align-items:center;padding:11px 0;border-top:1px solid var(--border)}.line .name{font-weight:600}.line .spec{color:var(--muted);font-size:13px}.line .qty{font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--border);background:#fff;color:var(--text);border-radius:10px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer}.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}.btn:disabled{opacity:.55;cursor:not-allowed}
+.amount{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:12px;color:var(--muted);font-size:13px}.amount input{width:150px;border:1px solid var(--border);border-radius:10px;padding:9px 11px;font:inherit;text-align:right}
+.empty{color:var(--muted);text-align:center;padding:40px 12px}.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;max-width:90vw;opacity:0;pointer-events:none;transition:.2s;z-index:20}.toast.show{opacity:1}
+@media (max-width:720px){.line{grid-template-columns:1fr 1fr 70px;gap:5px}.line .action{grid-column:1/-1}.line .action .btn{width:100%}.amount{justify-content:space-between}}
+</style>
+</head>
+<body>
+<main class="app">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h1>配品验收</h1><span class="badge">逐行验收 · 不碰库存</span></div>
+  <div class="sub" style="margin-bottom:16px">每一条配品行单独勾选；最后一条验收完成后才写整单金额和 P交易。</div>
+  <div id="orders"><div class="empty">加载中…</div></div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = (text) => { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2600); };
+const api = async (url, options = {}) => { const res = await fetch(url, { credentials: 'same-origin', ...options }); const data = await res.json().catch(() => ({})); if (!res.ok || data.success === false) throw new Error(data.error || '请求失败'); return data; };
+let orders = [];
+const render = () => {
+  $('orders').innerHTML = orders.length ? orders.map((order, oi) => `<section class="card" data-order="${esc(order.batchNo)}"><div class="order-head"><div><div class="order-title">${esc(order.batchNo)}</div><div class="meta">供应商：${esc(order.supplierName || '—')} · 共 ${order.lines.length} 条</div></div><div class="meta">逐行验收</div></div>${order.lines.map((line, li) => `<div class="line"><div><div class="name">${esc(line.accessoryName)}</div><div class="spec">${esc(line.specification || '—')}</div></div><div class="qty">数量 ${esc(line.quantity)}</div><div class="spec">${line.accepted ? '已验收' : '待验收'}</div><div class="action"><button class="btn ${line.accepted ? '' : 'primary'}" data-accept data-order="${esc(order.batchNo)}" data-detail="${esc(line.detailId)}" ${line.accepted ? 'disabled' : ''}>${line.accepted ? '已验收' : '验收这一行'}</button></div></div>`).join('')}<div class="amount"><span>整单货单金额（最后一行验收时必填）</span><input data-amount="${esc(order.batchNo)}" type="number" min="0" step="0.01" placeholder="0.00"></div></section>`).join('') : '<div class="empty">没有待验收的配品采购单</div>';
+};
+const load = async () => { const data = await api('/api/workbench/purchase/accessory/pending'); orders = data.orders || []; render(); };
+$('orders').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-accept]'); if (!button || button.disabled) return;
+  const batchNo = button.dataset.order; const detailId = button.dataset.detail;
+  const amountInput = document.querySelector('[data-amount="' + CSS.escape(batchNo) + '"]');
+  const amount = amountInput ? amountInput.value : '';
+  button.disabled = true; button.textContent = '提交中…';
+  try {
+    const data = await api('/api/workbench/purchase/accessory/accept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ batchNo, detailId, amount: amount === '' ? undefined : Number(amount) }) });
+    if (data.completed) toast('整单验收完成');
+    await load();
+  } catch (error) { button.disabled = false; button.textContent = '验收这一行'; toast(error.message || '验收失败'); }
+});
+load().catch((error) => { $('orders').innerHTML = '<div class="empty">' + esc(error.message || '加载失败') + '</div>'; });
+</script>
+</body>
+</html>
