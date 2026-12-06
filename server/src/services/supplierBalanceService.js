@@ -163,7 +163,9 @@ const createSupplierBalanceService = ({
       });
     }
 
-    suppliers.sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh-CN'));
+    // 供应商卡片按最新余额从高到低；同余额再按名称。
+    suppliers.sort((a, b) => (Number(b.balance) || 0) - (Number(a.balance) || 0)
+      || String(a.name).localeCompare(String(b.name), 'zh-CN'));
     return {
       asOf: new Date(now()).toISOString(),
       windowDays: config.windowDays,
