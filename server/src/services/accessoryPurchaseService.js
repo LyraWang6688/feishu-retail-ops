@@ -7,6 +7,7 @@ const { V1ReferenceResolver, relation } = require('./v1ReferenceResolver');
 const { PurchaseBatchNoGenerator } = require('./purchaseBatchNoGenerator');
 const { createPurchaseTransactionService } = require('./purchaseTransactionService');
 const { createAccessoryPurchaseDocumentService } = require('./accessoryPurchaseDocumentService');
+const { listAccessories: listConfiguredAccessories } = require('./accessoryConfigService');
 const { createOnceByKey } = require('../infrastructure/idempotencyKey');
 const { personPatch } = require('./personFieldService');
 const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
@@ -47,9 +48,9 @@ const createAccessoryPurchaseService = (options = {}) => {
   };
 
   const listAccessories = async () => {
-    const fields = tables().accessory.fields;
-    const rows = await gateway.listAll('accessory');
-    return (rows || []).map((row) => ({ recordId: row.record_id, name: pickText(row, fields.name), cost: row.fields?.[fields.cost] ?? null }))
+    // 复用配品配置的既有口径：销售数量降序，同销量按名称（与赠品下拉一致）。
+    const rows = await listConfiguredAccessories(gateway);
+    return (rows || []).map((row) => ({ recordId: row.recordId, name: row.name, cost: row.cost, salesQuantity: row.salesQuantity }))
       .filter((row) => row.name);
   };
 
