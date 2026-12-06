@@ -191,6 +191,7 @@ const FIELDS = Object.freeze({
   // 资金页配品：文本（名称×数量）＋ 金额合计。
   accessory: 'accessory',
   accessoryTotal: 'accessory_total',
+  accessoryRows: 'draft_accessory_rows',
   // ⭐⭐ 2026-10-11：**总单层**的两个字段。
   //    ① 每件实收（提交表单里按本单顺序**逐行一个输入框**，同名重复 ⇒ body 里是有序数组，
   //       下标与本单的明细行**一一对应**）；

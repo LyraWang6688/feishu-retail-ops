@@ -46,6 +46,9 @@ async function handlePaymentPay(ctx) {
           const pendingLineAmounts = pendingLines.map((line) => String(line?.amount ?? '').trim());
           const payAccessory = String(body[fields.accessory] || '').trim();
           const payAccessoryTotalCents = Math.round(Number(String(body[fields.accessoryTotal] || '0').replace(/,/g, '')) * 100) || 0;
+          let payAccessoryRows = [];
+          try { payAccessoryRows = JSON.parse(String(body[fields.accessoryRows] || '[]')); } catch (error) { payAccessoryRows = []; }
+          if (!Array.isArray(payAccessoryRows)) payAccessoryRows = [];
           // ⚠️ 与提交那一下**同一套**解析（`parsePaymentRows` / `asList` ✓ 不新造 ✗）
           //   ⭐ 资金页那张表单**不带**"每件实收"（`line_amount`）⇒ ⭐ **优先用她提交时就填好的那份** ✓
           //     （实测 `AC-E2E-8`："她填的实收照旧落表" 就是靠这一条 ✓ 拿不到就退回表单 ✓ 不编 ✗）
@@ -153,6 +156,7 @@ async function handlePaymentPay(ctx) {
               remark: payRemark,
               accessory: payAccessory,
               accessoryTotalCents: payAccessoryTotalCents,
+              accessoryRows: payAccessoryRows,
               lines: payloadLines,
               payments: paidPayments,
               tapId: String(tapIdFromRequest(req).tap_id || ''),
@@ -286,6 +290,7 @@ async function handlePaymentPay(ctx) {
             ...(payRemark ? { orderRemark: payRemark } : {}),
             ...(payAccessory ? { orderAccessory: payAccessory } : {}),
             ...(payAccessoryTotalCents > 0 ? { orderAccessoryTotalCents: payAccessoryTotalCents } : {}),
+            ...(payAccessoryRows.length ? { orderAccessoryRows: payAccessoryRows } : {}),
             timing: payStepTiming,
             pendingLine: pendingView?.found ? {
               productRecordId: pendingView.product_record_id,

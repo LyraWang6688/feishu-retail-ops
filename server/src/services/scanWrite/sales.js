@@ -35,6 +35,7 @@ const createScanWriteSales = ({
     orderRemark = '',
     orderAccessory = '',
     orderAccessoryTotalCents = 0,
+    orderAccessoryRows = [],
     noDefer = false,
     sessionKey = '',
     deferFunds = false,
@@ -349,6 +350,7 @@ const createScanWriteSales = ({
         ...(String(orderRemark || '').trim() ? { remark: String(orderRemark).trim() } : {}),
         ...(String(orderAccessory || '').trim() ? { orderAccessory: String(orderAccessory).trim() } : {}),
         ...(Number(orderAccessoryTotalCents) > 0 ? { orderAccessoryTotalCents: Number(orderAccessoryTotalCents) } : {}),
+        ...(Array.isArray(orderAccessoryRows) && orderAccessoryRows.length ? { orderAccessoryRows } : {}),
         ...(owedCents > 0 ? { owed: owedCents / 100 } : {}),
         operatorOpenId: actorOpenId,
         knownRecordIds: {

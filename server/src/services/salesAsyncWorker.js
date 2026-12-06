@@ -143,6 +143,7 @@ const createSalesAsyncWorker = ({
       orderRemark: payload.remark || '',
       orderAccessory: payload.accessory || '',
       orderAccessoryTotalCents: Math.max(0, Math.round(Number(payload.accessory_total || 0) * 100)),
+      orderAccessoryRows: payload.accessory_rows || [],
       oneShot: true,
     }, { correlation: correlationOf(job) });
     const ok = result?.ok === true && !(Number(result?.stock?.failed || 0) > 0);
@@ -340,6 +341,7 @@ const createSalesAsyncWorker = ({
       remark: payload.remark || '',
       accessory: payload.accessory || '',
       accessoryTotalCents: Math.max(0, Math.round(Number(payload.accessory_total || 0) * 100)),
+      accessoryRows: payload.accessory_rows || [],
       lines: payload.lines, payments: payload.payments,
     });
     if (!built.ok) return { ok: false, errors: built.errors };

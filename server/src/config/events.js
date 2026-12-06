@@ -310,6 +310,8 @@ const EVENTS = Object.freeze([
   'salary.read.self',
   'sales_order_no.warm.done',
   'sales_order_no.warm.skipped',
+  'sales.accessory_sale.skipped',
+  'sales.accessory_sale.written',
   'sales.correction.any',
   'sales.correction.applied',
   'sales.correction.failed',
