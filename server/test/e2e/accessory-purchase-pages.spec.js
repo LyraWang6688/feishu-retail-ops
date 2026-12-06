@@ -11,6 +11,10 @@ test('配品采购页面：必填校验 + 提交', async ({ page }) => {
   });
   await page.goto('/workbench/accessory-purchase.html');
   await expect(page.locator('#supplier')).toContainText('王丰收');
+  await expect(page.locator('[data-row] .label')).toHaveText(['配品名称 *', '数量 *', '规格说明（选填）']);
+  await expect(page.locator('.sub')).toHaveCount(0);
+  await expect(page.locator('.summary-line')).toHaveCount(0);
+  await expect(page.locator('.hint')).toHaveCount(0);
   await page.locator('#submit').click();
   await expect(page.locator('#toast')).toContainText('请先把红色的配品名称和数量补齐');
   await page.locator('[data-accessory]').selectOption('acc1');

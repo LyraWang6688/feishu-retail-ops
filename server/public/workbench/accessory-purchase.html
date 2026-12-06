@@ -14,29 +14,28 @@ h1{font-size:22px;margin:0}.badge{display:inline-flex;background:var(--primary-w
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}h2{font-size:16px;margin:0}
 .field{display:grid;gap:6px;margin-bottom:12px}.field>span{font-size:13px;color:var(--muted)}.field>span b{color:var(--danger);margin-left:2px}
 select,input{width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font:inherit;background:#fff;color:var(--text)}select:focus,input:focus{outline:2px solid var(--primary-weak);border-color:var(--primary)}
-.hint{color:var(--muted);font-size:12px;margin-top:6px}.row{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(160px,1.6fr) 100px 44px;gap:8px;align-items:start;padding:12px 0;border-bottom:1px solid var(--border)}.row:last-child{border-bottom:0}.row .label{display:none}.row .remove{border:0;background:#f3f4f6;color:var(--muted);border-radius:10px;height:42px;cursor:pointer;font-size:18px}.row.invalid select,.row.invalid input{border-color:var(--danger);background:#fff7f7}.row-error{grid-column:1/-1;color:var(--danger);font-size:12px;display:none}.row.invalid .row-error{display:block}
+.hint{color:var(--muted);font-size:12px;margin-top:6px}.row{display:grid;grid-template-columns:minmax(150px,1.2fr) 100px minmax(160px,1.6fr) 44px;gap:8px;align-items:start;padding:12px 0;border-bottom:1px solid var(--border)}.row>.cell{min-width:0}.row:last-child{border-bottom:0}.row .label{display:none}.row .remove{border:0;background:#f3f4f6;color:var(--muted);border-radius:10px;height:42px;cursor:pointer;font-size:18px}.row.invalid select,.row.invalid input{border-color:var(--danger);background:#fff7f7}.row-error{grid-column:1/-1;color:var(--danger);font-size:12px;display:none}.row.invalid .row-error{display:block}
 .btn{border:1px solid var(--border);background:#fff;color:var(--text);border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}.btn.ghost{color:var(--primary);border-color:var(--primary-weak);background:var(--primary-weak)}.btn:disabled{opacity:.5;cursor:not-allowed}
 .summary-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;color:var(--muted);font-size:13px}.summary-line strong{color:var(--text)}
 .bottom{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--border);padding:12px 16px;z-index:10}.bottom-inner{max-width:980px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}.bottom strong{font-size:15px}.bottom .hint{margin:2px 0 0}
 .toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:#111827;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;max-width:90vw;opacity:0;pointer-events:none;transition:.2s;z-index:20}.toast.show{opacity:1}
 .result{background:#eef7ee;border:1px solid #cfe7cf;color:#1d5b1d;border-radius:10px;padding:12px;font-size:13px;margin-top:12px;white-space:pre-wrap}
-@media (max-width:720px){.row{grid-template-columns:1fr 1fr 84px 40px;gap:6px}.row .label{display:block;font-size:11px;color:var(--muted)}.row .cell{display:grid;gap:4px}.bottom-inner{align-items:flex-end}}
+@media (max-width:720px){.row{grid-template-columns:minmax(0,1.15fr) 64px minmax(0,1.15fr) 36px;gap:4px}.row select,.row input{padding:9px 8px;font-size:14px}.row .label{display:block;font-size:11px;color:var(--muted)}.row .cell{display:grid;gap:4px}.row .remove{height:38px}.bottom-inner{align-items:flex-end}}
 </style>
 </head>
 <body>
 <main class="app">
-  <div class="top"><div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h1>配品采购</h1><span class="badge">配品 · 不碰库存</span></div><div class="sub">一张配品采购单，可以有多条配品行；采购不写金额，验收时再写。</div></div></div>
+  <div class="top"><div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h1>配品采购</h1><span class="badge">配品 · 不碰库存</span></div></div></div>
   <section class="card">
-    <div class="field"><span>配品供应商<b>*</b></span><select id="supplier"><option value="">加载中…</option></select><div class="hint">只显示供应商管理中「配品供应商」已勾选的供应商。</div></div>
+    <div class="field"><span>配品供应商<b>*</b></span><select id="supplier"><option value="">加载中…</option></select></div>
   </section>
   <section class="card">
     <div class="section-head"><h2>配品明细</h2><button class="btn" id="add-row" type="button">＋ 添加一行</button></div>
     <div id="rows"></div>
-    <div class="summary-line"><span>共 <strong id="line-count">0</strong> 条配品行；数量不跨单位合计。</span></div>
   </section>
   <div id="result" class="result" hidden></div>
 </main>
-<div class="bottom"><div class="bottom-inner"><div><strong id="bottom-count">0 条配品行</strong><div class="hint">采购不写货单金额；验收时再写。</div></div><button class="btn primary" id="submit" type="button">提交配品采购</button></div></div>
+<div class="bottom"><div class="bottom-inner"><strong id="bottom-count">0 条配品行</strong><button class="btn primary" id="submit" type="button">提交配品采购</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const state = { suppliers: [], accessories: [], rows: [], busy: false };
@@ -47,9 +46,9 @@ const api = async (url, options = {}) => { const res = await fetch(url, { creden
 const addRow = (data = {}) => { state.rows.push({ id: Date.now() + Math.random(), accessoryId: data.accessoryId || '', specification: data.specification || '', quantity: data.quantity || '' }); renderRows(); };
 const readRows = () => [...document.querySelectorAll('[data-row]')].map((el) => ({ id: el.dataset.row, accessoryId: el.querySelector('[data-accessory]').value, specification: el.querySelector('[data-spec]').value, quantity: el.querySelector('[data-qty]').value, invalid: el.classList.contains('invalid') }));
 const renderRows = () => {
-  const items = state.rows.map((row) => `<div class="row" data-row="${row.id}"><div class="cell"><span class="label">配品名称 *</span><select data-accessory aria-label="配品名称"><option value="">请选择配品</option>${state.accessories.map((a) => `<option value="${esc(a.recordId)}"${a.recordId === row.accessoryId ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div><div class="cell"><span class="label">规格说明（选填）</span><input data-spec value="${esc(row.specification)}" placeholder="例如：黑色，3包 / 37-38码，10双" aria-label="规格说明"></div><div class="cell"><span class="label">数量 *</span><input data-qty type="number" min="1" step="1" inputmode="numeric" value="${esc(row.quantity)}" placeholder="数量" aria-label="数量"></div><button class="remove" type="button" data-remove aria-label="删除这一行">×</button><div class="row-error">请选择配品名称，并填写正整数数量。</div></div>`).join('');
+  const items = state.rows.map((row) => `<div class="row" data-row="${row.id}"><div class="cell"><span class="label">配品名称 *</span><select data-accessory aria-label="配品名称"><option value="">请选择配品</option>${state.accessories.map((a) => `<option value="${esc(a.recordId)}"${a.recordId === row.accessoryId ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div><div class="cell"><span class="label">数量 *</span><input data-qty type="number" min="1" step="1" inputmode="numeric" value="${esc(row.quantity)}" placeholder="数量" aria-label="数量"></div><div class="cell"><span class="label">规格说明（选填）</span><input data-spec value="${esc(row.specification)}" placeholder="例如：黑色，3包 / 37-38码，10双" aria-label="规格说明"></div><button class="remove" type="button" data-remove aria-label="删除这一行">×</button><div class="row-error">请选择配品名称，并填写正整数数量。</div></div>`).join('');
   $('rows').innerHTML = items || '<div class="hint">还没有配品行，点「添加一行」开始。</div>';
-  $('line-count').textContent = state.rows.length; $('bottom-count').textContent = state.rows.length + ' 条配品行';
+  $('bottom-count').textContent = state.rows.length + ' 条配品行';
 };
 const syncRows = () => { state.rows = readRows(); };
 const validate = () => { syncRows(); let ok = true; state.rows = state.rows.map((row) => { const invalid = !row.accessoryId || !/^[1-9]\d*$/.test(String(row.quantity).trim()); if (invalid) ok = false; return { ...row, invalid }; }); renderRows(); return ok; };
