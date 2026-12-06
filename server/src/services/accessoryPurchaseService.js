@@ -101,11 +101,13 @@ const createAccessoryPurchaseService = (options = {}) => {
     const lines = await detailsOf(batch.record_id);
     const detail = lines.find((line) => pickText(line, detailFields().detailId) === String(detailId || ''));
     if (!detail) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.detailNotFound), { statusCode: 404 });
-    if (detail.fields?.[detailFields().acceptanceStatus] !== true) {
-      await gateway.update('accessoryPurchaseDetail', detail.record_id, { acceptanceStatus: true }, { correlation: { batch_no: batchNo, detail_id: detailId } });
-    }
     const remaining = lines.filter((line) => line.record_id !== detail.record_id && line.fields?.[detailFields().acceptanceStatus] !== true);
-    if (remaining.length) return { ok: true, completed: false, batchNo, detailId };
+    if (remaining.length) {
+      if (detail.fields?.[detailFields().acceptanceStatus] !== true) {
+        await gateway.update('accessoryPurchaseDetail', detail.record_id, { acceptanceStatus: true }, { correlation: { batch_no: batchNo, detail_id: detailId } });
+      }
+      return { ok: true, completed: false, batchNo, detailId };
+    }
     const actualAmount = positiveAmount(amount);
     if (!actualAmount) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.amountRequired), { statusCode: 400 });
     await gateway.update('purchaseOrderBatch', batch.record_id, {
@@ -127,6 +129,7 @@ const createAccessoryPurchaseService = (options = {}) => {
         quantity: Number(line.fields?.[detailFields().quantity] || 0),
       })),
     }).catch((error) => ({ ok: false, reason: error?.message || 'document_failed' }));
+    await gateway.update('accessoryPurchaseDetail', detail.record_id, { acceptanceStatus: true }, { correlation: { batch_no: batchNo, detail_id: detailId } });
     logInfo('accessory.purchase.accepted', { batch_no: batchNo, record_id: batch.record_id, amount: actualAmount });
     return { ok: true, completed: true, batchNo, detailId, amount: actualAmount, document };
   };
