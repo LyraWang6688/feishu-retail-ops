@@ -464,7 +464,7 @@ test('F 「具体信息」→「报货信息」→（2026-10-12）「采购明�
   //     改钉两件事：① 它**来自环境变量**（等于 `FEISHU_V1_PURCHASE_REQUEST_TABLE_ID`）；
   //                ② **源码里不许再出现兜底字面量**（`getEnv('…_TABLE_ID', 'tbl…')`）
   //   依据 = 业务负责人 2026-10-17 逐字：「代码里 15 个兜底默认值可以删除了，统统从环境变量读」
-  assert.equal(request.tableName, '采购明细', '她的口径：这张表现在叫「采购明细」');
+  assert.equal(request.tableName, '鞋类采购明细', '生产真表已改名为「鞋类采购明细」');
   assert.equal(request.tableId, process.env.FEISHU_V1_PURCHASE_REQUEST_TABLE_ID,
     'tableId 来自环境变量（代码零硬编码）');
   const schemaSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'config', 'v1BitableSchema.js'), 'utf8');

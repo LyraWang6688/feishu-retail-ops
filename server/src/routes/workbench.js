@@ -16,6 +16,7 @@ const { createWorkbenchInventoryRoutes } = require('./workbench/inventory');
 const { createWorkbenchPurchaseRoutes } = require('./workbench/purchase');
 const { createWorkbenchProcurementDraftRoutes } = require('./workbench/procurementDraft');
 const { createWorkbenchReturnWorkspaceRouter } = require('./workbenchReturnWorkspace');
+const { createAccessoryPurchaseRouter } = require('./workbench/accessoryPurchase');
 const { createWorkbenchSalesRoutes } = require('./workbench/sales');
 const { createWorkbenchSalesCorrectionRoutes } = require('./workbench/salesCorrection');
 const { createWorkbenchCustomerFundsRoutes } = require('./workbench/customerFunds');
@@ -188,6 +189,7 @@ const createWorkbenchRouter = (options = {}) => {
   router.use(createWorkbenchDataConfigRoutes({ options }));
   router.use(createWorkbenchProcurementDraftRoutes({ options }));
   router.use('/purchase/returns', createWorkbenchReturnWorkspaceRouter({ options }));
+  router.use('/purchase/accessory', createAccessoryPurchaseRouter({ options }));
   router.use(createWorkbenchPurchaseRoutes({ options, ordersCache }));
   // 库存 / 标签打印：各自子 router（2026-10-28 拆分；鉴权与 no-store 仍由父 router 统一加）。
   router.use(createWorkbenchInventoryRoutes(options));

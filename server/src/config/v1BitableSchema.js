@@ -24,6 +24,7 @@ const V1_BITABLE_SCHEMA = {
   },
   tables: {
     customerFunds: { tableName: '客户资金往来', tableId: getEnv('FEISHU_V1_CUSTOMER_FUNDS_TABLE_ID'), ...require('./customerFunds').CUSTOMER_FUNDS_TABLE },
+    accessoryPurchaseDetail: { tableName: '配品采购明细', tableId: getEnv('FEISHU_V1_ACCESSORY_PURCHASE_DETAIL_TABLE_ID'), ...require('./accessoryPurchase').ACCESSORY_PURCHASE_TABLES.accessoryPurchaseDetail },
     product: {
       tableName: '货品信息',
       tableId: getEnv('FEISHU_V1_PRODUCT_TABLE_ID'),
@@ -212,10 +213,9 @@ const V1_BITABLE_SCHEMA = {
       },
     },
     supplier: {
-      tableName: '供应商管理',
-      tableId: getEnv('FEISHU_V1_SUPPLIER_TABLE_ID'),
+      tableName: '供应商管理', tableId: getEnv('FEISHU_V1_SUPPLIER_TABLE_ID'),
       fields: {
-        name: '供应商名称',
+        name: '供应商名称', accessorySupplier: '配品供应商',
       },
     },
     // 「往来款」的初始化余额（只读）。表名 / 列名按生产真表登记，代码只读。
@@ -518,7 +518,7 @@ const V1_BITABLE_SCHEMA = {
       // ⚠️ 2026-10-12 她**第四次改名**：「报货信息」→「**采购明细**」（tableId 不变，
       //    只读核过生产真表：`tbli1ygPtss5CWCH` 现在的名字就是「采购明细」）。
       //    改名闸门拦不住（闸门按 tableId 校验字段名、不校验表名）⇒ 这里必须自己同步。
-      tableName: '采购明细',
+      tableName: '鞋类采购明细',
       tableId: getEnv('FEISHU_V1_PURCHASE_REQUEST_TABLE_ID'),
       fields: {
         // 2026-11-21：生产已删除「发生行为」；明细不承载行为语义（行为在供应主表）。
@@ -650,7 +650,7 @@ const V1_BITABLE_SCHEMA = {
         //    同日的只读实测也确认了「报货批次」上有这一列）。
         //   ⚠️ 只**读**、不写：代码里没有任何写入点（这一列是她在表上维护的）。
         //   ⚠️ 名字漂移由闸门拦：`v1:schema-check:purchase` 会对不上就判红。
-        quantity: '报货数量', returnReason: '退货原因',
+        quantity: '报货数量', returnReason: '退货原因', purchaseType: '采购类型',
         // ⭐⭐ 2026-10-08（业务负责人亲自批准的口径）：「实际数量」「发生金额」两列都落在
         //   **「报货批次」那一行**。语义（她的原话）：
         //     「**录入数量**：我们报单时候的数量；**实际数量**：我们到货的数量；

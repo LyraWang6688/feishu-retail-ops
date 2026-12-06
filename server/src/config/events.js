@@ -5,6 +5,7 @@
 
 /** 全仓日志事件名的唯一真源（由 scripts/observability-events.mjs 生成）。 */
 const EVENTS = Object.freeze([
+  'accessory.purchase.reported',
   'accessory.sample_image.drive.dispatch_failed',
   'accessory.sample_image.drive.failed',
   'accessory.sample_image.drive.name_exists',
