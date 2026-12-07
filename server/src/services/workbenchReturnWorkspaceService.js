@@ -158,7 +158,7 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
     const item = normalizeItem(input);
     // ⭐ 2026-12-07（业务负责人）：服务端**同步**校验，规则逐条复用 `config/returnEntryRules`
     //   （尺码认不出 / 数量不在 1~maxQuantity / 空单）——不另写规则、人话也同一句。
-    const violation = purchaseEntryViolation({ entries: item.entries, chain: 'purchase_return' });
+    const violation = purchaseEntryViolation({ entries: item.entries });
     if (violation) {
       throw Object.assign(new Error(violation.message), { statusCode: 400, code: violation.code });
     }
@@ -245,7 +245,7 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
     if (!draft.items.length) throw Object.assign(new Error(RETURN_WORKSPACE.texts.submitMissing), { statusCode: 400 });
     // 提交再核一遍（草稿可能来自旧版本 / 直接调接口）——同一套规则，命中 ⇒ 400 + 零写入。
     for (const item of draft.items) {
-      const violation = purchaseEntryViolation({ entries: item.entries, chain: 'purchase_return' });
+      const violation = purchaseEntryViolation({ entries: item.entries });
       if (violation) throw Object.assign(new Error(violation.message), { statusCode: 400, code: violation.code });
     }
     const candidates = soldOutCandidates(draft.items.flatMap((item) => (Array.isArray(item.entries) ? item.entries : [])
