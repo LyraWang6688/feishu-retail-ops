@@ -28,10 +28,20 @@ const createAsyncJobRecovery = ({
   const jobs = await store.list();
   const running = (Array.isArray(jobs) ? jobs : [])
     .filter((job) => job && String(job.status || '') === 'running');
-  const stale = running.filter((job) => {
+  // 🔴 2026-12-07：判据取「开始时间」与「心跳」里**较晚**的那个 ——
+  //   `begin()` 每次尝试都会刷新 `started_at` 与 `heartbeat_at`，
+  //   这样重试不会因为沿用几小时前的旧时间被当成僵尸（17:29 验收事故）。
+  //   ⚠️ 不读 `updated_at`：存储层每次写都会把它刷成 now，拿它判超龄等于永不回收。
+  const lastActivityOf = (job) => {
     const started = Date.parse(String(job.started_at || job.created_at || ''));
-    // 拿不到开始时间 ⇒ 当作超龄（不能让它永远悬着）
-    return !Number.isFinite(started) || (now() - started) >= thresholdMs;
+    const beat = Date.parse(String(job.heartbeat_at || ''));
+    const last = Math.max(Number.isFinite(started) ? started : 0, Number.isFinite(beat) ? beat : 0);
+    return last > 0 ? last : null;
+  };
+  const stale = running.filter((job) => {
+    const last = lastActivityOf(job);
+    // 拿不到任何时间 ⇒ 当作超龄（不能让它永远悬着）
+    return last === null || (now() - last) >= thresholdMs;
   });
   if (!stale.length) return { reaped: 0, ids: [] };
 

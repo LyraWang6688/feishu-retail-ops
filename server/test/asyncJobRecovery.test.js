@@ -54,6 +54,37 @@ const seed = async (store, job) => {
   return created;
 };
 
+
+test('AC-AJR-6 ⭐ 重试刷新 started_at / heartbeat_at（防「超龄回收」误杀正在写库的重试）', async () => {
+  const store = createAsyncJobStore({ dir: tmpDir() });
+  const logs = [];
+  const sent = [];
+  const service = makeService({ store, logs, sent });
+  await store.createIfAbsent({ job_id: 'sale_job_retry', type: 'sales', status: 'queued', meta: {} });
+  await service.begin('sale_job_retry', 1);
+  const first = await store.get('sale_job_retry');
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  await service.begin('sale_job_retry', 2);
+  const second = await store.get('sale_job_retry');
+  assert.notEqual(second.started_at, first.started_at, '重试必须刷新 started_at');
+  assert.notEqual(second.heartbeat_at, first.heartbeat_at, '重试必须刷新 heartbeat_at');
+  assert.ok(Date.parse(second.started_at) >= Date.parse(first.started_at), '新的开始时间不许倒退');
+});
+
+test('AC-AJR-7 ⭐ 心跳新鲜 ⇒ 即便 started_at 很旧也不许回收', async () => {
+  const store = createAsyncJobStore({ dir: tmpDir() });
+  await seed(store, { job_id: 'sale_job_beating', status: 'running', started_at: isoAgo(3 * 60 * 60 * 1000) });
+  await store.update('sale_job_beating', { heartbeat_at: new Date().toISOString() });
+  await seed(store, { job_id: 'sale_job_dead', status: 'running', started_at: isoAgo(3 * 60 * 60 * 1000) });
+  const logs = [];
+  const sent = [];
+  const service = makeService({ store, logs, sent });
+  const out = await service.start();
+  assert.equal((await store.get('sale_job_beating')).status, 'running', '心跳还在就不许杀');
+  assert.equal((await store.get('sale_job_dead')).status, 'failed', '没有心跳的超龄要收敛');
+  assert.equal(out.reaped, 1, JSON.stringify(out));
+});
+
 test('AC-AJR-1/2/3 ⭐ 超龄 running 收敛 + failed/partial_failed 都补发 + 去重', async () => {
   const store = createAsyncJobStore({ dir: tmpDir() });
   await seed(store, { job_id: 'sale_job_old', status: 'running', started_at: isoAgo(60 * 60 * 1000) });

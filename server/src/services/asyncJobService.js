@@ -113,7 +113,13 @@ const createAsyncJobService = ({
     });
   };
 
-  /** 开始一次尝试：`running` + `attempts = attempt` + 首次 `started_at`。 */
+  /**
+   * 开始一次尝试：`running` + `attempts = attempt` + **本次** `started_at`。
+   *
+   * 🔴 2026-12-07（业务负责人）：`started_at` **每次尝试都要刷新** ——
+   *   原来只在第一次写，重试时还留着几小时前的旧时间，
+   *   于是「超龄回收」把正在写库的重试当成僵尸杀掉（17:29 那次验收就是这个）。
+   */
   const begin = async (jobId, attempt) => safe('begin', async () => {
     const job = await jobStore.get(jobId);
     if (!job) return job;
@@ -122,7 +128,8 @@ const createAsyncJobService = ({
       ...(Number(attempt || 0) > 0
         ? { attempts: Number(attempt) }
         : { attempts: Number(job.attempts || 0) }),
-      ...(job.started_at ? {} : { started_at: nowIso() }),
+      started_at: nowIso(),
+      heartbeat_at: nowIso(),
     });
   });
 
