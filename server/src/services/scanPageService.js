@@ -21,7 +21,7 @@
  *      · 外面再套一层**进程内短 TTL 缓存**（`编号` → 视图模型，TTL 进 config）。
  *    ⚠️ 过滤读**拿不到 / 飞书不认**时**自动回退整表读**（`reads.filterEnabled` 是一键退回的开关）
  *       —— 回退路径的行为与提速前**逐字一致**；过滤读回来**仍然过一遍原来的内存判据**
- *       （`findProduct` / `belongsToNumber`），所以"读到的行"与提速前是同一个集合。
+ *       （`findProduct` / `belongsToProduct`），所以"读到的行"与提速前是同一个集合。
  *
  * 口径与降级（都是业务负责人拍过的，见 `config/scanPage.js` 的注释）：
  *   · 「实时库存」一双一条 ⇒ **数量 = 记录条数**（与工作台 `getLiveInventory` 同一口径）；
@@ -204,7 +204,7 @@ const limitError = (tableName, actual, limit) => {
  */
 // ⭐⭐ 2026-10-12「提速第二刀」①：上面那套过滤公式拼装**只有一处实现** —— 已抽到
 //    `services/bitableFilterFormula.js`（本文件与将来的其它调用方共用；搬运**逐字**、行为不变）。
-const { equalsFormula, containsFormula, orFormula } = require('./bitableFilterFormula');
+const { equalsFormula } = require('./bitableFilterFormula');
 
 /**
  * ⭐⭐ 2026-10-14（她 02:31 那次扫码 `total_ms=7451`、`feishu_reads=2` 的根因）：
@@ -552,17 +552,17 @@ const createScanPageService = (rawGateway, options = {}) => {
   };
 
   /**
-   * 一条「实时库存」属于不属于这个编号？
-   *   ① 首选**关联记录 id**（「实时库存.编号」→「货品信息」）—— 这是权威判据；
-   *   ② 关联单元格为空时，用「库存键」公式（`货号|颜色|类别|尺码`）的**前缀**兜底
-   *      —— 只在"关联被清空、但公式还在"这种数据残缺时才生效，不会重复计数。
+   * 一条「实时库存」是不是这个货品的行？
+   *
+   * 🔴 2026-12-07（业务负责人定，逐字）：「用它就行，**禁止用兜底**……
+   *    recordID 是它的唯一值，因为编号可能会有重复」。
+   *   ⇒ **只认 record id**：「实时库存.recordID」公式 = 货品「记录ID」= RECORD_ID()。
+   *     内存判据只看「编号」这条关联的 record id；筛选公式也按 recordID 精确等值。
+   *   ✗ 不再用「库存键」前缀兜底 —— 编号可能重复，前缀匹配会把别的货品的行算进来。
    */
-  const belongsToNumber = (record, { productId, number, stockKeyField }) => {
-    const ids = strictLinkedRecordIds(readField(schema, 'liveInventory', record, 'product'));
-    if (productId && ids.includes(productId)) return true;
-    if (ids.length || !config.number.stockKeyPrefixFallback || !stockKeyField) return false;
-    const key = textValue(record?.fields?.[stockKeyField]).trim();
-    return key.startsWith(`${number}${config.number.separator}`);
+  const belongsToProduct = (record, { productId }) => {
+    if (!productId) return false;
+    return strictLinkedRecordIds(readField(schema, 'liveInventory', record, 'product')).includes(productId);
   };
 
   /**
@@ -621,22 +621,19 @@ const createScanPageService = (rawGateway, options = {}) => {
     return { product, resolved: Boolean(read.fallback) || read.records.length > 0, fallback: read.fallback };
   };
 
-  const readInventoryRows = async ({ productId, tableNumber, number, stockKeyField, requestId }) => {
-    const linkField = fieldName(schema, 'liveInventory', 'product');
-    const conditions = [
-      equalsFormula(linkField, tableNumber),
-      config.number.stockKeyPrefixFallback
-        ? containsFormula(stockKeyField, `${tableNumber}${config.number.separator}`)
-        : null,
-    ];
+  const readInventoryRows = async ({ productId, number, requestId }) => {
+    // 🔴 2026-12-07：按「实时库存.recordID」**精确等值**筛（= 货品的记录 ID）。
+    //   实测比原来的「编号文本 = ... OR 库存键 contains ...」快一倍以上
+    //   （同一条货品 7 行：4.4 秒 vs 10.4 秒），而且不会把编号重复的别的货品算进来。
+    const recordIdField = fieldName(schema, 'liveInventory', 'recordId');
     const read = await readFilteredCapped({
       tableKey: 'liveInventory',
-      filter: orFormula(conditions),
+      filter: equalsFormula(recordIdField, productId),
       cap: limits.inventoryRowsPerNumber,
       fallbackCap: limits.inventoryRecords,
       requestId,
     });
-    const rows = read.records.filter((record) => belongsToNumber(record, { productId, number, stockKeyField }));
+    const rows = read.records.filter((record) => belongsToProduct(record, { productId }));
     // 「库存真的为 0」与「filter 悄悄不生效」在返回体上长得一样 ⇒ 留一条可 grep 的 warn，不当成静默的成功。
     if (!rows.length && warnOnEmptyFilteredRead) {
       logWarn(config.events.filteredEmpty, {
@@ -649,12 +646,12 @@ const createScanPageService = (rawGateway, options = {}) => {
   /**
    * ⭐ 「实时库存」这一款的行 —— **内存快照优先**，未就绪 / 过期就回退"按编号过滤读"。
    *
-   * ⚠️ 两条路径用的是**同一份内存判据**（`belongsToNumber`）⇒ 行集逐字一致
+   * ⚠️ 两条路径用的是**同一份内存判据**（`belongsToProduct`）⇒ 行集逐字一致
    *    （用例 `AC-S1` 对 `rows` / `total` / `missing_count` 做 deepEqual 钉着）。
    * ⚠️ 未就绪 / 过期时**记一条 `scan.snapshot.miss`**（带 `reason`）—— 不静默；
    *    她那边按这个词就能回答"这次为什么又慢了"。
    */
-  const readInventoryRecords = async ({ productId, tableNumber, number, stockKeyField, requestId }) => {
+  const readInventoryRecords = async ({ productId, number, requestId }) => {
     let waitMs = -1;
     if (snapshot) {
       let current = snapshot.get();
@@ -668,7 +665,7 @@ const createScanPageService = (rawGateway, options = {}) => {
       }
       if (current.ready) {
         return {
-          rows: current.records.filter((record) => belongsToNumber(record, { productId, number, stockKeyField })),
+          rows: current.records.filter((record) => belongsToProduct(record, { productId })),
           snapshotHit: true,
           fallback: '',
           waitMs,
@@ -684,7 +681,7 @@ const createScanPageService = (rawGateway, options = {}) => {
         age_ms: current.ageMs === null || current.ageMs === undefined ? -1 : current.ageMs,
       });
     }
-    const read = await readInventoryRows({ productId, tableNumber, number, stockKeyField, requestId });
+    const read = await readInventoryRows({ productId, number, requestId });
     return {
       rows: read.rows,
       snapshotHit: false,
@@ -1004,15 +1001,13 @@ const createScanPageService = (rawGateway, options = {}) => {
     }
 
     const stockKeyField = fieldName(schema, 'liveInventory', 'stockKey');
+    // 🔴 2026-12-07：库存按**货品的 record id** 筛（唯一值）；编号只用于展示与拼接，不进筛选。
     const productId = product.record_id || '';
-    // ⚠️ 拼 filter 用**表里那条货品的编号**（大小写与表一致），内存判据仍用 URL 那串：
-    //    GET 的 filter 区分大小写，拿 URL 那串去筛可能一条都读不到（最坏的那种错）。
-    const tableNumber = textValue(readField(schema, 'product', product, 'number')).trim() || number;
     const inventoryStartedAt = startStage();
     let inventory;
     try {
       const inventoryReadStartedAt = startStage();
-      inventory = await readInventoryRecords({ productId, tableNumber, number, stockKeyField, requestId });
+      inventory = await readInventoryRecords({ productId, number, requestId });
       // ⭐ 快照命中 ⇒ **一次飞书都没打** ⇒ 这一段的计数保持 0（如实 ✓）
     } finally {
       if (timing) timing.inventory_ms = elapsed(inventoryStartedAt);
