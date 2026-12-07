@@ -125,3 +125,31 @@ test('退货工作台 service：卖完先要下架确认（needsDelist），确�
   await waitForPendingPurchaseBackgrounds();
   assert.deepEqual(delisted, ['p1'], '提交成功后按勾选下架（与销售同一套服务）');
 });
+
+test('退货工作台 service：服务端同步校验（尺码认不出 / 数量超上限 ⇒ 400 且零写入）', async () => {
+  const engine = fakeEngine();
+  const service = createWorkbenchReturnWorkspaceService({
+    longDraftStore: memoryStore(),
+    writeService: { sessions: fakeSessions() }, engine,
+    scanPageService: { async lookup() { return { found: false }; } },
+  });
+  await assert.rejects(
+    () => service.addItem('ou_a', { productRecordId: 'p1', entries: [{ size: '', quantity: 1 }] }),
+    (error) => error.statusCode === 400 && error.code === 'size_unknown',
+    '空尺码必须当场拦（与旧扫码链路同一套规则）',
+  );
+  await assert.rejects(
+    () => service.addItem('ou_a', { productRecordId: 'p1', entries: [{ size: 40, quantity: 1000 }] }),
+    (error) => error.statusCode === 400 && error.code === 'quantity_invalid',
+    '数量超上限必须当场拦（不是只靠页面加减框）',
+  );
+  assert.equal(engine.calls.length, 0, '校验命中一个字都没写');
+});
+
+test('退货工作台 service：出图链路必须接线（源码哨兵，防再退回 no_image_pipeline）', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'services', 'workbenchReturnWorkspaceService.js'), 'utf8');
+  assert.match(source, /require\('\.\/purchaseReturnImageWiring'\)/, '必须复用扫码页那份出图装配件');
+  assert.match(source, /purchaseReturnOptions:\s*resolvePurchaseReturnImageOptions\(/, '必须把 purchaseReturnOptions 传给写服务（否则 webhooks 恒为空）');
+});

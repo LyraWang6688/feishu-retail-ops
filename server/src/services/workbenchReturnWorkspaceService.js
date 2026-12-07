@@ -22,6 +22,8 @@ const { logWarn } = require('../utils/logger');
 // ⭐ 2026-12-07（业务负责人）：「退货是异步，要有统一 toast + 自动回工作台」——
 //   复用采购共用的「后台那一跑」登记簿（`scheduleCustomRest`），页面立刻回执、后台接着写。
 const { DELIST_TEXTS, createDelistAfterSubmit, createReturnBackgroundScheduler } = require('./returnWorkspaceSupport');
+const { resolvePurchaseReturnImageOptions } = require('./purchaseReturnImageWiring');
+const { purchaseEntryViolation } = require('../config/returnEntryRules');
 
 const pendingKey = 'return:pending';
 const positiveInt = (value) => {
@@ -108,7 +110,18 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
     return scanPageService;
   };
   const resolveWrite = () => {
-    if (!writeService) writeService = createScanWriteService({ gateway: gatewayOf(), config: SCAN_WRITE });
+    if (!writeService) {
+      writeService = createScanWriteService({
+        gateway: gatewayOf(),
+        config: SCAN_WRITE,
+        // ⭐ 2026-12-07（业务负责人）：「退货单没生成」——把**扫码页那同一份**出图装配件接过来，
+        //   不另写。没有它 ⇒ purchaseReturnService 的 webhooks 恒为空 ⇒ no_image_pipeline。
+        purchaseReturnOptions: resolvePurchaseReturnImageOptions({
+          gateway: gatewayOf(),
+          config: SCAN_WRITE.purchaseReturn && SCAN_WRITE.purchaseReturn.imageDelivery,
+        }),
+      });
+    }
     return writeService;
   };
   const resolveEngine = () => {
@@ -143,6 +156,12 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
 
   const addItem = async (openId, input) => {
     const item = normalizeItem(input);
+    // ⭐ 2026-12-07（业务负责人）：服务端**同步**校验，规则逐条复用 `config/returnEntryRules`
+    //   （尺码认不出 / 数量不在 1~maxQuantity / 空单）——不另写规则、人话也同一句。
+    const violation = purchaseEntryViolation({ entries: item.entries, chain: 'purchase_return' });
+    if (violation) {
+      throw Object.assign(new Error(violation.message), { statusCode: 400, code: violation.code });
+    }
     await longDraftStore.update(openId, (current) => {
       const orders = { ...(current.multi_items || {}) };
       const entry = { ...(orders[pendingKey] || {}) };
@@ -224,6 +243,11 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
   } = {}) => {
     const draft = await getDraft(openId);
     if (!draft.items.length) throw Object.assign(new Error(RETURN_WORKSPACE.texts.submitMissing), { statusCode: 400 });
+    // 提交再核一遍（草稿可能来自旧版本 / 直接调接口）——同一套规则，命中 ⇒ 400 + 零写入。
+    for (const item of draft.items) {
+      const violation = purchaseEntryViolation({ entries: item.entries, chain: 'purchase_return' });
+      if (violation) throw Object.assign(new Error(violation.message), { statusCode: 400, code: violation.code });
+    }
     const candidates = soldOutCandidates(draft.items.flatMap((item) => (Array.isArray(item.entries) ? item.entries : [])
       .map((entry) => ({ productRecordId: item.productRecordId, snapshotCount: item.stockTotal, qty: entry.quantity }))));
     if (candidates.length && delistConfirmed !== true) {
