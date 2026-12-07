@@ -121,7 +121,9 @@ const CELL_PADDING = 16;
 // ⭐ 2026-11-27：退货单专用三列（颜色 / 尺码×数量 / 金额）——**采购申请单仍用下面两列**，
 //   只有退货出图传 showAmounts:true 才换这一份。金额按 record ID（货号+颜色）落在颜色行。
 const RETURN_COLUMNS = [
-  { key: 'color', label: '颜色', width: 140, align: 'start' },
+  // 2026-12-07（业务负责人）：退货单第一列表头与采购单统一叫「货号」——
+  //   这一列里放的仍是颜色，货号在上面的分组行（她确认：「就按照这个」）。
+  { key: 'color', label: '货号', width: 140, align: 'start' },
   { key: 'sizeQuantity', label: SIZE_QUANTITY_LABEL, width: 340, align: 'start', wrap: true },
   { key: 'amount', label: '金额', width: 120, align: 'end' },
   // 2026-12-05：每个退货货品的退货原因；一色一行，原因跟着这一行。
