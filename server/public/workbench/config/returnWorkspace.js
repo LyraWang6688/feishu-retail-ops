@@ -24,6 +24,8 @@ export const RETURN_WORKSPACE_UI = Object.freeze({
     backList: '返回清单',
     edit: '编辑',
     remove: '删除',
+    decrease: '减少',
+    increase: '增加',
     clear: '清空本单',
     submit: '提交退货',
     submitting: '提交中…',
