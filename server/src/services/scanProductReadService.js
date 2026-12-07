@@ -9,6 +9,7 @@ const { isDelistedRecord } = require('./productLifecycle');
 const { createScanProductRecordCache } = require('./scanProductRecordCache');
 const { peekProductSearchSnapshot } = require('./productSearchSnapshot');
 const { logWarn } = require('../utils/logger');
+const { SCAN_READ_RETRY } = require('../config/scanReadRetry');
 
 const createScanProductReadService = ({
   gateway, config, now = Date.now, readPolicy, productCache: injected = undefined,
@@ -24,6 +25,9 @@ const createScanProductReadService = ({
       keyPrefix: (() => { try { return gateway?.schema?.appToken || ''; } catch (error) { return ''; } })(),
     }));
   const { withReadBudget, isTransientReadError, isReadConfigError } = readPolicy;
+  // ⭐ 2026-12-07（业务负责人）：飞书 1254607 是瞬时错误 ⇒ 这两条读都带上「快速重试 2 次」；
+  //   读数写在 config（SCAN_PAGE.reads.retry），不写死在这里。
+  const readRetry = SCAN_READ_RETRY;
 
   /**
    * ⭐ 2026-12-07（线上事故：扫码页「暂时打不开，请稍后再试」）——
@@ -43,12 +47,12 @@ const createScanProductReadService = ({
    */
   const readOne = async (recordId) => {
     if (typeof gateway.getBatch === 'function') {
-      const rows = await gateway.getBatch('product', [recordId]);
+      const rows = await gateway.getBatch('product', [recordId], readRetry ? { retry: readRetry } : {});
       const hit = (rows || []).find((row) => row?.record_id === recordId) || null;
       if (hit) return { record: hit, source: 'record_batch' };
     }
     if (typeof gateway.get !== 'function') return { record: null, source: 'record_batch_miss' };
-    const record = await gateway.get('product', recordId);
+    const record = await gateway.get('product', recordId, readRetry ? { retry: readRetry } : {});
     return { record: record || null, source: 'record_get' };
   };
 

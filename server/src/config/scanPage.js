@@ -362,9 +362,9 @@ const READS = Object.freeze({
   //    "库存真的为 0" 与 "filter 悄悄不生效" 在返回体上长得一样，
   //    所以这里留一条可 grep 的日志，不当成静默的成功。
   warnOnEmptyFilteredRead: true,
-  // ⭐ 2026-12-04：页面读预算（毫秒）。飞书 1254290/1254607 慢到十几秒时，
-  //   宁可快速给人话，也不整表回退再等一轮。0 = 不设上限（旧行为）。
-  budgetMs: readInt(process.env, 'SCAN_PAGE_READ_BUDGET_MS', 8000, { min: 0, max: 60000 }),
+  // ⭐ 2026-12-04：页面读预算（毫秒）。飞书 1254290/1254607 慢到十几秒时，宁可快速给人话，也不整表回退再等一轮。
+  // ⭐ 2026-12-07（业务负责人）：8 秒 → **20 秒** —— 单文档重算期间一条记录读 6~25 秒是常态；这是上限不是期望。0 = 不设上限。
+  budgetMs: readInt(process.env, 'SCAN_PAGE_READ_BUDGET_MS', 20000, { min: 0, max: 60000 }),
 });
 
 /**

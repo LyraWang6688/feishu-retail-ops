@@ -734,7 +734,7 @@ const V1_BITABLE_SCHEMA = {
       tableId: getEnv('FEISHU_V1_SALES_SUMMARY_TABLE_ID'),
       fields: { openingCash: '开门现金', withdrawalCash: '拿走现金' },
       readOnlyFields: {
-        saleDate: { name: '销售日', type: 5, writable: false },
+        saleDate: { name: '每日', type: 5, writable: false }, // 2026-12-07 改名：销售日→每日（代码跟着表走）
         receivedCash: { name: '入账现金', type: 19, writable: false },
         closingCash: { name: '实时现金', type: 20, writable: false }, retainedCash: { name: '留存资金', type: 20, writable: false }, douyinSettlement: { name: '抖音结算款', type: 20, writable: false }, settlementStatus: { name: '结算状态', type: 20, writable: false },
       },
