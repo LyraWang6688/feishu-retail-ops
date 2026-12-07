@@ -95,6 +95,8 @@ test('⑦ 新建报货批次：只写报货行为，不写到货状态', async (
   assert.equal(batches.length, 1);
   assert.equal('到货状态' in batches[0].fields, false, '不再写到货状态');
   assert.deepEqual(batches[0].fields['发生行为'], ['beh_1'], '仍是报货行为');
+  // 2026-12-07：鞋类报货也必须写「采购类型」（业务负责人：配品写了、鞋类漏写）。
+  assert.equal(batches[0].fields['采购类型'], '鞋类', '鞋类报货批次的采购类型必须是鞋类');
 });
 
 test('⑧ 验收成功：发生行为改入库 + 写点击验收时间；不再写到货状态', async () => {
