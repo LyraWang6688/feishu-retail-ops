@@ -93,7 +93,7 @@ const { PurchaseWebhookService } = require('../src/services/purchaseWebhookServi
 const { InventoryService } = require('../src/services/inventoryService');
 const { JsonTaskStore } = require('../src/infrastructure/jsonTaskStore');
 const { person, relation } = require('../src/services/v1ReferenceResolver');
-const { classifyReportBehavior, REPORT_BEHAVIOR } = require('../src/services/purchaseBehaviorPolicy');
+// 2026-12-07：purchaseBehaviorPolicy 已删（运行期 0 调用）。
 const { getLarkAgentCredentials } = require('../src/config/larkAgent');
 
 // 🔴 授权可写的测试 Base / 禁止写入的生产 Base：**一律从环境（.env）读，不硬编码**
@@ -332,17 +332,7 @@ const listAllSafe = async (gateway, tableKey) => {
 
 // 数量字段在测试 Base / 生产 Base 的类型可能不同（number vs text），按真实类型写。
 
-const resolveReturnBehavior = async (gateway) => {
-  const table = gateway.table('behavior');
-  const records = await listAllSafe(gateway, 'behavior');
-  const hits = records.map((record) => ({
-    recordId: record.record_id,
-    name: textValue(record.fields?.[table.fields.name]),
-    code: textValue(record.fields?.[table.fields.code]),
-    enabled: record.fields?.[table.fields.enabled],
-  })).filter((item) => classifyReportBehavior(item) === REPORT_BEHAVIOR.PURCHASE_RETURN);
-  return hits;
-};
+// 2026-12-07：`resolveReturnBehavior`（依赖 purchaseBehaviorPolicy）随扫码退货链路一起退场。
 
 /**
  * 从"能识别成退货"的行为里挑一条**采购侧**的用来造数据。
@@ -474,8 +464,6 @@ const cmdInspect = async () => {
   const { client } = createClient({ realIm: false });
   const gateway = new V1BitableGateway({ client });
 
-  const returns = await resolveReturnBehavior(gateway);
-  say(`  退货分流行为候选：${returns.map((item) => `${item.name}/${item.code}(${item.recordId})`).join('，') || '(没有！)'}`);
   const stock = await resolveStockDecreaseBehavior(gateway);
   say(`  扣库存行为 STOCK_PURCHASE_DECREASE：${stock.map((item) => `${item.name} 方向=${item.direction} 启用=${item.enabled}`).join('，') || '(缺失 → 先跑 setup)'}`);
 
