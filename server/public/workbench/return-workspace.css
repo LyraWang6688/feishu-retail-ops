@@ -24,7 +24,7 @@
 /* ⭐ 2026-12-07：退货区数量用**加减框**（默认 0），不用手输 */
 .return-stepper { display:inline-flex; align-items:center; gap:8px; }
 .return-stepper input { width:56px; text-align:center; padding:6px 4px; }
-.return-step { width:34px; height:34px; border-radius:9px; border:1px solid var(--border); background:#fff; font-size:18px; line-height:1; }
+.return-step { width:34px; height:34px; border-radius:9px; border:1px solid var(--border); background:var(--surface); color:var(--text-primary); font-size:18px; line-height:1; }
 .return-step:disabled { opacity:.4; }
 .return-item:last-child { border-bottom:0; }
 .return-item-main { min-width:0; }
