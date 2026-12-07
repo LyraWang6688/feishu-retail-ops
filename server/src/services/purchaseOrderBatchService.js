@@ -4,6 +4,8 @@ const { IDEMPOTENCY_KEY_FIELD, createOnceByKey } = require('../infrastructure/id
 const { relation } = require('./v1ReferenceResolver');
 const { personPatch } = require('./personFieldService');
 const { batchQuantityFields } = require('../config/purchaseBatchQuantity');
+// 2026-12-07 采购类型（鞋类/配品）：退货批次也是鞋类。
+const { PURCHASE_KINDS } = require('../config/purchaseKinds');
 const { logInfo, logWarn } = require('../utils/logger');
 
 /**
@@ -165,6 +167,8 @@ class PurchaseOrderBatchService {
       values: {
         batchNo: wanted,
         idempotencyKey: key,
+        // 2026-12-07：采购主表「采购类型」—— 退货批次同属鞋类（配品走自己那条路写「配品」）。
+        purchaseType: PURCHASE_KINDS.shoe.label,
         behavior: relation(behaviorRecordId),
         // 2026-12-05：「供应商」是 Lookup / 公式只读列，代码**不写**。
         // 退货批次不写采购明细 ⇒ 该列由批次号前段（供应商名）用公式提取。

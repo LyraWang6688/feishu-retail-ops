@@ -38,6 +38,8 @@ const { renderPurchaseRequestPng } = require('./purchaseRequestImageService');
 const { KeyedSerialQueue } = require('../infrastructure/keyedSerialQueue');
 const { IDEMPOTENCY_KEY_FIELD, createOnceByKey, createOnceByKeys } = require('../infrastructure/idempotencyKey');
 const { batchQuantityFields } = require('../config/purchaseBatchQuantity');
+// 2026-12-07 采购主表的采购类型（鞋类/配品）：报货这一路恒为鞋类。
+const { PURCHASE_KINDS } = require('../config/purchaseKinds');
 const { logInfo } = require('../utils/logger');
 const { withTimeoutProxy } = require('../utils/withTimeout');
 const { getLarkAgentCredentials } = require('../config/larkAgent');
@@ -510,6 +512,8 @@ class PurchaseWebhookService {
         values: {
           batchNo: plan.batch_no,
           idempotencyKey: plan.batch_key,
+          // 2026-12-07：鞋类报货建行必须写采购类型（配品那条路已写，鞋类漏了）。
+          purchaseType: PURCHASE_KINDS.shoe.label,
           ...personPatch({
             tableKey: 'purchaseOrderBatch',
             fieldKey: 'reportedBy',

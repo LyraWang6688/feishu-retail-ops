@@ -292,11 +292,13 @@ test('⑤ 「报货批次」不再映射「验收原话 / 确认状态」；写�
   const returnBatches = new PurchaseOrderBatchService({ gateway: returnGateway });
   const returnBatch = await returnBatches.createForReturnBatch('BH-RET-1');
   assert.equal(returnBatch.created, true);
-  // 🔴 只写两列：批次号 + 幂等键（**没有**「到货状态」⇒ 不混进 9 点「未到货」推送 / 工作台待验收）
+  // 🔴 只写「批次号 + 幂等键 + 采购类型」（**没有**「到货状态」⇒ 不混进 9 点「未到货」推送 / 工作台待验收）
+  //    · 2026-12-07：采购类型（鞋类/配品）补上 —— 配品那条路早就写了，鞋类（含退货批次）漏了。
   assert.deepEqual(
     Object.keys(returnGateway.writes.at(-1).fields).sort(),
-    ['幂等键', '报货批次号'].sort(),
+    ['幂等键', '报货批次号', '采购类型'].sort(),
   );
+  assert.equal(returnGateway.writes.at(-1).fields['采购类型'], '鞋类');
   const returnBatchAgain = await returnBatches.createForReturnBatch('BH-RET-1');
   assert.equal(returnBatchAgain.created, false, '同一批只建一行（先按批次号回查复用）');
   assert.equal(returnBatchAgain.recordId, returnBatch.recordId);
