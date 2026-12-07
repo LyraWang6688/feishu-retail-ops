@@ -15,7 +15,8 @@ test('退货单：颜色行显示 record ID 金额，同色多尺码只显示一
   const svg = buildPurchaseRequestSvg({
     supplierName: '七匹狼/吉祥鸟', items: ITEMS, showAmounts: true, title: '邯美皮鞋退货单',
   });
-  assert.match(svg, />颜色</);
+  // 2026-12-07（业务负责人）：退货单第一列表头与采购单统一叫「货号」（内容仍是颜色）。
+  assert.match(svg, />货号</);
   assert.match(svg, />金额</);
   assert.match(svg, />¥468</);
   assert.match(svg, />¥234</);
