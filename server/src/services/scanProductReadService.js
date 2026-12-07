@@ -25,6 +25,33 @@ const createScanProductReadService = ({
     }));
   const { withReadBudget, isTransientReadError, isReadConfigError } = readPolicy;
 
+  /**
+   * ⭐ 2026-12-07（线上事故：扫码页「暂时打不开，请稍后再试」）——
+   *   **取一条货品优先走「批量读」口**（`batch_get` 只传这 1 条 id）。
+   *
+   * 依据（同一条货、同一时刻、同一个进程，3 轮交错实测，线上生产 Base）：
+   *   · 单条读 `appTableRecord.get`：**6.1 秒 / 14.2 秒 / 6.5 秒**（当天多次落 8 秒预算外 ⇒ 错误页）；
+   *   · 批量读 `appTableRecord.batchGet`（1 条）：**1.28 秒 / 1.39 秒 / 1.57 秒**；
+   *   · 两者返回的字段数相同（42 列）—— 差别只在**接口通道**，不在字段多少
+   *     （顺带实测：`field_names` 裁剪在这张表上不生效，指定只读 1 列也照样回 42 列、耗时也不降 ✗）。
+   *
+   * 🔴 **「批量没拿到」必须再用单条读确认一次**（不是多余）：
+   *   本服务的既有口径是「**否定结果不缓存：新品刚建档就该立刻扫得到**」——
+   *   批量口若按索引读，**刚建档的货**可能还没进去；这时直接回 not found 就是把她新上的货报成"没找到" ✗。
+   *   ⇒ 命中批量 ⇒ 快；批量为空 ⇒ 退回单条读拿**权威答案**（慢一点，但结论对）。
+   * ⚠️ 批量口自己抛错（瞬时错误）⇒ 按既有 catch 口径上抛，不在这里吞（与改前一致）。
+   */
+  const readOne = async (recordId) => {
+    if (typeof gateway.getBatch === 'function') {
+      const rows = await gateway.getBatch('product', [recordId]);
+      const hit = (rows || []).find((row) => row?.record_id === recordId) || null;
+      if (hit) return { record: hit, source: 'record_batch' };
+    }
+    if (typeof gateway.get !== 'function') return { record: null, source: 'record_batch_miss' };
+    const record = await gateway.get('product', recordId);
+    return { record: record || null, source: 'record_get' };
+  };
+
   const readByRecordId = async ({ recordId, requestId, timing }) => {
     const cached = productCache?.get(recordId);
     if (cached) {
@@ -57,11 +84,12 @@ const createScanProductReadService = ({
       }
     }
 
-    if (typeof gateway.get === 'function') {
+    if (typeof gateway.getBatch === 'function' || typeof gateway.get === 'function') {
       try {
-        const record = await withReadBudget('scan_product_read', () => gateway.get('product', recordId));
+        const picked = await withReadBudget('scan_product_read', () => readOne(recordId));
+        const record = picked.record;
         if (record) productCache?.set(recordId, record);
-        if (timing) timing.product_source = 'record_get';
+        if (timing) timing.product_source = picked.source;
         if (record && isDelistedRecord(record)) return { record: null, delisted: true };
         return { record: record || null, delisted: false };
       } catch (error) {
