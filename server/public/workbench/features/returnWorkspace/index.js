@@ -23,6 +23,32 @@ export function mountReturnWorkspace(host) {
     draft: { items: [], totalQuantity: 0, totalAmountCents: 0 },
     tab: 'adjust', product: null, entries: new Map(), amount: '', manual: false, busy: false, submitKey: '',
   };
+/** 卖完下架确认层（判据/文案都由服务端给，与扫码页同一份）。 */
+  const askDelist = (data) => new Promise((resolve) => {
+    const texts = data.texts || {};
+    const rows = (data.candidates || []).map((candidate) => {
+      const label = String(texts.row || '').replace('{number}', candidate.number || candidate.productRecordId)
+        .replace('{qty}', String(candidate.qty)).replace('{stock}', String(candidate.snapshotCount));
+      return `<li style="margin:8px 0"><label><input type="checkbox" data-delist-id value="${escapeHtml(candidate.productRecordId)}" checked> ${escapeHtml(label)}</label></li>`;
+    }).join('');
+    const box = document.createElement('div');
+    box.setAttribute('data-return-delist', '1');
+    box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
+    box.innerHTML = `<div role="dialog" style="background:#fff;border-radius:14px;max-width:560px;width:100%;padding:18px">
+      <h3 style="margin:0 0 8px;font-size:17px">${escapeHtml(texts.title || '')}</h3>
+      <p style="margin:0 0 12px;color:#666;font-size:14px">${escapeHtml(texts.body || '')}</p>
+      <ul style="list-style:none;padding:0;margin:0 0 14px">${rows}</ul>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button type="button" data-delist-no style="padding:8px 14px;border:1px solid #ddd;background:#fff;border-radius:8px">${escapeHtml(texts.noLabel || '')}</button>
+        <button type="button" data-delist-yes style="padding:8px 14px;border:0;background:#2f6bff;color:#fff;border-radius:8px">${escapeHtml(texts.yesLabel || '')}</button>
+      </div></div>`;
+    const close = (ids) => { box.remove(); resolve(ids); };
+    box.querySelector('[data-delist-no]').addEventListener('click', () => close([]));
+    box.querySelector('[data-delist-yes]').addEventListener('click', () => {
+      close([...box.querySelectorAll('[data-delist-id]')].filter((el) => el.checked).map((el) => el.value));
+    });
+    document.body.appendChild(box);
+  });
   const cost = () => {
     const value = Number(state.product && state.product.costAmount);
     return Number.isFinite(value) && value > 0 ? value : null;
@@ -109,7 +135,7 @@ export function mountReturnWorkspace(host) {
       + `<div class="return-item-sub">${item.entries.map((entry) => `${escapeHtml(entry.size)} 码 × ${escapeHtml(String(entry.quantity))}`).join(' · ')}`
       + `${item.amountCents !== null ? ` · ${escapeHtml(money(item.amountCents))} 元` : ''}`
       + `${item.returnReason ? ` · ${escapeHtml(item.returnReason)}` : ''}</div></div>`
-      + `<div class="return-actions"><button class="btn" type="button" data-return-edit="${escapeHtml(item.productRecordId)}">${escapeHtml(T.edit)}</button>`
+      + `<div class="return-actions return-item-actions"><button class="btn" type="button" data-return-edit="${escapeHtml(item.productRecordId)}">${escapeHtml(T.edit)}</button>`
       + `<button class="btn" type="button" data-return-remove="${escapeHtml(item.productRecordId)}">${escapeHtml(T.remove)}</button></div></div>`).join('')}</div>`;
   };
 
@@ -228,8 +254,18 @@ export function mountReturnWorkspace(host) {
       state.busy = true; renderBottom();
       try {
         state.submitKey = state.submitKey || (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now()));
-        await api.post(UI.api.submit, { submitKey: state.submitKey });
-        state.submitKey = ''; showToast(T.submitSuccess); await load();
+        let data = await api.post(UI.api.submit, { submitKey: state.submitKey });
+        if (data && data.needsDelist) {
+          // 卖完下架确认（默认全选）：确认后带勾选 id 再提交一次；同一把 submitKey ⇒ 幂等。
+          const ids = await askDelist(data);
+          data = await api.post(UI.api.submit, { submitKey: state.submitKey, delistConfirmed: true, delistProductIds: ids });
+          if (data && data.needsDelist) throw new Error(T.submitFailed);
+        }
+        state.submitKey = '';
+        // 2026-12-07：异步了 —— 统一 toast + 自动回工作台（不再让按钮一直「提交中」）。
+        showToast(data && data.queued ? T.submitQueued : T.submitSuccess);
+        window.setTimeout(() => { window.location.href = UI.backPath; }, Number(UI.submitToastMs) || 1200);
+        return;
       } catch (error) { showErrorToast(error && error.message || T.submitFailed); }
       finally { state.busy = false; renderBottom(); }
     }

@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createWorkbenchReturnWorkspaceService } = require('../src/services/workbenchReturnWorkspaceService');
+const { waitForPendingPurchaseBackgrounds } = require('../src/services/purchaseWriteBackgroundService');
 
 const memoryStore = () => {
   let row = null;
@@ -59,7 +60,8 @@ test('退货工作台 service：提交按供应商拆批，每个货品金额随
   await service.addItem('ou_a', { productRecordId: 'p1', supplierRecordId: 's1', entries: [{ size: 39, quantity: 2 }], amountCents: 16000 });
   await service.addItem('ou_a', { productRecordId: 'p2', supplierRecordId: 's2', entries: [{ size: 40, quantity: 1 }], amountCents: 8000 });
   const result = await service.submit('ou_a', { requestId: 'r1', submitKey: 'k1' });
-  assert.equal(result.batches.length, 2);
+  assert.equal(result.queued, true, '页面立刻回执，写库在后台');
+  await waitForPendingPurchaseBackgrounds();
   const adds = engine.calls.filter((call) => call[0] === 'add').map((call) => call[1]);
   assert.equal(adds.length, 2);
   assert.equal(adds.find((item) => item.product_record_id === 'p1').amount_cents, 16000);
@@ -79,4 +81,47 @@ test('退货工作台 service：加载货品只返回有可退库存的尺码', 
   const product = await service.loadProduct('p1');
   assert.equal(product.costAmount, 80);
   assert.deepEqual(product.rows, [{ size: '39', total: 2 }]);
+});
+
+test('退货工作台 service：合计金额按每行 amountCents 求和写进 order_amount（回归：曾写成 0）', async () => {
+  const store = memoryStore();
+  const seen = [];
+  const spySessions = {
+    idOf: (id) => `session_${id}`,
+    store: { async update(id, mutator) { const next = mutator({}) || {}; seen.push(next); return next; } },
+  };
+  const service = createWorkbenchReturnWorkspaceService({
+    longDraftStore: store, writeService: { sessions: spySessions }, engine: fakeEngine(),
+    scanPageService: { async lookup() { return { found: false }; } },
+  });
+  await service.addItem('ou_a', { productRecordId: 'p1', supplierRecordId: 's1', entries: [{ size: 40, quantity: 1 }], amountCents: 11000 });
+  await service.addItem('ou_a', { productRecordId: 'p2', supplierRecordId: 's1', entries: [{ size: 36, quantity: 1 }], amountCents: 109500 });
+  await service.submit('ou_a', { requestId: 'r_amt', submitKey: 'k_amt' });
+  await waitForPendingPurchaseBackgrounds();
+  assert.ok(JSON.stringify(seen).includes('1205'), '合计金额必须是 1205（不是 0）');
+});
+
+test('退货工作台 service：卖完先要下架确认（needsDelist），确认后才写库并调下架服务', async () => {
+  const engine = fakeEngine();
+  const delisted = [];
+  const service = createWorkbenchReturnWorkspaceService({
+    longDraftStore: memoryStore(),
+    writeService: { sessions: fakeSessions() }, engine,
+    scanPageService: { async lookup() { return { found: false }; } },
+    delistPort: { async submit({ recordId }) { delisted.push(recordId); return { ok: true }; } },
+  });
+  await service.addItem('ou_a', {
+    productRecordId: 'p1', supplierRecordId: 's1', stockTotal: 1,
+    entries: [{ size: 40, quantity: 1 }], amountCents: 11000,
+  });
+  const first = await service.submit('ou_a', { requestId: 'r_d', submitKey: 'k_d' });
+  assert.equal(first.needsDelist, true, '卖完必须先确认下架');
+  assert.equal(engine.calls.length, 0, '未确认下架前一个字都不写');
+  assert.equal(first.candidates.length, 1);
+  const second = await service.submit('ou_a', {
+    requestId: 'r_d', submitKey: 'k_d', delistConfirmed: true, delistProductIds: ['p1'],
+  });
+  assert.equal(second.ok, true);
+  await waitForPendingPurchaseBackgrounds();
+  assert.deepEqual(delisted, ['p1'], '提交成功后按勾选下架（与销售同一套服务）');
 });

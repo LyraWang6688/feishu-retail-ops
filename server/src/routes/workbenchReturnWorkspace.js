@@ -49,8 +49,15 @@ const createWorkbenchReturnWorkspaceRouter = ({ options = {} } = {}) => {
     if (!openId) return res.status(401).json({ success: false, error: RETURN_WORKSPACE.texts.unauthorized });
     try {
       const result = await resolve().submit(openId, {
-        requestId: req.requestId, submitKey: String(req.body?.submitKey || '').trim(),
+        requestId: req.requestId,
+        submitKey: String(req.body?.submitKey || '').trim(),
+        // ⭐ 2026-12-07：卖完下架确认（与销售/扫码退货同一套判据）。
+        delistConfirmed: req.body?.delistConfirmed === true,
+        delistProductIds: Array.isArray(req.body?.delistProductIds) ? req.body.delistProductIds : [],
       });
+      // 需要先确认下架 ⇒ 200 + success + needsDelist（一个字都没写），页面弹勾选框后再提交。
+      // ⚠️ 挂 success:true 是刻意的：它**不是错误**，是「等你确认一下」，不能让页面走报错分支。
+      if (result && result.needsDelist) return res.json({ success: true, needsDelist: true, ...result });
       return res.json({ success: true, ...result });
     } catch (error) {
       return res.status(error?.statusCode || 502).json({

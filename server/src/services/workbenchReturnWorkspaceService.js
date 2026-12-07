@@ -16,6 +16,12 @@ const { resolveMultiItemOrderConfig } = require('../config/multiItemOrder');
 const { SCAN_PAGE } = require('../config/scanPage');
 const { SCAN_WRITE } = require('../config/scanWrite');
 const { RETURN_WORKSPACE } = require('../config/returnWorkspace');
+// ⭐ 2026-12-07：「卖完下架」判据与销售/扫码退货**共用同一份**（不另写）。
+const { soldOutCandidates } = require('./stockDelistCandidates');
+const { logWarn } = require('../utils/logger');
+// ⭐ 2026-12-07（业务负责人）：「退货是异步，要有统一 toast + 自动回工作台」——
+//   复用采购共用的「后台那一跑」登记簿（`scheduleCustomRest`），页面立刻回执、后台接着写。
+const { DELIST_TEXTS, createDelistAfterSubmit, createReturnBackgroundScheduler } = require('./returnWorkspaceSupport');
 
 const pendingKey = 'return:pending';
 const positiveInt = (value) => {
@@ -92,6 +98,8 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
   let scanPageService = options.scanPageService || null;
   let writeService = options.writeService || null;
   let engine = options.engine || null;
+  // 下架执行（与销售/扫码退货同一个服务；用例可注入替身）。
+  const delistRunner = createDelistAfterSubmit({ delistPort: options.delistPort || null });
 
   const resolveScanPage = () => {
     if (!scanPageService) {
@@ -195,48 +203,101 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
     const ordersField = multiConfig.session.ordersField;
     await store.update(idOf(openId), (session) => {
       const orders = { ...(session?.[ordersField] || {}) };
-      if (orders[orderKey]) orders[orderKey] = { ...orders[orderKey], order_amount: String(amount || '').trim() };
+      // 2026-12-07：不再「只有订单行已存在才写」——金额必须落得进去（否则批次「货单金额」恒为 0）。
+      orders[orderKey] = { ...(orders[orderKey] || {}), order_amount: String(amount || '').trim() };
       return { [ordersField]: orders };
     });
   };
 
-  const submit = async (openId, { requestId = '', submitKey = '' } = {}) => {
+  /**
+   * 提交退货。
+   *
+   * ⭐ 2026-12-07（业务负责人）：把「卖完下架」接回**销售/扫码退货共用的那套**：
+   *   · 判据 = `stockDelistCandidates.soldOutCandidates`（不再另写一份）
+   *   · 未确认下架时**不写库**，先回 `needsDelist` + 候选（页面弹勾选框，默认全选）
+   *   · 确认后照常提交；提交成功再按选中的 recordId 走 `ProductDelistAsyncService`（与销售同一条）
+   *   · 合计金额**按每行 amountCents 求和后显式传入**（原来读的是 snake_case 的
+   *     `item.amount_cents`，而 items 是 publicItem 形状 ⇒ 恒等于 0，批次「货单金额」就这样丢了）
+   */
+  const submit = async (openId, {
+    requestId = '', submitKey = '', delistConfirmed = false, delistProductIds = [],
+  } = {}) => {
     const draft = await getDraft(openId);
     if (!draft.items.length) throw Object.assign(new Error(RETURN_WORKSPACE.texts.submitMissing), { statusCode: 400 });
+    const candidates = soldOutCandidates(draft.items.flatMap((item) => (Array.isArray(item.entries) ? item.entries : [])
+      .map((entry) => ({ productRecordId: item.productRecordId, snapshotCount: item.stockTotal, qty: entry.quantity }))));
+    if (candidates.length && delistConfirmed !== true) {
+      return {
+        ok: false,
+        needsDelist: true,
+        candidates: candidates.map((candidate) => ({
+          productRecordId: candidate.productRecordId,
+          number: candidate.productRecordId,
+          qty: candidate.qty,
+          snapshotCount: candidate.snapshotCount,
+        })),
+        texts: DELIST_TEXTS,
+      };
+    }
     const groups = groupItemsBySupplier(draft.items);
     const baseKey = String(submitKey || requestId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_');
     const engineInstance = resolveEngine();
-    const batches = [];
-    const failures = [];
-    for (let index = 0; index < groups.length; index += 1) {
-      const group = groups[index];
-      const orderKey = `return_ws_${String(openId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}_${baseKey.slice(0, 40)}_${group.key}`;
-      try {
-        const opened = await engineInstance.openDraft({ openId, chain: 'return', orderKey, requestId });
-        if (!opened.ok) throw new Error(opened.message || RETURN_WORKSPACE.texts.submitFailed);
-        const amountCents = group.items.reduce((sum, item) => sum + (Number.isInteger(item.amount_cents) ? item.amount_cents : 0), 0);
-        await setOrderAmount(openId, orderKey, String(amountCents / 100));
-        for (const item of group.items) {
-          const added = await engineInstance.addItem({ openId, chain: 'return', orderKey, item: engineItemOf(item), requestId });
-          if (!added.ok) throw new Error(added.message || RETURN_WORKSPACE.texts.submitFailed);
+    const runSubmit = async () => {
+      const batches = [];
+      const failures = [];
+      for (let index = 0; index < groups.length; index += 1) {
+        const group = groups[index];
+        const orderKey = `return_ws_${String(openId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}_${baseKey.slice(0, 40)}_${group.key}`;
+        try {
+          const opened = await engineInstance.openDraft({ openId, chain: 'return', orderKey, requestId });
+          if (!opened.ok) throw new Error(opened.message || RETURN_WORKSPACE.texts.submitFailed);
+          const amountCents = group.items.reduce((sum, item) => sum
+            + (Number.isInteger(item.amountCents) ? item.amountCents
+              : (Number.isInteger(item.amount_cents) ? item.amount_cents : 0)), 0);
+          await setOrderAmount(openId, orderKey, String(amountCents / 100));
+          for (const item of group.items) {
+            const added = await engineInstance.addItem({ openId, chain: 'return', orderKey, item: engineItemOf(item), requestId });
+            if (!added.ok) throw new Error(added.message || RETURN_WORKSPACE.texts.submitFailed);
+          }
+          const result = await engineInstance.submitDraft({ openId, chain: 'return', orderKey, submitKey: orderKey, requestId });
+          if (!result.ok) throw new Error(result.message || RETURN_WORKSPACE.texts.submitFailed);
+          batches.push({ orderKey, supplierRecordId: group.supplierRecordId, summary: result.summary || {} });
+        } catch (error) {
+          failures.push({ supplierRecordId: group.supplierRecordId, error: String(error?.message || error) });
         }
-        const result = await engineInstance.submitDraft({ openId, chain: 'return', orderKey, submitKey: orderKey, requestId });
-        if (!result.ok) throw new Error(result.message || RETURN_WORKSPACE.texts.submitFailed);
-        batches.push({ orderKey, supplierRecordId: group.supplierRecordId, summary: result.summary || {} });
-      } catch (error) {
-        failures.push({ supplierRecordId: group.supplierRecordId, error: String(error?.message || error) });
       }
-    }
-    if (failures.length) {
-      const error = new Error(failures.length === groups.length ? RETURN_WORKSPACE.texts.submitFailed : RETURN_WORKSPACE.texts.submitPartial);
-      error.statusCode = 502;
-      error.batches = batches;
-      error.failures = failures;
-      throw error;
-    }
-    await clear(openId);
-    return { ok: true, batches };
+      if (failures.length) {
+        const error = new Error(failures.length === groups.length ? RETURN_WORKSPACE.texts.submitFailed : RETURN_WORKSPACE.texts.submitPartial);
+        error.statusCode = 502;
+        error.batches = batches;
+        error.failures = failures;
+        throw error;
+      }
+      await clear(openId);
+      const delisted = await delistRunner(String(submitKey || requestId), delistProductIds);
+      return { ok: true, batches, delisted };
+    };
+    const background = createReturnBackgroundScheduler();
+    background.scheduleCustomRest({
+      chain: 'return',
+      requestId,
+      submitKey: String(submitKey || requestId || ''),
+      context: { openId },
+      jobMeta: { ownerOpenId: openId, batchNo: '' },
+      run: runSubmit,
+      markFailed: async ({ result, error }) => {
+        const message = String(result?.message || error?.message || '').trim();
+        if (!message) return;
+        try {
+          await longDraftStore.update(openId, (current) => ({ ...(current || {}), last_error: message }));
+        } catch (markError) {
+          logWarn('scan.purchase_return.mark_failed.write_failed', { error: String(markError?.message || markError).slice(0, 200) });
+        }
+      },
+    });
+    return { ok: true, queued: true };
   };
+
 
   return { getDraft, addItem, removeItem, clear, loadProduct, submit };
 };
