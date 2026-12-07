@@ -39,6 +39,7 @@ const path = require('node:path');
 
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 const { SCAN_PAGE } = require('../src/config/scanPage');
+const { SCAN_READ_RETRY } = require('../src/config/scanReadRetry');
 const { createScanPageService } = require('../src/services/scanPageService');
 const { V1BitableGateway } = require('../src/services/v1BitableGateway');
 
@@ -211,7 +212,8 @@ test('① 按条件读：只读这款货品的行 —— 两张表的 filter 公
     kind: 'listByFilter',
     tableKey: 'liveInventory',
     filter: `OR(CurrentValue.[编号]="${NUMBER}",CurrentValue.[库存键].contains("${NUMBER}|"))`,
-    options: { maxRecords: SCAN_PAGE.limits.inventoryRowsPerNumber + 1 },
+    // 2026-12-07：扫码读带「1254607 快速重试 2 次」，节拍写在 config（reads.retry）。
+    options: { maxRecords: SCAN_PAGE.limits.inventoryRowsPerNumber + 1, retry: SCAN_READ_RETRY },
   });
   assert.equal(gateway.filterCalls().length, 2, '货品 + 实时库存各一次按条件读');
   assert.equal(gateway.listAllCalls().filter((call) => call.tableKey === 'product').length, 0,

@@ -40,6 +40,7 @@ const { isDelistedRecord, filterActiveProductsFor } = require('./productLifecycl
 const { createScanPageCache } = require('./scanPageCache');
 const { createLiveInventorySnapshot } = require('./liveInventorySnapshot');
 const { SCAN_PAGE, fillText } = require('../config/scanPage');
+const { SCAN_READ_RETRY } = require('../config/scanReadRetry');
 const { SCAN_DELISTED } = require('../config/scanPageDelisted');
 const { logInfo, logWarn } = require('../utils/logger');
 const { shanghaiDateTimeText } = require('../utils/shanghaiDay');
@@ -513,6 +514,8 @@ const createScanPageService = (rawGateway, options = {}) => {
         () => gateway.listByFilter(tableKey, filter, {
           maxRecords: cap > 0 ? cap + 1 : 0,
           ...(fieldNames.length ? { fieldNames } : {}),
+          // ⭐ 2026-12-07：1254607 瞬时错误快速重试（节拍在 config/scanPage 的 reads.retry）。
+          retry: SCAN_READ_RETRY, // 1254607 瞬时错误快速重试（节拍见 config/scanReadRetry）
         }),
       );
     } catch (error) {
