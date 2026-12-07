@@ -208,6 +208,8 @@ const EVENTS = Object.freeze([
   'product_search.snapshot.warm.done',
   'product_search.snapshot.warm.skipped',
   'product.delist.after_multi_return.failed',
+  'product.delist.after_return_ws.failed',
+  'product.delist.after_return_ws.unavailable',
   'product.delist.after_return.failed',
   'product.delisted.archive_failed',
   'product.delisted.soft_deleted',

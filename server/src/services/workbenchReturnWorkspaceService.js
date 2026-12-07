@@ -16,8 +16,19 @@ const { resolveMultiItemOrderConfig } = require('../config/multiItemOrder');
 const { SCAN_PAGE } = require('../config/scanPage');
 const { SCAN_WRITE } = require('../config/scanWrite');
 const { RETURN_WORKSPACE } = require('../config/returnWorkspace');
+// ⭐ 2026-12-07：「卖完下架」判据与销售/扫码退货**共用同一份**（不另写）。
+const { soldOutCandidates } = require('./stockDelistCandidates');
+const { logWarn } = require('../utils/logger');
 
 const pendingKey = 'return:pending';
+/** 下架确认层的三句人话：**与扫码页同一份配置**（`config/scanPage` 的 delistConfirm*）。 */
+const DELIST_TEXTS = Object.freeze({
+  title: String(SCAN_PAGE.delistConfirmTitle || ''),
+  body: String(SCAN_PAGE.delistConfirmBody || ''),
+  row: String(SCAN_PAGE.delistConfirmRow || ''),
+  yesLabel: String(SCAN_PAGE.delistConfirmYes || ''),
+  noLabel: String(SCAN_PAGE.delistConfirmNo || ''),
+});
 const positiveInt = (value) => {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 ? n : null;
@@ -195,14 +206,42 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
     const ordersField = multiConfig.session.ordersField;
     await store.update(idOf(openId), (session) => {
       const orders = { ...(session?.[ordersField] || {}) };
-      if (orders[orderKey]) orders[orderKey] = { ...orders[orderKey], order_amount: String(amount || '').trim() };
+      // 2026-12-07：不再「只有订单行已存在才写」——金额必须落得进去（否则批次「货单金额」恒为 0）。
+      orders[orderKey] = { ...(orders[orderKey] || {}), order_amount: String(amount || '').trim() };
       return { [ordersField]: orders };
     });
   };
 
-  const submit = async (openId, { requestId = '', submitKey = '' } = {}) => {
+  /**
+   * 提交退货。
+   *
+   * ⭐ 2026-12-07（业务负责人）：把「卖完下架」接回**销售/扫码退货共用的那套**：
+   *   · 判据 = `stockDelistCandidates.soldOutCandidates`（不再另写一份）
+   *   · 未确认下架时**不写库**，先回 `needsDelist` + 候选（页面弹勾选框，默认全选）
+   *   · 确认后照常提交；提交成功再按选中的 recordId 走 `ProductDelistAsyncService`（与销售同一条）
+   *   · 合计金额**按每行 amountCents 求和后显式传入**（原来读的是 snake_case 的
+   *     `item.amount_cents`，而 items 是 publicItem 形状 ⇒ 恒等于 0，批次「货单金额」就这样丢了）
+   */
+  const submit = async (openId, {
+    requestId = '', submitKey = '', delistConfirmed = false, delistProductIds = [],
+  } = {}) => {
     const draft = await getDraft(openId);
     if (!draft.items.length) throw Object.assign(new Error(RETURN_WORKSPACE.texts.submitMissing), { statusCode: 400 });
+    const candidates = soldOutCandidates(draft.items.flatMap((item) => (Array.isArray(item.entries) ? item.entries : [])
+      .map((entry) => ({ productRecordId: item.productRecordId, snapshotCount: item.stockTotal, qty: entry.quantity }))));
+    if (candidates.length && delistConfirmed !== true) {
+      return {
+        ok: false,
+        needsDelist: true,
+        candidates: candidates.map((candidate) => ({
+          productRecordId: candidate.productRecordId,
+          number: candidate.productRecordId,
+          qty: candidate.qty,
+          snapshotCount: candidate.snapshotCount,
+        })),
+        texts: DELIST_TEXTS,
+      };
+    }
     const groups = groupItemsBySupplier(draft.items);
     const baseKey = String(submitKey || requestId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_');
     const engineInstance = resolveEngine();
@@ -214,7 +253,10 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
       try {
         const opened = await engineInstance.openDraft({ openId, chain: 'return', orderKey, requestId });
         if (!opened.ok) throw new Error(opened.message || RETURN_WORKSPACE.texts.submitFailed);
-        const amountCents = group.items.reduce((sum, item) => sum + (Number.isInteger(item.amount_cents) ? item.amount_cents : 0), 0);
+        // ⚠️ items 是 publicItem 形状（amountCents）；两种形状都认，避免再次静默变成 0。
+        const amountCents = group.items.reduce((sum, item) => sum
+          + (Number.isInteger(item.amountCents) ? item.amountCents
+            : (Number.isInteger(item.amount_cents) ? item.amount_cents : 0)), 0);
         await setOrderAmount(openId, orderKey, String(amountCents / 100));
         for (const item of group.items) {
           const added = await engineInstance.addItem({ openId, chain: 'return', orderKey, item: engineItemOf(item), requestId });
@@ -235,7 +277,36 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
       throw error;
     }
     await clear(openId);
-    return { ok: true, batches };
+    const delisted = await delistAfterSubmit(String(submitKey || requestId), delistProductIds);
+    return { ok: true, batches, delisted };
+  };
+
+  /** 提交成功之后按勾选的货品下架（与销售/扫码退货同一个服务；失败只记 warn）。 */
+  const delistAfterSubmit = async (submitKey, ids) => {
+    const wanted = (Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean);
+    if (!wanted.length) return [];
+    const done = [];
+    try {
+      // 用例可注入替身；生产走与销售/扫码退货同一个下架服务。
+      let service = options.delistPort || null;
+      if (!service) {
+        const { V1BitableGateway } = require('./v1BitableGateway');
+        const { getAsyncJobService } = require('./asyncJobRuntime');
+        const { createProductDelistAsyncService } = require('./productDelistAsyncService');
+        service = createProductDelistAsyncService({ gateway: new V1BitableGateway(), asyncJobs: getAsyncJobService() });
+      }
+      for (const recordId of wanted) {
+        try {
+          await service.submit({ recordId, allowNoSample: true, submitKey: `${submitKey}:delist:${recordId}` });
+          done.push(recordId);
+        } catch (error) {
+          logWarn('product.delist.after_return_ws.failed', { record_id: recordId, error: String(error?.message || error).slice(0, 200) });
+        }
+      }
+    } catch (error) {
+      logWarn('product.delist.after_return_ws.unavailable', { error: String(error?.message || error).slice(0, 200) });
+    }
+    return done;
   };
 
   return { getDraft, addItem, removeItem, clear, loadProduct, submit };
