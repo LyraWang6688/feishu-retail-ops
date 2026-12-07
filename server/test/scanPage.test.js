@@ -270,14 +270,11 @@ test('② 尺码关联损坏时退回「库存键」最后一段（关联单元�
   assert.equal(view.rows.some((row) => row.unknown_size), false);
 });
 
-test('② 关联单元格为空时用「库存键」前缀认行（数据残缺也要看得见库存）', async () => {
+test('② 关联单元格为空时**不再**用「库存键」前缀认行（2026-12-07 起只认 record id）', async () => {
+  // 业务负责人逐字：「禁止用兜底……recordID 是它的唯一值，因为编号可能会重复」
   const inventory = [{ record_id: 'inv_1', fields: { 编号: [], 尺码: [{ record_ids: ['size_40'] }], 所属状态: '门盒', 库存键: 'YD6693-2|黑色|男|40' } }];
   const view = await service({ inventory }).lookup({ number: NUMBER, requestId: 'req_6' });
-  assert.equal(view.total, 1);
-  // ⚠️ 行清单按配置段补全（38–48）⇒ 40 不一定是第一行。
-  const row40 = view.rows.find((row) => row.size_text === '40');
-  assert.ok(row40, '40 码那一行必须在（关联为空也能按库存键前缀认回来）');
-  assert.equal(row40.total, 1);
+  assert.equal(view.total, 0, '没有关联的老行不会被算进任何货品');
 });
 
 test('② 大小写兜底：她照着标签手打一遍（大小写不一致）也能查到', async () => {

@@ -755,9 +755,9 @@ const V1_BITABLE_SCHEMA = {
     liveInventory: {
       tableName: '实时库存',
       tableId: getEnv('FEISHU_V1_LIVE_INVENTORY_TABLE_ID'),
-      // 2026-11-11：FIFO 选行依据（飞书自动字段；只读、不写）。缺失创建时间的旧行按「最早」处理。
+      // 2026-11-11：FIFO 选行依据（飞书自动字段；只读）。缺失创建时间的旧行按「最早」处理。2026-12-07 加 recordID（公式=货品记录ID）。
       readOnlyFields: Object.freeze({
-        createdAt: Object.freeze({ name: '创建时间', type: 1001, writable: false }),
+        createdAt: Object.freeze({ name: '创建时间', type: 1001, writable: false }), recordId: Object.freeze({ name: 'recordID', type: 20, writable: false }),
       }),
       fields: {
         stockKey: '库存键',

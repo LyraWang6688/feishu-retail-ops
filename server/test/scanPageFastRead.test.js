@@ -79,6 +79,8 @@ const inventoryRow = (id, productId, number, sizeRecordId, size, state) => ({
   record_id: id,
   fields: {
     编号: [{ record_ids: [productId], text: number, text_arr: [number], type: 'text' }],
+    // 2026-12-07：库存行上的公式列 = 货品的记录 ID（扫码按它精确筛）
+    recordID: [{ text: productId, type: 'text' }],
     尺码: [{ record_ids: [sizeRecordId], text: String(size), text_arr: [String(size)], type: 'text' }],
     所属状态: state,
     库存键: [{ text: `${number}|${size}`, type: 'text' }],
@@ -211,7 +213,8 @@ test('① 按条件读：只读这款货品的行 —— 两张表的 filter 公
   assert.deepEqual(inventoryFilter, {
     kind: 'listByFilter',
     tableKey: 'liveInventory',
-    filter: `OR(CurrentValue.[编号]="${NUMBER}",CurrentValue.[库存键].contains("${NUMBER}|"))`,
+    // 2026-12-07：改成按货品记录 ID 精确等值（不再用编号/库存键前缀兜底 —— 编号可能重复）。
+    filter: `CurrentValue.[recordID]="prod_1"`,
     // 2026-12-07：扫码读带「1254607 快速重试 2 次」，节拍写在 config（reads.retry）。
     options: { maxRecords: SCAN_PAGE.limits.inventoryRowsPerNumber + 1, retry: SCAN_READ_RETRY },
   });
@@ -251,18 +254,17 @@ test('① 按条件读 vs 整表读：视图**逐字一致**（少读 ≠ 少算
   assert.equal(filteredView.category_name, '休闲鞋');
 });
 
-test('① 关联单元格为空（数据残缺）时：按条件读的「库存键」那条把它捞回来', async () => {
+test('① 关联为空（数据残缺）的行：**不再**用「库存键」前缀兜底认行（2026-12-07 业务负责人定）', async () => {
+  // 她逐字：「禁止用兜底……recordID 是它的唯一值，因为编号可能会重复」
+  // ⇒ 只认 record id。关联为空的老行 recordID 也是空 ⇒ 不会被算进任何货品（宁可少算，不许算到别人身上）。
   const orphans = [{
     record_id: 'inv_orphan',
     fields: { 编号: [], 尺码: [{ record_ids: ['size_40'], text: '40' }], 所属状态: '门盒', 库存键: [{ text: `${NUMBER}|40` }] },
   }];
   const gateway = fakeGateway({ fixtures: { ...FIXTURES, liveInventory: orphans } });
   const view = await service(gateway).lookup({ number: NUMBER, requestId: 'req_orphan' });
-  assert.equal(view.total, 1, '既有用例「关联为空时用库存键前缀认行」的行为一个字都不许变');
-  // ⚠️ 行的清单现在按**可录范围**补全（A 38–48），所以 40 那一行不一定是第一行。
-  const row40 = view.rows.find((row) => row.size_text === '40');
-  assert.ok(row40, '40 码那一行必须在（按库存键前缀认回来的）');
-  assert.equal(row40.total, 1);
+  assert.equal(view.total, 0, '前缀兜底已删除：不留关联的老行不会冒充成这一款的库存');
+  assert.equal(view.rows.filter((row) => row.total > 0).length, 0);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -328,22 +330,21 @@ test('② 值没法安全拼进公式（编号里带引号）→ **不拼**，�
   const gateway = fakeGateway({ fixtures: { ...FIXTURES, product: [weird], liveInventory: [] } });
   const view = await service(gateway).lookup({ number: weirdNumber, requestId: 'req_weird' });
   assert.equal(view.found, true, '带引号的编号照样能查到（只是走整表读）');
-  assert.equal(gateway.filterCalls().length, 0, '一条公式都不许拼');
+  // 2026-12-07：货品那段仍然不拼（编号里带引号）；库存改成按记录 ID 精确筛，id 是安全的，不受引号影响。
+  assert.equal(gateway.filterCalls().filter((c) => c.tableKey === 'product').length, 0, '货品那条公式不许拼');
+  assert.equal(gateway.filterCalls().filter((c) => c.tableKey === 'liveInventory').length, 1, '库存按 recordID 筛');
   assert.ok(gateway.listAllCalls().some((call) => call.tableKey === 'product'));
 });
 
-test('② 手打大小写不一致：按条件读 0 条 → 整表回退；库存仍按**表里的编号**筛，不显示 0 双', async () => {
+test('② 手打大小写不一致：按条件读 0 条 → 整表回退；库存**按货品记录 ID** 筛，不显示 0 双', async () => {
   const gateway = fakeGateway();
   const view = await service(gateway).lookup({ number: 'yd6693-2|黑色|男', requestId: 'req_ci' });
 
   assert.equal(view.found, true, '大小写兜底还在（既有用例钉着它）');
   assert.equal(view.total, 3, '⚠️ 这里最容易出的错：filter 区分大小写，拿 URL 那串去筛库存会 0 条');
   assert.ok(gateway.listAllCalls().some((call) => call.tableKey === 'product'), '货品整表回退');
-  assert.match(
-    gateway.filterOf('liveInventory'),
-    /"YD6693-2\|黑色\|男"/,
-    '库存的 filter 用的是**表里那条货品的编号**（大写），不是 URL 那串小写',
-  );
+  // 2026-12-07：库存改成按**货品记录 ID** 精确筛 —— 天然不受大小写影响（编号只做展示）。
+  assert.equal(gateway.filterOf('liveInventory'), 'CurrentValue.[recordID]="prod_1"');
 });
 
 test('② 按条件读超上限 → **明确报错**（不显示一张不完整的库存表）', async () => {
