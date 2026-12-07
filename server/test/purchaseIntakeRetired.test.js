@@ -388,9 +388,7 @@ test('⑧ 随入口退场的模块 / 配置都不在了（schema 段 + 读写点
   for (const rel of gone) {
     assert.equal(fs.existsSync(path.join(SERVER_ROOT, rel)), false, `${rel} 应随入口一起退场`);
   }
-  // ⚠️ 「采购行为」分流策略**还在**（改名成 purchaseBehaviorPolicy），
-  //    它现在的调用方是工作台采购查询（按「报货信息.采购行为」分流）。
-  assert.equal(fs.existsSync(path.join(SERVER_ROOT, 'src/services/purchaseBehaviorPolicy.js')), true);
+  // 2026-12-07：`purchaseBehaviorPolicy` 已删（运行期 0 调用，只剩自测脚本在用）。
   assert.equal(fs.existsSync(path.join(SERVER_ROOT, 'src/services/purchaseReportBehaviorPolicy.js')), false,
     '旧文件名带着那张已删除的表名 ⇒ 改名，别让守门用例的扫描命中它');
 });

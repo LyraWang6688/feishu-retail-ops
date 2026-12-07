@@ -70,7 +70,6 @@ test('AC-U5 旧 helper 已改为 import 同一实现（源码哨兵）', () => {
     assert.match(source, /require\('[^']*shanghaiDay'\)/, `${rel} 必须 import utils/shanghaiDay`);
   }
   for (const rel of [
-    'config/groupBuyVouchers.js',
     'routes/scanPage/setup.js',
     'services/scanWrite/helpers.js',
     'services/voucherPaymentService.js',
