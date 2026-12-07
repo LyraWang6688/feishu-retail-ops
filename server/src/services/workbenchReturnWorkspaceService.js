@@ -19,16 +19,11 @@ const { RETURN_WORKSPACE } = require('../config/returnWorkspace');
 // ⭐ 2026-12-07：「卖完下架」判据与销售/扫码退货**共用同一份**（不另写）。
 const { soldOutCandidates } = require('./stockDelistCandidates');
 const { logWarn } = require('../utils/logger');
+// ⭐ 2026-12-07（业务负责人）：「退货是异步，要有统一 toast + 自动回工作台」——
+//   复用采购共用的「后台那一跑」登记簿（`scheduleCustomRest`），页面立刻回执、后台接着写。
+const { DELIST_TEXTS, createDelistAfterSubmit, createReturnBackgroundScheduler } = require('./returnWorkspaceSupport');
 
 const pendingKey = 'return:pending';
-/** 下架确认层的三句人话：**与扫码页同一份配置**（`config/scanPage` 的 delistConfirm*）。 */
-const DELIST_TEXTS = Object.freeze({
-  title: String(SCAN_PAGE.delistConfirmTitle || ''),
-  body: String(SCAN_PAGE.delistConfirmBody || ''),
-  row: String(SCAN_PAGE.delistConfirmRow || ''),
-  yesLabel: String(SCAN_PAGE.delistConfirmYes || ''),
-  noLabel: String(SCAN_PAGE.delistConfirmNo || ''),
-});
 const positiveInt = (value) => {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 ? n : null;
@@ -103,6 +98,8 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
   let scanPageService = options.scanPageService || null;
   let writeService = options.writeService || null;
   let engine = options.engine || null;
+  // 下架执行（与销售/扫码退货同一个服务；用例可注入替身）。
+  const delistRunner = createDelistAfterSubmit({ delistPort: options.delistPort || null });
 
   const resolveScanPage = () => {
     if (!scanPageService) {
@@ -245,69 +242,62 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
     const groups = groupItemsBySupplier(draft.items);
     const baseKey = String(submitKey || requestId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_');
     const engineInstance = resolveEngine();
-    const batches = [];
-    const failures = [];
-    for (let index = 0; index < groups.length; index += 1) {
-      const group = groups[index];
-      const orderKey = `return_ws_${String(openId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}_${baseKey.slice(0, 40)}_${group.key}`;
-      try {
-        const opened = await engineInstance.openDraft({ openId, chain: 'return', orderKey, requestId });
-        if (!opened.ok) throw new Error(opened.message || RETURN_WORKSPACE.texts.submitFailed);
-        // ⚠️ items 是 publicItem 形状（amountCents）；两种形状都认，避免再次静默变成 0。
-        const amountCents = group.items.reduce((sum, item) => sum
-          + (Number.isInteger(item.amountCents) ? item.amountCents
-            : (Number.isInteger(item.amount_cents) ? item.amount_cents : 0)), 0);
-        await setOrderAmount(openId, orderKey, String(amountCents / 100));
-        for (const item of group.items) {
-          const added = await engineInstance.addItem({ openId, chain: 'return', orderKey, item: engineItemOf(item), requestId });
-          if (!added.ok) throw new Error(added.message || RETURN_WORKSPACE.texts.submitFailed);
+    const runSubmit = async () => {
+      const batches = [];
+      const failures = [];
+      for (let index = 0; index < groups.length; index += 1) {
+        const group = groups[index];
+        const orderKey = `return_ws_${String(openId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}_${baseKey.slice(0, 40)}_${group.key}`;
+        try {
+          const opened = await engineInstance.openDraft({ openId, chain: 'return', orderKey, requestId });
+          if (!opened.ok) throw new Error(opened.message || RETURN_WORKSPACE.texts.submitFailed);
+          const amountCents = group.items.reduce((sum, item) => sum
+            + (Number.isInteger(item.amountCents) ? item.amountCents
+              : (Number.isInteger(item.amount_cents) ? item.amount_cents : 0)), 0);
+          await setOrderAmount(openId, orderKey, String(amountCents / 100));
+          for (const item of group.items) {
+            const added = await engineInstance.addItem({ openId, chain: 'return', orderKey, item: engineItemOf(item), requestId });
+            if (!added.ok) throw new Error(added.message || RETURN_WORKSPACE.texts.submitFailed);
+          }
+          const result = await engineInstance.submitDraft({ openId, chain: 'return', orderKey, submitKey: orderKey, requestId });
+          if (!result.ok) throw new Error(result.message || RETURN_WORKSPACE.texts.submitFailed);
+          batches.push({ orderKey, supplierRecordId: group.supplierRecordId, summary: result.summary || {} });
+        } catch (error) {
+          failures.push({ supplierRecordId: group.supplierRecordId, error: String(error?.message || error) });
         }
-        const result = await engineInstance.submitDraft({ openId, chain: 'return', orderKey, submitKey: orderKey, requestId });
-        if (!result.ok) throw new Error(result.message || RETURN_WORKSPACE.texts.submitFailed);
-        batches.push({ orderKey, supplierRecordId: group.supplierRecordId, summary: result.summary || {} });
-      } catch (error) {
-        failures.push({ supplierRecordId: group.supplierRecordId, error: String(error?.message || error) });
       }
-    }
-    if (failures.length) {
-      const error = new Error(failures.length === groups.length ? RETURN_WORKSPACE.texts.submitFailed : RETURN_WORKSPACE.texts.submitPartial);
-      error.statusCode = 502;
-      error.batches = batches;
-      error.failures = failures;
-      throw error;
-    }
-    await clear(openId);
-    const delisted = await delistAfterSubmit(String(submitKey || requestId), delistProductIds);
-    return { ok: true, batches, delisted };
+      if (failures.length) {
+        const error = new Error(failures.length === groups.length ? RETURN_WORKSPACE.texts.submitFailed : RETURN_WORKSPACE.texts.submitPartial);
+        error.statusCode = 502;
+        error.batches = batches;
+        error.failures = failures;
+        throw error;
+      }
+      await clear(openId);
+      const delisted = await delistRunner(String(submitKey || requestId), delistProductIds);
+      return { ok: true, batches, delisted };
+    };
+    const background = createReturnBackgroundScheduler();
+    background.scheduleCustomRest({
+      chain: 'return',
+      requestId,
+      submitKey: String(submitKey || requestId || ''),
+      context: { openId },
+      jobMeta: { ownerOpenId: openId, batchNo: '' },
+      run: runSubmit,
+      markFailed: async ({ result, error }) => {
+        const message = String(result?.message || error?.message || '').trim();
+        if (!message) return;
+        try {
+          await longDraftStore.update(openId, (current) => ({ ...(current || {}), last_error: message }));
+        } catch (markError) {
+          logWarn('scan.purchase_return.mark_failed.write_failed', { error: String(markError?.message || markError).slice(0, 200) });
+        }
+      },
+    });
+    return { ok: true, queued: true };
   };
 
-  /** 提交成功之后按勾选的货品下架（与销售/扫码退货同一个服务；失败只记 warn）。 */
-  const delistAfterSubmit = async (submitKey, ids) => {
-    const wanted = (Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean);
-    if (!wanted.length) return [];
-    const done = [];
-    try {
-      // 用例可注入替身；生产走与销售/扫码退货同一个下架服务。
-      let service = options.delistPort || null;
-      if (!service) {
-        const { V1BitableGateway } = require('./v1BitableGateway');
-        const { getAsyncJobService } = require('./asyncJobRuntime');
-        const { createProductDelistAsyncService } = require('./productDelistAsyncService');
-        service = createProductDelistAsyncService({ gateway: new V1BitableGateway(), asyncJobs: getAsyncJobService() });
-      }
-      for (const recordId of wanted) {
-        try {
-          await service.submit({ recordId, allowNoSample: true, submitKey: `${submitKey}:delist:${recordId}` });
-          done.push(recordId);
-        } catch (error) {
-          logWarn('product.delist.after_return_ws.failed', { record_id: recordId, error: String(error?.message || error).slice(0, 200) });
-        }
-      }
-    } catch (error) {
-      logWarn('product.delist.after_return_ws.unavailable', { error: String(error?.message || error).slice(0, 200) });
-    }
-    return done;
-  };
 
   return { getDraft, addItem, removeItem, clear, loadProduct, submit };
 };

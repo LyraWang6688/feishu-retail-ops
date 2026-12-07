@@ -17,7 +17,10 @@
 .return-actions .btn { width:auto; }
 .return-hint { color:var(--warning); font-size:13px; margin:6px 0 0; }
 .return-link { border:0; background:none; color:var(--primary); padding:0; text-decoration:underline; font:inherit; }
-.return-item { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--border-light); }
+.return-item { display:flex; flex-direction:column; gap:10px; padding:12px 0; border-bottom:1px solid var(--border-light); }
+/* ⭐ 2026-12-07（业务负责人）：编辑/删除放到卡片**下面**，两个按钮并排、不换行、不被挤成竖排 */
+.return-item-actions { display:flex; flex-wrap:nowrap; gap:10px; margin-top:0; }
+.return-item-actions .btn { flex:1 1 0; width:auto; min-width:0; }
 .return-item:last-child { border-bottom:0; }
 .return-item-main { min-width:0; }
 .return-item-sub { color:var(--text-secondary); font-size:13px; margin-top:4px; }

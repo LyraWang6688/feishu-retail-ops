@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **617** 个事件。按前缀分组：
+共 **618** 个事件。按前缀分组：
 
 ## accessory
 
@@ -333,8 +333,8 @@
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
 | `product.delist.after_multi_return.failed` | 1 | src/routes/scanPage/flowHelpers.js |
-| `product.delist.after_return_ws.failed` | 1 | src/services/workbenchReturnWorkspaceService.js |
-| `product.delist.after_return_ws.unavailable` | 1 | src/services/workbenchReturnWorkspaceService.js |
+| `product.delist.after_return_ws.failed` | 1 | src/services/returnWorkspaceSupport.js |
+| `product.delist.after_return_ws.unavailable` | 1 | src/services/returnWorkspaceSupport.js |
 | `product.delist.after_return.failed` | 1 | src/routes/scanPage/setup.js |
 | `product.delisted.archive_failed` | 1 | src/services/productDelistService.js |
 | `product.delisted.soft_deleted` | 1 | src/services/productDelistService.js |
@@ -547,6 +547,7 @@
 | `scan.purchase_return.batch_movement_failed` | 1 | src/services/purchaseReturnService.js |
 | `scan.purchase_return.image_failed` | 1 | src/config/scanWrite.js |
 | `scan.purchase_return.key_rotate_failed` | 1 | src/routes/scanPage/actionRoutes.js |
+| `scan.purchase_return.mark_failed.write_failed` | 1 | src/services/workbenchReturnWorkspaceService.js |
 | `scan.purchase_return.plan_frozen` | 1 | src/config/scanWrite.js |
 | `scan.purchase_return.reused` | 1 | src/config/scanWrite.js |
 | `scan.purchase_return.shortfall` | 1 | src/config/scanWrite.js |

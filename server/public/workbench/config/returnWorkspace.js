@@ -1,5 +1,8 @@
 /** 退货工作台页面（仿当季调整）的文案与端点：页面不写死中文。 */
 export const RETURN_WORKSPACE_UI = Object.freeze({
+  // 提交成功后**统一 toast + 自动回工作台**（业务负责人 2026-12-07：不要一直显示「提交中」）。
+  submitToastMs: 1200,
+  backPath: '/workbench',
   api: Object.freeze({
     draft: '/api/workbench/purchase/returns/draft',
     item: '/api/workbench/purchase/returns/items',
@@ -25,6 +28,7 @@ export const RETURN_WORKSPACE_UI = Object.freeze({
     submit: '提交退货',
     submitting: '提交中…',
     submitSuccess: '退货已提交',
+    submitQueued: '退货已提交，正在后台写入',
     submitFailed: '退货提交没成功，请稍后重试。',
     scanFailed: '扫码没有成功，请再试一次。',
     scanUnsupported: '这台设备调不起飞书扫一扫，请在飞书里打开工作台。',

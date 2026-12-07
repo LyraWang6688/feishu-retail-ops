@@ -135,7 +135,7 @@ export function mountReturnWorkspace(host) {
       + `<div class="return-item-sub">${item.entries.map((entry) => `${escapeHtml(entry.size)} 码 × ${escapeHtml(String(entry.quantity))}`).join(' · ')}`
       + `${item.amountCents !== null ? ` · ${escapeHtml(money(item.amountCents))} 元` : ''}`
       + `${item.returnReason ? ` · ${escapeHtml(item.returnReason)}` : ''}</div></div>`
-      + `<div class="return-actions"><button class="btn" type="button" data-return-edit="${escapeHtml(item.productRecordId)}">${escapeHtml(T.edit)}</button>`
+      + `<div class="return-actions return-item-actions"><button class="btn" type="button" data-return-edit="${escapeHtml(item.productRecordId)}">${escapeHtml(T.edit)}</button>`
       + `<button class="btn" type="button" data-return-remove="${escapeHtml(item.productRecordId)}">${escapeHtml(T.remove)}</button></div></div>`).join('')}</div>`;
   };
 
@@ -261,7 +261,11 @@ export function mountReturnWorkspace(host) {
           data = await api.post(UI.api.submit, { submitKey: state.submitKey, delistConfirmed: true, delistProductIds: ids });
           if (data && data.needsDelist) throw new Error(T.submitFailed);
         }
-        state.submitKey = ''; showToast(T.submitSuccess); await load();
+        state.submitKey = '';
+        // 2026-12-07：异步了 —— 统一 toast + 自动回工作台（不再让按钮一直「提交中」）。
+        showToast(data && data.queued ? T.submitQueued : T.submitSuccess);
+        window.setTimeout(() => { window.location.href = UI.backPath; }, Number(UI.submitToastMs) || 1200);
+        return;
       } catch (error) { showErrorToast(error && error.message || T.submitFailed); }
       finally { state.busy = false; renderBottom(); }
     }
