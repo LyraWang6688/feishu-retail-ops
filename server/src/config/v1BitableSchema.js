@@ -551,8 +551,8 @@ const V1_BITABLE_SCHEMA = {
       // 2026-12-05 真表已改名「入库数量」；schema 不跟真表走 ⇒ fieldNames 裁剪 FieldNameNotFound（补货 502）。
       readOnlyFields: Object.freeze({
         arrivedQuantity: Object.freeze({ name: '入库数量', type: 19, uiType: 'Lookup', writable: false }),
-        // 双向关联反向字段；修改批次减少数量时读取已关联销售明细。
-        salesDetails: Object.freeze({ name: '销售明细', type: 21, uiType: 'DuplexLink', writable: false }),
+        // ⚠️ 2026-12-07（业务负责人确认）：原登记 salesDetails「销售明细」已删 —— 真表无此列、也无消费点；
+        //    留着只会在将来裁剪列时变成 FieldNameNotFound（补货 502，同 2026-12-05 改名那次）。
       }),
     },
     // ⚠️ 这里原先有 `purchaseArrival`（表名「到货验收」，原「采购到货」，
