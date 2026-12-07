@@ -472,10 +472,8 @@ test('AC-MI9 ⭐⭐ §13 的"既有判据承载"**一条没动**（本步只新�
   assert.notDeepEqual(cfg.chains.replenish.payload, cfg.chains.return.payload, '差异在配置值里 ✓');
 
   // ③ §13 那些判据的承载（既有测试文件 / 既有实现）**都还在**且**没被本步改动** —— 抽查锚点：
+  // 🔴 2026-12-07：扫码采购退货退场 ⇒ 它那三个判据文件已随链路删除；保留的那个照旧点名。
   const carriers = [
-    ['test/scanPurchaseReturn.test.js', ['AC-R5', 'AC-R5b', 'AC-R6', 'AC-R7', 'AC-R8', 'AC-R9', 'AC-R10']],
-    ['test/scanPurchaseAmountWrite.test.js', ['AC-PAW1', 'AC-PAW3', 'AC-PAW4', 'AC-PAW5', 'AC-PAW6']],
-    ['test/scanPurchaseAmountRequired.test.js', ['AC-PA1']],
     ['test/realmSizeBehaviorConfig.test.js', ['AC-RB-1']],
   ];
   for (const [file, markers] of carriers) {
@@ -484,13 +482,13 @@ test('AC-MI9 ⭐⭐ §13 的"既有判据承载"**一条没动**（本步只新�
       assert.ok(source.includes(marker), `${file} 里的 ${marker} **必须还在**（既有判据一条不许丢 ✗）`);
     }
   }
-  // ④ 老的单货品即时提交：**第 ③ 步已收口**（2026-12-02 业务负责人批准）
-  //    ⇒ 补货那套（指纹 + submitReplenish）删除；退货那条老路径**照旧在** ✓
-  const writeSrc = fs.readFileSync(path.join(__dirname, '..', 'src/services/scanWriteService.js'), 'utf8')
-    + fs.readFileSync(path.join(__dirname, '..', 'src/services/scanWrite/purchase.js'), 'utf8');
+  // ④ 老的单货品即时提交：**已整条收口**
+  //    · 补货那套（指纹 + submitReplenish）2026-12-02 删除；
+  //    · 退货那条（submitPurchaseReturn）2026-12-07 随扫码采购退货删除（退货只走工作台）。
+  const writeSrc = fs.readFileSync(path.join(__dirname, '..', 'src/services/scanWriteService.js'), 'utf8');
   assert.equal(writeSrc.includes('const replenishFingerprint ='), false, '老的指纹那套已随补货入口删除 ✓');
   assert.equal(writeSrc.includes('const submitReplenish ='), false, '补货老路径已删除（塞回即红 ✓）');
-  assert.ok(writeSrc.includes('const submitPurchaseReturn ='), '退货老路径照旧在 ✓');
+  assert.equal(writeSrc.includes('submitPurchaseReturn'), false, '退货老路径已随扫码退货删除（塞回即红 ✓）');
   // ⑤ 尺码规则**不搬不改**（§8 #8 / §13 #27）
   const scanPageSrc = fs.readFileSync(path.join(__dirname, '..', 'src/config/scanPage.js'), 'utf8');
   assert.ok(scanPageSrc.includes('REALM_SIZE_BEHAVIOR'), '尺码规则仍只有 `config/scanPage.js` 一处 ✓');

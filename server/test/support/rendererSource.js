@@ -29,8 +29,7 @@ const ORDER = [
   'stockBlock.js',
   'script.js',
   'paymentBlock.js',
-  'multiItemBlock.js',
-  'returnBlock.js',
+  // 🔴 2026-12-07：`multiItemBlock.js` / `returnBlock.js` 随扫码采购退货删除。
   'realmBlock.js',
   'index.js',
 ];

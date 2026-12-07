@@ -177,9 +177,7 @@ const SESSION_KEYED_METHODS = Object.freeze([
   'clearSale',
   'saveSaleProgress',
   'completeSale',
-  'completePurchaseReturn',
   'markSaleFailed',
-  'markPurchaseReturnFailed',
   'clearInterruptedSale',
 ]);
 
@@ -204,16 +202,15 @@ const createSessionScopedSessions = (sessions, pageToken) => {
 /**
  * 写服务的请求级包装：把 token 作为 `sessionKey` **注入到写方法入参**。
  *
- * 覆盖 task-2 点名的写方法（2026-12-02 起补货那条已退场）：
+ * 覆盖 task-2 点名的写方法（2026-12-02 起补货那条已退场；2026-12-07 起扫码退货也已退场）：
  *   `addSaleLine`（加货）· `submitSale`（提交）· `clearDraft`（清空）
- *   · `submitPurchaseReturn`（退货）
  * 外加一个薄透传 `saveDraftLines`（资金页两步走那半：它第一个参数就是会话键）。
  *
  * 🔴 `token` 为空 ⇒ **原样返回 base**（旧页面 / 无 cookie ⇒ 今天那套 openId 共享路径，
  *    一字不改、也不会因为多传一个 `sessionKey: ''` 改变任何既有入参形状）。
  */
 const PAGE_SESSION_INPUT_METHODS = Object.freeze([
-  'addSaleLine', 'clearDraft', 'submitSale', 'submitPurchaseReturn',
+  'addSaleLine', 'clearDraft', 'submitSale',
 ]);
 
 const withPageSession = (writeService, pageToken) => {
@@ -271,15 +268,7 @@ const createLegacySessionProbe = ({ getSessions, openIdOf }) => async (req) => {
   );
 };
 
-/**
- * 过渡期的另一格：**首访页面上的那把旧键**（页面是用 `openId` 的键渲染的）第一次带着
- * token 提交**补货 / 退货**时，token 会话还是**全新**的 ⇒ 它的轮次键（`…:1`）与她那把旧键对不上
- * ⇒ 既有写层会判"这一页已经提交过了"（页面 200 但后台失败 ✗）。
- * 修法**只在这一格、只对首次**：token 会话还不存在、而她带来的键正是**旧路径第 1 轮那把**
- * （`submitKeyFor(openId, null, flow)` 的确定性值）⇒ 把这一把键**采纳**进 token 会话
- * （只动本地会话的 `key` 字段 —— 与写层 `revive` 采纳 `submitKey` 同一个做法 ✓ 不碰业务表 ✓）。
- * ⚠️ 其它情况（会话已存在 / 键不是旧路径第 1 轮 / 没有 token）⇒ **一个字都不动**。
- */
+// 🔴 2026-12-07：首访旧键采纳（`createFirstVisitKeyAdopter`）随扫码采购退货退场删除。
 /** 把 router 内配置的绝对路径补上当前挂载前缀（`/s` / `/r`）——签名/上报端点都在同一个 router 下。 */
 const mountedPathOf = (req, configuredPath) => {
   const base = String(req?.baseUrl || '').replace(/\/+$/, '');
@@ -288,23 +277,7 @@ const mountedPathOf = (req, configuredPath) => {
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 };
 
-const createFirstVisitKeyAdopter = ({ getSessions }) => async ({ chain, openId, sessionKey, submitKey }) => {
-  const sessions = typeof getSessions === 'function' ? getSessions() : null;
-  if (!sessionKey || !submitKey || !sessions || typeof sessions.get !== 'function') return;
-  // 2026-12-02：补货扫码链退场 ⇒ 这里只服务「采购退货」这一条（其余 chain 原样不动）。
-  if (chain !== 'purchase_return') return;
-  const flow = 'purchase_return';
-  const legacyKey = typeof sessions.submitKeyFor === 'function'
-    ? sessions.submitKeyFor(openId, null, flow) : '';
-  if (!legacyKey || String(submitKey) !== String(legacyKey)) return;
-  if (await sessions.get(sessionKey).catch(() => null)) return;
-  const created = await sessions.ensure(sessionKey).catch(() => null);
-  if (!created) return;
-  const blockName = 'purchaseReturn';
-  await sessions.store.update(sessions.idOf(sessionKey), (session) => ({
-    [blockName]: { ...((session || {})[blockName] || {}), key: String(submitKey) },
-  })).catch(() => null);
-};
+
 
 module.exports = {
   PAGE_TOKEN,
@@ -318,7 +291,6 @@ module.exports = {
   pageSessionKey,
   pageSessionKeyOfRequest,
   createLegacySessionProbe,
-  createFirstVisitKeyAdopter,
   mountedPathOf,
   createSessionScopedSessions,
   withPageSession,

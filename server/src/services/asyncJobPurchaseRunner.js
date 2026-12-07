@@ -16,11 +16,11 @@
  */
 const { ASYNC_JOB_TYPES, ASYNC_JOB_STATUS } = require('../config/asyncJobs');
 
-/** 链路 id → 统一任务类型。`return` 是「多货品退货」链的 id，`purchase_return` 是老扫码退货链的 id。 */
+/** 链路 id → 统一任务类型。`return` 是「多货品退货」（工作台退货）链的 id。
+ *  🔴 2026-12-07：老扫码退货链的 id `purchase_return` 随扫码退货一起删除（只剩 `return`）。 */
 const CHAIN_JOB_TYPES = Object.freeze({
   replenish: ASYNC_JOB_TYPES.PURCHASE_REPLENISH,
   return: ASYNC_JOB_TYPES.PURCHASE_RETURN,
-  purchase_return: ASYNC_JOB_TYPES.PURCHASE_RETURN,
   accept: ASYNC_JOB_TYPES.PURCHASE_ACCEPTANCE,
   accessory_purchase: ASYNC_JOB_TYPES.PURCHASE_ACCESSORY,
   procurement_modify: ASYNC_JOB_TYPES.PROCUREMENT_MODIFY,

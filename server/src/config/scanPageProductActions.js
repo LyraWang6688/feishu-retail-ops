@@ -5,7 +5,7 @@
  *   · **库存调整** —— 点一下直达 工作台 → 库存 → 手工调整 → 单双调整，并带出这一款；
  *   · **信息完善** —— 只在「商品信息缺失 / 标签信息缺失」不是「齐备」时出现；按钮只显示固定文案。
  *
- * 两个领域共用同一张货品卡（`views/scanPage/layout.js` 的 `identityHtml`）⇒ 写一处、两页都有。
+ * 仅「销售 / 库存」两个领域渲染这一张货品卡（2026-12-07 起扫码采购退货领域已退场）。
  * 链接一律**相对路径**（`/workbench/?…`）⇒ 与扫码页同源、共用同一个飞书会话 cookie。
  *
  * ⚠️ `adjustHrefTemplate` 里的 `{recordId}` 由服务层用 `encodeURIComponent` 填；
@@ -15,10 +15,10 @@ const { readList, readString } = require('./envValue');
 
 const PRODUCT_ACTIONS = Object.freeze({
   // 哪些领域显示。库存页也要显示「库存调整」（2026-11-25 业务负责人）。
-  realms: Object.freeze(readList(process.env, 'SCAN_PAGE_PRODUCT_ACTIONS_REALMS') ?? ['sales', 'purchase_return', 'inventory']),
+  realms: Object.freeze(readList(process.env, 'SCAN_PAGE_PRODUCT_ACTIONS_REALMS') ?? ['sales', 'inventory']),
   // 库存调整也出现在库存页；信息完善仍只在会建单的领域。
-  adjustRealms: Object.freeze(readList(process.env, 'SCAN_PAGE_PRODUCT_ADJUST_REALMS') ?? ['sales', 'purchase_return', 'inventory']),
-  infoRealms: Object.freeze(readList(process.env, 'SCAN_PAGE_PRODUCT_INFO_REALMS') ?? ['sales', 'purchase_return']),
+  adjustRealms: Object.freeze(readList(process.env, 'SCAN_PAGE_PRODUCT_ADJUST_REALMS') ?? ['sales', 'inventory']),
+  infoRealms: Object.freeze(readList(process.env, 'SCAN_PAGE_PRODUCT_INFO_REALMS') ?? ['sales']),
   adjustLabel: readString(process.env, 'SCAN_PAGE_PRODUCT_ADJUST_LABEL', '库存调整'),
   adjustHrefTemplate: readString(
     process.env,

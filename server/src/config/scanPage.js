@@ -173,9 +173,7 @@ const TEXTS = Object.freeze({
   //     ⇒ `REALM_EMPTY_TEXT_KEYS.accept` 也一起删了 ⇒ 这句**没有任何读取点**（死文案 ✗）。
   //   ⚠️ 验收能力**一个字没删** ✗：它在**工作台**那条路上（工作台自己的文案在
   //      `config/workbenchArrival.js`，与本文件无关 ✓）。
-  // ⭐ 2026-10-13（配品页）：这一块原来借用了「补货」那句（说的是尺码清单✗ 与配品无关）⇒ 单独一句 ✓
-  // ⭐ 2026-10-14 晚：退货自己的人话（她截图里退货页显示配品 —— 那条口径已随配品搬走 ✗）
-  realmEmptyReturnBody: '这一款现在没有可退的尺码。',
+  // 🔴 2026-12-07：`realmEmptyReturnBody` 随扫码采购退货整条退场删除（领域已退场）。
   // ⭐ 2026-10-13：「上新」那一块（外链 tab的兵底）—— 不迷路、不冒充建单表单
   realmEmptyNewBody: '「上新」是一张飞书表单：点切换条上那一颗就直接去填。',
   // ⭐ 验收领域自己开工（她点【验收】时看到的那一块）：
@@ -688,85 +686,8 @@ const SALE_SUCCESS = Object.freeze({
   message: '已提交成功，数据会更新',
 });
 
-/**
- * 退货表单的**用户可见文案**（task-23）——
- *   · `stockLabel` / `stockUnknown`：每行那个"当前库存数量"列（**取不到就如实说，不显示假数字** ✗）；
- *   · `sizesUnknown`：连尺码都取不到时那句人话（**不硬编一串假尺码** ✗）；
- *   · 后三条 = **前端拦截**时给她的人话（`AC-RT3` / `AC-RT4`）；
- *   · `hintView` = 那句人话挂在哪儿（脚本按它找元素，**脚本里不写死任何文字** ✗）。
- */
-const RETURN_FORM = Object.freeze({
-  stockLabel: '当前库存',
-  stockUnknown: '库存数量暂时取不到，请以实物为准',
-  sizesUnknown: '暂时取不到这一款的尺码，请稍后重试或手动核对',
-  // ⭐⭐ 2026-10-15（task-31 · 她真机 21:47："扫有库存的款点退货 ⇒ **只有一颗按钮**"）：
-  //   只读复现证明**不是**"有数据不画"（同一款 `HL55173-1|黑色|A` ⇒ `rows=11`、退货块 **11 行** ✓）；
-  //   唯一能画出"一句人话 + **一颗**按钮"的路径是 `realmEmptyHtml` **通用兜底卡** ——
-  //   它出现在"退货表单**根本没画出来**"时（写入口没接上 / 会话没认出来 ⇒ `write` 为空 ✗）。
-  //   🔴 那张卡的句子是「**这一款现在没有可退的尺码。**」——**这一款明明有库存**时这么说就是**误导** ✗
-  //   ⇒ 这里给它一句**如实**的（表单没接上 ≠ 没有可退的尺码 ✓ 两件事分开 ✗）。
-  formMissing: '退货这一块暂时没接上，请刷新这一页重试',
-  // ⭐⭐ 2026-10-29（业务负责人 HTML 批注：「这里的框是干啥用的呀？」）：
-  //   退货**不再有勾选框** ⇒ 人话跟着换成"填数量"的说法（"填 0 = 不退"一一对应 ✓）。
-  sizesRequiredText: '请先在要退的尺码后面填数量（不填 / 填 0 = 不退）',
-  quantityInvalidText: '退货数量要填 0 或正整数（不填 / 填 0 = 不退），且不超过上限',
-  sizesLimitText: '一次填了太多尺码，请分批退',
-  // 数量输入框的占位（只在数量模式用；空值 = 这一码不退 ✓）
-  quantityPlaceholder: '不填 / 填 0 = 不退',
-  returnReasonLabel: '退货原因（可不填）', returnReasonPlaceholder: '选填，例如：尺码不合 / 颜色不对', returnReasonMaxLength: 200,
-  amountCostMissing: '这一款成本没填，请手动填金额', amountResetLabel: '恢复系统金额',
-  // ⭐⭐ 2026-10-29（业务负责人 HTML 批注：「这里如果我不填金额可以提交吗？前端有没有必填的拦截啊」）：
-  //   退货「整单金额」**前端就拦**（不再让她先跑一趟服务器再看 400 页）；人话走配置 ✓
-  //   ⚠️ 服务端那道闸门**照旧在**（`purchaseAmountMissing/Invalid` ⇒ 400 + 人话 + 零写入）——
-  //     前端只是"早一步 + 不让她白填别的东西"；判据在 `scanPurchaseAmountRequired` 的 AC-PA* ✓
-  amountRequiredText: '「整单金额」必填：请先填一个大于 0 的数字，再点退货',
-  // 那句人话挂在哪个 `data-view`（脚本按它找槽位；没有槽位就插一个在表单最上面 ✓）
-  amountHintView: 'return-amount-required',
-  // ⭐⭐ 2026-10-15（task-28 · 她逐字）：「退货**严格按照实时库存里的数据来，只展示有数量的尺码**」
-  //   ⇒ 整款都没有库存（全是 0）时的那句人话（**不许空白** ✗）；
-  //   ⚠️ 与 `sizesUnknown`（**取不到**那把尺码）**是两件事** ✗ —— 别混。
-  noReturnableStock: '这一款现在没有可退的库存',
-  // ⭐⭐ 2026-10-15 晚（业务负责人拍板，逐字）：「**退货数量要限制"不能超过当前库存数量"**」
-  //   ⇒ `{size}` / `{stock}` 两个占位由**客户端**填（脚本里不出现任何汉字 ✗）：
-  //      例「43 码库存只有 2 双，退货不能超过它」✓
-  //   ⚠️ **库存取不到的行不许按 0 拦** ✗ —— 那一行**不带**上限（她只会看到"库存暂时取不到"那句人话 ✓）。
-  stockLimitText: '{size} 码库存只有 {stock} 双，退货不能超过它',
-  hintView: 'return-form-hint',
-  // ⭐⭐ 2026-10-16（业务负责人真机截图 + 逐字）：「把**最下面的蓝色按钮**改为「**退货**」」
-  //   改前逐字：那颗按钮的文字来自**写侧**配置 `SCAN_WRITE.texts.returnButton = '生成采购退货'`（`config/scanWrite.js:685`）
-  //   改后逐字：**退货 tab 这一颗**改读本键 = `'退货'`（**只动渲染层那一颗按钮的文字** ✓）
-  //   依据：她 2026-10-16 真机截图（退货 tab · 货品 832-500）＋ 逐字「最下面的蓝色按钮改为「退货」」
-  //   ⚠️ 为什么新增在这里、而不是改 `config/scanWrite.js` 的 `returnButton`：
-  //     ① 写侧文件**不在本任务写作用域内**（红线：那个文件一个字不动 ✗）；
-  //     ② 退货**领域**的渲染文案本来就只有一份家 —— 本对象（`stockLimitText` / `hintView` … 都在这里 ✓），
-  //        ⇒ 放进来才是"配置先行 + 一处定义" ✓（下次她再改字，**只改这一行** ✓）。
-  //   🔴 写侧那句 `returnButton` **一个字不动** ✗ —— 它还服务**提交异常页**里那句人话
-  //      （「请再点一次【生成采购退货】」，`scanWrite.js:697` / `:731`），她这次**没点**那些 ✗。
-  submitLabel: '退货', delistPrompt: '这一款退货后就没有库存了，是否同时下架？',
-  // 2026-11-27：退货 / 预览双区（供应商 → record ID → 尺码×数量 + 金额）。
-  returnTab: '退货', previewTab: '预览',
-  previewTitle: '本单退货预览',
-  previewHint: '每个供应商会生成一个独立的退货批次',
-  previewBatch: '将生成 1 个退货批次',
-  previewSupplier: '供应商',
-  previewUnassigned: '未标注供应商',
-  previewEmpty: '还没有可预览的退货货品',
-  previewAmount: '金额',
-  previewSubtotal: '小计',
-  previewTotal: '合计',
-  previewEntry: '{size}码×{qty}',
-  previewQtyUnit: '双', previewSeparator: '、',
-  // 2026-12-05：退货当前页草稿自动保存（数量 + 金额；落现有 scan_sessions）。
-  draftVersion: 1,
-  draftDebounceMs: 1000,
-  draftMaxWaitMs: 5000,
-  draftSaving: '保存中…',
-  draftSaved: '已保存',
-  draftSavedAt: '已保存 {time}',
-  draftUnsaved: '有未保存修改',
-  draftSaveFailed: '草稿保存失败，稍后自动重试',
-  draftRestored: '已恢复上次填写',
-});
+// 🔴 2026-12-07：`RETURN_FORM`（退货 tab 的文案 / 前端拦截话术 / 预览与草稿文案）随
+//   扫码采购退货整条退场删除；退货能力现在只走**工作台退货**（`config/returnWorkspace.js`）。
 
 // 🔴 2026-11-27：`REPLENISH_FORM`（补货 tab 的按钮文案 ＋ 金额行开关）随补货扫码页一起删除。
 //   业务负责人：「采购页扫一扫要有；其他的补货不需要」⇒ 补货领域已退场，页面不再渲染它。
@@ -805,7 +726,7 @@ const SCAN_PAGE = Object.freeze({
    *      ③ **前端拦住"一个都没勾 / 数量非法"**（后端那道 `return_empty` **仍在** ⇒ 两层 ✓）
    *   ⚠️ 用户可见文案都在 `src/config/**`（中文的家）✓ —— 渲染层与那段脚本**一个汉字都不写** ✗。
    */
-  returnForm: RETURN_FORM, saleDelistPrompt: '这一单卖完后库存为 0，是否同时下架？',
+  saleDelistPrompt: '这一单卖完后库存为 0，是否同时下架？',
   delistConfirm: '同时下架',
   delistCancel: '暂不下架',
   // ⭐ 2026-11-26（卖完下架确认）：销售提交时的确认层文案（服务端渲染，配置先行）。
@@ -837,7 +758,8 @@ const SCAN_PAGE = Object.freeze({
   realmBar: {
     newFormUrl: resolveProductNewFormUrl(process.env),
     // 🔴 2026-11-27：`replenish` 随补货扫码页一起从 order 里删除（配置里不留补货）。
-    order: ['inventory', 'sales', 'purchase_return'],
+    // 🔴 2026-12-07：`purchase_return` 随扫码采购退货一起从 order 里删除（领域已退场）。
+    order: ['inventory', 'sales'],
     // ⭐ 2026-10-17：默认值从登记表取（`SCAN_ENTRY_REALM_BAR_LABEL` 可覆盖）⇒ 改一处即改页面 ✓
     scanLabel: readString(process.env, 'SCAN_ENTRY_REALM_BAR_LABEL', SCAN_ENTRIES.texts.realmBarLabel),
   },

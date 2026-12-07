@@ -75,12 +75,7 @@ const inventoryFoldedSizes = (html) => {
   return [...b.slice(start, b.indexOf('</details>', start)).matchAll(/data-folded-size="(\d+)"/g)].map((m) => m[1]);
 };
 
-/** 退货页列出的尺码（= 允许退的）。 */
-const returnSizes = (html) => [
-  // ⭐ 2026-10-29（退货改"数量输入即选择"）：勾选框退场 ⇒ 从数量输入的 `data-size` 读；
-  //   "列出来 = 有数量可退"的语义没变 ✓
-  ...fx.blockOf(html, 'purchase_return').matchAll(/data-size="(\d+)"/g),
-].map((m) => m[1]);
+// 🔴 2026-12-07：退货页（`purchase_return`）随扫码采购退货退场 ⇒ 它的尺码读取 helper 一并删除。
 
 const setOf = (list) => [...new Set(list.map(String))].sort((a, b) => Number(a) - Number(b));
 
@@ -169,25 +164,21 @@ test('AC-ST5 ⭐⭐ 同一份实时库存 ⇒ 三页的"有货"集合**完全一
   assert.deepEqual(criterion, ['40', '42', '43', '44', '46'],
     '判据：40/42（门盒样品）+ 43（**仓库**）+ 44（**未标状态**）+ 46（特殊码有货）—— 统一不看状态 ✓');
 
-  // ② 三页各自渲染出来的「有货」集合
+  // ② 两页各自渲染出来的「有货」集合
   const salesHtml = page(view, 'sales');
-  const returnHtml = page(view, 'purchase_return');
   const inventoryHtml = page(view, 'inventory');
 
   const inventoryInStock = setOf(inventoryRows(inventoryHtml).filter((row) => row.total > 0).map((row) => row.size));
   assert.deepEqual(inventoryInStock, criterion, '库存页：那一行四种状态的合计 > 0 ⇒ 有货（**基线**）');
   assert.deepEqual(setOf(salesGroupSizes(salesHtml, 'in_stock')), criterion, '销售页「有货（现货）」段');
-  assert.deepEqual(setOf(returnSizes(returnHtml)), criterion, '退货页列出的尺码（可退）');
 
-  // ③ 🔴 三页**必须**彼此相同（这才是她说的"口径和库存是一样的了"）
+  // ③ 🔴 两页**必须**彼此相同（这才是她说的"口径和库存是一样的了"）
   assert.deepEqual(setOf(salesGroupSizes(salesHtml, 'in_stock')), inventoryInStock, '销售 ⇔ 库存');
-  assert.deepEqual(setOf(returnSizes(returnHtml)), inventoryInStock, '退货 ⇔ 库存');
 
   // ④ 「仓库」那一行（43）与「未标状态」那一行（44）**三页都必须算它有货**
   //    （这正是她 2026-10-16 要的；旧口径下这两行三页都说"没有" ⇒ 打架 ✗）
   for (const [label, set] of [
     ['销售页', setOf(salesGroupSizes(salesHtml, 'in_stock'))],
-    ['退货页', setOf(returnSizes(returnHtml))],
     ['库存页', inventoryInStock],
   ]) {
     assert.ok(set.includes('43'), `${label} 必须把「仓库 2 双」的 43 算有货（统一不看状态 ✓）`);
@@ -216,10 +207,9 @@ test('AC-ST5 ⭐⭐ 同一份实时库存 ⇒ 三页的"有货"集合**完全一
 // AC-ST6 ⭐⭐ 她那把 44 码复刻（只有「未标状态」= 1 ⇒ 三页都必须认为它有货）
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-ST6 ⭐⭐ 她的 44 码（只有「未标状态」= 1）⇒ 三页都说有货', () => {
+test('AC-ST6 ⭐⭐ 她的 44 码（只有「未标状态」= 1）⇒ 销售 / 库存都说有货', () => {
   const view = HER_44_VIEW;
   const salesHtml = page(view, 'sales');
-  const returnHtml = page(view, 'purchase_return');
   const inventoryHtml = page(view, 'inventory');
 
   // ① 销售页：44 必须在「有货（现货）」那一段（改前它在「现在没有（预订）」✗）
@@ -230,11 +220,7 @@ test('AC-ST6 ⭐⭐ 她的 44 码（只有「未标状态」= 1）⇒ 三页都�
 
   // 🔴 2026-11-27：补货扫码页已删除 ⇒ 补货页 44 那一格的断言随页面退场；销售 / 退货 / 库存三条判据一条没动 ✓。
 
-  // ③ 退货页：允许退 44（改前整款写"没有可退的库存" ✗）
-  assert.deepEqual(setOf(returnSizes(returnHtml)), ['44'], '退货页列出 44（有数量 ⇒ 可退 ✓）');
-  assert.equal(returnHtml.includes(`data-view="return-no-stock"`), false, '不再写"这一款现在没有可退的库存"');
-  assert.match(returnHtml, /data-stock="1"[^>]*data-size="44"/,
-    '44 那一行的库存上限 = 1（退货数量不许超过它 ✓）');
+  // 🔴 2026-12-07：退货页随扫码采购退货退场 ⇒ 那几条退货页断言删除。
 
   // ④ 库存页：44 那一行只有「未标状态」= 1（她截图那一行**没变** —— 它本来就是对的 ✓）
   const row44 = inventoryRows(inventoryHtml).find((row) => row.size === '44');
@@ -317,18 +303,9 @@ test('AC-ST9 ⭐⭐ 库存页与另外两页对同一份数据的 total 必须�
     const inventoryHtml = page(view, 'inventory');
     const heading = new RegExp(`<h2 class="stock__heading">${SCAN_PAGE.texts.stockHeading.replace('{total}', String(view.total))}</h2>`);
     assert.match(inventoryHtml, heading, `库存页标题必须写「共 ${view.total} 双」`);
-    // ④ 退货页列出的数量列之和也要 = total（"退货展示实时库存里所有的数据" ✓）
-    const returnCounts = [...fx.blockOf(returnHtmlOf(view), 'purchase_return')
-      .matchAll(/data-view="return-stock">(\d+)</g)].map((m) => Number(m[1]));
-    assert.equal(returnCounts.reduce((sum, n) => sum + n, 0), view.total,
-      '退货页每行的"当前库存数量"之和也要 = total');
+    // 🔴 2026-12-07：退货页随扫码采购退货退场 ⇒ 它的数量列断言删除。
   }
 });
-
-/** 退货页（`AC-ST9` 里用一次；独立出来免得读串）。 */
-function returnHtmlOf(view) {
-  return page(view, 'purchase_return');
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // AC-ST5b 三页装配自证：三页都真的渲染出来了（防"某页是空串"的假绿）

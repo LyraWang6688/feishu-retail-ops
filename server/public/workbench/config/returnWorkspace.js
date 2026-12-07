@@ -15,8 +15,7 @@ export const RETURN_WORKSPACE_UI = Object.freeze({
     tabAdjust: '退货区',
     tabPreview: '已加货品',
     empty: '这一单还没有退货货品，先扫码添加一件。',
-    currentDraft: '还有一件当前页草稿没有加入本单。',
-    currentDraftLink: '继续编辑当前页草稿',
+    // 🔴 2026-12-07：currentDraft / currentDraftLink 随扫码采购退货退场删除。
     scan: '扫码添加退货货品',
     scanAgain: '继续扫码',
     save: '加入本单',

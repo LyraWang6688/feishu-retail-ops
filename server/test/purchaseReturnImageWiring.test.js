@@ -407,134 +407,10 @@ const submitThroughRoute = async (harness, { base, number = NUMBER_A, form = {},
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
-// AC-RI1 ⭐⭐ 线上同路径：装配之后 `webhooks` 非空 ⇒ 不再 `no_image_pipeline`
+// 🔴 2026-12-07：扫码退货整条退场 ⇒ 本文件里「扫码页路由装配」那几条判据（RI0/RI1/RI2/
+//   RI3a/RI4/RI6）删除。装配件 `services/purchaseReturnImageWiring.js` **文件保留**
+//   （工作台退货随后会接上它）—— 它对**写入件**的接线仍由下面这条 RI3b 钉着。
 // ═══════════════════════════════════════════════════════════════════════════
-
-test('AC-RI0 退货提交把这一款退完 ⇒ 先出下架确认层（确认前零写入）', async () => {
-  login();
-  const h = createHarness();
-  try {
-    await withServer(h.app, async (base) => {
-      const page = await getReturnPage(base, NUMBER_A);
-      const submitKey = submitKeyOf(page.html);
-      assert.ok(submitKey, '页面必须带 submit_key');
-      const response = await postReturn(base, {
-        number: NUMBER_A,
-        form: { submit_key: submitKey, return_qty_41: '1' },
-      });
-      assert.equal(response.status, 200, '首次提交卖完 ⇒ 先出确认层（200），不是 303');
-      const html = await response.text();
-      assert.match(html, /data-delist-confirm/, '要出确认层');
-      assert.match(html, /name="delist_pick" value="prod_A" checked/, '逐 recordId 一行、默认勾选');
-      assert.equal(h.renders.length, 0, '确认前零写入（不出图）');
-      assert.equal(h.messages.length, 0, '确认前零通知');
-    });
-  } finally { h.cleanup(); }
-});
-
-test('AC-RI1 ⭐⭐ 扫码页退货 POST（真路由→真引擎→真写入件→真 deliverSupplierImages）⇒ 装配的 webhooks 非空 ⇒ 不再 no_image_pipeline', async () => {
-  login();
-  const h = createHarness();
-  const logs = captureLogs();
-  try {
-    // ① 装配本身（**生产那套装配**用的同一个函数、同一份配置）⇒ 给的是**真**出图链路 ✓
-    const options = resolvePurchaseReturnImageOptions({
-      gateway: h.gateway, config: SCAN_WRITE.purchaseReturn.imageDelivery,
-    });
-    assert.equal(options.webhooks instanceof PurchaseWebhookService, true,
-      '🔴 装配必须给出**真** `PurchaseWebhookService`（给空 / 给别的 ⇒ 线上还是 no_image_pipeline ✗）');
-    assert.equal(typeof options.webhooks.deliverSupplierImages, 'function',
-      '出图那一步必须是既有的 `deliverSupplierImages`（**不发明第二套** ✗）');
-    // 探针：关掉配置 ⇒ 一个键都不接（证明上面那条不是"构造函数自己变出来的"✓）
-    assert.deepEqual(
-      Object.keys(resolvePurchaseReturnImageOptions({ gateway: h.gateway, config: { enabled: false } })), [],
-      '配置关着 ⇒ 装配**什么都不接**（写入口维持原状、并如常记 no_image_pipeline ✓）',
-    );
-
-    // ② 真链路（扫码页那一页 GET 出来的 key ⇒ POST ⇒ 后台那一跑写完）
-    await withServer(h.app, async (base) => {
-      await submitThroughRoute(h, { base, form: { return_qty_41: '1' } });
-    });
-    // ③ 出图 / 发群那一整条**真的跑过**（她 20:12 那次缺的正是这一步）
-    assert.equal(h.renders.length, 1, '1 件退货 ⇒ 出图那一步被调了一次 ✓');
-    assert.equal(h.messages.length, 2, '图 + @文字（真的发了两条 ✓）');
-    assert.ok(logs.events('purchase.request.image.group_sent').length >= 1,
-      '⭐ 出图链路真的跑到"发进群"那一步（`purchase.request.image.group_sent` ✓）——'
-      + '这是"接线接上了"的**物理证据**（改前线上永远没有它 ✗）');
-    // ④ 🔴 反向：那一条线上告警**必须消失**
-    assert.equal(logs.lines.some((line) => line.includes('"reason":"no_image_pipeline"')), false,
-      '🔴 装配接上之后**不许**再出现 `no_image_pipeline`（出现 = 这条链路又断了 ✗）');
-    assert.equal(logs.events(SCAN_WRITE.events.returnImageFailed).length, 0,
-      `退货出图那条失败告警（${SCAN_WRITE.events.returnImageFailed}）一条都不许有 ✓`);
-  } finally { logs.restore(); h.cleanup(); }
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// AC-RI2 单货品：1 件 ⇒ 1 张图 ＋ 单据 1 张 ＋ 群消息 2 条（与既有一致 ✓）
-// ═══════════════════════════════════════════════════════════════════════════
-
-test('AC-RI2 单货品退货（1 件）⇒ 1 张图 ＋ 「单据」1 张 ＋ 群消息 2 条（与既有一致 ✓）', async () => {
-  login();
-  const h = createHarness();
-  const logs = captureLogs();
-  try {
-    await withServer(h.app, async (base) => {
-      await submitThroughRoute(h, { base, form: { return_qty_41: '1' } });
-    });
-    assert.equal(h.renders.length, 1);
-    assert.equal(h.renders[0].supplierName, '甲供应商', '供应商由代码读「货品信息.供应商」✓');
-    assert.equal(h.renders[0].title, SCAN_WRITE.purchaseReturn.imageTitle,
-      '标题来自配置（`SCAN_RETURN_IMAGE_TITLE` ✓ 零硬编码）');
-    assert.equal(Number(h.renders[0].items[0].quantity), 1, '图上写的是**实退数** ✓');
-    assert.deepEqual(documentNamesOf(h), [documentFileNameOf('甲供应商', documentSuffix)],
-      '「单据」里 1 张、文件名 = `documentFileNameOf`（唯一一处拼法 ✓）');
-    assert.equal(h.messages.length, 2, '图 + @文字 = 2 条 ✓');
-    assert.equal(entriesOf(h, 'purchaseOrderBatch').length, 1, '主表 1 行 ✓');
-    assert.equal(entriesOf(h, 'purchaseRequest').length, 0, '退货不写采购明细 ✓');
-    assert.equal(logs.lines.some((line) => line.includes('"reason":"no_image_pipeline"')), false);
-  } finally { logs.restore(); h.cleanup(); }
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// AC-RI3 多货品 / 多供应商：2 家 ⇒ 2 组 · 2 张图；同一份提交重放 ⇒ +0
-// ═══════════════════════════════════════════════════════════════════════════
-
-test('AC-RI3a ⭐ 2 个供应商 ⇒ 2 个独立退货批次 + 2 张供应商图', async () => {
-  login();
-  const h = createHarness();
-  const logs = captureLogs();
-  try {
-    await withServer(h.app, async (base) => {
-      await submitThroughRoute(h, {
-        base,
-        form: { return_qty_41: '1' },
-        multiItems: [
-          // 2026-11-27：扫码页按供应商拆批 ⇒ 载荷必须带供应商 id（空 id 不能再靠 service 逐行猜）
-          { product_record_id: 'prod_A', number: NUMBER_A, item_no: 'KA', color: '黑色', supplier_record_id: 'sup_a', amount_cents: 39900, entries: [] },
-          { product_record_id: 'prod_B', number: NUMBER_B, item_no: 'KB', color: '黑色', supplier_record_id: 'sup_b', amount_cents: 10000, entries: [{ size: '41', quantity: '1' }] },
-        ],
-      });
-    });
-    assert.equal(h.renders.length, 2, '🔴 2 家供应商 ⇒ **2 张退货单**（1 张 = 混在一起 ⇒ 红）');
-    const bySupplier = new Map(h.renders.map((render) => [render.supplierName, render]));
-    assert.deepEqual([...bySupplier.keys()].sort(), ['乙供应商', '甲供应商'], '两家各一张、不重不漏 ✓');
-    assert.deepEqual(bySupplier.get('甲供应商').items.map((item) => item.item_no), ['KA'],
-      '每组**只含该供应商的行**（混进去 ⇒ 红 ✓）');
-    assert.deepEqual(bySupplier.get('乙供应商').items.map((item) => item.item_no), ['KB']);
-    assert.deepEqual(
-      documentNamesOf(h).sort(),
-      ['甲供应商', '乙供应商'].map((name) => documentFileNameOf(name, documentSuffix)).sort(),
-      '「单据」每组一张、文件名用同一个拼法 ✓',
-    );
-    assert.equal(h.messages.length, 4, '2 组 ×（图 + @文字）= 4 条 ✓');
-    assert.equal(entriesOf(h, 'purchaseOrderBatch').length, 2, '2 个供应商 ⇒ 2 个独立退货批次');
-    assert.deepEqual(
-      entriesOf(h, 'purchaseOrderBatch').map((batch) => batch.fields['货单金额']).sort(),
-      [100, 399], '每批只写本供应商金额',
-    );
-    assert.equal(logs.lines.some((line) => line.includes('"reason":"no_image_pipeline"')), false);
-  } finally { logs.restore(); h.cleanup(); }
-});
 
 test('AC-RI3b ⭐ 幂等：同一份提交重放 ⇒ 图 +0 · 群消息 +0 · 附件 +0（装配件给的那一份真出图链路）', async () => {
   const h = createHarness();
@@ -588,32 +464,6 @@ test('AC-RI3b ⭐ 幂等：同一份提交重放 ⇒ 图 +0 · 群消息 +0 · �
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
-// AC-RI4 🔴 反向哨兵 / 探针：装配那一行**不接** ⇒ no_image_pipeline 出现 ⇒ 判据会红
-// ═══════════════════════════════════════════════════════════════════════════
-
-test('AC-RI4 🔴 探针：关掉出图开关（= 装配那几行不接）⇒ **no_image_pipeline 出现** ⇒ AC-RI1/RI2 的断言会红', async () => {
-  login();
-  const h = createHarness({
-    purchaseReturn: { ...SCAN_WRITE.purchaseReturn, imageDelivery: { enabled: false } },
-  });
-  const logs = captureLogs();
-  try {
-    await withServer(h.app, async (base) => {
-      await submitThroughRoute(h, { base, form: { return_qty_41: '1' } });
-    });
-    // ⭐ 这就是**改前线上**的那一刻：账走了（批次行在）、图一张没发 ✗
-    assert.equal(entriesOf(h, 'purchaseOrderBatch').length, 1, '账照走（这条链路本来就不受影响 ✓）');
-    assert.equal(h.renders.length, 0, '没接线 ⇒ 一次出图都没有 ✗（这正是线上那个缺陷）');
-    assert.equal(h.messages.length, 0, '群里一条消息都没有 ✗');
-    const failed = logs.events(SCAN_WRITE.events.returnImageFailed);
-    assert.equal(failed.length >= 1, true, `必须留下那条 warn（${SCAN_WRITE.events.returnImageFailed}）✓`);
-    assert.equal(failed.some((line) => line.includes('"reason":"no_image_pipeline"')), true,
-      '⭐ 本文件 AC-RI1/RI2 里那条"不许出现 no_image_pipeline"的断言，**在这里真的能红** ✓'
-      + '（探针 ⇒ 判据不是空跑 ✓）');
-  } finally { logs.restore(); h.cleanup(); }
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
 // AC-RI5 🔴 冻结件：`services/scanWriteService.js` 逐字节没动
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -631,32 +481,27 @@ test('AC-RI5 🔴 冻结件 `services/scanWriteService.js` 与 main **逐字节�
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
-// AC-RI6 🔴 源码哨兵：装配处真的接上了 ＋ 路由里没有写链路服务名（既有口径不放宽）
+// AC-RI7 ⭐ 装配件本身（**保留件**）：开 ⇒ 真出图链路；关 / 无网关 ⇒ 不接；overrides 直通
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-RI6 🔴 源码哨兵：路由装配处出现 `purchaseReturnOptions` ＋ 代码行里**没有**写链路服务名', () => {
-  const route = scanPageSource();
-  assert.ok(route.includes('createScanWriteService('), '先确认读到的确实是路由源码（防空文件假绿 ✗）');
-  assert.ok(route.includes('purchaseReturnOptions: resolvePurchaseReturnImageOptions({'),
-    '🔴 装配处必须把 `purchaseReturnOptions` 接上（去掉它 ⇒ AC-RI1/RI2/RI3 红 ✓）');
-  // 既有口径（`test/multiItemOrderRoute.test.js` RT5 / `test/scanDraftRouteWiring.test.js` AC-D3i2）：
-  // **代码行**里不许出现写链路的服务名 —— 真名只住在那个装配件里 ✓ 本卡不放宽它 ✗
-  const code = route.split('\n')
-    .filter((line) => {
-      const t = line.trim();
-      return !(t.startsWith('//') || t.startsWith('*') || t.startsWith('/*') || t.startsWith('*/'));
-    })
-    .join('\n');
-  for (const name of ['purchaseWebhookService', 'purchaseReturnService', 'PurchaseWebhookService']) {
-    assert.equal(code.includes(name), false, `🔴 路由的代码行里不许出现 ${name} ✗`);
-  }
-  // ⭐ 2026-10-17 成对迁移（改前逐字 → 改后逐字 → 依据）：
-  //   改前逐字：这里还有**第二圈**——`route.includes(name)`（**连注释一起扫**，禁
-  //     `inventoryService|salesOrderService|purchaseWebhookService`），依据写的是
-  //     「既有哨兵 `test/scanPage.test.js` ④ 连注释一起扫」。
-  //   改后逐字：**这一圈退场** —— ④ 已迁成"剥注释再扫"（注释不是代码 ✓），本圈的立论随之失效；
-  //     **代码行**的禁令仍由上面那圈 `code.includes(name)` 钉着（**没放宽** ✓）。
-  //   依据 = `test/scanPage.test.js` ④ 的 2026-10-17 成对迁移（注释里提到服务名 ≠ 写了调用）。
+test('AC-RI7 ⭐ 装配件：开 ⇒ 真 PurchaseWebhookService；关 / 无网关 ⇒ 不接；overrides 直通', () => {
+  const gateway = createFakeGateway();
+  const on = resolvePurchaseReturnImageOptions({
+    gateway, config: SCAN_WRITE.purchaseReturn.imageDelivery,
+  });
+  assert.equal(on.webhooks instanceof PurchaseWebhookService, true,
+    '开 ⇒ 给**真** `PurchaseWebhookService`（工作台接线时直接用这份 ✓）');
+  assert.equal(typeof on.webhooks.deliverSupplierImages, 'function',
+    '出图那一步必须是既有的 `deliverSupplierImages`（不发明第二套 ✗）');
+  assert.deepEqual(
+    Object.keys(resolvePurchaseReturnImageOptions({ gateway, config: { enabled: false } })), [],
+    '配置关着 ⇒ 什么都不接 ✓',
+  );
+  assert.deepEqual(resolvePurchaseReturnImageOptions({ config: { enabled: true } }), {},
+    '没有网关 ⇒ 什么都不接 ✓');
+  const fake = { deliverSupplierImages: async () => ({}) };
+  assert.equal(resolvePurchaseReturnImageOptions({ gateway, config: { enabled: false }, overrides: { webhooks: fake } }).webhooks,
+    fake, 'overrides.webhooks 直通（用例注入替身用 ✓）');
 });
 
 // MUTATION（本卡 · 2 组，每组都在**独立 worktree** 上单独跑过、确认真红，跑完逐字节还原 ✓）：

@@ -81,10 +81,12 @@ const REALMS = Object.freeze([
   //   ⇒ REALMS 里的 `replenish` 项、`REPLENISH_REALM`、`REALM_EMPTY_TEXT_KEYS.replenish`
   //     与 `views/scanPage/replenishBlock.js` 一起退场；旧 `?from=replenish` 按既有口径
   //     「认不出的值一律回落缺省（库存）」✓（不报错、不白屏）。
-  //   ⚠️ `REALM_SIZE_BEHAVIOR.replenish` **保留** —— 退货（`returnBlock`）还在用 `purchaseSizeLines`。
   Object.freeze({ id: 'inventory', label: '库存' }),
-  // ⭐ 「退货」**回到条上**（内部 id `purchase_return` 保留 ✓ 原来 label 被"配品"占着 ⇒ 改回"退货" ✓）
-  Object.freeze({ id: 'purchase_return', label: '退货' }),
+  // 🔴 2026-12-07：**扫码页采购退货（`purchase_return`）整条退场**（业务负责人拍板：退货只走工作台）
+  //   ⇒ REALMS 里那一项、`PURCHASE_RETURN_REALM`、`REALM_EMPTY_TEXT_KEYS.purchase_return`、
+  //   `REALM_TEXTS.purchaseReturn` 与 `views/scanPage/returnBlock.js` 一起删除。
+  //   旧 `?from=purchase_return` 按既有口径「认不出的值一律回落缺省（库存）」✓（不报错、不白屏）。
+  //   ⚠️ 退货能力**不是删功能** ✗ —— 它在**工作台退货**那条路上（`features/returnWorkspace/`）。
   // ⭐⭐ 2026-10-14（业务负责人逐字，最新口径 —— **覆盖 2026-10-13 那次**）：
   //    「**配品**给**迁移到工作台销售里**，新建一个子 tab，**整体都迁移过去**，**只是入口变了，逻辑没有变**」
   //    「把**上新 tab** 也给**去掉吧**」⇒ ⭐ 扫码页**只剩 4 个领域**：销售 · 补货 · 库存 · **退货**
@@ -122,15 +124,14 @@ const DEFAULT_REALM = 'inventory';
 //   依据：`accept` 已从 REALMS 退场（她：「`/s/accept` 这条路要彻底拆掉」）⇒ 这个常量**没有活引用**
 //        （只在这句注释与一句测试注释里出现过）⇒ 留着就是"指向一个不存在的领域"✗。
 // 🔴 2026-11-27：`REPLENISH_REALM` 随补货扫码页一起删除（领域已退场）。
-const PURCHASE_RETURN_REALM = 'purchase_return';
+// 🔴 2026-12-07：`PURCHASE_RETURN_REALM` 随扫码采购退货一起删除（领域已退场）。
 const NEW_REALM = 'new'; // ⭐ 2026-10-13：「上新」= **外链 tab**（不是页面领域）
 
 /** 领域 id → 它"空态"时那句人话的配置键（`config/scanPage.js` 的文案）。 */
 const REALM_EMPTY_TEXT_KEYS = Object.freeze({
   sales: 'realmEmptySalesBody',
   // 🔴 2026-11-27：`replenish: 'realmEmptyPurchaseBody'` 随补货扫码页一起删除（领域已退场）。
-  // ⭐ 2026-10-14 晚：退货用自己的人话 ✓（配品那句随配品一起搬去工作台 ✓）
-  purchase_return: 'realmEmptyReturnBody',
+  // 🔴 2026-12-07：`purchase_return: 'realmEmptyReturnBody'` 随扫码采购退货一起删除（领域已退场）。
   // ⭐⭐ 2026-10-14 晚 cut B：`accept: 'realmEmptyAcceptanceBody'` **删掉**（改前逐字即这一行）
   //   依据：`accept` 已从 REALMS 退场 ⇒ 这两个键都不可能再被取到（`realmEmptyHtml` 查不到键时
   //        走它自己的兜底 ✓）；留着 = 一条指向已退场领域的死映射 ✗。对应的文案
@@ -180,10 +181,7 @@ const REALM_TEXTS = Object.freeze({
   purchaseNoneTag: '无',
   // ⭐ 2026-10-10：原来那句「一键补货（缺的尺码已勾上，默认各 1 双）」是**用法说明**，压成功能名。
   oneTapReplenish: '一键补货',
-  // ⭐ 2026-10-11：采购领域的第二个动作 —— 【退货】（业务负责人：「和"报货"逻辑一样，也走扫码」）。
-  //    这里只放**功能名**（折叠头那两个字），不是一个句子。
-  // ⭐ 2026-10-14 晚（她：配品搬去工作台）⇒ 这一格回到「退货」✓（10-13 临时叫配品那版退场 ✗）
-  purchaseReturn: '退货',
+  // 🔴 2026-12-07：`purchaseReturn: '退货'` 随扫码采购退货一起删除（领域已退场）。
 });
 
 /**
@@ -324,30 +322,6 @@ const saleSizeGroups = (view, behavior = SCAN_PAGE.REALM_SIZE_BEHAVIOR.sales) =>
 const sellableSizeTexts = (view) => new Set(saleSizeGroups(view).inStock.map((item) => item.size_text));
 
 /**
- * ⭐ 采购（补货）那一边的尺码清单：每个尺码的（样品 + 门盒）数量 +
- * 是不是"缺码"（既有口径：该类别在「尺码管理」里有、但**三种状态都没有** ⇒ 默认勾上要补）。
- * 「仓库」里有货的尺码**不预勾**（仓库能出，不必补）—— 与既有缺码口径一致。
- */
-const purchaseSizeLines = (view, behavior = SCAN_PAGE.REALM_SIZE_BEHAVIOR.replenish) => {
-  // ⭐⭐ 2026-10-14 晚（业务负责人逐字）：「一键补货的时候，**特殊码不能默认勾选，但是可录尺码还是显示**」
-  //   ⇒ ⭐ **特殊码照样列出**（可手动勾 ✓）**只是默认不勾** ✗
-  //   ⇒ 判定复用**既有那一处** helper（`specialSizesOfView` ✓ 三处共用 ✓ **不在这里再写一遍 if** ✗）
-  const specialSet = specialSizesOfView(view);
-  return sizeRowsOf(view).map((row) => {
-    const isSpecial = specialSet.has(String(row.size_text));
-    return {
-      size_text: String(row.size_text),
-      sellable: sellableCountOf(row, view?.columns),
-      // 两个领域差别（要不要标缺码 / 缺码要不要默认勾）**全部来自配置** ✓
-      missing: behavior.missing ? Boolean(row.missing) : false,
-      // ⭐ 缺码才默认勾；**特殊码再缺也不默认勾**（但仍在这一行里 ✓ 她能自己勾 ✓）
-      checked: behavior.checkMissingByDefault ? (Boolean(row.missing) && !isSpecial) : false,
-      special: isSpecial,
-    };
-  });
-};
-
-/**
  * ⭐⭐ 2026-10-14：**缺货 ∩ 特殊码** —— 销售 / 库存 / 补货**三处共用这一处判据** ✓
  *   🔴 不许三处各写一遍 if ✗（她定的"配置先行 · 解耦 · 模块化"）
  *   ⚠️ 只认**已标缺货**的行（`row.missing` 来自服务层：缺货 = 可录范围 − 有货 ✓ 含特殊码 ✓）
@@ -358,16 +332,8 @@ const foldedSpecialRowsOf = (view) => {
   return sizeRowsOf(view).filter((row) => Boolean(row.missing) && specialSet.has(String(row.size_text)));
 };
 
-/** 补货那一边：**缺货的特殊码单独一组**（⇒ 折叠块 ✓）· 其余照旧（缺码/默认勾语义不变 ✗） */
-const purchaseSizeGroups = (view, behavior = SCAN_PAGE.REALM_SIZE_BEHAVIOR.replenish) => {
-  const foldedSizes = new Set(foldedSpecialRowsOf(view).map((row) => String(row.size_text)));
-  const lines = purchaseSizeLines(view, behavior);
-  return {
-    lines: lines.filter((item) => !foldedSizes.has(item.size_text)),
-    folded: lines.filter((item) => foldedSizes.has(item.size_text)),
-  };
-};
-
+// 🔴 2026-12-07：`purchaseSizeLines` / `purchaseSizeGroups` 随扫码采购退货一起删除
+//   （唯一调用方是已删除的 `views/scanPage/returnBlock.js`；补货扫码页 2026-11-27 已退场）。
 
 /** `?from=` 的取值 → 领域 id（**认不出来的一律回落缺省**，不报错、不白屏）。 */
 const resolveRealm = (value) => {
@@ -378,7 +344,6 @@ const resolveRealm = (value) => {
 module.exports = {
   REALMS,
   DEFAULT_REALM,
-  PURCHASE_RETURN_REALM,
   REALM_TABS,
   NEW_REALM,
   REALM_EMPTY_TEXT_KEYS,
@@ -388,7 +353,5 @@ module.exports = {
   sellableCountOf,
   saleSizeGroups,
   sellableSizeTexts,
-  purchaseSizeLines,
-  purchaseSizeGroups,
   foldedSpecialRowsOf
 };

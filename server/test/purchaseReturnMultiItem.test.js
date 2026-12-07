@@ -443,152 +443,16 @@ const groupNames = (harness) => harness.renders.map((render) => render.supplierN
 const documentSuffix = SCAN_WRITE.purchaseReturn.fileNameSuffix;
 
 // ═══════════════════════════════════════════════════════════════════════════
-// AC-RS1 一单退货 2 个货品（不同供应商）⇒ 出单按供应商分成 2 组
+// AC-RS2 单货品退货 ⇒ 写入件对"批次级单货品草稿"逐字一致（硬红线）
+// 🔴 2026-12-07：扫码退货整条退场 ⇒ 本文件里「扫码页 POST 真链路」那几条（RS1/RS1b/RS1c/
+//   RS2b）删除；`purchaseReturnService` 仍是**工作台退货**的写入件 ⇒ 下面这几条继续钉它。
 // ═══════════════════════════════════════════════════════════════════════════
-
-test('AC-RS1 ⭐⭐ 一单退货 2 个货品（不同供应商）⇒ **2 个独立退货批次/单号**（每批只含该供应商的行）', async () => {
-  login();
-  const h = createHarness();
-  try {
-    const submitKey = await returnKey(h);
-    await withServer(formApp(h), async (base) => {
-      const response = await postReturn(base, {
-        form: { submitKey, return_qty_41: '1', return_reason: '尺码不合' },
-        multiItems: [
-          // ⚠️ 这是**扫码页真实给出的**形状：`supplier_record_id` 是空的（见 AC-RS3 的只读核查）
-          {
-            product_record_id: 'prod_A', number: NUMBER_A, item_no: 'KA', color: '黑色', supplier_record_id: 'sup_a', amount_cents: 39900, return_reason: '尺码不合', entries: [],
-          },
-          {
-            product_record_id: 'prod_B', number: NUMBER_B, item_no: 'KB', color: '黑色', supplier_record_id: 'sup_b', amount_cents: 10000, return_reason: '颜色不对', entries: [{ size: '41', quantity: '1' }],
-          },
-        ],
-      });
-      assertSubmitToast(response, '一单多货的退货照样先回统一回执 ✓');
-      // ⭐ 2026-10-18（一单多货改异步）：先回成功页 ⇒ **写库在后台** ⇒ 端状态断言前先等它跑完 ✓
-      //   🔴 判据没放宽：批次/明细/分组仍是逐字比，只是先等后台（与销售那条同一手法 ✓）
-      await waitForPendingPurchaseBackgrounds();
-    });
-
-    // ① 2026-11-27：按供应商拆 ⇒ 两个独立批次号 / 两行主表
-    const batches = entriesOf(h, 'purchaseOrderBatch');
-    assert.equal(batches.length, 2, '2 个供应商 ⇒ 2 行主表');
-    assert.equal(h.batchNoCalls(), 2, '号源取两次（每供应商一个号）');
-    assert.equal(SCAN_WRITE.purchaseReturn.behaviorCode, 'PURCHASE_RETURN');
-    for (const batch of batches) {
-      assert.deepEqual(batch.fields['发生行为'], ['bh_return_purchase'],
-        '每行退货批次都要有「采购行为」= 采购退货那一档');
-    }
-    const batchNos = new Set(batches.map((batch) => batch.fields['报货批次号']));
-    assert.equal(batchNos.size, 2, '两个供应商不共用批次号');
-    assert.deepEqual(
-      batches.map((batch) => Number(batch.fields['货单金额'])).sort((a, b) => a - b),
-      [100, 399],
-      '每个批次只写本供应商 record ID 金额（399 / 100）',
-    );
-    const reasonByAmount = new Map(batches.map((batch) => [Number(batch.fields['货单金额']), batch.fields['退货原因']]));
-    assert.equal(reasonByAmount.get(399), '尺码不合', '每个批次的退货原因只汇总本批货品');
-    assert.equal(reasonByAmount.get(100), '颜色不对');
-
-    // ② 2026-11-18：退货不写采购明细；批次保留，库存流水关联退货批次。
-    assert.equal(entriesOf(h, 'purchaseRequest').length, 0, '退货不写采购明细');
-    const ledgers = entriesOf(h, 'inventoryLedger');
-    assert.ok(ledgers.length > 0, '库存流水照常写');
-    const batchRecordIds = new Set(batches.map((batch) => batch.record_id));
-    for (const record of ledgers) {
-      assert.equal(record.fields['关联采购'].length, 1, '库存流水只关联自己那一批');
-      assert.ok(batchRecordIds.has(record.fields['关联采购'][0]), '关联的是本批批次行');
-    }
-
-    // ③ ⭐ 出单**分成 2 组**：每组只含该供应商的行
-    assert.equal(h.renders.length, 2, '🔴 2 个供应商 ⇒ **2 张退货单**（1 张 = 混在一起 ⇒ 红）');
-    const bySupplier = new Map(h.renders.map((render) => [render.supplierName, render]));
-    assert.deepEqual([...bySupplier.keys()].sort(), ['乙供应商', '甲供应商'], '两家各一张、不重不漏');
-    assert.deepEqual(
-      bySupplier.get('甲供应商').items.map((item) => item.item_no), ['KA'],
-      '每一组**只含该供应商的行**（混进去 ⇒ 红）',
-    );
-    assert.deepEqual(bySupplier.get('乙供应商').items.map((item) => item.item_no), ['KB']);
-    for (const render of h.renders) {
-      assert.ok(batchNos.has(render.batchNo), '每张图只属于自己那一批');
-      assert.equal(render.items.length, 1);
-      assert.equal(Number(render.items[0].quantity), 1, '图上写的是**实退数** ✓');
-    }
-
-    // ④ 「单据」两张（每组一张）、群消息 4 条（2 组 × 图 + 文字）
-    assert.deepEqual(
-      documentNamesOf(h).sort(),
-      ['甲供应商', '乙供应商'].map((name) => documentFileNameOf(name, documentSuffix)).sort(),
-      '「单据」里每组一张、文件名 = `documentFileNameOf`（唯一一处拼法 ✓）',
-    );
-    assert.equal(h.messages.length, 4, '2 组 ×（图 + @文字）');
-    assert.equal(SCAN_WRITE.purchaseReturn.imageTitle, '邯美皮鞋退货单');
-  } finally { h.cleanup(); }
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// AC-RS2 单货品退货 ⇒ 与今天逐字一致（硬红线）
-// ═══════════════════════════════════════════════════════════════════════════
-
-
-test('AC-RS1b ⭐ 未标注供应商单独一个退货批次（不塞进有供应商的批次）', async () => {
-  login();
-  const h = createHarness();
-  try {
-    const submitKey = await returnKey(h);
-    await withServer(formApp(h), async (base) => {
-      await postReturn(base, {
-        form: { submitKey, return_qty_41: '1' },
-        multiItems: [
-          { product_record_id: 'prod_A', number: NUMBER_A, item_no: 'KA', color: '黑色', supplier_record_id: 'sup_a', amount_cents: 39900, entries: [] },
-          { product_record_id: 'prod_B', number: NUMBER_B, item_no: 'KB', color: '黑色', supplier_record_id: '', amount_cents: 10000, entries: [{ size: '41', quantity: '1' }] },
-        ],
-      });
-      await waitForPendingPurchaseBackgrounds();
-    });
-    const batches = entriesOf(h, 'purchaseOrderBatch');
-    assert.equal(batches.length, 2, '有供应商 + 未标注 ⇒ 2 个独立批次');
-    const supplierValues = batches.map((batch) => batch.fields['供应商']).filter(Boolean).flat();
-    assert.deepEqual(supplierValues, [], '供应商列只读，退货建行不写；供应商由批次号前缀表达');
-    assert.equal(h.renders.length, 2, '两批各自出图');
-  } finally { h.cleanup(); }
-});
-
-
-test('AC-RS1c ⭐ 当前页最后一双直接提交：60 + 已加 120 = 180，图片逐件 60 / 120', async () => {
-  login();
-  const h = createHarness();
-  try {
-    const submitKey = await returnKey(h);
-    await withServer(formApp(h), async (base) => {
-      await postReturn(base, {
-        form: { submitKey, return_qty_41: '1', purchase_amount: '60' },
-        multiItems: [
-          // 当前页（最后一双）不点加货；金额只来自 purchase_amount=60
-          { product_record_id: 'prod_A', number: NUMBER_A, item_no: 'KA', color: '黑色', supplier_record_id: 'sup_a', entries: [] },
-          // 之前加货时存的金额
-          { product_record_id: 'prod_B', number: NUMBER_B, item_no: 'KB', color: '黑色', supplier_record_id: 'sup_a', amount_cents: 12000, entries: [{ size: '41', quantity: '1' }] },
-        ],
-      });
-      await waitForPendingPurchaseBackgrounds();
-    });
-    const batches = entriesOf(h, 'purchaseOrderBatch');
-    assert.equal(batches.length, 1, '同一供应商 ⇒ 一个批次');
-    assert.equal(Number(batches[0].fields['货单金额']), 180, '整批 = 当前页 60 + 已加 120');
-    assert.equal(h.renders.length, 1);
-    assert.deepEqual(
-      h.renders[0].items.map((item) => [item.item_no, item.amount_cents]),
-      [['KA', 6000], ['KB', 12000]],
-      '图片逐件取自己的金额，不用整批金额兜底',
-    );
-  } finally { h.cleanup(); }
-});
 
 test('AC-RS2 🔴 单货品退货 ⇒ 与今天**逐字一致**（载荷 `deepEqual` ＋ 渲染/主表/单据各 1 ＋ 明细幂等键逐字）', async () => {
   const h = createHarness();
   try {
-    // 这一份 draft **逐字**就是 `scanWriteService.submitPurchaseReturn` 今天构造出来的那个形状
-    // （单货品的唯一入口 ✓ —— N=1 **不走引擎**：路由只在 `groups.length > 1` 时才交给引擎）。
+    // 这一份 draft 是**批次级单货品**的老形状（原扫码单货品入口构造的那一份）——
+    // `purchaseReturnService` 仍要逐字支持它（工作台 / 历史草稿兼容 ✓）。
     const taskId = 'scan_return_legacy_1';
     const draft = {
       product_record_id: 'prod_A',
@@ -638,44 +502,8 @@ test('AC-RS2 🔴 单货品退货 ⇒ 与今天**逐字一致**（载荷 `deepEq
   } finally { h.cleanup(); }
 });
 
-test('AC-RS2b 🔴 单货品退货（**真链路**：扫码页 POST）⇒ 递给出图那一步的载荷 deepEqual（新增金额键）', async () => {
-  login();
-  const h = createHarness();
-  try {
-    const submitKey = await returnKey(h);
-    await withServer(formApp(h), async (base) => {
-      const response = await postReturn(base, {
-        form: { submitKey, return_qty_41: '1' },
-        // 没有 hidden 多货品载荷 ⇒ 走**今天那条**老路径（真正的"单货品退货"）
-      });
-      assertSubmitToast(response, '单货品退货 ⇒ 统一回执');
-      // ⚠️ 单货品那条路是**异步**的（她 2026-10-16：「补货、退货……都是异步的」）⇒ 等后台那一跑 ✓
-      await waitForPendingPurchaseBackgrounds();
-      assert.equal(h.renders.length, 1, '单货品 ⇒ 只出 1 张 ✓');
-      assert.equal(h.messages.length, 2, '图 + @文字 ✓');
-      assert.deepEqual(documentNamesOf(h), [documentFileNameOf('甲供应商', documentSuffix)]);
-      // 🔴 **递给写入口的那一份**（= 出图那一步拿到的 `draft`）逐字 deepEqual：
-      //    既有判据（`scanPurchaseReturn.test.js` 的 AC-R10）就钉着 `items[].quantity` 与批次级供应商。
-      const delivery = h.deliveries[0];
-      assert.ok(delivery, '真出图链路的入参要留痕（本用例只包了一层记录 ✓）');
-      assert.deepEqual(delivery.draft.items, [{
-        product_record_id: 'prod_A',
-        product_number: NUMBER_A,
-        item_no: 'KA',
-        color: '黑色',
-        size: 41,
-        quantity: 1,
-        amount_cents: 39900,
-        supplier_record_id: 'sup_a',
-      }], '🔴 `drawItems` 新增 amount_cents（单货品取整单金额）；其余键逐字不变 ✓');
-      assert.equal(delivery.draft.supplier_record_id, 'sup_a', '批次级供应商照旧在（既有判据钉着 ✓）');
-    });
-  } finally { h.cleanup(); }
-});
-
-// ═══════════════════════════════════════════════════════════════════════════
-// AC-RS3 ⭐ 混供应商不再落到「未标注供应商」
-// ═══════════════════════════════════════════════════════════════════════════
+// 🔴 2026-12-07：扫码退货整条退场 ⇒ 这条「扫码页 POST 真链路」判据删除。
+//   工作台退货走 `workbenchReturnWorkspaceService`（同一套 `purchaseReturnService` 写入件）。
 
 test('AC-RS3 🔴 直接调用 service 混供应商 ⇒ 拒绝（扫码路由已按供应商拆批）', async () => {
   const h = createHarness();

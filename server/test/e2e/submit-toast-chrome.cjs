@@ -3,11 +3,10 @@
  * ⭐⭐ 2026-10-29 · **真实 Express + 本机 Google Chrome** 的提交回执验证：
  *   「数据提交成功，后台自动写入」统一 toast ＋ **成功页不再出现**（业务负责人当次口径）。
  *
- * 覆盖**三条提交链**（都在真路由上跑，不是单测替身）：
+ * 覆盖**销售提交链**（真路由上跑，不是单测替身）：
  *   ① 销售（资金页 `payment_pay`，异步入队那一按）
- *   ② 采购退货（`purchase_return`）
- *   ③ 采购退货·多货（`purchase_return` + `multi_items` 两组 ⇒ 引擎那条路）
  *   ⚠️ 2026-12-02：补货扫码链已删除（单货品 `replenish` 那条不再存在）。
+ *   ⚠️ 2026-12-07：扫码采购退货（含一单多货）整条退场 ⇒ 这两条不再出现在本脚本。
  *
  * 每条链的做法**就是从页面上真的提交一次**：
  *   打开扫码页（真 GET 渲染）→ 在页面里建一张原生 `<form method="post">` 并 submit()
@@ -201,28 +200,17 @@ const run = async () => {
     const page = await context.newPage();
 
     const chains = [
-      {
-        id: 'purchase-return', label: '采购退货', from: 'purchase_return',
-        action: SCAN_WRITE.actions.purchaseReturn,
-        fields: { [SCAN_WRITE.fields.submitKey]: 'scan_return:e2e:1', return_qty_41: '1', [SCAN_WRITE.fields.purchaseAmount]: '399' },
-      },
-      {
-        // ⚠️ 2026-12-02：补货扫码链退场 ⇒ 多货品这条改走**采购退货**（同一个引擎 / 同一套接线）。
-        id: 'multi-item', label: '采购退货·多货', from: 'purchase_return',
-        action: SCAN_WRITE.actions.purchaseReturn,
-        fields: {
-          [SCAN_WRITE.fields.submitKey]: 'scan_return:e2e:2',
-          return_qty_41: '2',
-          [SCAN_WRITE.fields.purchaseAmount]: '399',
-          [SCAN_WRITE.fields.delistConfirmed]: '1',
-          multi_items: JSON.stringify([
-            { product_record_id: 'prod_1', number: NUMBER, item_no: 'YD6693-2', color: '黑色', supplier_record_id: '', entries: [] },
-            { product_record_id: 'prod_2', number: 'K2|白色|男', item_no: 'K2', color: '白色', supplier_record_id: '', entries: [{ size: '41', quantity: '1' }] },
-          ]),
-        },
-      },
+    const chains = [
       {
         id: 'sales-payment', label: '销售（资金页异步那一按）', from: 'sales',
+        action: (SCAN_PAGE.paymentStep && SCAN_PAGE.paymentStep.payAction) || 'payment_pay',
+        fields: {
+          [SCAN_WRITE.fields.submitKey]: saleSubmitKey,
+          [SCAN_WRITE.fields.paymentMethod]: '现金',
+          [SCAN_WRITE.fields.paymentAmount]: '100',
+        },
+      },
+    ];
         action: (SCAN_PAGE.paymentStep && SCAN_PAGE.paymentStep.payAction) || 'payment_pay',
         fields: {
           [SCAN_WRITE.fields.submitKey]: saleSubmitKey,

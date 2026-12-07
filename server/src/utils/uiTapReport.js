@@ -147,7 +147,8 @@ const handleUiTap = ({ req, res, scope = 'scan', realm = '' }) => {
     if (!UI_TAP.enabled) return res.status(204).end();
     const realm = clip(req?.query?.realm, 32);
     const result = clip(req?.query?.result, 24);
-    const allowedRealms = ['sales', 'inventory', 'replenish', 'purchase_return'];
+    // 🔴 2026-12-07：`purchase_return` 随扫码采购退货退场；工作台退货的扫一扫用链 id `return`。
+    const allowedRealms = ['sales', 'inventory', 'replenish', 'return'];
     const allowedResults = ['opened', 'scanned', 'cancelled', 'timeout', 'unsupported', 'failed'];
     if (!allowedRealms.includes(realm) || !allowedResults.includes(result)) {
       return res.status(400).type('text').send('invalid scan launch');

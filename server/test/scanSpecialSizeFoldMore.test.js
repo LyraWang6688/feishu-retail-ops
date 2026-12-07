@@ -25,7 +25,8 @@ process.env.LARK_AGENT_APP_SECRET = process.env.LARK_AGENT_APP_SECRET || 'sfm_se
 
 const { SCAN_PAGE } = require('../src/config/scanPage');
 const { renderScanPage } = require('../src/views/scanPageRenderer');
-const { saleSizeGroups, purchaseSizeLines, purchaseSizeGroups } = require('../src/views/scanPageRealm');
+// 🔴 2026-12-07：`purchaseSizeLines` / `purchaseSizeGroups` 随扫码采购退货退场删除。
+const { saleSizeGroups, foldedSpecialRowsOf } = require('../src/views/scanPageRealm');
 
 const RENDERER_SRC = rendererSource();
 const REALM_SRC = fs.readFileSync(path.join(__dirname, '../src/views/scanPageRealm.js'), 'utf8');
@@ -104,18 +105,15 @@ test('AC-MF2 ⭐ 库存页：缺货的特殊码出现在**折叠块**里（默�
   assert.ok(table.includes('>37<') || table.includes('37 码'), '缺货的普通码 37 照旧在库存表里 ✓');
 });
 
-test('AC-MF3 ⭐ 补货清单的分组语义（缺货特殊码折叠 · 普通码照旧在列表里）', () => {
-  // 🔴 2026-11-27：补货扫码页已删除 ⇒ 原来"补货页也画折叠块"的渲染半边随页面退场；
-  //   分组判据（purchaseSizeGroups，退货页仍用同一份 purchaseSizeLines）**一条没删** ✓。
-  // 展示清单 = `purchaseSizeGroups().lines`（已把缺货特殊码移出主列表）；
-  // `purchaseSizeLines()` 是原始全量行，不能拿来断言"普通码" ✗。
-  const groups = purchaseSizeGroups(femaleView());
-  const lines = groups.lines.map((item) => item.size_text);
-  for (const size of ['37', '38', '39', '40', '41']) {
-    assert.ok(lines.includes(size), `缺货的普通码 ${size} 照旧在补货清单里 ✓`);
-  }
-  assert.deepEqual(groups.folded.map((item) => item.size_text), ['34', '35', '42', '43'],
-    '缺货的特殊码 34/35/42/43 归折叠组（不混进普通码清单 ✓）');
+test('AC-MF3 ⭐ 折叠判据（缺货 ∩ 特殊码）只留在共享 helper 里', () => {
+  // 🔴 2026-12-07：补货 / 退货扫码页都已退场 ⇒ 清单分组（purchaseSizeGroups）随页面删除；
+  //   库存页 / 销售页共用的 `foldedSpecialRowsOf`（缺货 ∩ 特殊码）照旧在、且只此一处 ✓。
+  const folded = foldedSpecialRowsOf(femaleView());
+  assert.deepEqual(folded.map((item) => item.size_text), ['34', '35', '42', '43'],
+    '缺货的特殊码 34/35/42/43 归折叠组 ✓');
+  const normal = ['37', '38', '39', '40', '41'];
+  assert.equal(folded.some((item) => normal.includes(item.size_text)), false,
+    '缺货的普通码不会被收进折叠组 ✓');
 });
 
 // 🔴 2026-11-27：AC-MF4（补货页折叠块按男女各一块）**只测补货页** ⇒ 随补货扫码页一起删除；
@@ -129,27 +127,15 @@ test('AC-MF3 ⭐ 补货清单的分组语义（缺货特殊码折叠 · 普通�
 
 // 🔴 2026-11-27：AC-MF6（每格「尺码 × 数量」、≥44px）**只测补货页的格子版式** ⇒ 随补货扫码页一起删除。
 
-test('AC-MF7 ⭐ 回归：**缺码默认勾**语义不变（补货要补的就是缺的那些）', () => {
-  const lines = purchaseSizeLines(femaleView());
-  const missing = lines.filter((item) => item.missing).map((item) => item.size_text);
-  assert.ok(missing.includes('37'), '缺货的普通码仍标缺码 ✓');
-  // ⭐ 2026-10-14 晚（她逐字）：「一键补货的时候，**特殊码不能默认勾选，但是可录尺码还是显示**」
-  //   ⇒ 改指向：缺码默认勾**只对非特殊码**成立 ✓（特殊码照旧**列出** ✓ 只是默认不勾 ✗）
-  //   改前逐字：checked == missing（逐字相等）
-  //   改后逐字：checked == (missing 且 非特殊码)
-  const checked = lines.filter((item) => item.checked).map((item) => item.size_text).sort();
-  const expected = lines.filter((item) => item.missing && !item.special).map((item) => item.size_text).sort();
-  assert.ok(expected.length > 0, '这个夹具里要有"非特殊码的缺码"（否则这条断言没意义 ✗）');
-  assert.deepEqual(checked, expected, '缺码默认勾 = 缺码 且 **不是特殊码** ✓');
-  // ⭐ 特殊码**仍在清单里**（可录尺码还是显示 ✓）
-  const specials = lines.filter((item) => item.special).map((item) => item.size_text);
-  assert.ok(specials.length > 0, '夹具里要有特殊码');
-  for (const size of specials) {
-    assert.ok(lines.some((item) => item.size_text === size), `特殊码 ${size} 仍在清单里（要显示 ✓）`);
-    assert.equal(lines.find((item) => item.size_text === size).checked, false, `特殊码 ${size} 默认不勾 ✓`);
-  }
-  // 🔴 2026-11-27：补货扫码页已删除 ⇒ 原来"渲染上那一格默认勾"的页面断言随页面退场；
-  //   缺码默认勾的**数据判据**（上面那几条 purchaseSizeLines 断言）一条没删 ✓。
+test('AC-MF7 ⭐ 回归：特殊码「缺货也不默认勾」的语义随补货页退场（共享判据仍在）', () => {
+  // 🔴 2026-12-07：`purchaseSizeLines`（含 missing / checked 语义）随扫码采购退货删除；
+  //   缺货默认勾只服务补货扫码页，而那一页 2026-11-27 就退场了 ⇒ 本判据改钉**共享的折叠判据**：
+  //   缺货的特殊码归折叠组、缺货的普通码不进折叠组（库存页 / 销售页同一套 ✓）。
+  const folded = foldedSpecialRowsOf(femaleView()).map((item) => item.size_text).sort();
+  assert.deepEqual(folded, ['34', '35', '42', '43'], '缺货的特殊码归折叠组 ✓');
+  assert.equal(folded.includes('37'), false, '缺货的普通码不进折叠组 ✓');
+  assert.equal(fs.existsSync(path.join(__dirname, '..', 'src', 'views', 'scanPage', 'replenishBlock.js')), false,
+    '补货扫码页已删除 ⇒ 不许回来（塞回 ⇒ 红 ✓）');
 });
 
 test('AC-MF8 ⭐ 哨兵：可录范围本体 + 销售页（#515）**一字不动**', () => {

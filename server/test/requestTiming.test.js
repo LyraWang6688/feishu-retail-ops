@@ -2,7 +2,7 @@
 
 /**
  * ⭐ 2026-10-18（埋点第 4 刀）：4 条链路请求耗时。
- *   · `config/timing.js` 登记：库存调整 / 标签打印入队 / 到货验收 / 扫码补货·退货
+ *   · `config/timing.js` 登记：库存调整 / 标签打印入队 / 到货验收 / 扫码补货（扫码退货已退场）
  *   · 只对登记链路打 `perf.request.completed`（`duration_ms` + `slow`），其余请求零多余日志
  */
 const test = require('node:test');
@@ -23,7 +23,7 @@ test('4 条链路都登记了（且能按 method/path/action 解析）', () => {
     [{ method: 'POST', path: '/api/workbench/label-print/jobs' }, 'label.print.enqueue'],
     [{ method: 'POST', path: '/api/workbench/purchase/arrivals/accept' }, 'purchase.arrival.accept'],
     [{ method: 'POST', path: '/r/rec123', body: { action: SCAN_WRITE.actions.replenish } }, 'scan.replenish'],
-    [{ method: 'POST', path: '/r/rec123', body: { action: SCAN_WRITE.actions.purchaseReturn } }, 'scan.purchase_return'],
+    // 🔴 2026-12-07：`scan.purchase_return` 随扫码采购退货退场删除。
   ];
   for (const [input, expected] of cases) assert.equal(resolveTimingChain(input), expected, JSON.stringify(input));
   assert.equal(resolveTimingChain({ method: 'GET', path: '/health' }), null, '未登记路径不打点');

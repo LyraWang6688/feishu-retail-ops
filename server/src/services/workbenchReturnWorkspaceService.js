@@ -133,7 +133,7 @@ const createWorkbenchReturnWorkspaceService = (options = {}) => {
     const items = (Array.isArray(pending.items) ? pending.items : []).map(publicItem);
     return {
       items,
-      currentDraft: row?.return_draft && Number(row.return_draft.version) === 1 ? row.return_draft : null,
+      // 🔴 2026-12-07：扫码退货的当前页草稿（return_draft）已无写入方，不再回给页面。
       totalQuantity: items.reduce((sum, item) => sum + item.entries.reduce((n, entry) => n + (entry.quantity || 0), 0), 0),
       totalAmountCents: items.reduce((sum, item) => sum + (Number.isInteger(item.amountCents) ? item.amountCents : 0), 0),
       maxItems: RETURN_WORKSPACE.maxItems,

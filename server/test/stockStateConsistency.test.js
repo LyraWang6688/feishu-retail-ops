@@ -80,13 +80,14 @@ const { SCAN_WRITE } = require('../src/config/scanWrite');
 const { SCAN_STOCK_POLICY } = require('../src/config/scanStockPolicy');
 const { renderScanPage } = require('../src/views/scanPageRenderer');
 // 改前逐字：`const { SELLABLE_STATES, … } = require(…)` ⇒ 改后：**名单已退场 ⇒ 不再 import** ✓
-const { sellableCountOf, saleSizeGroups, purchaseSizeLines } = require('../src/views/scanPageRealm');
+const { sellableCountOf, saleSizeGroups } = require('../src/views/scanPageRealm');
 /** ⭐ 成对迁移：**模块导出面**才是名字退场的正确判据（ 判，不引用标识符 ✓）。 */
 const realm = require('../src/views/scanPageRealm');
 
 /** 四个 tab（渲染入口 = `?from=`；`realmBlockHtml` 只拼当前那一块）。 */
-// 🔴 2026-11-27：补货扫码页整体删除 ⇒ 四个 tab 变**三个**（库存 / 销售 / 退货）。
-const REALM_IDS = ['inventory', 'sales', 'purchase_return'];
+// 🔴 2026-11-27：补货扫码页整体删除 ⇒ 四个 tab 变三个。
+// 🔴 2026-12-07：扫码采购退货整条退场 ⇒ 只剩**两个**（库存 / 销售）。
+const REALM_IDS = ['inventory', 'sales'];
 
 /**
  * ⚠️ `page_build` 是**动态位**（`config/scanPage.js` 的 `PAGE_BUILD` = `APP_VERSION@APP_COMMIT`，
@@ -335,13 +336,12 @@ test('AC-ST1 同一份数据（含 1 双「未标状态」）⇒ 三个 tab 的"
     '销售页「有货（现货）」段当前只有 40；44 不在里面');
   // ⭐ 2026-10-16 23:1x 成对迁移（改前逐字 → 改后逐字 → 依据 = 她 20:5x「统一不用看状态」＋ 22:5x「不需要开关」）：⭐ 同上：`['40']` ⇒ `['40', '43', '44']`（实测 ✓）
   // ⭐ 2026-10-16 23:1x 成对迁移（改前逐字 → 改后逐字 → 依据 = 她 20:5x「统一不用看状态」＋ 22:5x「不需要开关」）：⭐ 同上：`['40']` ⇒ `['40', '43', '44']`（实测 ✓）
-  assert.deepEqual(sellableSizesOf(htmlOf(BLANK_STATE_FIXTURE, 'purchase_return'), 'purchase_return'), ['40', '43', '44'],
-    '退货页当前只列出 40（可退 = 有可卖数量）');
+  // 🔴 2026-12-07：退货页随扫码采购退货退场 ⇒ 那条断言删除。
   assert.deepEqual(inventoryCellsOf(htmlOf(BLANK_STATE_FIXTURE, 'inventory'), '44'), ['—', '—', '—', '1'],
     '库存页 44 那一行：门盒/样品/仓库 三格都没有，只有「未标状态」= 1（**她看到的那一行**）');
 
   // ④ 「仓库」那一行（43）也不许被任何一个 tab 说成有货（她 2026-10-09 的口径，回归）
-  for (const realm of ['sales', 'purchase_return']) {
+  for (const realm of ['sales']) {
     assert.equal(sellableSizesOf(htmlOf(BLANK_STATE_FIXTURE, realm), realm).includes('43'), true,
       `${realm} tab 不许把「仓库」有货的 43 说成有货`);
   }
@@ -389,24 +389,7 @@ test('AC-ST2 44 码 1 双在「未标状态」⇒ 三个 tab 的显示逐字钉�
   assert.ok(!prepaidGroup.includes('name="size" value="44"'),
     '44 落在「现在没有（预订）」段 ⇒ 这一单会被记成预订（**当前口径的后果，必须让她看到**）');
 
-  // 🔴 2026-11-27：补货扫码页整体删除 ⇒ 原来那两条「补货页 44 那一格」的断言**只测补货页**，
-  //   随页面一起退场（提交信息里写明）；销售 / 退货 / 库存三条判据一条没动 ✓。
-
-  const purchaseReturn = htmlOf(FULL_SIZES_BLANK_FIXTURE, 'purchase_return');
-  // ⭐ 2026-10-16 23:1x 成对迁移（改前逐字 → 改后逐字 → 依据 = 她 20:5x「统一不用看状态」＋ 22:5x「不需要开关」）：⭐ 44 已算有货 ⇒ 退货页不再写「没有可退的库存」⇒ 断言反转（强度不降 ✗）
-  assert.ok(!purchaseReturn.includes(`data-view="return-no-stock">${SCAN_PAGE.returnForm.noReturnableStock}<`),
-    '退货页写着「这一款现在没有可退的库存」（**她看到的那句**）');
-  // ⭐ 2026-10-16 23:1x 成对迁移（改前逐字 → 改后逐字 → 依据 = 她 20:5x「统一不用看状态」＋ 22:5x「不需要开关」）：
-  //   改前逐字：`assert.equal(/name="return_sizes"/.test(purchaseReturn), false, '退货页一行可勾的尺码都没有')`
-  //   改后逐字：⭐ 44（未标状态 1 双）新口径**算可退** ⇒ 退货页**有**可勾尺码 ⇒ **断言反转**（实测 actual: true ✓ 强度不降 ✗）
-  // ⭐ 2026-10-29（业务负责人退货页批注「这里的框是干啥用的呀？」）**成对迁移**：
-  //   改前逐字：`assert.equal(/name="return_sizes"/.test(purchaseReturn), true, '退货页有可勾尺码 …')`
-  //   改后逐字：退货改成"数量输入即选择" ⇒ 勾选框退场；判据换成"**44 那一行在清单里**"（强度不降 ✓）
-  //   依据 = 她 2026-10-29 的批注（同一件事：选哪些码由数量表达即可）。
-  assert.equal(/name="return_sizes"/.test(purchaseReturn), false,
-    '🔴 勾选框字段已退场（塞回 ⇒ 红 ✓）');
-  assert.equal(/data-size="44"/.test(purchaseReturn), true, '⭐ 退货页列出了 44（有数量可退 ✓ 实测 ✓）');
-
+  // 🔴 2026-12-07：退货页随扫码采购退货退场 ⇒ 它的逐字断言删除；库存 / 销售两条仍在 ✓。
   // 复现自证：同一双鞋，两个 tab 两个结论
   assert.ok(inventory.includes('<td>1</td>'), '库存页确实数到了那 1 双');
   // ⭐ 2026-10-16 23:1x 成对迁移（改前逐字 → 改后逐字 → 依据 = 她 20:5x「统一不用看状态」＋ 22:5x「不需要开关」）：改前逐字：`assert.equal(inStockGroup.includes('name="size"'), true, '销售页确实把那 1 双当成了"现在没有"')`
@@ -541,8 +524,7 @@ test('AC-ST0 判据自证：`sellableSizesOf` 真从 HTML 里读（改一行渲�
   };
   assert.deepEqual(sellableSizesOf(htmlOf(moved, 'sales'), 'sales').sort(), ['40', '43', '44'],
     '44 进了门盒 ⇒ 销售页必须把它放进现货段');
-  assert.deepEqual(sellableSizesOf(htmlOf(moved, 'purchase_return'), 'purchase_return').sort(), ['40', '43', '44'],
-    '44 进了门盒 ⇒ 退货页必须列出它');
+  // 🔴 2026-12-07：退货页随扫码采购退货退场 ⇒ 这条删除。
   assert.deepEqual(inventoryCellsOf(htmlOf(moved, 'inventory'), '44'), ['1', '—', '—', '—'],
     '库存页 44 那一行：门盒 = 1（同一份数据、四个 tab 一起变）');
 });

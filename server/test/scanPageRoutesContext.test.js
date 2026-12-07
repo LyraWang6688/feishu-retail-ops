@@ -7,7 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', 'src', 'routes', 'scanPage');
-const FILES = ['routes.js', 'public.js', 'pages.js', 'returnDraft.js', 'actionRoutes.js', 'errors.js'];
+// 🔴 2026-12-07：`returnDraft.js`（退货草稿接口）随扫码采购退货退场删除。
+const FILES = ['routes.js', 'public.js', 'pages.js', 'actionRoutes.js', 'errors.js'];
 const read = (name) => fs.readFileSync(path.join(ROOT, name), 'utf8');
 const strip = (source) => source
   .replace(/\/\*[\s\S]*?\*\//g, '')

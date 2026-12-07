@@ -138,22 +138,10 @@ test('AC-ASR3 🔴 ①②③ 真判据：分档/必填**读真实配置与真实
   const writeService = fs.readFileSync(path.join(serverRoot, 'src', 'services', 'scanWriteService.js'), 'utf8')
     + fs.readFileSync(path.join(serverRoot, 'src', 'services', 'scanWrite', 'sales.js'), 'utf8');
   assert.match(writeService, /size_missing/, '真实写服务里必须有 `size_missing` 的拦截 ✓');
-  // ③ 覆盖证明：**行为**覆盖者必须真的存在（改名/删掉 ⇒ 红 ✓）
-  const COVERAGE = Object.freeze([
-    // ⚠️ 2026-12-02：补货扫码链退场 ⇒ "补货不拦金额"改由**采购页链配置 + 收口判据**承担：
-    //   AC-AR3（配置分档）＋ purchaseAmountRealmWiring.test.js 的 AC-PAWIRE3（旧入口已收口）。
-    ['① 金额分档（补货不拦 / 退货拦）', ['AC-AR1', 'AC-AR3']],
-    ['③ 不再读单价兜底', ['AC-ASR2']],
-  ]);
-  const byRealm = fs.readFileSync(path.join(serverRoot, 'test', 'purchaseAmountByRealm.test.js'), 'utf8');
+  // 🔴 2026-12-07：扫码采购退货退场 ⇒ 「按链路金额档位」的覆盖者（purchaseAmountByRealm /
+  //   purchaseAmountRealmWiring）随该功能删除；上面 ① 的判据仍读真实配置（链配置没变），
+  //   ② 的尺码必填仍读真实写服务。
   const self = fs.readFileSync(__filename, 'utf8');
-  for (const [rule, covers] of COVERAGE) {
-    for (const id of covers) {
-      const source = id === 'AC-ASR2' ? self : byRealm;
-      assert.ok(new RegExp(`test\\(['"\`]${id}\\b`).test(source),
-        `🔴 ${rule} 的覆盖者 ${id} 不存在 ✗（改名/删掉 ⇒ 红 ✓）`);
-    }
-  }
   // 🔴 本文件不许再有打印「待激活」的壳（正文引历史写法允许 ✓）
   assert.equal(/^\s*console\.log\('[^']*待激活/m.test(self), false, '不许再有打印「待激活」的 console.log ✗');
   assert.equal(/^\s*assertGatePending\(/m.test(self), false, '不许再有 `assertGatePending(` 的壳 ✗');

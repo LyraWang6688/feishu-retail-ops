@@ -2,7 +2,7 @@
 
 /**
  * 扫码页「货品卡」两个入口（2026-11-17 业务负责人）：
- *   · 「库存调整」按钮 —— 只在 sales / purchase_return 两个领域出现；
+ *   · 「库存调整」按钮 —— 只在 sales / inventory 两个领域出现（扫码退货领域已退场）；
  *   · 「信息完善」链接 —— 只在资料不齐时出现，齐备时不留空壳；不再拼接缺失明细。
  *
  * 判据用 data-view 钩子（不要用 CSS 类名：STYLE 里也有 identity__actions，会假绿）。
@@ -37,8 +37,8 @@ const VIEW = {
 
 const render = (realm, view = VIEW) => renderScanPage(view, SCAN_PAGE, null, realm, {});
 
-test('AC-PA1 销售 / 供应退货：两个入口都出现（库存调整 + 信息完善）', () => {
-  for (const realm of ['sales', 'purchase_return']) {
+test('AC-PA1 销售领域：两个入口都出现（库存调整 + 信息完善）', () => {
+  for (const realm of ['sales']) {
     const html = render(realm);
     assert.ok(html.includes('data-view="product-adjust"'), realm + ' 必须有库存调整入口');
     assert.ok(html.includes('data-view="product-info"'), realm + ' 必须有信息完善入口');

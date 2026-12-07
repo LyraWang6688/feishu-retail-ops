@@ -30,8 +30,8 @@ test('领域条第 5 格文案：唯一真源 = 五处登记表（scanPage 不�
   assert.match(scanPage, /SCAN_ENTRIES/, 'scanPage 必须从登记表取文案');
 });
 
-test('两个「再加一单」的 returnsToRealm 来自登记表（默认 true）', () => {
-  for (const realm of ['sales', 'purchase_return']) {
+test('「再加一单」的 returnsToRealm 来自登记表（默认 true；退货扫码入口已退场）', () => {
+  for (const realm of ['sales']) {
     const place = SCAN_PLACES.find((item) => item.realm === realm);
     assert.ok(place, `登记表里必须有 ${realm} 这一处`);
     assert.equal(realmEntryParams(realm).returnsToRealm, true, `${realm} 默认回本领域`);
@@ -64,7 +64,8 @@ test('A 套 / 客户端都接线了（源码哨兵：塞回"只登记不读"⇒ 
     '⛔ 扫完自动清草稿已退场（2026-11-26 业务负责人选 B）—— 塞回即红');
   const client = read('views/scanRealmScan.js');
   assert.match(client, /appendRealm/, '客户端落点必须读 appendRealm');
-  for (const relative of ['views/scanPage/paymentBlock.js', 'views/scanPage/multiItemBlock.js']) {
+  // 🔴 2026-12-07：`views/scanPage/multiItemBlock.js` 随扫码退货退场删除。
+  for (const relative of ['views/scanPage/paymentBlock.js']) {
     assert.match(read(relative), /appendRealm:/, `${relative} 必须把 appendRealm 传给客户端`);
   }
 });

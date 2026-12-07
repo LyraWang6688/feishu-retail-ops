@@ -135,7 +135,7 @@ const DEFAULT_TEXTS = Object.freeze({
     afterSalesExchange: '售后换货写库',
     sales: '销售写库',
     scanPurchaseReplenish: '扫码补货写库',
-    scanPurchaseReturn: '扫码采购退货写库',
+    // 🔴 2026-12-07：scanPurchaseReturn（扫码采购退货写库）随扫码退货退场删除。
     procurementPageReplenish: '采购页补货写库',
     purchaseAcceptance: '采购验收写库',
     purchaseAccessory: '配品采购写库',

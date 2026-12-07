@@ -7,7 +7,7 @@
 
 const createResponses = ({
   config, writeConfig, service, renderMessage, renderMinimalPage, sendHtml,
-  logError, logWarn, isDataNotReady, DEFAULT_REALM, ENTRY_RULE_TEXTS, markTapCode,
+  logError, logWarn, isDataNotReady, DEFAULT_REALM, markTapCode,
   resolveRealm, scanTargetOf, backTargetFor, postActionFor,
 }) => {
     const sendHuman = (res, status, payload) => {
@@ -107,70 +107,9 @@ const createResponses = ({
       }, requestId);
     };
 
-    const purchaseAmountMissingPage = (req, res, requestId, realm) => {
-      logWarn(writeConfig.events.purchaseAmountRequired, {
-        request_id: requestId,
-        realm,
-        reason: 'amount_empty',
-        target: String(scanTargetOf(req).value || '').slice(0, 120),
-      });
-      // ⭐ 埋点 P0 ②：这次点击的结果原因码（`ui.tap.result` 用它 ⇒ 一眼看出"她填漏了"）
-      markTapCode(res, 'purchase_amount_required');
-      return sendHuman(res, 400, {
-        title: writeConfig.texts.purchaseAmountMissingTitle,
-        body: writeConfig.texts.purchaseAmountMissingBody,
-        requestId,
-        retryHint: writeConfig.texts.failedRetryHint,
-        // 回"她刚才那一块"（编号 + 同一个领域）—— 不然她只能靠浏览器的返回键。
-        backPath: postActionFor(
-          backTargetFor(req, decodeURIComponent(String(req.params.number || ''))), realm,
-        ),
-        backLabel: writeConfig.texts.purchaseAmountBackLabel,
-      });
-    };
-
-    const purchaseAmountInvalidPage = (req, res, requestId, realm) => {
-      logWarn(writeConfig.events.purchaseAmountRequired, {
-        request_id: requestId,
-        realm,
-        reason: 'amount_invalid',
-        target: String(scanTargetOf(req).value || '').slice(0, 120),
-      });
-      markTapCode(res, 'purchase_amount_invalid');
-      return sendHuman(res, 400, {
-        title: writeConfig.texts.purchaseAmountInvalidTitle,
-        body: writeConfig.texts.purchaseAmountInvalidBody,
-        requestId,
-        retryHint: writeConfig.texts.failedRetryHint,
-        backPath: postActionFor(
-          backTargetFor(req, decodeURIComponent(String(req.params.number || ''))), realm,
-        ),
-        backLabel: writeConfig.texts.purchaseAmountBackLabel,
-      });
-    };
-
-    const purchaseEntryInvalidPage = (req, res, requestId, realm, violation) => {
-      logWarn(writeConfig.events.entryInvalid, {
-        request_id: requestId,
-        realm,
-        reason: String(violation?.code || 'entry_invalid'),
-        target: String(scanTargetOf(req).value || '').slice(0, 120),
-      });
-      markTapCode(res, String(violation?.code || 'entry_invalid'));
-      return sendHuman(res, 400, {
-        title: ENTRY_RULE_TEXTS.entryInvalidTitle,
-        // 🔴 **写层那一句原样**（同一句人话 ✓）：`sizeUnknownBody` /
-        //    `quantityInvalidBody{max}` / `replenishNoneBody` / `returnNoneBody`。
-        body: String(violation?.message || writeConfig.texts.internalFailedBody),
-        requestId,
-        retryHint: writeConfig.texts.failedRetryHint,
-        backPath: postActionFor(
-          backTargetFor(req, decodeURIComponent(String(req.params.number || ''))), realm,
-        ),
-        backLabel: writeConfig.texts.purchaseAmountBackLabel,
-      });
-    };
-
+    // 🔴 2026-12-07：`purchaseAmountMissingPage` / `purchaseAmountInvalidPage` /
+    //   `purchaseEntryInvalidPage` 随扫码采购退货退场删除（它们的唯一调用方是已删除的
+    //   `handlers/purchase.js` 与加/删货分支）。
     const respondWriteFailure = (res, result, requestId) => {
       // 2026-10-14 (real gap): a write failure used to log NOTHING. Only-add, existing event name.
       logError(writeConfig.events.failed, {
@@ -199,7 +138,7 @@ const createResponses = ({
         retryHint: writeConfig.texts.failedRetryHint,
       });
     };
-  return { sendHuman, badNumberPage, notFoundPage, respondFailure, unknownActionFailure, purchaseAmountMissingPage, purchaseAmountInvalidPage, purchaseEntryInvalidPage, respondWriteFailure };
+  return { sendHuman, badNumberPage, notFoundPage, respondFailure, unknownActionFailure, respondWriteFailure };
 };
 
 module.exports = { createResponses };

@@ -7,190 +7,15 @@
  *   「打印这一款」那一整块（渲染 + 动作 + 打印上下文）**物理删除** —— 本文件不再有 `buildPrintContext`。
  */
 
-// ⭐⭐ 2026-10-29：提交成功 = 统一 toast 共用件（四条扫码提交链共用同一份实现）。
-const { redirectWithSubmitToast } = require('../../utils/submitToast');
+// 🔴 2026-12-07：统一 toast 的那处调用（多货品退货提交）随扫码退货退场 ⇒ 本文件不再需要它。
 const { postContextQuery } = require('../../services/scanFlowService');
 
 const createFlowHelpers = ({
-  DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods, clearMultiItemPending, config, fillWriteText, invalidateLiveInventorySnapshot, logError, logInfo, logWarn, markRealmUsed, multiItemOrder, multiItemOrderConfig, multiItemWire, openIdOf, postActionFor, purchaseBackground, realmOfAction, respondWriteFailure, router, setDraftOrderAmount, writeConfig, writeService,
+  DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods, config, fillWriteText, invalidateLiveInventorySnapshot, logError, logInfo, logWarn, markRealmUsed, openIdOf, postActionFor, realmOfAction, respondWriteFailure, router, writeConfig, writeService,
 }) => {
-    const submitMultiItemOrder = async ({
-      req, res, requestId, chain, groups, action, orderAmount, supplierGroups, idempotencyBase,
-      delistProductIds = [],
-    }) => {
-      const delistAfterReturn = async (submitKey) => {
-        if (chain !== 'return' || !Array.isArray(delistProductIds) || !delistProductIds.length) return;
-        try {
-          const { V1BitableGateway } = require('../../services/v1BitableGateway');
-          const { getAsyncJobService } = require('../../services/asyncJobRuntime');
-          const { createProductDelistAsyncService } = require('../../services/productDelistAsyncService');
-          const service = createProductDelistAsyncService({ gateway: new V1BitableGateway(), asyncJobs: getAsyncJobService() });
-          for (const recordId of delistProductIds) {
-            await service.submit({ recordId, allowNoSample: true, submitKey: `${submitKey}:delist:${recordId}` });
-          }
-        } catch (error) {
-          logWarn('product.delist.after_multi_return.failed', {
-            request_id: requestId, error: String(error?.message || error).slice(0, 300),
-          });
-        }
-      };
-      const engine = multiItemOrder();
-      if (!engine) {
-        // 引擎不可用（写服务没挂 / 多货品开关关）：**宁可给人话 + 零写入**，
-        // 也**绝不**回落老路径 —— 那会把"其余货品"静默丢掉 ✗（她最恨的那种假成功）。
-        return respondWriteFailure(
-          res, { code: 'disabled', message: writeConfig.texts.writeDisabledBody }, requestId,
-        );
-      }
-      const openId = openIdOf(req);
-      // ⭐ 2026-11-27：一次退货提交按供应商拆成独立草稿/任务/批次（复用采购页
-      //   `procurementPageSubmitService` 的 “一次提交按供应商拆” 粒度）。
-      //   单供应商调用方不传 `supplierGroups` ⇒ 下面老路径一个字不变。
-      if (Array.isArray(supplierGroups) && supplierGroups.length > 1) {
-        const prepared = [];
-        const baseKey = String(idempotencyBase || requestId || '').replace(/[^a-zA-Z0-9_-]/g, '_');
-        for (let index = 0; index < supplierGroups.length; index += 1) {
-          const supplierGroup = supplierGroups[index];
-          const supplierKey = String(supplierGroup.supplierRecordId || 'unassigned')
-            .replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
-          const orderKey = `${chain}:${openId}:${baseKey}:${supplierKey || index}`;
-          const opened = await engine.openDraft({ openId, chain, requestId, orderKey });
-          if (!opened.ok) return respondWriteFailure(res, opened, requestId);
-          const groupOrderKey = opened.orderKey;
-          if (multiItemOrderConfig.chains[chain]?.amountRequired === true) {
-            await setDraftOrderAmount(openId, groupOrderKey, String((supplierGroup.amountCents || 0) / 100));
-          }
-          for (const group of supplierGroup.groups || []) {
-            const added = await engine.addItem({ openId, chain, orderKey: groupOrderKey, item: group, requestId });
-            if (!added.ok) return respondWriteFailure(res, added, requestId);
-          }
-          // 真引擎：先同步校验全部组，再统一排后台；假引擎（老用例）没有这两个口
-          // ⇒ 退回同步提交（与单组老路径同一条兜底）。
-          if (typeof engine.readDraft === 'function' && typeof engine.validateDraft === 'function') {
-            const loaded = await engine.readDraft({ openId, chain, orderKey: groupOrderKey });
-            if (!loaded.ok) return respondWriteFailure(res, loaded, requestId);
-            const checked = engine.validateDraft({
-              draft: loaded.draft, chainConfig: multiItemOrderConfig.chains[chain],
-            });
-            if (!checked.ok) return respondWriteFailure(res, checked, requestId);
-          }
-          prepared.push({ orderKey: groupOrderKey, supplierGroup });
-        }
-        const schedule = async (preparedGroup) => engine.submitDraft({
-          openId, chain, orderKey: preparedGroup.orderKey, submitKey: preparedGroup.orderKey, requestId,
-        });
-        const supportsAsync = typeof engine.readDraft === 'function' && typeof engine.validateDraft === 'function';
-        if (supportsAsync && typeof purchaseBackground.scheduleCustomRest === 'function') {
-          for (const preparedGroup of prepared) {
-            purchaseBackground.scheduleCustomRest({
-              chain, requestId, submitKey: preparedGroup.orderKey,
-              context: { openId, requestId },
-              run: async () => {
-                const result = await schedule(preparedGroup);
-                if (result?.ok === true) await delistAfterReturn(preparedGroup.orderKey);
-                return result;
-              },
-            });
-          }
-        } else {
-          for (const preparedGroup of prepared) {
-            const result = await schedule(preparedGroup);
-            if (!result.ok) return respondWriteFailure(res, result, requestId);
-            await delistAfterReturn(preparedGroup.orderKey);
-          }
-        }
-        invalidateInventorySnapshot(requestId, multiItemOrderConfig.invalidateReasons[chain]);
-        markRealmUsed(openId, realmOfAction(action));
-        await clearMultiItemPending(openId, chain).catch(() => {});
-        return redirectWithSubmitToast(res, {});
-      }
-      const opened = await engine.openDraft({ openId, chain, requestId });
-      if (!opened.ok) return respondWriteFailure(res, opened, requestId);
-      const orderKey = opened.orderKey;
-      // 退货那条链：整单金额**先进草稿**（引擎的校验 `amountRequired` 与载荷 `order_amount` 都读它 ✓）。
-      // ⚠️ 空 / 非数字**已经在上面同步拦过**（`purchaseAmount*Page` ⇒ 400 + 人话 + 零写入 ✓），
-      //   这里原样透传、**不重算** ✗。
-      // ⚠️ **判据来自配置**（`chains[chain].amountRequired` ✓）—— 路由里**不写 `if (补货) … else …`** ✗
-      //   （与引擎同一条口径：两条链**只差配置** ✓）。
-      if (multiItemOrderConfig.chains[chain]?.amountRequired === true) {
-        // 2026-11-27：调用方已按 record ID 汇总时以它为准；单货品/其他调用方仍回退当前页。
-        const amount = orderAmount !== undefined && orderAmount !== null
-          ? orderAmount
-          : req?.body?.[writeConfig.fields.purchaseAmount];
-        await setDraftOrderAmount(openId, orderKey, String(amount ?? ''));
-      }
-      for (const group of groups) {
-        const added = await engine.addItem({ openId, chain, orderKey, item: group, requestId });
-        if (!added.ok) return respondWriteFailure(res, added, requestId);
-      }
-      // 🔴 幂等键 = **本单的 `orderKey`**（一单一把；提交成功后引擎**轮换**它 ✓）——
-      //    **不传**表单里那把 key：页面上的 key 在提交后仍是旧值，重放旧页面会把**第 2 单**
-      //    算成第 1 单的同一个 `taskId` ⇒ 被第 1 单吸收 ✗（设计 §4.2 的动机）。
-      // ⭐⭐ 2026-10-18（业务负责人：「一单多货也要异步」）：
-      //   **校验同步、写库后台、先回成功页** ✓；老引擎/假引擎（没有 readDraft/validateDraft）
-      //   ⇒ 退回**同步**跑（行为与改前逐字一致 ✓，不让"有没有异步"取决于注入的是什么）。
-      const supportsAsync = typeof engine.readDraft === 'function' && typeof engine.validateDraft === 'function';
-      if (supportsAsync) {
-        // ① 先**同步**校验（拒单 ⇒ 400 + 人话 + 零写入；**绝不能挪后台** ✗）
-        const loaded = await engine.readDraft({ openId, chain, orderKey });
-        if (!loaded.ok) return respondWriteFailure(res, loaded, requestId);
-        const checked = engine.validateDraft({
-          draft: loaded.draft,
-          chainConfig: multiItemOrderConfig.chains[chain],
-        });
-        if (!checked.ok) return respondWriteFailure(res, checked, requestId);
-        // ② 后台那一跑（与单货品同一套登记簿/日志/失败落痕 ✓）：先回成功页 ✓
-        const runMultiItemSubmit = async () => {
-          const result = await engine.submitDraft({
-            openId, chain, orderKey, submitKey: orderKey, requestId,
-          });
-          if (result?.ok === true) await delistAfterReturn(orderKey);
-          return result;
-        };
-        const markMultiItemFailed = async ({ result, error } = {}) => {
-          const message = String(result?.message || error?.message || '').trim();
-          try {
-            const sessions = writeService && writeService.sessions;
-            if (chain === 'purchase_return' && typeof sessions?.markPurchaseReturnFailed === 'function') {
-              await sessions.markPurchaseReturnFailed(openId, message);
-            }
-          } catch (markError) {
-            logWarn(writeConfig.events.purchaseBackgroundMarkFailed, {
-              request_id: requestId, chain, error: String(markError?.message || markError).slice(0, 200),
-            });
-          }
-        };
-        if (typeof purchaseBackground.scheduleCustomRest === 'function') {
-          purchaseBackground.scheduleCustomRest({
-            chain, requestId, submitKey: orderKey,
-            context: { openId, requestId },
-            run: runMultiItemSubmit,
-            markFailed: markMultiItemFailed,
-          });
-        } else {
-          const result = await runMultiItemSubmit();
-          if (!result.ok) return respondWriteFailure(res, result, requestId);
-        }
-      } else {
-        const result = await engine.submitDraft({
-          openId, chain, orderKey, submitKey: orderKey, requestId,
-        });
-        if (!result.ok) return respondWriteFailure(res, result, requestId);
-        await delistAfterReturn(orderKey);
-      }
-      // ⚠️ 理由串**只从配置取**（`config/multiItemOrder.js` 的 `invalidateReasons`；值与单货品那条路
-      //   逐字同一串 ✓）—— **不在源码里再写一遍那两个既有字面量**：它们是既有邻近哨兵 `AC-SR4`
-      //   的锚点，在前面多一处就把锚点挤开 ✗（本刀真踩到过 ✓）。
-      invalidateInventorySnapshot(requestId, multiItemOrderConfig.invalidateReasons[chain]);
-      markRealmUsed(openId, realmOfAction(action));
-      // ⭐⭐ 2026-10-16（加/删货那一半）：这一单**已经交出去了** ⇒ 把"已加的货品"那段暂存清掉 ✓
-      //   （不清 ⇒ 下一单会看见上一单加的那些 ⇒ 凭空多货 ✗）。⚠️ 只在**成功之后**清：
-      //   拒单 / 失败那条路要留着，让她改一改再点（同一 `orderKey` 重试 ✓）。
-      await clearMultiItemPending(openId, chain).catch(() => {});
-      // ⭐⭐ 2026-10-29（业务负责人：「数据提交成功，后台自动写入，统一都是这个」＋「以后就没有成功页了」）：
-      //   一单多货提交收下 ⇒ **303 回工作台 + 统一 toast**（与销售/补货/退货共用 `utils/submitToast.js`）。
-      return redirectWithSubmitToast(res, {});
-    };
+    // 🔴 2026-12-07：扫码采购退货的「多货品提交」（`submitMultiItemOrder`，含按供应商拆批 /
+    //   卖完下架 / 后台那一跑）随整条扫码退货链退场删除 —— 它唯一的调用方是已删除的
+    //   `handlers/purchase.js`。工作台退货用它自己的提交（`workbenchReturnWorkspaceService.submit`）。
 
     const buildWriteContext = async (req, view, realm = DEFAULT_REALM, extra = {}) => {
       if (!writeService) return null;
@@ -224,14 +49,9 @@ const createFlowHelpers = ({
       return {
         enabled: true,
         saleEnabled: writeConfig.sale.enabled !== false,
-        // ⭐ 2026-10-11：采购领域的第二个动作（退货）—— 关掉它，那一块就不渲染（与补货同一条口径）。
-        returnEnabled: writeConfig.purchaseReturn?.enabled !== false,
         texts,
         fields,
         actions: writeConfig.actions,
-        // ⭐⭐ 2026-10-16（task-59 · 表单半）：加/删货那两颗 submit 的接线位（缺省 `null` ⇒ 今天那颗链接 ✓）
-        //   ⚠️ 形状见 `views/scanPageRenderer.js` 的 `multiItemBlockHtml`（渲染层缺一个键就不接线 ✓）。
-        multiItem: multiItemWire,
         // ⭐⭐ `/r/{recordId}` 底下表单必须 POST 回 `/r/{recordId}`（否则提交会落到"按编号"那条路）。
         postAction: (() => {
           const base = postActionFor(backTargetFor(req, view.number), realm);
@@ -251,8 +71,6 @@ const createFlowHelpers = ({
           ?? session?.sale?.draft_form?.remark ?? '').slice(0, Number(writeConfig.sale?.remarkMaxLength) || 200) : '',
         remarkMaxLength: Number(writeConfig.sale?.remarkMaxLength) || 200,
         saleKey: writeService.sessions.submitKeyFor(openId, session, 'sale'),
-        // ⭐ 退货那把键（第三条链；与销售 / 补货**互不覆盖** —— 会话语义见 scanSessionService）
-        returnKey: writeService.sessions.submitKeyFor(openId, session, 'purchase_return'),
         paymentMethods,
         defaultPaymentMethod,
         // ⭐⭐ 总单层的**「付款情况」**（整单三档）：默认档来自配置（**全付**）；
@@ -303,7 +121,7 @@ const createFlowHelpers = ({
   //   clearDraftForScanIfNeeded 与它的 keepDraft 配置一起删除（所有入口本来就是"保留"，
   //   今天行为零变化；以后要恢复需重新实现）。
 
-  return { submitMultiItemOrder, buildWriteContext, loadPendingBatches, invalidateInventorySnapshot };
+  return { buildWriteContext, loadPendingBatches, invalidateInventorySnapshot };
 };
 
 module.exports = { createFlowHelpers };

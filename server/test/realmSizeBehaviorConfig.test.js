@@ -6,7 +6,7 @@
  * 只收**代码里真实存在的轴**（`sizeRowsOf` 的 special 规则**已经是一份真源** ⇒ 不动 ✗；
  * 库存 0 占位的真源在 `views/scanPageRenderer.js` ⇒ **不入表** ✗；`product` 真源未定位 ⇒ 不入表 ✓）：
  *   · `saleSizeGroups` 的**分组** ← `group`（+ `groupWhenDegraded`）
- *   · `purchaseSizeLines` 的 **missing / checked** ← `missing` / `checkMissingByDefault`
+ *   · （`purchaseSizeLines` 的 missing / checked 随扫码采购退货退场删除 —— 该函数只被退货页用过）
  *
  * ⚠️ 视图形状**照抄真实 fixture**（`test/scanPageWrite.test.js` 的 `view()`）—— 用合成视图会让
  *    `sizeRowsOf` 的 special 过滤结果跟预期对不上，断言会一直追着自己跑 ✗（前一位就栽在这）。
@@ -37,43 +37,33 @@ const view = (rows, overrides = {}) => ({
 });
 const twoSizes = () => view([{ size_text: '40', count: 1 }, { size_text: '41', count: 0, missing: true }]);
 
-test('AC-RB-1 ⭐⭐ 改配置即改行为（代码零改动）：`sales.group=null` ⇒ 不再分组；`replenish.checkMissingByDefault=false` ⇒ 不再默认勾', () => {
+test('AC-RB-1 ⭐⭐ 改配置即改行为（代码零改动）：`sales.group=null` ⇒ 不再分组', () => {
   const def = realm.saleSizeGroups(twoSizes());
   assert.deepEqual(def.inStock.map((i) => i.size_text), ['40'], '默认：有货的进现货');
   assert.deepEqual(def.prepaid.map((i) => i.size_text), ['41'], '默认：没货的进预订');
   const flat = realm.saleSizeGroups(twoSizes(), { ...SCAN_PAGE.REALM_SIZE_BEHAVIOR.sales, group: null });
   assert.deepEqual(flat.inStock.map((i) => i.size_text), ['40', '41'], 'group=null ⇒ 全进平表');
   assert.deepEqual(flat.prepaid, [], 'group=null ⇒ 不再有预订组');
-
-  const on = realm.purchaseSizeLines(twoSizes());
-  assert.deepEqual(on.map((line) => [line.size_text, line.missing, line.checked]),
-    [['40', false, false], ['41', true, true]], '默认：缺码标出来 + 默认勾选');
-  const off = realm.purchaseSizeLines(twoSizes(),
-    { ...SCAN_PAGE.REALM_SIZE_BEHAVIOR.replenish, checkMissingByDefault: false });
-  assert.deepEqual(off.map((line) => [line.size_text, line.missing, line.checked]),
-    [['40', false, false], ['41', true, false]], '关掉默认勾 ⇒ missing 仍如实、checked 变 false');
+  // 🔴 2026-12-07：`purchaseSizeLines`（补货/退货尺码清单）随扫码采购退货退场删除。
 });
 
-test('AC-RB-2 ⭐⭐ 三个领域现有行为逐条不变（回归）', () => {
+test('AC-RB-2 ⭐⭐ 销售领域现有行为逐条不变（回归）', () => {
   const sales = realm.saleSizeGroups(twoSizes());
   const salesTexts = [...sales.inStock, ...sales.prepaid].map((i) => i.size_text);
-  const replenish = realm.purchaseSizeLines(twoSizes()).map((line) => line.size_text);
-  // 库存/补货行集都来自同一份 `sizeRowsOf` ✓ ⇒ 与"销售（现货 ∪ 预订）"同行集
-  assert.deepEqual(replenish, salesTexts, '补货行集 == 销售（现货 ∪ 预订）—— 同一份 `sizeRowsOf` ✓');
-  const withMissing = realm.purchaseSizeLines(view([{ size_text: '40', count: 0, missing: true }]));
-  assert.equal(typeof withMissing[0].sellable, 'number', '可卖数仍是从行上算出来的数字 ✓');
-  assert.equal(withMissing[0].missing, true, '缺码要标出来 ✓');
-  assert.equal(withMissing[0].checked, true, '缺码 + 默认勾（她口径）✓');
+  assert.deepEqual(salesTexts, ['40', '41'], '行集来自同一份 `sizeRowsOf` ✓');
+  const withMissing = realm.saleSizeGroups(view([{ size_text: '40', count: 0, missing: true }]));
+  assert.equal(withMissing.prepaid[0].size_text, '40', '缺码的进预订组 ✓');
+  assert.equal(typeof withMissing.prepaid[0].count, 'number', '可卖数仍是从行上算出来的数字 ✓');
+  assert.equal(realm.foldedSpecialRowsOf(view([{ size_text: '40', count: 0, missing: true }])).length, 0,
+    '折叠特殊码的判据仍在（销售/库存共用）✓');
 });
 
 test('AC-RB-3 ⭐⭐ 源码哨兵：领域差别只能来自 `REALM_SIZE_BEHAVIOR`（判源码前先剥注释）', () => {
   const raw = fs.readFileSync(path.join(__dirname, '../src/views/scanPageRealm.js'), 'utf8');
   const code = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  const sale = code.slice(code.indexOf('const saleSizeGroups'), code.indexOf('const purchaseSizeLines'));
-  const buy = code.slice(code.indexOf('const purchaseSizeLines'), code.indexOf('const purchaseSizeLines') + 600);
+  const sale = code.slice(code.indexOf('const saleSizeGroups'), code.indexOf('const foldedSpecialRowsOf'));
   const rowsFn = code.slice(code.indexOf('const sizeRowsOf'), code.indexOf('const saleSizeGroups'));
   assert.ok(sale.includes('REALM_SIZE_BEHAVIOR'), 'saleSizeGroups 从配置取分组口径');
-  assert.ok(buy.includes('REALM_SIZE_BEHAVIOR'), 'purchaseSizeLines 从配置取 missing/checked 口径');
   assert.ok(!/'instock\+reserve'/.test(sale), '分组枚举值只许在 config 里');
   assert.ok(!rowsFn.includes('REALM_SIZE_BEHAVIOR'), '`sizeRowsOf`（special 真源）一个字没动');
   // ⚠️ 2026-10-14 实况：`sizeRowsOf` 在今天的 main 上已经是**一行**（`view.rows` 原样返回）——

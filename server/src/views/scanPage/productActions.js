@@ -6,8 +6,8 @@
  *   · **信息完善** —— 只在「商品信息缺失 / 标签信息缺失」不是「齐备」时出现，
  *     点它打开飞书里这条货品记录去补；按钮只显示固定文案，不拼缺失明细。
  *
- * 只渲染 `config.productActions.realms` 里点名的领域（默认 sales / purchase_return）——
- * 别的领域**一个字节都不多**（库存 / 补货 / 货品页的既有判据不受影响）。
+ * 只渲染 `config.productActions.realms` 里点名的领域（2026-12-07 起默认 sales / inventory；
+ * 扫码采购退货领域已退场）—— 别的领域**一个字节都不多**。
  *
  * 渲染层不判断"资料齐不齐"、也不拼 URL：`product_missing_text` / `product_record_url` /
  * `product_adjust_url` 都由 `services/scanPageService.js` 从**同一份 schema 与配置**算好。
