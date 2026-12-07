@@ -109,7 +109,7 @@ test('⑧ 验收成功：发生行为改入库 + 写点击验收时间；不再�
   assert.equal(result.updated, true);
   const fields = (await gateway.get('purchaseOrderBatch', BATCH_RECORD_ID)).fields;
   assert.deepEqual(fields['发生行为'], ['beh_inbound']);
-  assert.equal(fields['到货日'], Date.parse('2026-11-20T07:00:00.000Z'), '飞书日期字段收毫秒时间戳');
+  assert.equal(fields['出入库日'], Date.parse('2026-11-20T07:00:00.000Z'), '飞书日期字段收毫秒时间戳');
   assert.equal('到货状态' in fields, false);
 });
 

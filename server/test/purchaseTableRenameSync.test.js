@@ -68,7 +68,7 @@ test('B1/B3 字段映射同步：具体信息删两列、报货批次加两列�
   assert.equal(Object.prototype.hasOwnProperty.call(request, 'behavior'), false, '采购明细不再有行为映射');
   const batch = V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields;
   assert.equal(batch.arrivalStatus, undefined, '到货状态字段已删除');
-  assert.equal(batch.arrivalDate, '到货日', '到货日改为代码写入点击验收时间');
+  assert.equal(batch.arrivalDate, '出入库日', '2026-12-07 改名：到货日 → 出入库日（代码写入点击时间）');
   assert.equal(batch.document, '我方单据', '代码生成的采购单/退货单图片回填「我方单据」');
   assert.equal(batch.counterpartyDocument, '对方单据', '验收单图片回填「对方单据」');
   // ⭐ 她 2026-10-12（逐字）：「采购主表里面的采购行为确实是需要的，因为一个是报货，一个是退货」
@@ -152,7 +152,7 @@ test('A3 schema 里**不再有**「到货验收」表；到货落点 = 「报货
   assert.equal(Object.prototype.hasOwnProperty.call(batch, 'acceptanceText'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(batch, 'confirmStatus'), false);
   assert.equal(batch.arrivalStatus, undefined, '到货状态已删除');
-  assert.equal(batch.arrivalDate, '到货日', '到货日由代码写点击验收时间');
+  assert.equal(batch.arrivalDate, '出入库日', '出入库日由代码写点击时间');
   assert.equal(batch.quantity, '报货数量', '生产真表已把「录入数量」改为「报货数量」');
   assert.equal(batch.actualQuantity, '到货数量', '生产真表已把「实际数量」改为「到货数量」');
   assert.equal(batch.actualAmount, '货单金额');
@@ -161,7 +161,7 @@ test('A3 schema 里**不再有**「到货验收」表；到货落点 = 「报货
   assert.equal(Object.prototype.hasOwnProperty.call(batch, 'inspector'), false,
     '旧自动字段语义键 inspector 不许回来');
   assert.equal(batch.acceptedBy, '验收人', '验收人映射到可写人员字段');
-  assert.equal(batch.arrivalDate, '到货日');
+  assert.equal(batch.arrivalDate, '出入库日');
 
   // ④ ⭐ 2026-10-07 **深夜**：「采购入库」表被业务负责人**整表删除** ⇒ schema 里整段没了。
   //    （原先这里钉的是"少了「采购到货批次」这一列"。）
@@ -194,7 +194,7 @@ test('A4 schema 同步「创建时间」→「报货日」；到货日由验收�
 
   // ② 「到货日」现在是普通日期时间，由验收链路写点击时间；不再有 updatedAt 自动列语义。
   assert.equal(Object.prototype.hasOwnProperty.call(batch, 'updatedAt'), false, '不再使用更新时间的旧语义键');
-  assert.equal(batch.arrivalDate, '到货日', '到货日必须映射（代码要写点击验收时间）');
+  assert.equal(batch.arrivalDate, '出入库日', '出入库日必须映射（代码要写点击时间 + 退货日）');
 
   // ③ ⭐ 守门：两个自动时间列的**物理名**在代码里一个都不许出现。
   //    写入只可能经两条路 —— 语义键（`createdAt`）或物理列名；两条都扫 = 钉住"没有写入点"。
@@ -289,7 +289,7 @@ test('B4 「到货验收.图片」的问题随表一起消失：全仓没有任�
   assert.equal(batchNames.includes('鞋盒图片'), false, '「鞋盒图片」是更早一版的名字，同样不许出现');
   const allNames = Object.values(V1_BITABLE_SCHEMA.tables)
     .flatMap((table) => Object.values(table.fields || {}));
-  assert.equal(allNames.includes('到货日'), true, '「到货日」现在是验收链路写入的普通日期字段');
+  assert.equal(allNames.includes('出入库日'), true, '「出入库日」（原「到货日」）是验收/退货写入的普通日期字段');
 });
 
 test('B5 「到货验收」表的读写点全清：全仓不再引用这个表键（去注释后扫描）', () => {

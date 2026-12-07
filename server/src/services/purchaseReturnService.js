@@ -491,6 +491,22 @@ const createPurchaseReturnService = (options = {}) => {
     const changes = typeof inventory.applyPurchaseReturnBatch === 'function'
       ? await inventory.applyPurchaseReturnBatch(stockPayloads, { correlation })
       : await applyReturnStockOneByOne(inventory, stockPayloads, { correlation });
+    // 2026-12-07（业务负责人）：退货也要在供应主表留痕：
+    // 出入库日（原到货日）= 这次退货发生的时刻；库存流水 = 这次退货产生的流水行。
+    // 增强步骤：库存已经扣了，这里失败不把整单判失败（只记 warn）。
+    try {
+      const ledgerIds = (changes || []).map((change) => change && change.ledgerRecordId).filter(Boolean);
+      if (typeof orderBatches.writeReturnMovement === 'function') {
+        await orderBatches.writeReturnMovement({
+          batchRecordId, occurredAtMs: Date.now(), ledgerRecordIds: ledgerIds, correlation,
+        });
+      }
+    } catch (error) {
+      logWarn('scan.purchase_return.batch_movement_failed', {
+        batch_no: plan.batch_no, batch_record_id: batchRecordId,
+        error: String((error && error.message) || error).slice(0, 200), ...correlation,
+      });
+    }
 
     const requestIds = [];
     const drawItems = [];
