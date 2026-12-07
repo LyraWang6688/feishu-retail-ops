@@ -16,6 +16,7 @@ const STOCK_DELIST = Object.freeze({
   prompts: Object.freeze({
     inventoryClear: true,
     saleSubmit: true,
+    // ⭐ 2026-12-07：**保留** —— 工作台退货也用它判「卖完下架」时的提示（扫码页那条调用点已退场）。
     purchaseReturn: true,
   }),
   // 确认层（服务端渲染）：一次最多列几款、默认是否全选（她：默认全选、可逐个取消）。

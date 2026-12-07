@@ -150,16 +150,16 @@ test('AC-STP3 ⭐⭐ 「有货」判定只有一处：视图层只转发，一�
   assert.equal((policyCode.match(/policy\.enabled \?/g) || []).length, 0,
     '⭐ 「开关二选一」这句已整段删净 ⇒ 必须 **0 处**（不许回来 ✗）');
 
-  // ③ 三个 tab 的入口都走同一个函数（销售 `saleSizeGroups` / 补货 `purchaseSizeLines` /
-  //    退货 `returnFormHtml` → `purchaseSizeLines` / 库存页那一行的 `total`）
-  assert.equal((realmCode.match(/sellableCountOf\(/g) || []).length, 2,
-    'realm 里只有**两处调用**同一个判据（销售分组 ＋ 补货/退货清单）');
-  const returnBlock = stripComments(readSrc('views/scanPage/returnBlock.js'));
-  assert.match(returnBlock, /purchaseSizeLines\(view\)/, '退货页的清单也从同一处来（`purchaseSizeLines`）');
-  // 🔴 2026-11-27：补货扫码页整体删除 ⇒ `replenishBlock.js` 不再存在（读它会抛错）——
-  //   本判据**反向**钉住"那份文件不许回来"；正向的等价判据 = 上面退货那一行（同一处 `purchaseSizeLines`）✓。
+  // ③ 各 tab 的入口都走同一个函数（销售 `saleSizeGroups` / 库存页那一行的 `total`）
+  //   🔴 2026-12-07：补货 / 退货扫码页退场 ⇒ realm 里只剩销售分组这一处调用
+  //   （库存页的 `total` 走的是同一份 `countInStockOf`，不经过这个本地转发）。
+  assert.equal((realmCode.match(/sellableCountOf\(/g) || []).length, 1,
+    'realm 里只剩**一处调用**同一个判据（销售分组）');
+  // 🔴 补货 / 退货扫码页已删除 ⇒ 那两个渲染文件不许回来（塞回 ⇒ 红 ✓）。
   assert.equal(fs.existsSync(path.join(SRC, 'views', 'scanPage', 'replenishBlock.js')), false,
     '补货扫码页已删除 ⇒ `views/scanPage/replenishBlock.js` 不许回来（塞回 ⇒ 红 ✓）');
+  assert.equal(fs.existsSync(path.join(SRC, 'views', 'scanPage', 'returnBlock.js')), false,
+    '扫码退货页已删除 ⇒ `views/scanPage/returnBlock.js` 不许回来（塞回 ⇒ 红 ✓）');
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -245,14 +245,15 @@ test('AC-STP5 ⭐⭐ 展示规则 + 四页各自口径都在配置里（含"退�
   assert.equal(SCAN_STOCK_POLICY.display.special, 'fold-when-out-of-stock', '特殊码：无货时折叠');
   assert.equal(SCAN_STOCK_POLICY.display.foldedHelper, 'views/scanPageRealm.js#foldedSpecialRowsOf',
     '折叠判据指向**已有那一处** helper（三处共用 ✓ 不新写 if ✗）');
-  assert.equal(SCAN_STOCK_POLICY.realms.purchase_return, 'all-live-inventory-records',
-    '退货页 = **全展示实时库存里的所有数据**（她 2026-10-16 20:5x 逐字）');
+  // 🔴 2026-12-07：扫码退货页退场 ⇒ 那条「退货全展示」特例随页面删除（不许回来 ✓）。
+  assert.equal('purchase_return' in SCAN_STOCK_POLICY.realms, false,
+    '退货页的展示规则已随扫码退货退场（塞回 ⇒ 红 ✓）');
   assert.equal(SCAN_STOCK_POLICY.realms.inventory, 'all-live-inventory-records', '库存页 = 基线（本来就都算 ✓）');
   assert.equal(SCAN_STOCK_POLICY.realms.sales, 'in-stock-first', '销售页 = 有货进现货段');
   assert.equal(SCAN_STOCK_POLICY.realms.replenish, 'in-stock-first', '补货页 = 有货给现货 tag');
-  // 她那条"退货与另外三页展示方式不同"的口径必须**留在源码字面量里**（不是只在注释里）
-  assert.match(readSrc('config/scanStockPolicy.js'), /它展示的是实时库存里所有的数据/,
-    '她那句原话要在配置里（下一个人改之前先看到 ✓）');
+  // 「库存页展示实时库存里所有的数据」必须**留在源码字面量里**（不是只在注释里）
+  assert.match(readSrc('config/scanStockPolicy.js'), /all-live-inventory-records/,
+    '库存页那条基线口径要在配置里（下一个人改之前先看到 ✓）');
   // 已有的折叠 helper 真的还在（配置指向的锚不能是空的）
   assert.equal(typeof realm.foldedSpecialRowsOf, 'function', '`foldedSpecialRowsOf` 必须还在（配置指向它 ✓）');
 });

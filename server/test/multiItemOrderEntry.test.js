@@ -225,10 +225,9 @@ test('AC-ENT6 🔴 并发同一 `orderKey` ⇒ 只落一次；提交后 `orderKe
 // ═══════════════════════════════════════════════════════════════════════════
 
 test('AC-ENT7 ⭐⭐ 既有判据**逐条点名仍在**（本步没有改动它们）+ 引擎仍**不按链分支** ✗', () => {
+  // 🔴 2026-12-07：扫码采购退货退场 ⇒ 它那三个判据文件（scanPurchaseReturn /
+  //   scanPurchaseAmountWrite / scanPurchaseAmountRequired）已随链路删除；仍保留的承载照旧点名。
   const carriers = [
-    ['test/scanPurchaseReturn.test.js', ['AC-R5', 'AC-R5b', 'AC-R6', 'AC-R7', 'AC-R8', 'AC-R9', 'AC-R10']],
-    ['test/scanPurchaseAmountWrite.test.js', ['AC-PAW1', 'AC-PAW2', 'AC-PAW3', 'AC-PAW4', 'AC-PAW5', 'AC-PAW6']],
-    ['test/scanPurchaseAmountRequired.test.js', ['AC-PA1']],
     ['test/realmSizeBehaviorConfig.test.js', ['AC-RB-1']],
     // 第 1 步那套（本步**继续钉着** ✓）
     ['test/multiItemOrderStep1.test.js', ['AC-MI1', 'AC-MI2', 'AC-MI3', 'AC-MI4', 'AC-MI5', 'AC-MI6', 'AC-MI7', 'AC-MI8', 'AC-MI9']],

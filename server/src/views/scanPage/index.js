@@ -1,5 +1,4 @@
-const { multiItemBlockHtml, multiItemPayloadJson, MULTI_ITEM_ITEM_KEYS, MULTI_ITEM_ENTRY_KEYS } = require('./multiItemBlock');
-const { readThemeTokens, canScanNextWithFeishu, PAYMENT_STEP_STYLE, REALM_BAR_STYLE, RETURN_STEPPER_STYLE, SKELETON_STYLE, STYLE, SCAN_TOAST_STYLE } = require('./styles');
+const { readThemeTokens, canScanNextWithFeishu, PAYMENT_STEP_STYLE, REALM_BAR_STYLE, SKELETON_STYLE, STYLE, SCAN_TOAST_STYLE } = require('./styles');
 const { buildPaymentRows, paymentRowsHtml, GIFT_ROW_STYLE } = require('./paymentBlock');
 const { SCAN_PAGE, fillText } = require('../../config/scanPage');
 const { SALES_DRAFT } = require('../../config/salesDraft');
@@ -371,7 +370,7 @@ const renderScanSkeleton = (view = {}, config = SCAN_PAGE) => {
 <title>${escapeHtml(config.texts.pageTitle)}</title>
 <!-- 2026-10-13: STYLE must be wrapped - emitted bare it is foster-parented into
      the body and painted as visible text (she saw the raw style rules first). -->
-<style>${STYLE}${PAYMENT_STEP_STYLE}${REALM_BAR_STYLE}${SKELETON_STYLE}${RETURN_STEPPER_STYLE}</style>
+<style>${STYLE}${PAYMENT_STEP_STYLE}${REALM_BAR_STYLE}${SKELETON_STYLE}</style>
 </head>
 <body>
 <div class="page">
@@ -408,7 +407,7 @@ module.exports = {
 };
 
 // ── ⚠️ 下面这些**不是本文件定义的**：原文件里它们就来自别处（fields / styles / …）⇒ 原样转出 ✓ ──
-module.exports = Object.assign(module.exports, { MULTI_ITEM_ENTRY_KEYS, MULTI_ITEM_ITEM_KEYS, multiItemBlockHtml, multiItemPayloadJson });
+// 🔴 2026-12-07：`multiItemBlock`（已加货品清单 + 整单金额行 + 隐藏载荷）随扫码采购退货删除。
 module.exports = Object.assign(module.exports, { escapeHtml });
 module.exports = Object.assign(module.exports, { STYLE, canScanNextWithFeishu, readThemeTokens });
 module.exports = Object.assign(module.exports, { resolveRealm });

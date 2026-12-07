@@ -23,10 +23,11 @@ const run = (query) => {
 };
 
 test('scan.launch：合法 realm/result 记录耗时，未知值 400', () => {
-  const ok = run({ kind: 'scan_launch', realm: 'purchase_return', result: 'cancelled', duration_ms: '1234', page: 'workbench' });
+  // 2026-12-07：`purchase_return` 领域退场 ⇒ 工作台退货的扫一扫用链 id `return`。
+  const ok = run({ kind: 'scan_launch', realm: 'return', result: 'cancelled', duration_ms: '1234', page: 'workbench' });
   assert.equal(ok.status, 204);
   assert.equal(ok.logs[0].event, 'scan.launch');
-  assert.equal(ok.logs[0].realm, 'purchase_return');
+  assert.equal(ok.logs[0].realm, 'return');
   assert.equal(ok.logs[0].result, 'cancelled');
   assert.equal(ok.logs[0].duration_ms, 1234);
   assert.equal(run({ kind: 'scan_launch', realm: 'other', result: 'opened' }).status, 400);

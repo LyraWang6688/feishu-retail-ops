@@ -149,11 +149,9 @@ export function mountReturnWorkspace(host) {
     if (!box) return;
     if (state.product) { box.innerHTML = renderEdit(); return; }
     if (state.tab === 'preview') { box.innerHTML = renderList(); return; }
-    const current = state.draft.currentDraft;
-    const currentHtml = current && current.product_record_id
-      ? `<div class="return-card"><p>${escapeHtml(T.currentDraft)}</p><a class="return-link" href="/r/${encodeURIComponent(current.product_record_id)}?from=purchase_return">${escapeHtml(T.currentDraftLink)}</a></div>`
-      : '';
-    box.innerHTML = `${currentHtml}<div class="return-card"><p class="return-empty">${escapeHtml(T.empty)}</p>`
+    // 🔴 2026-12-07：扫码采购退货页已整条退场 ⇒ 这里不再给「当前页草稿 → 扫码页继续编辑」
+    //   那个入口（链到 /r/:id?from=purchase_return 会落到库存页，已经毫无意义）。
+    box.innerHTML = `<div class="return-card"><p class="return-empty">${escapeHtml(T.empty)}</p>`
       + `<div class="return-actions"><button class="btn primary" type="button" data-return-scan>${escapeHtml(T.scan)}</button></div></div>`;
   };
 
@@ -170,8 +168,9 @@ export function mountReturnWorkspace(host) {
     if (state.busy) return;
     state.busy = true;
     try {
-      const scanned = await scanCodeRaw('purchase_return');
-      const target = scanTargetUrl(scanned, 'purchase_return');
+      // 2026-12-07：领域标签改用链 id `return`（扫码页已没有 purchase_return 领域）。
+      const scanned = await scanCodeRaw('return');
+      const target = scanTargetUrl(scanned, 'return');
       const match = String(target || '').match(/\/r\/([^/?#]+)/);
       if (!match) throw new Error(T.productMissing);
       const result = await api.get(UI.api.product(decodeURIComponent(match[1])));

@@ -114,8 +114,10 @@ test('AC-NS2 🔴 **符号型**：退场时删掉的那些符号**不许再被 �
 
 test('AC-NS3 ⭐ **行为还在**：删开关 = 永远开 ✓ **不是把功能删了** ✗（正向钉 ✓）', () => {
   // ① 一单多货：⭐ "提交即回、后台那一跑"必须照旧在 ✓
-  const routes = fs.readFileSync(path.join(SRC, 'routes', 'scanPage', 'index.js'), 'utf8');
-  assert.ok(/schedulePurchaseRest|schedulePurchaseWrite/.test(routes),
+  //    🔴 2026-12-07：扫码退货退场 ⇒ 它随**工作台退货**那条链继续在（同一份后台件）。
+  const returnWorkspace = fs.readFileSync(path.join(SRC, 'services', 'returnWorkspaceSupport.js'), 'utf8')
+    + fs.readFileSync(path.join(SRC, 'services', 'workbenchReturnWorkspaceService.js'), 'utf8');
+  assert.ok(/scheduleCustomRest/.test(returnWorkspace),
     '⭐ "提交即回、后台那一跑"必须**照旧在** ✗（删开关 = 永远开 ✓ 不是把功能删了 ✗）');
   // ② 四页库存口径：⭐ "有货"判据必须**只剩新口径**（实时库存里有记录 = 有货 ✓）
   // ⚠️ 同 AC-NS1：⭐ **按行跳注释** ✓（成对迁移注释里逐字抄了 `policy.enabled ? … : legacySellableCountOf(…)` ✗）

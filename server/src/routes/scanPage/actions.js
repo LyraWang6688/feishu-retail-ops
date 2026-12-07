@@ -25,27 +25,9 @@ const realmOfAction = (action, writeConfig = SCAN_WRITE) => {
   return '';
 };
 
-/** 补货 / 退货的「整单金额必填」是否适用于这个领域（配置先行：总开关 + 按链路）。 */
-const purchaseAmountRequiredFor = (realm, writeConfig = SCAN_WRITE) => {
-  if (writeConfig.purchaseAmount?.required === false) return false;
-  const tiers = writeConfig.purchaseAmount?.requiredByRealm;
-  if (tiers && tiers[realm] === false) return false;
-  return true;
-};
+// 🔴 2026-12-07：整单金额三道闸门（purchaseAmountRequiredFor / Missing / Invalid）随扫码采购
+//   退货退场删除；`config/returnEntryRules.js` 承接「尺码 / 数量 / 空单」那套服务端校验。
 
-/** 整单金额是否"没填"（空 ⇒ true；不需要判的链路 ⇒ false）。 */
-const purchaseAmountMissing = (body, realm, writeConfig = SCAN_WRITE) => {
-  if (purchaseAmountRequiredFor(realm, writeConfig) === false) return false;
-  return String(body?.[writeConfig.fields.purchaseAmount] ?? '').trim() === '';
-};
-
-/** 整单金额"填了但不是数字"（空的那条归 `purchaseAmountMissing` 管，两者各有各的人话）。 */
-const purchaseAmountInvalid = (body, realm, writeConfig = SCAN_WRITE) => {
-  if (purchaseAmountRequiredFor(realm, writeConfig) === false) return false;
-  const raw = String(body?.[writeConfig.fields.purchaseAmount] ?? '').trim();
-  if (raw === '') return false;
-  return !Number.isFinite(Number(raw));
-};
 
 /**
  * 写成功之后记住"这个领域她刚用过"（她："继续扫 ⇒ 自动还是补货"）。
@@ -62,8 +44,5 @@ const markRealmUsed = ({ writeService, openId, realm, event, logWarn }) => {
 
 module.exports = {
   realmOfAction,
-  purchaseAmountRequiredFor,
-  purchaseAmountMissing,
-  purchaseAmountInvalid,
   markRealmUsed,
 };

@@ -68,15 +68,14 @@ const resolveScanStockPolicy = (env = process.env) => Object.freeze({
     // 折叠的**判据**只有一处（`foldedSpecialRowsOf` = 缺货 ∩ 特殊码，销售/库存/补货共用 ✓）
     foldedHelper: 'views/scanPageRealm.js#foldedSpecialRowsOf',
   }),
-  // 四个 tab 各自"展示什么"（**判据同一处，展示可以不同** ✓ —— 她就是这么说的）
+  // 各 tab 各自"展示什么"（**判据同一处，展示可以不同** ✓ —— 她就是这么说的）
   realms: Object.freeze({
     sales: 'in-stock-first',
     replenish: 'in-stock-first',
     // 库存页：**基线** —— 表体 = 实时库存里每一行（本来就"都算" ✓）
     inventory: 'all-live-inventory-records',
-    // ⭐ 退货页：她 2026-10-16 20:5x 逐字「**它展示的是实时库存里所有的数据**」
-    //    ⇒ 与另外三页"有货才显示"的展示口径**不同**（写在这里，免得下次又有人"顺手统一"✗）
-    purchase_return: 'all-live-inventory-records',
+    //   （2026-12-07：扫码退货页退场 ⇒ 原 purchase_return: 'all-live-inventory-records' 删除；
+    //    那条「退货全展示」的特例只属于已退场的扫码退货页。）
   }),
 });
 

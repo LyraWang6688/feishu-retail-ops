@@ -143,10 +143,8 @@ const createScanPageHelpers = ({ options, ctx, deps, router }) => {
    *   **故意不同名**：档位键由 `config/scanWrite.js` 的三个 `readFlag` 决定（`replenish` / `return` / `accept`），
    *   所以退货那一处**逐字传 `'return'`** ✗ 不是 `'purchase_return'`（传错 = 拿错档位 ⇒ 判据会红 ✓）。
    */
-  // 整单金额三道闸门同样搬到 `./actions.js`（补货/退货共用；按链路配置在那边读）。
-  const purchaseAmountRequiredFor = (realm) => purchaseAmountRequiredForOf(realm, writeConfig);
-  const purchaseAmountMissing = (body, realm) => purchaseAmountMissingOf(body, realm, writeConfig);
-  const purchaseAmountInvalid = (body, realm) => purchaseAmountInvalidOf(body, realm, writeConfig);
+  // 🔴 2026-12-07：整单金额三道闸门（`purchaseAmount*`）随扫码采购退货退场删除 ——
+  //   它们的唯一调用方是已删除的 `handlers/purchase.js`。
 
   /** 「要填数字」那张人话页（与"还没填"同一形状：H1 + 怎么填 + 回上一页 + 埋点原因码）。 */
 
@@ -185,7 +183,7 @@ const createScanPageHelpers = ({ options, ctx, deps, router }) => {
   // ── ⭐⭐ 2026-10-11（方案A）：扫码验收 ──────────────────────────────────────
   /** 验收表单的 POST 目标：落地页（没有编号那一刻）与逐码页（有编号）各一个。 */
 
-  return { openIdOf, sessionIdOf, isRecordBase, scanTargetOf, backTargetFor, lookupInputOf, postActionFor, arrival, arrivalInstance, markRealmUsed, openIdOf, purchaseAmountInvalid, purchaseAmountMissing, purchaseAmountRequiredFor, realmOfAction, sessionIdOf };
+  return { openIdOf, sessionIdOf, isRecordBase, scanTargetOf, backTargetFor, lookupInputOf, postActionFor, arrival, arrivalInstance, markRealmUsed, openIdOf, realmOfAction, sessionIdOf };
 };
 
 module.exports = { createScanPageHelpers };

@@ -23,7 +23,7 @@ const REQUEST_TIMING = Object.freeze({
     Object.freeze({ name: 'label.print.enqueue', method: 'POST', path: '/api/workbench/label-print/jobs' }),
     Object.freeze({ name: 'purchase.arrival.accept', method: 'POST', path: '/api/workbench/purchase/arrivals/accept' }),
     Object.freeze({ name: 'scan.replenish', method: 'POST', scanPath: true, action: SCAN_WRITE.actions.replenish }),
-    Object.freeze({ name: 'scan.purchase_return', method: 'POST', scanPath: true, action: SCAN_WRITE.actions.purchaseReturn }),
+    // 🔴 2026-12-07：`scan.purchase_return` 随扫码采购退货退场删除。
   ]),
 });
 

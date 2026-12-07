@@ -48,16 +48,22 @@ test('AC-SP-R2 ⭐⭐ 被搬走的函数体：逐字（sha 基线）＋ 恰好�
   assert.deepEqual(bad, [], '有函数体不符（' + bad.length + ' 条）：' + String.fromCharCode(10)
     + bad.map((r) => '· ' + r.name + '（基线 ' + r.baseline + '）⇒ ' + r.why).join(String.fromCharCode(10)));
 });
-test('AC-SP-R3 ⭐ 导出符号原样（6 个 · 一个不换）', () => {
+test('AC-SP-R3 ⭐ 导出符号原样（3 个 · 一个不换）', () => {
   // ⚠️ 读**真身 index.js**（聚合里每个子文件都有自己的 `module.exports` ✗ 用 lastIndexOf 会切错 ✓）
   const realIndex = require('node:fs').readFileSync(
     require('./support/scanPageSource').SCAN_PAGE_DIR + '/index.js', 'utf8',
   );
   const source = realIndex;
-  const tail = source.slice(source.lastIndexOf('module.exports'));
-  for (const name of ['createScanPageRouter', 'isDataNotReady',
-    'parseReturnEntries', 'parsePaymentRows', 'parseMultiItemGroups', 'mergeFirstItemEntries']) {
-    assert.ok(tail.includes(name), `导出符号 ${name} 必须在 ✓（75 个测试 + app.js 都按它 require ✓）`);
+  // ⚠️ 先剥注释：退场说明里会逐字提到那几个导出名（否则反向哨兵会误报 ✓）。
+  const tail = source.slice(source.lastIndexOf('module.exports'))
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  for (const name of ['createScanPageRouter', 'isDataNotReady', 'parsePaymentRows']) {
+    assert.ok(tail.includes(name), `导出符号 ${name} 必须在 ✓（app.js 按它 require ✓）`);
+  }
+  // 🔴 2026-12-07：随扫码采购退货退场的三个导出（parseReturnEntries / parseMultiItemGroups /
+  //   mergeFirstItemEntries）**不许回来**（反向哨兵 · 塞回即红）。
+  for (const gone of ['parseReturnEntries', 'parseMultiItemGroups', 'mergeFirstItemEntries']) {
+    assert.equal(tail.includes(gone), false, `导出符号 ${gone} 已随扫码退货退场（塞回即红 ✓）`);
   }
 });
 

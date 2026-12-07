@@ -1,5 +1,4 @@
 const { realmScanScriptSource } = require('../scanRealmScan');
-const { returnPreviewScriptSource } = require('./returnPreviewScript');
 const fs = require('node:fs');
 const path = require('node:path');
 const { escapeHtml } = require('./fields');
@@ -63,7 +62,7 @@ const UI_TAP_SHARED_SOURCE = fs.readFileSync(
  *   ⇒ 那两条哨兵按"**改前逐字 → 改后逐字 → 依据 = 她 2026-10-12 逐字**"成对迁移为
  *     「**不带 `?annotate=1` 时那一页仍然是零业务脚本；那一段标注脚本必须开头早退**」✓
  */
-const submitFeedbackScriptHtml = (withReturnPreview = false) => `<script data-view="submit-feedback">
+const submitFeedbackScriptHtml = () => `<script data-view="submit-feedback">
 ${UI_TAP_SHARED_SOURCE}
 (function () {
   var forms = document.querySelectorAll('form');
@@ -114,63 +113,8 @@ ${UI_TAP_SHARED_SOURCE}
           return;
         }
       }
-      // Return form guard (quantity-only: blank / 0 = not returned).
-      //   2026-10-29 (business-owner annotation: "what is this checkbox for?"): the return form has
-      //   ONE quantity input per size -- blank / 0 means "not returned", >=1 means "return this size".
-      //   2026-11-08 (business-owner: "no compatibility needed"): the legacy checkbox branch was
-      //   DELETED -- a stale page posting only the old return-sizes field is now rejected by the
-      //   write layer (return_empty 400 + zero writes), no silent fallback.
-      var returnQtyPrefix = form.getAttribute('data-return-qty-prefix') || '';
-      if (returnQtyPrefix) {
-        var returnHintView = form.getAttribute('data-return-hint-view') || '';
-        var showReturnHint = function (text, focusEl) {
-          event.preventDefault();
-          var hint = returnHintView ? form.querySelector('[data-view="' + returnHintView + '"]') : null;
-          if (hint) { hint.textContent = text; hint.removeAttribute('hidden'); }
-          if (focusEl && focusEl.focus) focusEl.focus();
-        };
-        var maxSizes = parseInt(form.getAttribute('data-return-max-sizes') || '', 10);
-        var maxQuantity = parseInt(form.getAttribute('data-return-max-quantity') || '', 10);
-        var qtyInputs = form.querySelectorAll('[name^="' + returnQtyPrefix + '"]');
-        var qtyPicked = [];
-        var returnedTotal = 0;
-        for (var q = 0; q < qtyInputs.length; q += 1) {
-          var qtyRaw = String(qtyInputs[q].value || '').replace(/^\\s+|\\s+$/g, '');
-          if (qtyRaw === '') continue;                      // blank = not returned (not an error)
-          if (!/^[0-9]+$/.test(qtyRaw)) {                   // not an integer => block (user typo)
-            showReturnHint(form.getAttribute('data-return-quantity-text') || '', qtyInputs[q]);
-            return;
-          }
-          var qtyValue = parseInt(qtyRaw, 10);
-          if (qtyValue === 0) continue;                     // explicit 0 = not returned
-          returnedTotal += qtyValue;
-          if (maxQuantity > 0 && qtyValue > maxQuantity) {
-            showReturnHint(form.getAttribute('data-return-quantity-text') || '', qtyInputs[q]);
-            return;
-          }
-          var rowStockAttr = qtyInputs[q].getAttribute('data-stock');
-          if (rowStockAttr !== null && rowStockAttr !== '') {
-            var rowStockCap = parseInt(rowStockAttr, 10);
-            if (!isNaN(rowStockCap) && qtyValue > rowStockCap) {
-              var rowSize = qtyInputs[q].getAttribute('data-size') || '';
-              var rowStockText = String(form.getAttribute('data-return-stock-text') || '')
-                .split('{size}').join(rowSize)
-                .split('{stock}').join(String(rowStockCap));
-              showReturnHint(rowStockText, qtyInputs[q]);
-              return;
-            }
-          }
-          qtyPicked.push(qtyInputs[q]);
-        }
-        if (!qtyPicked.length) {
-          showReturnHint(form.getAttribute('data-return-required-text') || '', null);
-          return;
-        }
-        if (maxSizes > 0 && qtyPicked.length > maxSizes) {
-          showReturnHint(form.getAttribute('data-return-limit-text') || '', null);
-          return;
-        }
-      }
+      // 2026-12-07: the scan-page purchase-return form is gone -- its quantity guard was deleted
+      //   together with it (no form carries data-return-* any more).
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
       button.textContent = label || button.textContent;
@@ -182,43 +126,6 @@ ${UI_TAP_SHARED_SOURCE}
         button.textContent = elapsedTemplate.replace('{seconds}', String(seconds));
       }, 1000);
     });
-  }
-  // 2026-11-18: return quantity steppers. 0 means "not returned"; +/- respects row stock cap.
-  var returnSteps = document.querySelectorAll('[data-return-step]');
-  for (var rs = 0; rs < returnSteps.length; rs += 1) {
-    (function (step) {
-      var input = step.parentNode ? step.parentNode.querySelector('input[name]') : null;
-      if (!input) return;
-      var form = step.closest ? step.closest('form') : null;
-      var globalMax = form ? parseInt(form.getAttribute('data-return-max-quantity') || '', 10) : NaN;
-      var capOf = function () {
-        var stock = parseInt(input.getAttribute('data-stock') || '', 10);
-        if (isFinite(stock)) return stock;
-        return isFinite(globalMax) && globalMax > 0 ? globalMax : null;
-      };
-      var sync = function () {
-        var current = parseInt(String(input.value || '0').replace(/[^0-9-]/g, ''), 10);
-        if (!isFinite(current) || current < 0) current = 0;
-        var cap = capOf();
-        var dec = step.parentNode.querySelector('[data-return-step="-1"]');
-        var inc = step.parentNode.querySelector('[data-return-step="1"]');
-        if (dec) dec.disabled = current <= 0;
-        if (inc) inc.disabled = cap !== null && current >= cap;
-      };
-      step.addEventListener('click', function () {
-        var delta = parseInt(step.getAttribute('data-return-step') || '0', 10);
-        var current = parseInt(String(input.value || '0').replace(/[^0-9-]/g, ''), 10);
-        if (!isFinite(current) || current < 0) current = 0;
-        var cap = capOf();
-        var next = current + delta;
-        if (next < 0) next = 0;
-        if (cap !== null && next > cap) next = cap;
-        input.value = String(next);
-        sync();
-      });
-      input.addEventListener('input', sync);
-      sync();
-    })(returnSteps[rs]);
   }
   // 2026-10-13: instant feedback on navigation links + one ui.tap report.
   // ASCII-only inside this template (a Chinese comment here would trip the hardcoded-Chinese gate).
@@ -284,7 +191,6 @@ ${UI_TAP_SHARED_SOURCE}
     }
   }
 })();
-${withReturnPreview ? returnPreviewScriptSource() : ''}
 </script>`;
 
 /**

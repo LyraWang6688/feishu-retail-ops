@@ -46,17 +46,11 @@ const bodyOf = (text, name) => {
 const MOVED_BODIES = [
   // ── 第 1 轮搬走的 7 个（基线 = `3d97bfa:src/routes/scanPage.js` ✓ 已按修正后的规则逐字核对 ✓）──
   // ⚠️ 2026-12-02：`parseReplenishEntries` 随补货扫码链退场删除（本表不再登记它）。
-  // ⭐ 2026-10-29（业务负责人退货页 HTML 批注「这里的框是干啥用的呀？」）**有意变更**：
-  //   退货改成“数量输入即选择”（不填 / 填 0 = 不退）⇒ `parseReturnEntries` 多了一条
-  //   “从 return_qty_ 前缀解析”的主路径；2026-11-08 业务负责人「不需要做兼容」后
-  //   老页面 return_sizes 兜底已**删除**（旧形状 ⇒ 空清单 ⇒ 写层 400）。
-  //   sha 按**新实现**重算；⚠️ 其余 6 个仍对 `3d97bfa` **逐字**（本条是唯一有意变更的一条）。
-  { name: 'parseReturnEntries', file: 'posting.js', baseline: '3d97bfa→2026-11-08 (no-compat)', sha: 'cda0c87c7361979d7ef7d459cf7808281f7fb3df99d2f08707113e8eb80eb912' },
-  { name: 'parseMultiItemGroups', file: 'multiItem.js', baseline: '3d97bfa', sha: '1bae3e253e45e95a0f0d27bd33800498c6abc0afb3a38d77413eb65de5c97727' },
-  { name: 'mergeFirstItemEntries', file: 'multiItem.js', baseline: '3d97bfa', sha: '26013fc6ec3c3f67c6c572fb514f5d51e3b4b474c54b460d104cbea1a68dbb56' },
+  // 🔴 2026-12-07：`parseReturnEntries`（posting.js）/ `parseMultiItemGroups` /
+  //   `mergeFirstItemEntries` / `purchaseWriteDisabledError`（multiItem.js）随扫码采购退货退场，
+  //   那三个文件已删除 ⇒ 本表不再登记它们。
   { name: 'asList', file: 'shared.js', baseline: '3d97bfa', sha: 'e7fdadfb1ce538a87175621e49f83571b60ada510eaa5aa55a0424ace09dda60' },
   { name: 'parsePaymentRows', file: 'payment.js', baseline: '3d97bfa', sha: '390bbfe465727f776e0d538083d948de01714ee6855a1f3caf488abb219aaad9' },
-  { name: 'purchaseWriteDisabledError', file: 'multiItem.js', baseline: '3d97bfa', sha: '9933fa505633969da342b6a14f518d248a9275250a3aef16c3f8527651e25608' },
 ];
 
 const subFiles = () => fs.readdirSync(SCAN_PAGE_DIR).filter((f) => f.endsWith('.js') && f !== 'index.js');

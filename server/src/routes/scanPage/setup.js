@@ -7,10 +7,8 @@ const createScanPageSetup = ({ options, deps }) => {
     COOKIE_NAME, DEFAULT_REALM, ENTRY_RULE_TEXTS, FUNNEL, PURCHASE_RETURN_REALM, REALM_SCAN, SCAN_AUTH_REDIRECT, SCAN_PAGE, SCAN_WRITE, SalesFollowupService, TICKET, V1BitableGateway, asList, buildLoginStartUrl, buildPaymentRows, createFirstVisitKeyAdopter, createLarkJsapiService, createLegacySessionProbe, createMultiItemOrderService, createMultiItemPendingOf, createReturnDraftOf, createPageContext, createPageTokenMiddleware, createPaymentMethodsService, createPurchaseSchedulerOf, createPurchaseWriteBackgroundService, createSalesAsyncRuntime, createScanPageRouter, createScanPageService, createScanWriteService, createVoucherPaymentService, encodeSession, express, feishuAuthEnabled, fillWriteText, getSessionUser, handleAddLineOf, handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit, handlePurchaseReturnOf, handleSubmitOrderOf, handleUiTap, installScanPageRoutes, invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logWarn, markRealmUsedOf, markTapCode, mergeFirstItemEntries, mountedPathOf, pageSessionKey, pageSessionKeyOfRequest, parseMultiItemGroups, parseNumberSegments, parsePaymentRows, parseReturnEntries, pathWithoutTicket, purchaseAmountInvalidOf, purchaseAmountMissingOf, purchaseAmountRequiredForOf, purchaseEntryViolation, purchaseWriteDisabledError, realmEntryParams, realmOfActionOf, redeemSessionTicket, renderFlowOf, renderMinimalPage, renderSalePaymentStepPage, renderSalesHome, renderScanMessagePage, renderScanPage, renderScanSkeleton, requireWorkbenchAccess, resolveMultiItemOrderConfig, resolvePurchaseReturnImageOptions, resolveRealm, resolveScanNext, roleOf, sellableSizeTexts, sendHtml, setTraceFields, sizesForCategory, uiTapResultMiddleware, withPageSession,
   } = deps;
 
-  // #948：统一异步任务（重试 / 失败发运营群）—— 适配器与单例都在这里 require（不塞进 index.js 的巨型 deps 列表）
-  const { createAsyncJobPurchaseRunner } = require('../../services/asyncJobPurchaseRunner');
-  const { getAsyncJobService } = require('../../services/asyncJobRuntime');
-  const { createReturnLongDraftStore } = require('../../services/returnLongDraftStore');
+  // 🔴 2026-12-07：扫码采购退货退场后，本文件不再需要「后台那一跑」的适配器 / 长期草稿存储
+  //   （工作台退货用的是它自己的 `returnWorkspaceSupport` + `returnLongDraftStore`）。
 
   const config = options.config || SCAN_PAGE;
   const {
@@ -42,12 +40,12 @@ const createScanPageSetup = ({ options, deps }) => {
   // 深拆 P3b：响应/人话页面 helpers 搬进 ./responses.js（显式注入依赖；函数体逐字）
   const responses = require('./responses').createResponses({
     config, writeConfig, service, renderMessage, renderMinimalPage, sendHtml,
-    logError, logWarn, isDataNotReady, DEFAULT_REALM, ENTRY_RULE_TEXTS, markTapCode,
+    logError, logWarn, isDataNotReady, DEFAULT_REALM, markTapCode,
     resolveRealm, scanTargetOf: (r) => scanTargetOf(r),
     backTargetFor: (r, f) => backTargetFor(r, f),
     postActionFor: (t, r) => postActionFor(t, r),
   });
-  const { sendHuman, badNumberPage, notFoundPage, respondFailure, unknownActionFailure, purchaseAmountMissingPage, purchaseAmountInvalidPage, purchaseEntryInvalidPage, respondWriteFailure } = responses;
+  const { sendHuman, badNumberPage, notFoundPage, respondFailure, unknownActionFailure, respondWriteFailure } = responses;
   /**
    * ⭐⭐ 2026-10-16 A2a ③：**候选收款方式 = 读「收款方式管理」那张表**（只读 + TTL 缓存那一份 service）。
    *
@@ -244,22 +242,12 @@ const createScanPageSetup = ({ options, deps }) => {
   };
   // ⚠️ 写服务**只为 POST 与"本单还有几双"服务**；`GET` 的库存表一个字都不依赖它。
   //    用例可以注入一个假的（`options.writeService`），`false` = 这一版不挂写入口。
-  // ⭐⭐ 2026-10-16（退货「出图发群」接线 · 本卡）：把**采购退货的出图链路**装配上 ——
-  //   原来这里是 `{ gateway, config }`，**没有人传** `purchaseReturnOptions`
-  //   ⇒ 写链路的 `webhooks` 恒为空 ⇒ 退货**永远** `no_image_pipeline`（线上真缺陷，见
-  //   `services/purchaseReturnImageWiring.js` 的文件头：改前逐字 → 改后逐字 → 依据）。
-  //   ⚠️ **它惰性构造**（真正提交退货时才 `new`）⇒ 启动 / 建 router 这一层零副作用 ✓；
-  //   ⚠️ 用例想注入假出图 / 假 IM ⇒ `options.purchaseReturnImage`（与 `options.writeService` /
-  //     `options.multiItemWire` 同一种注入法 ✓）。
+  // 🔴 2026-12-07：扫码采购退货退场 ⇒ 这里不再给写服务装配退货出图链路（`purchaseReturnOptions`）。
+  //   `services/purchaseReturnImageWiring.js` **文件保留**（工作台退货即将接上它，另行接线）。
   const writeService = writeConfig && options.writeService !== false
     ? (options.writeService || createScanWriteService({
       gateway,
       config: writeConfig,
-      purchaseReturnOptions: resolvePurchaseReturnImageOptions({
-        gateway,
-        config: writeConfig.purchaseReturn && writeConfig.purchaseReturn.imageDelivery,
-        overrides: options.purchaseReturnImage || {},
-      }),
     }))
     : null;
   const salesRuntime = createSalesAsyncRuntime({ gateway, writeService, config: writeConfig, options, logError });
@@ -269,31 +257,9 @@ const createScanPageSetup = ({ options, deps }) => {
   //     与渲染半那份（模块级 `MULTI_ITEM_ORDER`）**同一个 env 源**，两边不会漂 ✓。
   // ══════════════════════════════════════════════════════════════════════════
   const multiItemOrderConfig = resolveMultiItemOrderConfig();
-  // 2026-12-05：退货要跨多天凑单 ⇒ 当前页草稿 + 一单多货清单单独长期存（默认 30 天），
-  // 不再跟 12 小时的扫码会话共用生命周期。测试注入假 writeService 时默认仍走会话（保持既有夹具）。
-  const returnDraftStore = options.returnDraftStore !== undefined
-    ? options.returnDraftStore
-    : (writeService && !options.writeService ? createReturnLongDraftStore() : null);
-  // 拆分第 3 刀：多货品暂存的读/写/清搬到 `./sessionFlow.js`（退货走长期草稿，其他链仍走会话）。
-  const { multiItemPendingKey, readMultiItemPending, writeMultiItemPending, clearMultiItemPending } =
-    createMultiItemPendingOf({ writeService, multiItemOrderConfig, returnDraftStore });
-  const { readReturnDraft, writeReturnDraft, clearReturnDraft } = createReturnDraftOf({ writeService, returnDraftStore });
-  // ⭐⭐ 2026-10-16（task-59 · **加/删货那一半**）：加货 / 删除那两颗 submit 的**字段名 / 动作名**。
-  //   🔴 **缺省 = `null` ⇒ 渲染层照旧是今天那颗 `<a href="?add=1">`** ⇒ **一个字都不变** ✓
-  //     （既有判据 `multiItemOrderRender.test.js:73` / `multiItemOrderReturnTrim.test.js:166` 原样绿 ✓）。
-  //   ⚠️ 只有**本文件真的把那个 POST 接住之后**才把它交给渲染层 —— 否则她点一下按钮会把这一单
-  //     直接提交走 ✗（比现在"点了没反应"**更糟**）⇒ 门是**显式**的，不是"渲染层自己猜" ✓。
-  //   🔴 **默认关**（`config/multiItemOrder.js` 的 `addWireEnabled`，缺省 `false`）⇒ 页面上仍是
-  //     今天那颗 `<a href="?add=1">` ⇒ 既有一切逐字不变 ✓（她真机验证过再把那个开关打开 ✓）。
-  //   ⚠️ 用例可以注入一份假的（`options.multiItemWire`）—— 与 `options.writeService` 同一种注入法 ✓。
-  const multiItemWire = options.multiItemWire !== undefined
-    ? options.multiItemWire
-    : multiItemOrderConfig.wire;
-  /** 会话暂存那一条链的名字（只剩 `purchase_return`；认不出的领域 ⇒ `''` 不猜 ✗）。 */
-  const multiItemChainOf = (realm) => {
-    const safe = resolveRealm(realm);
-    return safe === PURCHASE_RETURN_REALM ? safe : '';
-  };
+  // 🔴 2026-12-07：扫码退货的「当前页草稿 / 一单多货暂存 / 多货品引擎」整块退场；
+  //   工作台退货用的是它自己的长期草稿 + 引擎（`workbenchReturnWorkspaceService`）。
+
 
   // ⭐⭐ 2026-10-16（task-61 · ②「领域内扫一扫」）
   //   · **开关缺省关**（`config/realmScan.js`）⇒ 关着时：不发脚本、不发配置块、
@@ -400,47 +366,8 @@ const createScanPageSetup = ({ options, deps }) => {
     const target = /(?:[?&])added=/.test(target0) ? target0 : `${target0}${target0.includes('?') ? '&' : '?'}added=1`;
     return `${target}${target.includes('?') ? '&' : '?'}${encodeURIComponent(key)}=${encodeURIComponent(String(realmScanConfig.triggerQueryValue || ''))}`;
   };
-  // 用例可以注入一个假引擎（`options.multiItemOrder`）—— 与 `options.writeService` 同一种注入法 ✓
-  let multiItemOrderEngine = options.multiItemOrder || null;
-  /**
-   * 懒建引擎（**只有真的要提交多货品单时才建** ✗ N=1 那条路一次都不建 ✓）。
-   * @returns {object|null} `null` = 这条路现在走不了 ⇒ 调用方**给人话 + 零写入**（绝不静默只写第一件 ✗）
-   */
-  const multiItemOrder = () => {
-    if (multiItemOrderEngine) return multiItemOrderEngine;
-    if (!writeService || typeof writeService.multiItemWriters !== 'function') return null;
-    // 🔴 2026-10-29：**没有开关**了（她：「就应该支持一单多货，不应该有配置按钮」）⇒ 不再有这道门 ✓
-    // 🔴 写入件**只经** `writeService.multiItemWriters()`（同一批既有写入件的引用相等 ✓）——
-    //   本文件里**不出现任何写链路服务名**（既有源码哨兵 `RT5` 钉着，不放宽 ✗）。
-    multiItemOrderEngine = createMultiItemOrderService({
-      sessions: writeService.sessions,
-      config: multiItemOrderConfig,
-      writers: writeService.multiItemWriters(),
-    });
-    return multiItemOrderEngine;
-  };
-
-  /**
-   * ⭐ 退货那条链的**整单金额**进草稿（形状 = 设计 §4.3 的 `order_amount`）。
-   *
-   * ⚠️ 为什么走 `sessions.store`：引擎的公开 API 里**没有"设金额"这一口**
-   *   （只有 `openDraft` / `addItem` / `setEntries` / `removeItem` / `submitDraft`），
-   *   而 `services/multiItemOrderService.js` **不在本刀写作用域** ⇒ 这里按**设计里那份草稿形状**、
-   *   经**同一个会话 store** 写这一个字段（容器名取自 `config/multiItemOrder.js` ✓ **不写死** ✗）。
-   *   `store.update` 是**同 id 串行**的读-改-写 ⇒ 不会把引擎刚写进去的 `items` 覆盖掉 ✓。
-   */
-  const setDraftOrderAmount = async (openId, orderKey, amount) => {
-    if (!writeService || !writeService.sessions) return;
-    const { store, idOf } = writeService.sessions;
-    if (!store || typeof store.update !== 'function' || typeof idOf !== 'function') return;
-    const ordersField = multiItemOrderConfig.session.ordersField;
-    await store.update(idOf(openId), (session) => {
-      const orders = { ...((session || {})[ordersField] || {}) };
-      const draft = orders[orderKey];
-      if (draft) orders[orderKey] = { ...draft, order_amount: String(amount || '').trim() };
-      return { salesAsync, [ordersField]: orders };
-    });
-  };
+  // 🔴 2026-12-07：扫码退货的多货品引擎（`multiItemOrder` / `setDraftOrderAmount`）整块退场 ——
+  //   工作台退货用它自己的引擎（`workbenchReturnWorkspaceService.resolveEngine`）。
 
   /**
    * ⭐⭐ 2026-10-16（task-59 · **加/删货那一半**）：草稿里"**已经加进来的那几个货品**"的读写。
@@ -469,118 +396,9 @@ const createScanPageSetup = ({ options, deps }) => {
    *   本文件**不发明新文案** ✗，也**不承诺**这一刻还没有的东西（批次号 / 明细数由后台写出）✗。
    */
 
-  /**
-   * ⭐⭐ 2026-10-16（task-52 · ②-⑭ 接线 · 业务负责人**逐字**）：
-   *   「**补货、退货还有验收，它都是异步的**……都是一句『**已提交成功，数据会更新**』」
-   *   ⇒ 补货 / 退货：**先把成功页回给她**（200）⇒ 「**后台那一跑**」再写库 ✓
-   *
-   * 🔴 三条红线都在这一处落地（判据见 `test/purchaseAsyncAcceptance.test.js` 的 AC-ASY1..4）：
-   *   ① **校验仍当场同步拦** ✗ —— **金额（空 / 非数字）** 与 **"这一款认不出"** 都在**排后台之前**
-   *      （本文件上面的 `purchaseAmount*Page` / `notFoundPage` ✓ AC-ASY2 判的就是这两道）。
-   *      ⚠️ **已知取舍**（如实写在这里，别当它不存在 ✗）：写层自己的**输入校验**
-   *      （尺码 / 数量 / 空单 —— `services/scanWriteService.js` 里那几条）**跟着写库那一步进了后台**
-   *      —— 因为本刀**一个字都不许改那个 service**（余量 0 硬红线 ✗），而校验与写库在它里面
-   *      是同一个函数。⇒ 真发生"她填错了"时：她**已拿到成功页**，而失败会以
-   *      `config/scanWrite.js` 的 `purchaseBackgroundFailed` 那条 warn ＋ 会话 `last_error`
-   *      **如实留痕**（**不静默** ✗）。
-   *      要把它挪回同步 ⇒ **必须**把那个函数拆成"先受理 / 后台续写"两半（= 动 `scanWriteService.js`）
-   *      ⇒ **超出本刀授权**，留给 Lead 决策（见 PR 说明）。
-   *   ② **后台失败绝不假装成功** ✗ —— 共用件记一条 warn ＋ 调 `markFailed`（落会话 `last_error`
-   *      ⇒ **可查**；幂等键**不轮换** ⇒ 她再点一次 = 同一把键**重试** ✓）。
-   *   ③ **`submitKey` 原样透传** ✗ —— 幂等责任在写层（本文件一个字不拼、不加后缀 ✓）。
-   */
-  // 首访那把旧键的采纳（补货 / 退货第一次带 token 提交时用；实现见 `./pageToken`）
-  const adoptFirstVisitSubmitKey = createFirstVisitKeyAdopter({ getSessions: () => writeService?.sessions });
-
-  const purchaseBackground = options.purchaseBackground || createPurchaseWriteBackgroundService({
-    // #948：统一异步任务（重试 / 失败发运营群）走**注入**的适配器；用例注入 null ⇒ 逐字回落到单次
-    jobRunner: options.purchaseJobRunner !== undefined
-      ? options.purchaseJobRunner
-      : createAsyncJobPurchaseRunner({
-        asyncJob: options.asyncJobs !== undefined ? options.asyncJobs : getAsyncJobService(),
-      }),
-    // 🔴 `runRest` = **既有写入口**（不新开写库路径 ✗）：补货 / 退货各自的写服务方法。
-    //    ⚠️ **实参形状与改前那次 `await writeService.…(…)` 逐字同形**（键名一个不改 ✗）——
-    //      判据 `test/multiItemOrderRoute.test.js` 的 **RT2-static** 逐字钉着这张参数清单
-    //      （task-46「N=1 与老路径逐字等价」的护栏 ✓ 本刀**不放宽它** ✗）。
-    runRest: async ({ chain, requestId, submitKey, restInput = {}, context = {} }) => {
-      // ⭐⭐ 2026-10-18（task-2）：会话键从 `context` 来（旧页面没有这个键 ⇒ '' ⇒ 写服务回落 openId ✓）。
-      const sessionKey = String(context.sessionKey || '').trim();
-      await adoptFirstVisitSubmitKey({
-        chain, openId: restInput.openId, sessionKey, submitKey,
-      });
-      if (!writeService) {
-        return { ok: false, code: 'write_disabled', message: writeConfig.texts.writeDisabledBody };
-      }
-      if (chain === 'purchase_return') {
-        const result = await writeService.submitPurchaseReturn({
-          openId: restInput.openId,
-          requestId,
-          submitKey,
-          productRecordId: restInput.productRecordId,
-          number: restInput.number,
-          orderAmount: restInput.orderAmount,
-          ...(restInput.returnReason ? { returnReason: restInput.returnReason } : {}),
-          entries: restInput.entries,
-          // ⚠️ 同上：旧页面不带这个键（入参形状逐字不变 ✓）
-          ...(sessionKey ? { sessionKey } : {}),
-        });
-        // 退货库存写成功后，才排既有货品下架；失败只记 warn，不回滚退货事实。
-        if (result?.ok === true && Array.isArray(restInput.delistProductIds) && restInput.delistProductIds.length) {
-          try {
-            const { createProductDelistAsyncService } = require('../../services/productDelistAsyncService');
-            const delist = createProductDelistAsyncService({
-              gateway, asyncJobs: options.asyncJobs !== undefined ? options.asyncJobs : getAsyncJobService(),
-            });
-            for (const recordId of restInput.delistProductIds) {
-              await delist.submit({
-                recordId, allowNoSample: true,
-                submitKey: `${submitKey}:delist:${recordId}`,
-                operatorOpenId: restInput.openId || '',
-              });
-            }
-          } catch (delistError) {
-            logWarn('product.delist.after_return.failed', {
-              request_id: requestId, submit_key: submitKey, error: String(delistError?.message || delistError).slice(0, 300),
-            });
-          }
-        }
-        return result;
-      }
-      return { ok: false, code: 'unknown_chain', message: String(chain || '') };
-    },
-    markFailed: async ({ chain, context = {}, result, error }) => {
-      // ⭐⭐ 2026-10-18（task-2）：有 per-page token 时失败要落到**这一页自己的**会话；
-      //   旧页面（没有 sessionKey）⇒ 仍是 openId，逐字不变 ✓
-      const openId = String(context.sessionKey || context.openId || '');
-      const message = String(result?.message || error?.message || '').trim();
-      try {
-        const sessions = writeService && writeService.sessions;
-        if (chain === 'purchase_return' && typeof sessions?.markPurchaseReturnFailed === 'function') {
-          await sessions.markPurchaseReturnFailed(openId, message);
-        }
-      } catch (markError) {
-        logWarn(writeConfig.events.purchaseBackgroundMarkFailed, {
-          request_id: context.requestId, chain,
-          error: String(markError?.message || markError).slice(0, 200),
-        });
-      }
-    },
-    purchaseAsync: writeConfig.purchaseAsync || {},
-    config: {
-      events: {
-        restTiming: writeConfig.events.purchaseBackgroundTiming,
-        restFailed: writeConfig.events.purchaseBackgroundFailed,
-        markFailedError: writeConfig.events.purchaseBackgroundMarkFailed,
-      },
-      // ⚠️ 这里**刻意不注入** `timing`：后台件的默认阶段名就是 `background`（与
-      //   `SCAN_SALE_TIMING_PHASE_BACKGROUND` 的缺省一致 ✓）—— 而本文件有一条**既有哨兵**
-      //   （`test/salesAsyncWrite.test.js` 的 AC-AS11b：「路由不许把后台句柄当数据读」，
-      //   它按"点 + background"这种属性访问扫源码）⇒ **不放宽那条哨兵** ✗、也不写那种写法 ✓。
-    },
-  });
-  // 拆分第 3 刀：排程也搬进 `./sessionFlow.js`（同一份 purchaseBackground 注入；幂等键原样透传）。
-  const { schedulePurchaseWrite } = createPurchaseSchedulerOf({ purchaseBackground });
+  // 🔴 2026-12-07：扫码退货的「后台那一跑」排程（`purchaseBackground` / `schedulePurchaseWrite` /
+  //   `adoptFirstVisitSubmitKey`）整块退场 —— 它唯一的消费者是已删除的 `handlers/purchase.js`。
+  //   工作台退货有自己的后台排程（`returnWorkspaceSupport.createReturnBackgroundScheduler`）。
   /**
    * ⭐⭐ 2026-10-12：**未到货批次**（要列出来的那几条）—— **全仓只有这一处**读它。
    *
@@ -600,7 +418,11 @@ const createScanPageSetup = ({ options, deps }) => {
    *     （**认不出的记录 ID** 仍走原来的 400 人话页 ✓ 那条没动 ✗）
    */
 
-  return { salesAsync, openIdOf, sessionIdOf, isRecordBase, scanTargetOf, backTargetFor, lookupInputOf, postActionFor, SUBMIT_TOAST, addBackPath, adoptFirstVisitSubmitKey, badNumberPage, candidatePaymentMethods, clearMultiItemPending, clearReturnDraft, config, configuredPaymentMethods, gateway, larkJsapi, logFunnelPage, logRendered, multiItemChainOf, multiItemOrder, multiItemOrderConfig, multiItemOrderEngine, multiItemPendingKey, multiItemWire, notFoundPage, paymentMethodsService, purchaseAmountInvalidPage, purchaseAmountMissingPage, purchaseBackground, purchaseEntryInvalidPage, readMultiItemPending, readReturnDraft, realmScanActive, realmScanConfig, realmScanPageConfig, realmScanTriggered, renderContext, renderMessage, renderScan, resolveLarkJsapi, respondFailure, respondSettlementBlock, respondWriteFailure, responses, salesRuntime, schedulePurchaseWrite, sendHtml, sendHuman, sendPaymentStep, service, setDraftOrderAmount, step2WriteOf, unknownActionFailure, voucherPayments, withoutRealmQuery, writeConfig, writeMultiItemPending, writeReturnDraft, writeService };
+  // 🔴 2026-12-07：扫码退货专属的那批键（adoptFirstVisitSubmitKey / clearReturnDraft /
+  //   multiItemChainOf / multiItemOrder / multiItemWire / purchaseBackground / readReturnDraft /
+  //   schedulePurchaseWrite / setDraftOrderAmount / writeMultiItemPending / writeReturnDraft …）
+  //   随扫码采购退货整条退场，不再导出。
+  return { salesAsync, openIdOf, sessionIdOf, isRecordBase, scanTargetOf, backTargetFor, lookupInputOf, postActionFor, SUBMIT_TOAST, addBackPath, badNumberPage, candidatePaymentMethods, config, configuredPaymentMethods, gateway, larkJsapi, logFunnelPage, logRendered, multiItemOrderConfig, notFoundPage, paymentMethodsService, realmScanActive, realmScanConfig, realmScanPageConfig, realmScanTriggered, renderContext, renderMessage, renderScan, resolveLarkJsapi, respondFailure, respondSettlementBlock, respondWriteFailure, responses, salesRuntime, sendHtml, sendHuman, sendPaymentStep, service, step2WriteOf, unknownActionFailure, voucherPayments, withoutRealmQuery, writeConfig, writeService };
 };
 
 module.exports = { createScanPageSetup };

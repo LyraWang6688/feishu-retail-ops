@@ -51,14 +51,8 @@ export const SCAN_PLACES = freeze([
     mode: MODES.withinRealm,
     returnsToRealm: true,
   }),
-  freeze({
-    id: 'purchase-return-add',
-    label: '退货 · 再加一单',
-    realm: 'purchase_return',
-    mechanism: MECHANISMS.jsapi,
-    mode: MODES.withinRealm,
-    returnsToRealm: true,
-  }),
+  // 🔴 2026-12-07：`purchase-return-add`（退货 · 再加一单）随扫码采购退货退场删除 ——
+  //   工作台退货改用自己的扫一扫入口（不落扫码页 `?from=purchase_return`）。
 ]);
 
 export const SCAN_ENTRIES = freeze({

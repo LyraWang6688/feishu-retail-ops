@@ -70,10 +70,7 @@ const ACTIONS = Object.freeze({
   clearDraft: readString(process.env, 'SCAN_WRITE_ACTION_CLEAR', 'clear_draft'),
   // 补货：按勾选的尺码 + 数量生成采购申请
   replenish: readString(process.env, 'SCAN_WRITE_ACTION_REPLENISH', 'replenish'),
-  // ⭐⭐ 2026-10-11（业务负责人定）：采购领域的第二个动作 —— **退货**
-  //    「和"报货"逻辑一样，也走扫码」⇒ 与 `replenish` **同形**（同一 POST 端点、
-  //    同一套会话/幂等风格、勾尺码 + 填数量），只是落成**采购退货**。
-  purchaseReturn: readString(process.env, 'SCAN_WRITE_ACTION_RETURN', 'return_purchase'),
+  // 🔴 2026-12-07：`purchaseReturn` 动作随扫码采购退货整条退场删除（退货只走工作台）。
   // ⭐⭐ 2026-10-11（方案A）：「**扫码验收**」两个动作 —— 扫一码加进本次验收 / 完成验收并入库。
   //    它们挂在**扫码页**上（她的口径：「不管是扫码页还是工作台，都是在移动端完成的」；
   //    唯一格式：`/r/{recordId}`（2026-11-11 起旧 `/s/{编号}` 贴纸不再兼容，重打）
@@ -147,28 +144,10 @@ const PURCHASE_AMOUNT = Object.freeze({
   // **一个开关同时管**退货与补货（她：「与补货同一套配置」）。
   // ⚠️ **兼容键，不改名**（老 `.env` / 老用例仍读它 ✓）；新逻辑按下面 `requiredByRealm` 分链路判 ✓。
   required: readFlag(process.env, 'SCAN_PURCHASE_AMOUNT_REQUIRED', true),
-  /**
-   * ⭐⭐ 2026-10-16（⑫ · 她逐字：「**不用做那个为空去单价的功能了**」＋「补货与退货共用同一道闸门」）：
-   *   #667 查实：补货与退货**共用同一个 `required`** ⇒ **不能靠一个开关分链路** ✗
-   *   （一关就把退货也放开 ✗）⇒ 改成**按链路分档**：一个链路一个**显式布尔**，
-   *   路由按"当前是哪条链路"取对应那一档 ⇒ **不改逻辑、只换配置** ✓。
-   *   · `replenish` —— 补货那条链路；
-   *   · `return`    —— 退货那条链路（**行为一个字不变** = true ✓）；
-   *   · `accept`    —— 验收那条链路（今天没有金额闸门 ⇒ 先钉 true，将来接上直接用 ✓）。
-   * ⚠️ 三个都走 `readFlag`（**显式布尔**：清空/写 0/false 就真关掉 ✓ **不用 `||` 兜底** ✗）。
-   * ⚠️ 默认值 = `required` 那一档 **不是**这里写死 `true`：**旧键说什么就是什么** ⇒
-   *    今天 `required=true` 时，**退货/验收**仍 `true`（行为不变 ✓）；**补货改为 `false`** —— 按她
-   *    「**补货不问金额**」的口径，这是目标的终态 ✓（路由尚未读这一档 ⇒ 生产行为暂时仍不变 ✓）。
-   */
-  requiredByRealm: Object.freeze({
-    // ⭐ 2026-10-16 修（Lead）：她的口径是「**补货不问金额**」⇒ 补货这一档默认必须是 **false** ✓
-    //   （改前逐字：`…_REPLENISH', true)` ⇒ 与 task-55 的判据 `replenish === false` 冲突 ⇒ main 自己红 ✗）
-    //   ⚠️ 路由还没读这一档（接线未落）⇒ **本次改动对生产行为零影响** ✓ 只是把配置的默认值改对 ✓
-    //   依据 = 她 2026-10-16 逐字：「不用做那个为空去单价的功能了」＋「补货不问金额」（她 2026-10-16 口径）
-    replenish: readFlag(process.env, 'SCAN_PURCHASE_AMOUNT_REQUIRED_REPLENISH', false),
-    return: readFlag(process.env, 'SCAN_PURCHASE_AMOUNT_REQUIRED_RETURN', true),
-    accept: readFlag(process.env, 'SCAN_PURCHASE_AMOUNT_REQUIRED_ACCEPT', true),
-  }),
+  // 🔴 2026-12-07：`requiredByRealm`（按链路的整单金额档位）随扫码采购退货一起删除 ——
+  //   它唯一的读取点 `routes/scanPage/actions.js` 的 `purchaseAmountRequiredFor` 也一并删除。
+  //   ⚠️ `required`（旧总开关）仍保留：`config/multiItemOrder.js` 的 `chains.return.amountRequired`
+  //     读它（工作台退货那条链用）。
   // 表单字段名（HTML 的 `name`）—— 两个表单**用同一个**（一套配置管两边 ✓）。
   field: readString(process.env, 'SCAN_PURCHASE_AMOUNT_FIELD', 'purchase_amount'),
 });
@@ -205,14 +184,11 @@ const FIELDS = Object.freeze({
   paymentStatus: 'payment_status',
   //    ③ 「部分付」时资金区填的**实付多少**（单一数字输入框；「全付」/「未付」两档忽略它）。
   paidAmount: 'paid_amount',
-  // 退货：与补货**同形**，但字段名**各用各的** —— 两张表单在同一个页面（采购领域）上，
-  //   `name` 分开之后，将来谁想加"两个表单同时提交"或做断言都不会互相串。
-  returnQuantityPrefix: 'return_qty_',
+  // 🔴 2026-12-07：`returnQuantityPrefix` 随扫码采购退货一起删除（退货只走工作台）。
   // ⭐⭐ 2026-10-14 晚：**整单金额**（她：「**只写一个整单金额**（一次填一个总额，和补货一样～）」）
   //   —— 补货 / 退货**共用同一个 `name`**（唯一来源 = `PURCHASE_AMOUNT.field` ✓ 不抄两份 ✗）。
   purchaseAmount: PURCHASE_AMOUNT.field, delistProductIds: 'delist_product_ids', stockSnapshot: 'stock_snapshot', delistConfirmed: 'delist_confirmed', delistPick: 'delist_pick', delistPicked: 'delist_picked',
-  // 2026-12-05：退货页「每个货品」的退货原因（选填，原文写入批次汇总）。
-  returnReason: 'return_reason',
+  // 🔴 2026-12-07：`returnReason`（扫码退货页的退货原因）随扫码采购退货一起删除。
   // 扫码验收：单选一个尺码 + 一个数量 + 最后一步的「发生金额」。
   acceptSize: 'accept_size',
   acceptQuantity: 'accept_quantity',
@@ -433,7 +409,11 @@ const REPLENISH = Object.freeze({
  *    不是新写一套写库逻辑。
  */
 const PURCHASE_RETURN = Object.freeze({
-  enabled: readFlag(process.env, 'SCAN_RETURN_WRITE_ENABLED', true),
+  // 🔴 2026-12-07：`enabled` / `maxSizes` / `returnReasonMaxLength` 随扫码采购退货一起删除
+  //   （它们的读取点只有扫码路由、退货表单与草稿接口）。本块其余键**必须保留**：工作台退货
+  //   经 `multiItemOrder` 的 `chains.return` 读 `taskIdPrefix` / `behaviorCode` /
+  //   `defaultQuantity` / `maxQuantity`，`purchaseReturnService` 读 `taskDir` /
+  //   `imageTitle` / `fileNameSuffix`；`imageDelivery` 由 `purchaseReturnImageWiring` 读。
   // 🔴🔴 2026-10-12 同上：原来写 `STOCK_PURCHASE_DECREASE`（「采购减少」）也是**库存环节**的行为 ✗
   //    ⇒ 采购退货的「采购行为」应该是真表里**采购环节**的「**退货**」= 编码 `PURCHASE_RETURN` ✓
   //    ⚠️ 库存流水那一边**仍然是** `STOCK_PURCHASE_DECREASE`（`inventoryService` 的口径，一行没动 ✓）
@@ -445,11 +425,8 @@ const PURCHASE_RETURN = Object.freeze({
   taskDir: readString(
     process.env, 'SCAN_RETURN_TASK_DIR', path.join(__dirname, '../../data/scan_return_tasks'),
   ),
-  // 单次最多勾几个尺码 / 单个尺码最多几双。
-  maxSizes: readInt(process.env, 'SCAN_RETURN_MAX_SIZES', 30, { min: 1, max: 100 }),
+  // 单个尺码最多几双（工作台退货的多货品引擎也读这一份）。
   maxQuantity: readInt(process.env, 'SCAN_RETURN_MAX_QUANTITY', 99, { min: 1, max: 999 }),
-  // 每个货品的退货原因最多多少字（选填；批次汇总按原样拼接）。
-  returnReasonMaxLength: readInt(process.env, 'SCAN_RETURN_REASON_MAX_LENGTH', 200, { min: 1, max: 1000 }),
   // 勾了尺码但没填数量 ⇒ 按 1 双算。
   defaultQuantity: readInt(process.env, 'SCAN_RETURN_DEFAULT_QUANTITY', 1, { min: 1, max: 99 }),
   // 退货单出图：与采购申请单共用渲染器，只换标题与文件名后缀（既有出图链路支持这两个参数）。
@@ -681,45 +658,12 @@ const TEXTS = Object.freeze({
   // **每个领域页顶部的本单条**里（见 `views/scanPageRenderer.js` 的 `draftBarHtml`），
   // 加完一双无论停在哪个领域都看得见。
   lineAddedBanner: '已加入本单（{count} 双）',
-  // ── 采购数量输入框的标签（退货块复用；补货页 2026-12-02 已退场）────────────
-  replenishQuantityLabel: '数量',
-  // ── 退货表单（与补货同形；只留能点、能做的事）──────────────────────────────
-  returnButton: '生成采购退货',
-  returnDoneTitle: '采购退货已生成',
-  returnDoneBody: '批次号 {batchNo}，共 {count} 条明细。',
-  returnBatchLine: '报货批次号：{batchNo}',
-  returnDetailLine: '采购退货：{count} 条',
-  returnAgainTitle: '这次退货已经提交过了',
-  returnAgainBody: '批次号 {batchNo}，没有重复写入。',
-  // ⭐ 超库存的**如实回报**（她说退 5 双、库存只有 3 双 ⇒ 退 3 双 + 把差额说清）。
-  //    这是"事实 + 为什么"，不是用法说明 ⇒ 属于保留的那一类文案。
-  returnShortfallLine: '{shortfall} 双没退成：{sizes} 现在库存不够。',
-  returnStockEmptyBody: '这些尺码现在库存里一双都没有，退不了（要退 {declared} 双）。',
-  // ⚠️ 内部错误（库存引擎抛的原文里带 record_id）**不许回显** ⇒ 命中它时给这一句。
-  returnStockChangedBody: '退的时候库存刚好被改动，这次没退成：请再点一次【生成采购退货】。',
+  // 🔴 2026-12-07：采购退货**表单**的那批文案（`replenishQuantityLabel` / `returnButton` /
+  //   `returnDone*` / `returnShortfallLine` …）随扫码采购退货删除；
+  //   ⚠️ 下面这条**保留**：`config/returnEntryRules.js`（工作台退货复用的服务端校验）用它。
   returnNoneBody: '至少要勾一个要退的尺码。',
-  returnTooManyBody: '一次最多勾 {max} 个尺码，请分两次提交。',
-  // ── ⭐⭐ 2026-10-14 晚：**整单金额**（补货 / 退货**共用这一份**）─────────────────
-  //   她的原话（逐字）：「**退货整单金额（必填），与补货同一套配置**」
-  //   ＋「**只写一个整单金额**（一次填一个总额，**和补货一样**～）」。
-  //   ⇒ 一个标签 / 一个占位 / 一句人话**管两边**（改文案只改这里 ✓ 不写两套 ✗）。
-  //   ⚠️ 标签里直接写「（必填）」—— 与验收那条「发生金额（必填）」同一条规矩：
-  //      必填要在页面上**看得出来**（她第一次被拒就是因为看不出来）。
-  purchaseAmountLabel: '整单金额（必填）',
-  purchaseAmountPlaceholder: '这一单的总额',
-  // 空 ⇒ **400** 时那张页面的 H1：先让她一眼看到**差什么**（不是一句泛泛的"没提交成功"）。
-  purchaseAmountMissingTitle: '整单金额还没填',
-  // 一行说清"填什么 / 怎么填"（一次一个总额，不按行分填）——**指得出能做的事**。
-  purchaseAmountMissingBody: '这一单要填「整单金额」——填一个总额就行，不用按行分填；填好再提交。',
-  // 那张页面上的"回上一页"链接（不然她只能靠浏览器的返回键）。
-  purchaseAmountBackLabel: '回上一页填整单金额',
-  // ⭐⭐ 2026-10-15（③ 写入 · 她裁决 ⓐ「复用「发生金额」」）：**不是数字** ⇒ 400 + 这一句。
-  //   为什么这一刀才有：那个数现在要**落进数字列** `purchaseOrderBatch.actualAmount`
-  //   （`config/v1BitableSchema.js` 的 `actualAmount: '发生金额'`）⇒ **放它过去就是"页面填了、
-  //   表里没有" = 假成功** ✗（她最在意的一条）⇒ 当场拦住，人话指得出怎么改 ✓。
-  //   ⚠️ 判据是**收紧**（原来只判"填没填"），**不是放宽** ✓。
-  purchaseAmountInvalidTitle: '整单金额要填数字',
-  purchaseAmountInvalidBody: '「整单金额」请填一个数字（例：399），不用带单位；填好再提交。',
+  // `purchaseReturnAmountWriteFailedBody` 等**必须保留**（工作台退货的
+  //   `purchaseReturnService` 在用，见下面那一行）。
   // ⭐⭐ 2026-10-15：退货那一批的**整单金额没写进表**时的如实人话（**不许假成功** ✗）。
   //   走到它 = 批次行已经建了、金额没落 ⇒ 这一次**不算成功**；她再点一次会**接着这一批写**
   //   （同一把 `submitKey` ⇒ 不重复退、不重复扣库存 ✓）。
@@ -870,28 +814,10 @@ const EVENTS = Object.freeze({
   // ⭐ 2026-10-11（A）：现货行"提交即交付 + 扣库存"**没扣成**的如实记录
   //    （页面上同时会告诉她一句人话；这条日志是排查口）。
   stockFailed: 'scan.sale.stock_failed',
-  // ⭐ 退货（与补货同形的三条 + 差额与库存侧两条正向证据）
-  returnSubmitting: 'scan.purchase_return.submitting',
-  returnSubmitted: 'scan.purchase_return.submitted',
-  returnReused: 'scan.purchase_return.reused',
-  returnShortfall: 'scan.purchase_return.shortfall',
-  returnStockApplied: 'scan.purchase_return.stock_applied',
-  // 退货链路的另外三条正向证据（计划冻结 / 批次行 / 出图失败——出图失败不阻塞主流程）
-  returnPlanFrozen: 'scan.purchase_return.plan_frozen',
-  returnBatchCreated: 'scan.purchase_return.batch_created',
-  returnImageFailed: 'scan.purchase_return.image_failed',
-  // ⭐⭐ 2026-10-14 晚：**整单金额没填**（补货 / 退货**共用这一条**）—— 命中它 =
-  //   **她填漏了**（不是系统写失败 ✗）且**一个字都没写**（不建批次 / 不写明细 / 不动库存 ✓）。
-  //   ⚠️ 与 `failed`（写失败）**分开**：原因不同、修法也不同（她补一个数字 vs 我们去查库），
-  //      一 grep 就分得清 —— 与 `unknownWriteAction` 那条同一个理由。
-  purchaseAmountRequired: 'scan.write.purchase_amount_required',
-  // ⭐⭐ 2026-10-16（口子收尾）：「**尺码 / 数量 / 空单**这三类校验当场同步拦」——
-  //   命中它 = **她填错了**（不是系统写失败 ✗），而且**一个字都没写、一次后台都没排** ✓。
-  //   ⚠️ 与 `purchaseAmountRequired`（填漏了金额）**分开**、与 `failed`（写失败）**分开**：
-  //      三种原因、三种修法，一 grep 就分得清 ✓（与上面那条同一个理由）。
-  //   ⚠️ 判据的真源在 `config/scanPurchaseEntryRules.js`（与写层逐字同源 ✓）；
-  //      本条只放**事件名**（本文件不放判据 ✗）。
-  entryInvalid: 'scan.write.purchase_entry_invalid',
+  // 🔴 2026-12-07：`returnSubmitting` … `returnImageFailed`（扫码采购退货的 8 条事件）、
+  //   `purchaseAmountRequired` 与 `entryInvalid`（它们的唯一出口随扫码退货一起删除）已退场。
+  //   ⚠️ `scan.purchase_return.batch_movement_failed`（`purchaseReturnService`）与
+  //     `scan.purchase_return.mark_failed.write_failed`（工作台退货）**保留**。
   // ⭐ 扫码验收（方案A）的正向证据
   acceptStarted: 'scan.accept.started',
   acceptLineAdded: 'scan.accept.line_added',

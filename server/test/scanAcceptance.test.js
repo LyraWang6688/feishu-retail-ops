@@ -30,7 +30,7 @@ const { rendererSource } = require('./support/rendererSource');
  *  AC-A6 【完成验收】⇒ 实际到货数 = **已扫合计**（没扫到的行 = 0 ⇒ **不入库**）⇒ 走**既有**
  *        `confirmBatchArrival` → `buildPlan` → `confirmLocked` → 既有入库；批次改「已到货」。
  *  AC-A7 **幂等**：同一批再点一次【完成验收】⇒ 不重复入库（既有 already_posted / 会话回执）。
- *  AC-A8 **会话互不覆盖**：销售本单 / 补货 / 退货 / 验收 四条链各写各的（一条提交不动另三条）。
+ *  AC-A8 **会话互不覆盖**：销售本单 / 验收 各写各的（补货 / 退货扫码链已退场）。
  *  AC-A9 【继续扫下一个】= 飞书 UA 给 AppLink（`/client/qrcode/main`）；桌面 UA 给人话（不是死按钮）。
  *  AC-A10 **一双都还没扫**就点【完成验收】⇒ 拦住、**一个字都不写**、人话说明。
  *  AC-A11 移动端：viewport / 单列 / 不横向滚动 / 控件 ≥44px（静态哨兵）。
@@ -393,22 +393,20 @@ test('AC-A7 幂等：同一批再点一次【完成验收】⇒ 不重复入库�
 // AC-A8 四条会话互不覆盖
 // ═══════════════════════════════════════════════════════════════════════════
 
-test('AC-A8 会话互不覆盖：销售本单 / 采购退货 / 验收 三条链各写各的（补货链 2026-12-02 已退场）', async () => {
+test('AC-A8 会话互不覆盖：销售本单 / 验收 各写各的（补货 / 退货扫码链已退场）', async () => {
   const h = createHarness();
   try {
     const openId = 'ou_accept_8';
     // 验收会话（独立 store + 独立键）
     await startBatch(h, openId);
     await h.arrival.addScan({ openId, productRecordId: 'prod_1', size: 38, quantity: 1 });
-    // 扫码页那两条链的键各是各的（补货链已删除）；验收会话是第三份、独立 store
+    // 扫码页只剩销售那一把键；验收会话是另一份、独立 store
     const saleKey = h.scanSessions.submitKeyFor(openId, await h.scanSessions.get(openId), 'sale');
-    const returnKey = h.scanSessions.submitKeyFor(openId, await h.scanSessions.get(openId), 'purchase_return');
-    const useKeys = [saleKey, returnKey];
-    assert.equal(new Set(useKeys).size, 2, '两条键互不相同');
-    assert.ok(useKeys.every((key) => key.startsWith('scan_')));
     assert.ok(saleKey.startsWith('scan_sale:'));
-    assert.ok(returnKey.startsWith('scan_return:'));
-    // 验收会话不被前三条影响（它有自己的 store）
+    // 🔴 2026-12-07：扫码采购退货退场 ⇒ 认不出的 flow 一律回落销售那把键（不再有 scan_return:）。
+    const unknownFlowKey = h.scanSessions.submitKeyFor(openId, await h.scanSessions.get(openId), 'purchase_return');
+    assert.equal(unknownFlowKey, saleKey, '退货扫码链的会话键已退场 ⇒ 回落销售');
+    // 验收会话不被销售那条影响（它有自己的 store）
     const session = await h.arrival.get(openId);
     assert.equal(session.scanned, 1);
     assert.equal(session.scans.length, 1);

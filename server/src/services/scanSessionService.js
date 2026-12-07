@@ -86,15 +86,8 @@ const createScanSessionService = (options = {}) => {
         // 而不是再写一次（也不会因为"轮次已经 +1"就把她当成过期页面）。
         completed: [],
       },
-      // ⭐ 2026-10-11：**采购退货**（扫码页采购领域第二个动作）—— 第三条链，
-      //    与销售 / 补货**各用各的键**：一条提交不动另外两条（有专门用例钉住）。
-      purchaseReturn: {
-        key: keyFor(sessionConfig.returnKeyPrefix, sessionId, 1),
-        seq: 1,
-        status: sessionConfig.statuses.draft,
-        last_error: '',
-        completed: [],
-      },
+      // 🔴 2026-12-07：扫码采购退货的那一块（`purchaseReturn`）随整条扫码退货链退场删除 ——
+      //   工作台退货的草稿在它自己的长期草稿存储 + 多货品引擎会话里，不在这份扫码会话里。
     };
   };
 
@@ -136,13 +129,14 @@ const createScanSessionService = (options = {}) => {
     return { ...created, expired: false };
   };
 
+  // 🔴 2026-12-07：扫码采购退货的键（`purchase_return`）随整条扫码退货链退场；
+  //   这里只剩销售那一把（认不出的 flow 一律回落销售，与改动前逐字一致）。
   const FLOW_KEY_PREFIX = Object.freeze({
     sale: sessionConfig.saleKeyPrefix,
-    purchase_return: sessionConfig.returnKeyPrefix,
   });
   const submitKeyFor = (openId, session, flow = 'sale') => {
     const name = Object.prototype.hasOwnProperty.call(FLOW_KEY_PREFIX, flow) ? flow : 'sale';
-    const block = name === 'purchase_return' ? session?.purchaseReturn : session?.sale;
+    const block = session?.sale;
     if (block?.key) return block.key;
     return keyFor(FLOW_KEY_PREFIX[name], idOf(openId), 1);
   };
@@ -189,7 +183,7 @@ const createScanSessionService = (options = {}) => {
     const prefix = FLOW_KEY_PREFIX[flow] || FLOW_KEY_PREFIX.sale;
     const adopted = String(submitKey || '').trim();
     const adoptable = adopted.startsWith(`${prefix}:`);
-    const blockName = flow === 'purchase_return' ? 'purchaseReturn' : 'sale';
+    const blockName = 'sale';
     const block = raw[blockName] || {};
     // ⭐ 2026-10-26 串单修复：过期很久的**纯草稿**（没有任何写库进度）不允许被续命带出；
     //   否则上次（甚至 8 天前）没提交的那双会在下一次扫码时被当成"本单"提交。
@@ -459,72 +453,8 @@ const createScanSessionService = (options = {}) => {
     }));
   };
 
-  /**
-   * 退货**已排后台**：立刻轮换下一把退货 key，先把本次 key 记为 pending。
-   *
-   * 复用销售 completeSale 的时机（入队后立即轮换），但结果还没出来，所以只记 pending；
-   * 后台完成后由 completePurchaseReturn 回填结果，**不再二次轮换**。
-   * 同一 key 重复调用是幂等的（不会连续跳 key）。
-   */
-  const beginPurchaseReturn = async (openId, { key, result = {} } = {}) => {
-    const wanted = String(key || '').trim();
-    if (!wanted) return ensure(openId);
-    const session = await ensure(openId);
-    const next = await store.update(session[sessionConfig.idField], (current) => {
-      const purchaseReturn = current.purchaseReturn || {};
-      const completed = Array.isArray(purchaseReturn.completed) ? purchaseReturn.completed : [];
-      if (completed.some((item) => item && item.key === wanted)) return {};
-      return touch({
-        purchaseReturn: {
-          ...purchaseReturn,
-          key: keyFor(
-            sessionConfig.returnKeyPrefix, current[sessionConfig.idField], (purchaseReturn.seq || 1) + 1,
-          ),
-          seq: (purchaseReturn.seq || 1) + 1,
-          status: sessionConfig.statuses.submitted,
-          last_error: '',
-          completed: [...completed, { key: wanted, pending: true, ...result }].slice(-5),
-        },
-      });
-    });
-    return next;
-  };
-
-  /** 退货后台完成：回填结果；若已由 begin 轮换过 key，**不再二次轮换**。 */
-  const completePurchaseReturn = async (openId, { key, result }) => {
-    const wanted = String(key || '').trim();
-    const session = await ensure(openId);
-    const next = await store.update(session[sessionConfig.idField], (current) => {
-      const purchaseReturn = current.purchaseReturn || {};
-      const completed = Array.isArray(purchaseReturn.completed) ? purchaseReturn.completed : [];
-      const index = completed.findIndex((item) => item && item.key === wanted);
-      if (index >= 0) {
-        const merged = completed.slice();
-        merged[index] = { ...merged[index], ...result, pending: false };
-        return touch({ purchaseReturn: { ...purchaseReturn, completed: merged } });
-      }
-      return touch({
-        purchaseReturn: {
-          ...purchaseReturn,
-          key: keyFor(
-            sessionConfig.returnKeyPrefix, current[sessionConfig.idField], (purchaseReturn.seq || 1) + 1,
-          ),
-          seq: (purchaseReturn.seq || 1) + 1,
-          status: sessionConfig.statuses.submitted,
-          last_error: '',
-          completed: [...completed, { key: wanted, ...result }].slice(-5),
-        },
-      });
-    });
-    return next;
-  };
-
-  const markPurchaseReturnFailed = async (openId, message) => {
-    const session = await ensure(openId);
-    return store.update(session[sessionConfig.idField], touch({
-      purchaseReturn: { ...(session.purchaseReturn || {}), last_error: String(message || '') },
-    }));
-  };
+  // 🔴 2026-12-07：退货会话的 `beginPurchaseReturn` / `completePurchaseReturn` /
+  //   `markPurchaseReturnFailed` 随扫码采购退货退场删除（三个唯一调用方都已删除）。
 
   /**
    * 页面表单里那一把幂等键（**纯函数，不读不写**）。
@@ -533,9 +463,8 @@ const createScanSessionService = (options = {}) => {
    *   （与 `ensure()` 建出来的那一把**逐字一致** ⇒ "先看后点"不会对不上）。
    * ⚠️ 渲染页面时**绝不**因为这一下就建会话文件：会话在第一次「加入本单」时才落盘。
    *
-   * ⭐ 2026-10-11：**两条链各一把键**（`sale` / `purchase_return`；补货那条 2026-12-02 退场）——
-   *   前缀与所在块都由**配置**给；认不出的 flow 一律回落到销售（与改动前逐字一致），
-   *   绝不"猜成某一条新链"。
+   * 🔴 2026-12-07：扫码采购退货那把键（`purchase_return`）随扫码退货退场 ⇒ 只剩销售那一把；
+   *   认不出的 flow 一律回落到销售（与改动前逐字一致），绝不"猜成某一条新链"。
    */
 
   return {
@@ -554,10 +483,7 @@ const createScanSessionService = (options = {}) => {
     clearSale,
     saveSaleProgress,
     completeSale,
-    beginPurchaseReturn,
-    completePurchaseReturn,
     markSaleFailed,
-    markPurchaseReturnFailed,
     store,
   };
 };

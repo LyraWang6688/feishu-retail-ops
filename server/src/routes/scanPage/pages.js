@@ -8,9 +8,9 @@ const { can } = require('../../config/permissions');
 
 const installScanPageGetRoutes = ({ router, ctx }) => {
   const {
-    buildWriteContext, PURCHASE_RETURN_REALM, SCAN_PAGE,
+    buildWriteContext, SCAN_PAGE,
     SUBMIT_TOAST, badNumberPage, candidatePaymentMethods, config, gateway, logInfo, logRendered,
-    logWarn, lookupInputOf, notFoundPage, openIdOf, readMultiItemPending, readReturnDraft, realmScanPageConfig,
+    logWarn, lookupInputOf, notFoundPage, openIdOf, realmScanPageConfig,
     renderFlowOf, renderScan, renderScanSkeleton, resolveRealm, respondFailure,
     scanTargetOf, sendHtml, sendHuman, sendPaymentStep, service, sessionIdOf, writeConfig, writeService,
   } = ctx;
@@ -236,26 +236,11 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
       //    这里给它一个最小的上下文（不构造销售 / 补货那两条链的任何东西）。
       const writeForRender = write;  // ⭐ 2026-10-14 晚：验收模式的"最小上下文"随验收退场 ✓
       const renderStartedAt = Date.now();
-      // ⭐⭐ 2026-10-16（task-59 · **加/删货那一半**）：把草稿里**已经加进来的那几个货品**
-      //   喂给渲染层（`view.multi_items`）—— 渲染层据此渲「已加货品」列表 **＋** 把它并进
-      //   那个 hidden 字段（`[首件, ...已加]`）⇒ 她**点一下"加"、前面加的不丢** ✓。
-      //   🔴 **只在「退货」那一块**读（补货页 2026-11-27 退场）—— 别的领域一次都不碰这段（她那句"一次扫码 0~1 次飞书"的同一条口径 ✓）。
-      //   🔴 **取不到 / 没有 ⇒ 就是今天的空态**（`view.multi_items` 一个字都不加 ⇒ 页面逐字不变 ✓）。
-      //   ⚠️ **绝不含当前这一件**：当前这件是表单里那个**首件** ✓（含了 ⇒ 提交时用它那份旧 `entries`
-      //     覆盖她刚填的 = **静默丢值** ✗）。
-      //   ⚠️ 位置在**渲染之前**（`readMultiItemPending` 是工厂里上面的 `const` ⇒ 这里已初始化 ✓）。
-      const multiItemChain = realm === PURCHASE_RETURN_REALM ? 'return' : '';
-      if (multiItemChain && writeService?.sessions) {
-        const pending = await readMultiItemPending(sessionIdOf(req), multiItemChain).catch(() => ({ items: [] }));
-        if (pending.items.length) view.multi_items = pending.items;
-        const returnDraft = typeof readReturnDraft === 'function'
-          ? await readReturnDraft(sessionIdOf(req)).catch(() => null) : null;
-        if (returnDraft) view.return_draft = returnDraft;
-      }
+      // 🔴 2026-12-07：扫码采购退货退场 ⇒ 这里不再读「已加货品暂存」与「退货当前页草稿」
+      //   （`view.multi_items` / `view.return_draft` 的写入点在已删除的退货页/草稿接口）。
+
       // ⭐ 2026-10-11：把 UA 交给渲染层 —— 它只用来决定本单条上【继续扫下一个】
       //    是"飞书客户端内的扫一扫 AppLink"还是那句如实的人话（`canScanNextWithFeishu`）。
-      // ⭐⭐ 2026-10-16（task-61 · ① 日志）：`renderLogs` 是渲染层**只读登记**用的（见下）。
-      const renderLogs = [];
       // 2026-11-27：库存裸扫页的成本只给有权限的角色；在共享 cache 之外按请求补，店员响应里不会有值。
       let viewForRender = view;
       if (view.found && realm === 'inventory' && view.product_record_id) {
@@ -282,35 +267,16 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
         // ⭐ 2026-10-29：流程配置（换款式：不加一双 / 不显示金额 / 提交文案 / 上下文隐藏字段）
         flow: scanFlow,
         flowContext,
-        // ⭐⭐ 2026-10-16（task-61 · ① 日志）：渲染层把"**本单已加的货品**"那一笔**只读**登记在这里
-        //   （渲染层是纯函数 ⇒ 它自己不打日志 ✗；**由本路由在渲染之后统一打** ✓ —— 与既有
-        //   `logRendered` 同一处，且**失败也绝不会影响她的页面** ✗）。
-        logs: renderLogs,
       });
-      // ⭐⭐ 2026-10-16（task-61 · ① 第二条日志）：**渲染"本单已加的货品"列表**那一刻 ——
-      //   与加货那条（`…add`）一比就能答她那句「**扫了 B 但没看到 A**」：
-      //   `add` 说有（`added_count` ≥ 1）而 `render` 说没有（`item_nos` 里没有 A）⇒ 是**读出来那半边** ✗✓
-      //   🔴 纯 additive：**没有那一笔就一条都不打**（今天她看不到这个列表时，日志与今天逐字一致 ✓）。
-      for (const entry of renderLogs) {
-        const log = entry.fields || {};
-        logInfo(entry.event || 'scan.multi_item.render', {
-          request_id: requestId,
-          open_id: openIdOf(req),
-          [log.chainKey || 'chain']: String(entry.chain || ''),
-          [log.addedCountKey || 'added_count']: Number(entry.count) || 0,
-          [log.itemNosKey || 'item_nos']: (Array.isArray(entry.itemNos) ? entry.itemNos : []).slice(0, 50),
-          [log.modeKey || 'mode']: String(entry.chain || ''),
-        });
-      }
-      timing.render_ms = Math.max(0, Date.now() - renderStartedAt);
       // ⭐⭐ task-58：**这就是"她最后看到货品页"那条正证据** —— 与资金页那条（`page:'pay'`）
-      //   在日志里一眼分得开 ✓（改前两条都只打 `scan.page.viewed`，长得一模一样 ✗）
+      //   在日志里一眼分得开 ✓。
       logRendered(req, {
         page: 'goods',
         // `realm:<领域>:<explicit|default>` —— 说得出"这一页是哪个领域、怎么来的"
         trigger: `realm:${realm}:${realmSource}`,
         number: String(view.number || lookupInputOf(req).recordId || ''),
       });
+      timing.render_ms = Math.max(0, Date.now() - renderStartedAt);
       // `total_ms` = 取数 + 渲染（整条链路的墙钟）—— 她要的是"这一页到底花了多久"。
       timing.total_ms = (Number(timing.total_ms) || 0) + timing.render_ms;
       service.logTiming?.(timing, { requestId, found: true });
@@ -329,11 +295,11 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
   /**
    * **写入口**：页面上那两个表单都 POST 到同一个地址，靠 `action` 字段分派。
    *
-   * 四个动作：
+   * 三个动作（销售那一套）：
    *   · `add_line`         —— 把这一双加进"本单"（**只写本地会话**，业务表一字不写）；
    *   · `submit_order`     —— 提交整单（**唯一的销售写库时机**）；
-   *   · `clear_draft`      —— 清空本单；
-   *   · `purchase_return` —— 按填的尺码 + 数量生成采购退货（补货那条 2026-12-02 已退场）。
+   *   · `clear_draft`      —— 清空本单。
+   *   🔴 2026-12-07：`purchase_return` 动作随扫码采购退货退场删除。
    *
    * ⚠️ **成功的"加一双 / 清空"走 303 回原页**（Post-Redirect-Get）：
    *    刷新不会重复提交，页面上也会带上"本单现在几双"。**提交订单**直接渲染结果页。

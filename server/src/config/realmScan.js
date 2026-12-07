@@ -73,8 +73,8 @@ const { SCAN_PAGE } = require('./scanPage');
  */
 // 🔴 2026-11-27：`replenish: 'replenish'` 随补货扫码页一起删除（业务负责人：
 //   「采购页扫一扫要有；其他的补货不需要」）⇒ 领域内「再加一单」只服务 **销售 / 退货**。
+// 🔴 2026-12-07：`purchase_return: 'return'` 随扫码采购退货退场删除 ⇒ 只剩「销售」这一条领域内扫一扫。
 const DEFAULT_REALM_CHAINS = Object.freeze({
-  purchase_return: 'return',
   sales: 'sales',
 });
 
@@ -97,8 +97,7 @@ const resolveRealmChains = (env) => {
   // 形状：`purchase_return:return,sales:sales`
   //   （空串 = 没有领域能用 ⇒ 这个入口整块不发 ✓）
   // ⚠️ 缺省串与 `DEFAULT_REALM_CHAINS` **必须同一个集合**（两处不一致 ⇒ 配了空串时行为会与读代码的人以为的不同 ✗）。
-  const raw = readString(env, 'SCAN_REALM_SCAN_CHAINS',
-    'purchase_return:return,sales:sales');
+  const raw = readString(env, 'SCAN_REALM_SCAN_CHAINS', 'sales:sales');
   const out = {};
   for (const pair of String(raw || '').split(',')) {
     const [realm, chain] = String(pair || '').split(':').map((part) => String(part || '').trim());

@@ -5,39 +5,38 @@
  */
 const { installScanPagePublicRoutes } = require('./public');
 const { installScanPageGetRoutes } = require('./pages');
-const { installScanPageReturnDraftRoutes } = require('./returnDraft');
 const { installScanPageActionRoutes } = require('./actionRoutes');
 const { installScanPageErrorRoutes } = require('./errors');
 
 const installScanPageRoutes = ({ router, ctx }) => {
   const {
     DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods,
-    clearMultiItemPending, config, fillWriteText, invalidateLiveInventorySnapshot, logError, logInfo,
-    logRendered, logWarn, markRealmUsed, multiItemOrder, multiItemOrderConfig, multiItemWire, openIdOf,
-    postActionFor, purchaseBackground, realmOfAction, renderMinimalPage,
-    respondWriteFailure, scanTargetOf, sendHtml, sessionIdOf, setDraftOrderAmount,
+    config, fillWriteText, invalidateLiveInventorySnapshot, logError, logInfo,
+    logRendered, logWarn, markRealmUsed, openIdOf,
+    postActionFor, realmOfAction, renderMinimalPage,
+    respondWriteFailure, scanTargetOf, sendHtml, sessionIdOf,
     writeConfig, writeService,
   } = ctx;
 
   const {
-    submitMultiItemOrder, buildWriteContext, loadPendingBatches, invalidateInventorySnapshot: invalidateFlowSnapshot,
+    buildWriteContext, loadPendingBatches, invalidateInventorySnapshot: invalidateFlowSnapshot,
   } = require('./flowHelpers').createFlowHelpers({
     DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods,
-    clearMultiItemPending, config, fillWriteText, invalidateLiveInventorySnapshot, logError, logInfo,
-    logRendered, logWarn, markRealmUsed, multiItemOrder, multiItemOrderConfig, multiItemWire,
-    openIdOf: sessionIdOf, postActionFor, purchaseBackground, realmOfAction,
+    config, fillWriteText, invalidateLiveInventorySnapshot, logError, logInfo,
+    logRendered, logWarn, markRealmUsed,
+    openIdOf: sessionIdOf, postActionFor, realmOfAction,
     renderMinimalPage, respondWriteFailure, router,
-    scanTargetOf, sendHtml, setDraftOrderAmount, writeConfig, writeService,
+    scanTargetOf, sendHtml, writeConfig, writeService,
   });
   const routeCtx = {
-    ...ctx, submitMultiItemOrder, buildWriteContext, loadPendingBatches,
+    ...ctx, buildWriteContext, loadPendingBatches,
     invalidateInventorySnapshot: invalidateFlowSnapshot,
     ROUTE_PATTERNS: [config.route.recordPath].filter(Boolean),
   };
 
   installScanPagePublicRoutes({ router, ctx: routeCtx });
   installScanPageGetRoutes({ router, ctx: routeCtx });
-  installScanPageReturnDraftRoutes({ router, ctx: routeCtx });
+  // 🔴 2026-12-07：退货草稿接口（POST /r/:id/return-draft）随扫码采购退货退场删除。
   installScanPageActionRoutes({ router, ctx: routeCtx });
   installScanPageErrorRoutes({ router, ctx: routeCtx });
 };

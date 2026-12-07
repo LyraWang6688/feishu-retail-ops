@@ -69,7 +69,6 @@ const { logError, logInfo, logWarn } = require('../../utils/logger');
 const { createScanWriteHelpers } = require('./helpers');
 const { createScanWriteSession } = require('./session');
 const { createScanWriteSales } = require('./sales');
-const { createScanWritePurchase } = require('./purchase');
 
 /**
  * 「全仓唯一创建销售主表记录」的那个函数 —— **只 require 调用，不改它一个字**。
@@ -348,10 +347,8 @@ const createScanWriteService = (options = {}) => {
     positiveInteger, sessionKeyOf, scheduleSaleRest, markSaleWriteFailed,
   }));
 
-  const { submitPurchaseReturn } = createScanWritePurchase({
-    config, texts, schema, sessionKeyOf, queue, sessions, fail, userMessageFor,
-    positiveInteger, resolveProductRecord, productNumber, references, purchaseReturn,
-  });
+  // 🔴 2026-12-07：单货品退货的写入口（`submitPurchaseReturn`）随扫码采购退货退场删除 ——
+  //   工作台退货用 `multiItemWriters().purchaseReturn`（同一个 `purchaseReturnService.submit`）。
 
   return {
     sessions,
@@ -360,13 +357,10 @@ const createScanWriteService = (options = {}) => {
     // 2026-10-14 资金页前置：只加一个薄透传（内部仍是既有 saveSaleProgress ✓）
     saveDraftLines,
     submitSale,
-    // ⭐ 采购退货（业务负责人 2026-10-11 定的「和"报货"逻辑一样，也走扫码」）
-    submitPurchaseReturn,
+    // 采购退货写入件（工作台退货经 `multiItemWriters().purchaseReturn` 用它）
     purchaseReturn,
     // 收款方式下拉的来源（表 = 唯一真源；读不到会抛，调用方要给人话）
     listPaymentMethods,
-    // 退货那条链的 task id 同一个算法（前缀来自配置）。
-    returnTaskIdFor: (key) => `${config.purchaseReturn.taskIdPrefix}_${String(key || '').replace(/[^a-zA-Z0-9_-]/g, '_')}`,
     // ⭐ 只读：**同一批**既有写入件（引用相等 ✓ 见上面的注释）——「一单多货品」引擎用它当 `writers`
     multiItemWriters,
   };

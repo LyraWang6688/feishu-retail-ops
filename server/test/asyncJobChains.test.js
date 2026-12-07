@@ -297,7 +297,8 @@ test('AC-W3b 采购：业务拒绝不重试 ⇒ 只跑一次 + failed + 发群�
   const stack = makeJobStack();
   const h = makePurchase({ stack, runRest: async () => ({ ok: false, code: 'not_in_batch', message: '这批里没有这一款' }) });
   await h.background.schedulePurchaseRest({
-    chain: 'purchase_return', requestId: 'req_return_1', submitKey: 'purchase_return:sess:1',
+    // 2026-12-07：扫码退货链退场 ⇒ 退货的异步任务链 id 只剩工作台那个 `return`。
+    chain: 'return', requestId: 'req_return_1', submitKey: 'return:sess:1',
     context: { openId: 'ou_ops' },
     jobMeta: {
       ownerOpenId: 'ou_ops', operatorName: '王颖', batchNo: 'CGD-20261108-1001', step: '扫码采购退货写库',

@@ -11,7 +11,8 @@ const SUBJECT_POLICY = Object.freeze({
   scan: Object.freeze({
     productPath: '/r',
     groupPath: '/g',
-    pickerRealms: Object.freeze(['sales', 'after_sales', 'purchase_return']),
+    // 🔴 2026-12-07：`purchase_return` 随扫码采购退货退场删除。
+    pickerRealms: Object.freeze(['sales', 'after_sales']),
   }),
 });
 

@@ -10,42 +10,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { SCAN_WRITE } = require('../src/config/scanWrite');
-const {
-  realmOfAction, purchaseAmountRequiredFor, purchaseAmountMissing, purchaseAmountInvalid, markRealmUsed,
-} = require('../src/routes/scanPage/actions');
+const { realmOfAction, markRealmUsed } = require('../src/routes/scanPage/actions');
 
-const fakeWriteConfig = (over = {}) => ({
-  actions: SCAN_WRITE.actions,
-  fields: SCAN_WRITE.fields,
-  purchaseAmount: { required: true, requiredByRealm: {} },
-  ...over,
-});
-
-test('realmOfAction：三个提交动作各回自己的领域，其余空串', () => {
+test('realmOfAction：提交动作各回自己的领域，其余空串', () => {
   assert.equal(realmOfAction(SCAN_WRITE.actions.submitOrder), 'sales');
   assert.equal(realmOfAction(SCAN_WRITE.actions.replenish), 'replenish');
-  assert.equal(realmOfAction(SCAN_WRITE.actions.purchaseReturn), 'purchase_return');
+  // 🔴 2026-12-07：purchaseReturn 动作随扫码采购退货退场 ⇒ 不再映射到 purchase_return。
+  assert.equal(realmOfAction(SCAN_WRITE.actions.purchaseReturn), '');
   assert.equal(realmOfAction('unknown_action'), '');
   assert.equal(realmOfAction(''), '');
 });
 
-test('整单金额三道闸门：按链路开关 + 空/非数字', () => {
-  const cfg = fakeWriteConfig();
-  assert.equal(purchaseAmountRequiredFor('replenish', cfg), true);
-  assert.equal(purchaseAmountRequiredFor('replenish', fakeWriteConfig({ purchaseAmount: { required: false } })), false);
-  assert.equal(purchaseAmountRequiredFor('replenish', fakeWriteConfig({ purchaseAmount: { required: true, requiredByRealm: { replenish: false } } })), false);
-  const field = SCAN_WRITE.fields.purchaseAmount;
-  assert.equal(purchaseAmountMissing({ [field]: '' }, 'purchase_return', cfg), true);
-  assert.equal(purchaseAmountMissing({ [field]: '   ' }, 'purchase_return', cfg), true);
-  assert.equal(purchaseAmountMissing({ [field]: '100' }, 'purchase_return', cfg), false);
-  assert.equal(purchaseAmountInvalid({ [field]: 'abc' }, 'purchase_return', cfg), true);
-  assert.equal(purchaseAmountInvalid({ [field]: '' }, 'purchase_return', cfg), false, '空归 missing 管');
-  assert.equal(purchaseAmountInvalid({ [field]: '12.5' }, 'purchase_return', cfg), false);
-  // 不需要判的链路 ⇒ 两道都放行
-  const off = fakeWriteConfig({ purchaseAmount: { required: true, requiredByRealm: { replenish: false } } });
-  assert.equal(purchaseAmountMissing({ [field]: '' }, 'replenish', off), false);
-  assert.equal(purchaseAmountInvalid({ [field]: 'abc' }, 'replenish', off), false);
-});
+// 🔴 2026-12-07：整单金额三道闸门（purchaseAmountRequiredFor / Missing / Invalid）随扫码采购
+//   退货退场删除（唯一调用方是已删除的采购退货 handler）。src/config/returnEntryRules.js 承接了
+//   「尺码 / 数量 / 空单」那套服务端校验（工作台退货随后会复用）。
+
+// （整单金额闸门的用例随功能一起删除 —— 见上面的说明。）
 
 test('markRealmUsed：没有会话/没有 openId ⇒ 静默；成功调用；失败只 warn', async () => {
   markRealmUsed({ writeService: null, openId: 'ou_1', realm: 'sales' });

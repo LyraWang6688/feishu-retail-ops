@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **618** 个事件。按前缀分组：
+共 **600** 个事件。按前缀分组：
 
 ## accessory
 
@@ -332,10 +332,8 @@
 
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
-| `product.delist.after_multi_return.failed` | 1 | src/routes/scanPage/flowHelpers.js |
 | `product.delist.after_return_ws.failed` | 1 | src/services/returnWorkspaceSupport.js |
 | `product.delist.after_return_ws.unavailable` | 1 | src/services/returnWorkspaceSupport.js |
-| `product.delist.after_return.failed` | 1 | src/routes/scanPage/setup.js |
 | `product.delisted.archive_failed` | 1 | src/services/productDelistService.js |
 | `product.delisted.soft_deleted` | 1 | src/services/productDelistService.js |
 | `product.sample_image.drive.backfill.done` | 1 | src/services/sampleImageBackfillService.js |
@@ -526,8 +524,6 @@
 | `scan.inventory.cost.read_failed` | 1 | src/routes/scanPage/pages.js |
 | `scan.launch` | 1 | src/utils/uiTapReport.js |
 | `scan.lookup.timing` | 1 | src/config/scanPage.js |
-| `scan.multi_item.add` | 1 | src/config/multiItemOrder.js |
-| `scan.multi_item.render` | 1 | src/config/multiItemOrder.js |
 | `scan.page.bad_number` | 1 | src/config/scanPage.js |
 | `scan.page.cache_hit` | 1 | src/config/scanPage.js |
 | `scan.page.cache_miss` | 1 | src/config/scanPage.js |
@@ -543,26 +539,14 @@
 | `scan.page.viewed` | 1 | src/config/scanPage.js |
 | `scan.payment_step.reset_failed` | 1 | src/config/scanPage.js |
 | `scan.payment_step.reset_on_scan` | 1 | src/config/scanPage.js |
-| `scan.purchase_return.batch_created` | 1 | src/config/scanWrite.js |
 | `scan.purchase_return.batch_movement_failed` | 1 | src/services/purchaseReturnService.js |
-| `scan.purchase_return.image_failed` | 1 | src/config/scanWrite.js |
-| `scan.purchase_return.key_rotate_failed` | 1 | src/routes/scanPage/actionRoutes.js |
 | `scan.purchase_return.mark_failed.write_failed` | 1 | src/services/workbenchReturnWorkspaceService.js |
-| `scan.purchase_return.plan_frozen` | 1 | src/config/scanWrite.js |
-| `scan.purchase_return.reused` | 1 | src/config/scanWrite.js |
-| `scan.purchase_return.shortfall` | 1 | src/config/scanWrite.js |
-| `scan.purchase_return.stock_applied` | 1 | src/config/scanWrite.js |
-| `scan.purchase_return.submitted` | 1 | src/config/scanWrite.js |
-| `scan.purchase_return.submitting` | 1 | src/config/scanWrite.js |
 | `scan.purchase.background_failed` | 3 | src/config/alerts.js<br>src/config/scanWrite.js |
 | `scan.purchase.background_mark_failed` | 3 | src/config/alerts.js<br>src/config/scanWrite.js |
 | `scan.purchase.background.timing` | 2 | src/config/alerts.js<br>src/config/scanWrite.js |
 | `scan.realm_scan.report` | 1 | src/routes/scanPage/public.js |
 | `scan.realm_scan.signature_failed` | 1 | src/routes/scanPage/public.js |
 | `scan.realm_scan.signature_ok` | 1 | src/routes/scanPage/public.js |
-| `scan.return_draft.cleared` | 1 | src/routes/scanPage/returnDraft.js |
-| `scan.return_draft.save_failed` | 1 | src/routes/scanPage/returnDraft.js |
-| `scan.return_draft.saved` | 1 | src/routes/scanPage/returnDraft.js |
 | `scan.sale.amount_mismatch` | 1 | src/config/scanWrite.js |
 | `scan.sale.async.done` | 1 | src/services/salesAsyncWorker.js |
 | `scan.sale.async.enqueue_failed` | 4 | src/config/alerts.js<br>src/services/salesAsyncWorker.js<br>src/services/scanWrite/saleAsyncSubmit.js |
@@ -613,8 +597,6 @@
 | `scan.write.jump_gate_blocked` | 1 | src/routes/scanPage/handlers/salesSubmit.js |
 | `scan.write.line_amount_required` | 1 | src/routes/scanPage/handlers/salesSubmit.js |
 | `scan.write.payment_amount_required` | 1 | src/config/scanWrite.js |
-| `scan.write.purchase_amount_required` | 1 | src/config/scanWrite.js |
-| `scan.write.purchase_entry_invalid` | 1 | src/config/scanWrite.js |
 | `scan.write.settlement_blocked` | 1 | src/routes/scanPage/handlers/payment.js |
 | `scan.write.unknown_action` | 1 | src/config/scanWrite.js |
 | `scan.write.voucher_blocked` | 1 | src/routes/scanPage/handlers/payment.js |

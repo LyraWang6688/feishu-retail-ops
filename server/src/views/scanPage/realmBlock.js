@@ -1,9 +1,7 @@
-const { SCAN_PAGE } = require('../../config/scanPage');
-const { NEW_REALM, REALMS, DEFAULT_REALM, REALM_TEXTS, REALM_EMPTY_TEXT_KEYS, PURCHASE_RETURN_REALM, foldedSpecialRowsOf, sellableCountOf } = require('../scanPageRealm');
+const { NEW_REALM, REALMS, DEFAULT_REALM, REALM_TEXTS, REALM_EMPTY_TEXT_KEYS, foldedSpecialRowsOf, sellableCountOf } = require('../scanPageRealm');
 const { escapeHtml } = require('./fields');
 const { stockTableHtml } = require('./stockBlock');
 const { saleFormHtml, specialFactsHtml } = require('./paymentBlock');
-const { returnFormHtml } = require('./returnBlock');
 
 const realmEmptyHtml = (realm, config) => {
   const textKey = REALM_EMPTY_TEXT_KEYS[realm] || REALM_EMPTY_TEXT_KEYS[DEFAULT_REALM];
@@ -18,11 +16,11 @@ const realmEmptyHtml = (realm, config) => {
 /**
  * ⭐⭐ **只渲染当前领域那一块**（2026-10-09 手机白屏之后的改法）。
  *
- * **六个领域**各自的正文（每个都带 `realm-block--<领域>` 标记，方便对照 / 断言）：
+ * **各领域**各自的正文（每个都带 `realm-block--<领域>` 标记，方便对照 / 断言）：
  *   · `sales`            —— 销售建单表单；
- *   · `purchase_return`  —— 退货；
  *   · `inventory`        —— 库存表；
  *   · `product`          —— 货品标签（**不上条**，旧 `?from=product` 照旧能开 ✓）。
+ *   （`purchase_return` 已于 2026-12-07 随扫码采购退货整条退场。）
  *
  * ⭐⭐ 2026-10-14 晚 cut B（改前逐字 → 改后逐字 → 依据）：
  *   改前逐字：上面还列着「`accept` —— 验收（有活跃验收会话时那一块；没有就一张人话卡）；」
@@ -63,28 +61,9 @@ const realmBlockHtml = (realm, view, config, write, page = {}) => {
   // 🔴 2026-11-27：**补货领域（`replenish`）整块退场** —— 业务负责人：
   //   「采购页扫一扫要有；其他的补货不需要」⇒ 补货扫码页（`/r/…?from=replenish`）连页面一起删。
   //   ⚠️ 旧 `?from=replenish` 按既有口径回落缺省（库存）✓；`views/scanPage/replenishBlock.js` 已删除。
-  if (id === PURCHASE_RETURN_REALM) {
-    // ⭐⭐ 2026-10-14（业务负责人最终口径 · 见 `docs/scan-page-tabs-2026-10-14.md`）：
-    //   「退货」**回到条上** ✓ ⇒ 本块 = **退货表单**（`returnFormHtml` 一直在 ✓
-    //   只是 2026-10-13 那版被"配品页"占着 ✗）· 能力一个字没删 ✗
-    //   ⇒ 「配品」另开新领域 `accessory`（任务 B ✓ 待接路由/动作配置 ✓）
-    const form = write && write.enabled !== false ? returnFormHtml(view, write, page, config) : '';
-    // ⭐⭐ 2026-10-15（task-31 · 她真机 21:47「有库存点退货 ⇒ 只有一颗按钮」）：
-    //   只读复现：**同一款 `HL55173-1|黑色|A` ⇒ `rows=11`、退货块 11 行** ✓（不是"有数据不画" ✗）；
-    //   唯一能画出"一句人话 + **一颗**按钮"的是 `realmEmptyHtml` **通用兜底卡** —— 它只在
-    //   "退货表单**根本没画出来**"时出现（写入口没接上 ⇒ `write` 为空 / `enabled:false` ✗）。
-    //   🔴 那张卡的句子是「**这一款现在没有可退的尺码。**」＋ 一颗"看看这一款的库存 →" ⇒
-    //      **有库存时这么说就是假话** ✗（她今晚看到的形状 ✓）。
-    //   ⇒ 表单没画出来 ⇒ **如实说**（`returnForm.formMissing` ✓ 文案在 config 里）；
-    //      "这一款真的没有可退的库存"是**另一件事**（task-28 的 `noReturnableStock` ✓）—— 两者分开 ✗。
-    if (form) return wrap(form);
-    return wrap(`<section class="card state-msg" data-view="return-form-missing">
-<h1>${escapeHtml(config.texts.realmEmptyTitle)}</h1>
-<p>${escapeHtml(SCAN_PAGE.returnForm.formMissing)}</p>
-</section>`);
-  }
-
-
+  // 🔴 2026-12-07：**扫码页采购退货（`purchase_return`）整条退场**（业务负责人：退货只走工作台）
+  //   ⇒ 这一支（`returnFormHtml` + 表单没画出来时那张如实卡）随 `views/scanPage/returnBlock.js`
+  //   一起删除；旧 `?from=purchase_return` 回落缺省领域（库存）✓。
 
   // sales（缺省）
   if (!write || write.enabled === false || write.saleEnabled === false) {
