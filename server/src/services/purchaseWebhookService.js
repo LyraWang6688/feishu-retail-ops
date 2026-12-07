@@ -1,7 +1,7 @@
 // ⭐ 用户可见文案抽到 config（2026-10-12 技术债批次：只挪位置，一个字符没改）
 const { purchaseToast, returnNotice } = require('../config/purchaseWebhookTexts');
 const path = require('node:path');
-const { readFlag } = require('../config/envValue');
+const { readFlag, readInt } = require('../config/envValue');
 const lark = require('@larksuiteoapi/node-sdk');
 const { larkLogger } = require('../utils/larkLogger');
 const { JsonTaskStore } = require('../infrastructure/jsonTaskStore');
@@ -175,7 +175,10 @@ class PurchaseWebhookService {
     // 「拍照识别」退场一起删除；剩下的只有发 IM 消息这一个对外调用。
     this.notificationService = options.notificationService || createNotificationService({ client: this.client });
     this.imTimeoutMs = options.imTimeoutMs ?? 15_000; // 飞书消息
-    this.gatewayTimeoutMs = options.gatewayTimeoutMs ?? 60_000;
+    // ⭐ 2026-12-07（业务负责人）：这里原来固定 60 秒（listAll/listFields 还会 ×3 = 180 秒），
+    //   线上直接报「gateway.listAll 超时（180 秒）」⇒ 改成可配，**0 = 不设上限**。
+    this.gatewayTimeoutMs = options.gatewayTimeoutMs
+      ?? readInt(process.env, 'PURCHASE_GATEWAY_TIMEOUT_MS', 60_000, { min: 0, max: 600_000 });
     // 本服务里所有 gateway 调用都套上超时。这里包的是本服务持有的引用，
     // 不影响别的服务（生产上 LarkMvpService 跟销售链路共用的是另一个引用）。
     this.gateway = withTimeoutProxy(options.gateway || new V1BitableGateway({ client: this.client }), {
