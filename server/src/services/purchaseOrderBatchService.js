@@ -193,7 +193,37 @@ class PurchaseOrderBatchService {
   }
 
   /**
-   * 验收成功之后：发生行为改成「入库」，并写用户点击验收的时间到「到货日」。
+   * ⭐⭐ 2026-12-07（业务负责人）：退货也要在「供应主表」留痕 ——
+   *   「退货日它就是出库日，你要把那个日期写上；你要把退货的库存流水也关联上」。
+   *   · 「出入库日」（原名「到货日」）= 这一次退货发生的时刻（毫秒时间戳，飞书日期字段只收这个）
+   *   · 「库存流水」（原名「入库流水」，双向关联到「库存流水」表）= 这一次退货产生的流水行
+   * ⚠️ 调用方必须把它当**增强**：库存已经扣了，这一步失败**不能**把整单判失败（只记 warn）。
+   */
+  async writeReturnMovement({ batchRecordId = '', occurredAtMs = 0, ledgerRecordIds = [], correlation = {} } = {}) {
+    const recordId = String(batchRecordId || '').trim();
+    const ms = Number(occurredAtMs);
+    const ids = (Array.isArray(ledgerRecordIds) ? ledgerRecordIds : [])
+      .map((id) => String(id || '').trim()).filter(Boolean);
+    if (!recordId) return { updated: false, reason: 'no_batch_record_id' };
+    // 幂等：同一张退货单重放时不再改写（出入库日/库存流水 已经写过就保持第一次的值）。
+    try {
+      const fields = this.gateway.table('purchaseOrderBatch').fields || {};
+      const current = await this.gateway.get('purchaseOrderBatch', recordId);
+      const alreadyDate = current && current.fields && current.fields[fields.arrivalDate];
+      if (alreadyDate) return { updated: false, reason: 'already_written', batch_record_id: recordId };
+    } catch (error) { /* 读不到就照写：宁可多写一次，也不能漏记 */ }
+    const values = {};
+    if (Number.isFinite(ms) && ms > 0) values.arrivalDate = ms;
+    if (ids.length) values.inventoryLedger = relation(ids);
+    if (!Object.keys(values).length) return { updated: false, reason: 'nothing_to_write' };
+    await this.gateway.update('purchaseOrderBatch', recordId, values, { correlation });
+    logInfo('purchase.return.batch.movement_written', {
+      batch_record_id: recordId, ledger_count: ids.length, occurred_at_ms: Number.isFinite(ms) ? ms : 0,
+    });
+    return { updated: true, batch_record_id: recordId, ledger_count: ids.length };
+  }
+  /**
+   * 验收成功之后：发生行为改成「入库」，并写用户点击验收的时间到「出入库日」。
    * 不再写「到货状态」。
    *
    * ⚠️ 调用方必须把它当**增强**：入库事实已经落地，这一步失败**不能**把整单判失败。

@@ -273,7 +273,7 @@ test('⑤ 「报货批次」不再映射「验收原话 / 确认状态」；写�
   assert.equal(fields.confirmStatus, undefined);
   // ⭐ 到货状态字段已删除；保留到货数量 + 货单金额，新增到货日。
   assert.equal(fields.arrivalStatus, undefined);
-  assert.equal(fields.arrivalDate, '到货日');
+  assert.equal(fields.arrivalDate, '出入库日'); // 2026-12-07 业务负责人改名：到货日 → 出入库日
   assert.equal(fields.actualQuantity, '到货数量');
   assert.equal(fields.actualAmount, '货单金额');
 

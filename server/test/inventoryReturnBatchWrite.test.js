@@ -363,6 +363,13 @@ const snapshot = (harness) => {
   return out;
 };
 
+/** 跨两次独立运行比较时，去掉按设计就会不同的墙钟字段（出入库日 = 退货发生时刻）。 */
+const snapshotWithoutClock = (harness) => {
+  const snap = snapshot(harness);
+  for (const row of snap.purchaseOrderBatch || []) delete row.fields['出入库日'];
+  return snap;
+};
+
 /** 到「表 × HTTP 动作」的计数（判"调用次数"的唯一依据）。 */
 const httpByTable = (harness) => {
   const tableKeyOf = new Map(Object.keys(harness.schema.tables)
@@ -550,7 +557,7 @@ test('AC-IV2 ⭐⭐ 同一输入两条路（有批量口 / 退回逐条）⇒ �
       // ① service 返回值逐字段等价
       assert.deepStrictEqual(after.result, before.result, `${key}: 退货 service 返回值逐字段一致`);
       // ② 全表快照逐字节等价：库存流水整张 / 实时库存余量 / 幂等键 / 行为编码 / 数量 / 行序
-      assert.deepStrictEqual(snapshot(after.harness), snapshot(before.harness),
+      assert.deepStrictEqual(snapshotWithoutClock(after.harness), snapshotWithoutClock(before.harness),
         `${key}: 落表内容必须一字不差（含 record_id 与行序）`);
       // ③ 出图/发群入参逐字等价
       assert.deepStrictEqual(after.harness.deliveries, before.harness.deliveries,
@@ -577,8 +584,8 @@ test('AC-IV2c ⭐ 老夹具（有 createBatch/getBatch、**没有** deleteBatch�
     assert.equal(d.deleteLive, perItem.taken_count, `逐双 delete 次数 = 双数（${perItem.taken_count}）`);
     assert.equal(d.getLive, 0, '逐双 get 不该回来（确认那一步是 getBatch）');
     // 落表 / 返回值：三条路逐字节一致（含行序）
-    assert.deepStrictEqual(snapshot(noDeleteBatch), snapshot(allBatch), '混合路 vs 全批量路：落表一字不差');
-    assert.deepStrictEqual(snapshot(noDeleteBatch), snapshot(allPerItem), '混合路 vs 全逐条路：落表一字不差');
+    assert.deepStrictEqual(snapshotWithoutClock(noDeleteBatch), snapshotWithoutClock(allBatch), '混合路 vs 全批量路：落表一字不差（出入库日按设计取当次时刻，已排除）');
+    assert.deepStrictEqual(snapshotWithoutClock(noDeleteBatch), snapshotWithoutClock(allPerItem), '混合路 vs 全逐条路：落表一字不差（同上）');
     assert.deepStrictEqual(degraded, batched);
     assert.deepStrictEqual(degraded, perItem);
     console.log(`[AC-IV2c] 老夹具（无 deleteBatch）| ${pretty(d)} ⇒ 只有删那一步是逐双，落表与两条路一字不差`);

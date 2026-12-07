@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **613** 个事件。按前缀分组：
+共 **615** 个事件。按前缀分组：
 
 ## accessory
 
@@ -440,6 +440,7 @@
 | `purchase.request.image.send_failed` | 1 | src/services/purchase/documentImages.js |
 | `purchase.request.image.skipped` | 1 | src/services/purchase/documentImages.js |
 | `purchase.request.image.thread_root_missing` | 1 | src/services/purchase/documentImages.js |
+| `purchase.return.batch.movement_written` | 1 | src/services/purchaseOrderBatchService.js |
 | `purchase.return.batch.record_ensured` | 2 | src/services/purchaseOrderBatchService.js |
 
 ## push
@@ -541,6 +542,7 @@
 | `scan.payment_step.reset_failed` | 1 | src/config/scanPage.js |
 | `scan.payment_step.reset_on_scan` | 1 | src/config/scanPage.js |
 | `scan.purchase_return.batch_created` | 1 | src/config/scanWrite.js |
+| `scan.purchase_return.batch_movement_failed` | 1 | src/services/purchaseReturnService.js |
 | `scan.purchase_return.image_failed` | 1 | src/config/scanWrite.js |
 | `scan.purchase_return.key_rotate_failed` | 1 | src/routes/scanPage/actionRoutes.js |
 | `scan.purchase_return.plan_frozen` | 1 | src/config/scanWrite.js |

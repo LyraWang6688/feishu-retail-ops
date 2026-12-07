@@ -337,7 +337,7 @@ test('① 到货确认真实链路：一碰「采购入库」表就抛 —— �
   }
   // 到货日仍是飞书自动字段；验收人现在是可写人员字段，写当前操作人。
   for (const write of gateway.writes) {
-    assert.equal('到货日' in (write.values || {}), false);
+    assert.equal('出入库日' in (write.values || {}), false);
   }
   assert.ok(batchWrites.some((item) => item.values?.['验收人']?.[0]?.id === 'ou_1'), '验收人要写当前操作人');
 });

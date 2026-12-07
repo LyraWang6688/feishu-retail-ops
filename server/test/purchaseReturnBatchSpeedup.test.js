@@ -398,6 +398,13 @@ const snapshot = (harness) => {
   return out;
 };
 
+/** 跨两次独立运行做「落表内容逐字等价」时，去掉**按设计就会不同**的墙钟字段（出入库日 = 退货发生时刻）。 */
+const snapshotWithoutClock = (harness) => {
+  const snap = snapshot(harness);
+  for (const row of snap.purchaseOrderBatch || []) delete row.fields['出入库日'];
+  return snap;
+};
+
 /** 到「表 × HTTP 动作」的计数。 */
 const httpByTable = (harness) => {
   const tableKeyOf = new Map(Object.keys(harness.schema.tables)
@@ -500,8 +507,8 @@ test('AC-RB2 ⭐⭐ 同样输入 ⇒ 逐条路径与攒批路径**落表内容�
       // ① 返回值逐字段等价
       assert.deepStrictEqual(after.result, before.result, `${key}: service 返回值必须逐字段一致`);
       // ② **全表快照**逐字节等价（批次行 / 明细 N 行 / 库存流水 / 实时库存余量 / 幂等键 / 明细ID / 货单金额）
-      assert.deepStrictEqual(snapshot(after.harness), snapshot(before.harness),
-        `${key}: 落表内容必须一字不差`);
+      assert.deepStrictEqual(snapshotWithoutClock(after.harness), snapshotWithoutClock(before.harness),
+        `${key}: 落表内容必须一字不差（出入库日按设计取当次时刻，已排除）`);
       // ③ 出图链路的入参逐字等价（⇒ 分组出图的张数与群消息条数不变）
       assert.deepStrictEqual(after.harness.deliveries, before.harness.deliveries,
         `${key}: 出图/发群的入参必须一字不差`);
@@ -509,6 +516,19 @@ test('AC-RB2 ⭐⭐ 同样输入 ⇒ 逐条路径与攒批路径**落表内容�
   }
 });
 
+test('2026-12-07 ⭐ 退货写「出入库日」+ 关联「库存流水」到供应主表（业务负责人口径）', async () => {
+  const h = createHarness({ batch: true });
+  try {
+    const startedAt = Date.now();
+    await h.purchaseReturn.submit('scan_return_movement', draftFor(SCENARIOS.multi.pairs));
+    const batch = rowsOf(h, 'purchaseOrderBatch')[0];
+    const ledgerIds = rowsOf(h, 'inventoryLedger').map((row) => row.record_id).sort();
+    // ① 退货日就是出库日：写这一单退货发生的时刻（毫秒时间戳）
+    assert.ok(Number(batch.fields['出入库日']) >= startedAt, '「出入库日」= 这次退货发生的时刻');
+    // ② 这次退货产生的库存流水，要关联回供应主表
+    assert.deepEqual([...(batch.fields['库存流水'] || [])].sort(), ledgerIds, '「库存流水」= 本次退货的流水行');
+  } finally { h.cleanup(); }
+});
 test('AC-RB2b ⭐ 多货品退货：批次 1 行 · 明细 N 行 · 每行货品/尺码/数量/幂等键/明细ID/关联都对', async () => {
   const h = createHarness({ batch: true });
   try {

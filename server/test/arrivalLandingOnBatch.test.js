@@ -232,7 +232,7 @@ test('① 点「是」之后：到货信息的落点 = **「报货批次」那�
   assert.equal('验收原话' in fields, false, '「验收原话」那一列已从真表删除，不许再写');
   assert.equal('确认状态' in fields, false, '「确认状态」那一列已从真表删除，不许再写');
   assert.deepEqual(fields['发生行为'], ['bhv_in'], '验收成功改为入库行为');
-  assert.ok(fields['到货日'], '到货日 = 点击验收时间');
+  assert.ok(fields['出入库日'], '到货日 = 点击验收时间');
   // ⭐⭐ 2026-10-08：「到货数量」（代码算出来的）= 申请 2 + 2；「发生金额」= 她填的整批金额。
   assert.equal(fields['到货数量'], 4, '到货数量 = plan.rows 的 actual 合计（代码算，不用她填）');
   assert.equal(fields['货单金额'], AMOUNT, '发生金额 = 她在卡片表单里填的整批金额');
@@ -410,7 +410,7 @@ test('⑤ 12 件全链路：3 行实际 0 双 → 其余 9 行**加库存**，�
   assert.equal('验收原话' in fields, false, '「验收原话」那一列已从真表删除，不许再写');
   assert.equal('确认状态' in fields, false, '「确认状态」那一列已从真表删除，不许再写');
   assert.deepEqual(fields['发生行为'], ['bhv_in']);
-  assert.ok(fields['到货日']);
+  assert.ok(fields['出入库日']);
   // ⭐ 2026-10-08：到货数量 = 12 行 − 3 行 0 双 = 9（0 双的行加 0 ⇒ 与库存口径一致）。
   assert.equal(fields['到货数量'], 9, '到货数量只数真的到货的那些（0 双的行不影响合计）');
   assert.equal(fields['货单金额'], AMOUNT);
@@ -468,7 +468,7 @@ test('⑦ 到货日写点击验收时间；验收人写当前操作人', async (
   await arriveAndConfirm(harness);
 
   const batchWrites = writesTo(harness.gateway, 'purchaseOrderBatch');
-  assert.ok(batchWrites.some((write) => write.values?.['到货日']), '到货日必须写');
+  assert.ok(batchWrites.some((write) => write.values?.['出入库日']), '到货日必须写');
   assert.ok(batchWrites.some((write) => write.values?.['验收人']?.[0]?.id === 'ou_1'), '验收人必须写当前操作人');
 });
 
@@ -510,7 +510,7 @@ test('⑨ 单批次验收完成直接已到货（不再比较供应商双字段�
   const { result } = await arriveAndConfirm(harness);
   assert.equal(result.ok, true);
   assert.deepEqual(batchFields(harness.records)['发生行为'], ['bhv_in'], '本批验收完成即可入库 ✓');
-  assert.ok(batchFields(harness.records)['到货日']);
+  assert.ok(batchFields(harness.records)['出入库日']);
   assert.equal(batchFields(harness.records)['货单金额'], AMOUNT, '货单金额照常写 ✓');
 });
 
