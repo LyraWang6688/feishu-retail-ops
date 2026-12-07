@@ -113,9 +113,14 @@ export function mountReturnWorkspace(host) {
     const sizeRows = rows.map((row) => {
       const size = String(row.size);
       const stock = Number(row.total) || 0;
-      const value = state.entries.get(size) || '';
-      return `<label class="return-row"><span>${escapeHtml(size)} 码</span><span class="return-stock">${escapeHtml(T.stock)} ${stock} ${escapeHtml(T.itemUnit)}</span>`
-        + `<input type="number" min="0" max="${stock}" step="1" inputmode="numeric" data-return-size="${escapeHtml(size)}" value="${escapeHtml(String(value))}" aria-label="${escapeHtml(size)} ${escapeHtml(T.quantity)}"></label>`;
+      const value = state.entries.get(size) || 0;
+      // ⭐ 2026-12-07（业务负责人）：沿用旧页面的**加减框**，默认 0（不再手输数量）。
+      return `<div class="return-row"><span>${escapeHtml(size)} 码</span><span class="return-stock">${escapeHtml(T.stock)} ${stock} ${escapeHtml(T.itemUnit)}</span>`
+        + `<span class="return-stepper">`
+        + `<button type="button" class="return-step" data-return-step="-1" data-return-size="${escapeHtml(size)}" aria-label="${escapeHtml(size)} ${escapeHtml(T.decrease)}"${value > 0 ? '' : ' disabled'}>−</button>`
+        + `<input type="number" min="0" max="${stock}" step="1" inputmode="numeric" data-return-size="${escapeHtml(size)}" value="${escapeHtml(String(value))}" aria-label="${escapeHtml(size)} ${escapeHtml(T.quantity)}">`
+        + `<button type="button" class="return-step" data-return-step="1" data-return-size="${escapeHtml(size)}" aria-label="${escapeHtml(size)} ${escapeHtml(T.increase)}"${value >= stock ? ' disabled' : ''}>+</button>`
+        + `</span></div>`;
     }).join('');
     return `<div class="return-card">`
       + `<div class="return-product-title">${escapeHtml(productTitle(product))}</div>${sizeRows || `<p class="return-empty">${escapeHtml(T.productMissing)}</p>`}`
@@ -231,8 +236,18 @@ export function mountReturnWorkspace(host) {
 
   if (!state.reason) state.reason = '';
   host.addEventListener('click', async (event) => {
-    const target = event.target.closest ? event.target.closest('[data-return-scan],[data-return-tab],[data-return-save],[data-return-save-scan],[data-return-cancel],[data-return-edit],[data-return-remove],[data-return-clear],[data-return-submit],[data-return-amount-reset]') : null;
+    const target = event.target.closest ? event.target.closest('[data-return-scan],[data-return-tab],[data-return-save],[data-return-save-scan],[data-return-cancel],[data-return-edit],[data-return-remove],[data-return-clear],[data-return-submit],[data-return-amount-reset],[data-return-step]') : null;
     if (!target) return;
+    if (target.matches('[data-return-step]')) {
+      // 2026-12-07：加减框（默认 0，上限 = 该码库存），与旧页面同一个手感。
+      const size = String(target.getAttribute('data-return-size') || '');
+      const dir = Number(target.getAttribute('data-return-step')) || 0;
+      const input = [...host.querySelectorAll('input[data-return-size]')].find((el) => el.getAttribute('data-return-size') === size);
+      const max = input ? Number(input.getAttribute('max')) || 0 : 0;
+      const next = Math.min(max, Math.max(0, (state.entries.get(size) || 0) + dir));
+      if (next > 0) state.entries.set(size, next); else state.entries.delete(size);
+      applyAuto(); renderBody(); return;
+    }
     if (target.matches('[data-return-scan]')) { void scan(); return; }
     if (target.matches('[data-return-tab]')) { state.tab = target.getAttribute('data-return-tab'); state.product = null; renderBody(); return; }
     if (target.matches('[data-return-amount-reset]')) { state.manual = false; applyAuto(); return; }
