@@ -42,7 +42,6 @@ const ENTRY_RULE_CODES = Object.freeze({
 });
 
 /** 出错的链路（2026-12-07 起只剩「采购退货」；补货那条已退场）。 */
-const ENTRY_RULE_CHAINS = Object.freeze({ purchaseReturn: 'purchase_return' });
 
 /**
  * 拦住时那张人话页的**抬头**（H1 一句话 + 照写的人话 + 回上一页 ✓）。
@@ -105,12 +104,9 @@ const entryQuantityInvalid = (entry, chainConfig) => {
  *
  * @param {object} input
  * @param {Array<{size:number|string, quantity:number|string}>} [input.entries] 页面上填的尺码与数量
- * @param {'purchase_return'} input.chain 哪条链路（只认退货；其余原样放行）
  * @returns {null|{code:string, message:string, field:string, rulesTag:string}} `null` = **通过** ✓
  */
-const purchaseEntryViolation = ({ entries, chain } = {}) => {
-  const isReturn = chain === ENTRY_RULE_CHAINS.purchaseReturn;
-  if (!isReturn) return null;
+const purchaseEntryViolation = ({ entries } = {}) => {
   const chainConfig = PURCHASE_RETURN;
   const list = Array.isArray(entries) ? entries : [];
   const tagged = (violation) => (violation
@@ -140,7 +136,6 @@ const purchaseEntryViolation = ({ entries, chain } = {}) => {
 module.exports = {
   RULES_SOURCE,
   ENTRY_RULE_CODES,
-  ENTRY_RULE_CHAINS,
   ENTRY_RULE_TEXTS,
   positiveInteger,
   entrySizeUnknown,
