@@ -279,11 +279,17 @@ th { color: var(--text-secondary); background: var(--surface-sunken); font-weigh
 /* 2026-10-27：异步销售提交后回工作台的那条 toast（颜色/圆角/阴影全部走 tokens） */
 .workbench-toast {
   position: fixed;
-  left: 50%;
-  top: var(--space-5);
-  transform: translateX(-50%);
+  /* 2026-12-08（业务负责人）：竖排贴在容器左侧、垂直居中——不遮 tab、不遮标题、不遮底部按钮。 */
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  /* vertical-lr：文字自上而下，超长时**向右**换列（不会跑到屏幕外） */
+  writing-mode: vertical-lr;
+  text-orientation: upright;
+  letter-spacing: 0.08em;
   z-index: 9999;
-  max-width: calc(100vw - var(--space-8));
+  max-height: 70vh;
+  max-width: none;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--success);
   border-radius: var(--radius-md);
