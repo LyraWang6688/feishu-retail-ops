@@ -65,7 +65,7 @@ test('AC-DP1 付清（非券）：改原未收款记录，不新增记录', asyn
 });
 
 test('AC-DP2 多种方式拆分付清：第1行改未收款、其后各新建一条', async () => {
-  const { service, writes } = harness();
+  const { service, writes, updates } = harness();
   const result = await service.pay({
     salesEntryRecordId: 'order_1',
     payments: [{ method: '现金', amount: 100 }, { method: '微信', amount: 120 }],
@@ -77,6 +77,8 @@ test('AC-DP2 多种方式拆分付清：第1行改未收款、其后各新建一
   assert.equal(writes.find((item) => item.action === 'collect').input.amount, 100);
   assert.equal(writes.filter((item) => item.action === 'create').length, 1);
   assert.equal(writes.find((item) => item.action === 'create').input.amount, 120);
+  // 2026-12-08 线上回归：第 1 行金额 ≠ 待收时，必须先把未收款行金额改成这一行（否则 collect 拒绝）
+  assert.ok(updates.some((item) => item.fields && item.fields.amount === 100), '未收款行金额要先改成第 1 行的金额');
 });
 
 test('AC-DP3 付清（团购券）：原未收款改待平台结算，不写收款日/方向', async () => {
