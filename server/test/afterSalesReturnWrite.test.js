@@ -256,7 +256,7 @@ test('AC-RW9 ⭐ 部分收款退货：只退已收部分，差额冲销（单明
   assert.equal(result.settlement.rule, 'partial');
 });
 
-test('AC-RW10 ⭐ 部分收款 + 多明细：不冲销其他明细的未收款', async () => {
+test('AC-RW10 ⭐ 部分收款 + 多明细：冲销本单未收款，且只冲未收的那部分', async () => {
   const { service, state } = buildService();
   state.entry.fields['销售明细'] = [{ record_ids: ['detail_1', 'detail_2'] }];
   state.payments = [
@@ -265,8 +265,9 @@ test('AC-RW10 ⭐ 部分收款 + 多明细：不冲销其他明细的未收款',
   ];
   const result = await service.execute(payloadOf());
 
-  assert.equal(state.calls.update.filter((item) => item.key === 'paymentRecord').length, 0, '多明细不动未收款');
-  assert.equal(result.settlement.writeOffAmount, 0);
+  // 2026-12-08：多明细也要冲销（冲的是未收的那 80，不碰已收的 100）
+  assert.equal(state.calls.update.filter((item) => item.key === 'paymentRecord').length, 1, '多明细要冲销未收款');
+  assert.equal(result.settlement.writeOffAmount, 80);
   assert.equal(result.settlement.refundAmount, 100);
 });
 

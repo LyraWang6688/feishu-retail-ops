@@ -27,10 +27,12 @@ const planReturnSettlement = ({
     refundAmount = rule.amount === 'paid_capped' ? Math.min(amount, paid) : amount;
   }
   const remainder = Math.max(0, amount - refundAmount);
+  // 2026-12-08：不再以「单明细」为前提 —— 多明细也要按本次退货金额冲销，
+  //   并封顶到未收款余额（不会抹掉其他明细的应收）。
   let writeOffAmount = 0;
-  if (rule.writeOff === 'unpaid_when_single_detail' && singleDetail) {
-    writeOffAmount = unpaid;
-  } else if (rule.writeOff === 'remainder_when_single_detail' && singleDetail) {
+  if (rule.writeOff === 'unpaid') {
+    writeOffAmount = Math.min(unpaid, amount);
+  } else if (rule.writeOff === 'remainder') {
     writeOffAmount = Math.min(unpaid, remainder);
   }
 

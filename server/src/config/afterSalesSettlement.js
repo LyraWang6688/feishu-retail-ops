@@ -41,14 +41,15 @@ const AFTER_SALES_SETTLEMENT = Object.freeze({
       when: (ctx) => ctx.paidAmount <= 0,
       createRefund: false,
       amount: 0,
-      writeOff: 'unpaid_when_single_detail',
+      // 2026-12-08：多明细退货也要冲销（原来只在整单一双时冲，导致应收永不减）
+      writeOff: 'unpaid',
     }),
     Object.freeze({
       id: 'partial',
       when: () => true,
       createRefund: true,
       amount: 'paid_capped',
-      writeOff: 'remainder_when_single_detail',
+      writeOff: 'remainder',
     }),
   ]),
   writeOff: Object.freeze({
