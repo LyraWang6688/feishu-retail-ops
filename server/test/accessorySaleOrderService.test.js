@@ -91,3 +91,22 @@ test('配品销售：注入共享 PX 取号器 ⇒ 直接用预占号，不整�
   assert.equal(gateway.payments[0].fields.receiptId, 'PX-20261124-0009');
   assert.equal(paymentListAll, 0, '预占号路径不许整表读 paymentRecord');
 });
+test('配品销售：合计与明细小计对不上 ⇒ 400（2026-12-08 新增）', async () => {
+  const service = createAccessorySaleOrderService({ gateway: makeGateway(), now: () => Date.now() });
+  const out = await service.create({
+    items: [{ accessoryRecordId: 'a', quantity: 3, amount: 45 }],
+    amount: 30, methodRecordId: 'm',
+  });
+  assert.equal(out.code, 'amount_mismatch', '合计 30 ≠ 明细 45 必须拒绝');
+  assert.equal(out.linesTotal, 45);
+});
+
+test('配品销售：合计等于明细小计 ⇒ 通过（每行单价×数量自动求和）', async () => {
+  const gateway = makeGateway();
+  const service = createAccessorySaleOrderService({ gateway, now: () => Date.parse('2026-12-08T06:00:00.000Z') });
+  const out = await service.create({
+    items: [{ accessoryRecordId: 'a', quantity: 2, amount: 40 }, { accessoryRecordId: 'b', quantity: 1, amount: 15 }],
+    amount: 55, methodRecordId: 'm',
+  });
+  assert.equal(out.ok, true, JSON.stringify(out));
+});

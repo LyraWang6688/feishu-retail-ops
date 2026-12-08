@@ -7,7 +7,10 @@ export const ACCESSORY_SALE_PAGE = {
   searchPlaceholder: '搜索配品名称',
   emptyAccessories: '没有可售配品。',
   cartEmpty: '还没有添加配品。',
-  totalLabel: '收款金额',
+  // 2026-12-08：合计改为自动（Σ 单价×数量），不再手填
+  totalLabel: '合计',
+  priceLabel: '单价',
+  quantityLabel: '数量',
   methodLabel: '收款方式',
   add: '加入',
   remove: '删除',
