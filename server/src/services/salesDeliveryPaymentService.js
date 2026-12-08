@@ -88,6 +88,10 @@ const createSalesDeliveryPaymentService = ({ gateway, payments, store, now = Dat
       for (let index = 0; index < resolved.length; index += 1) {
         const row = resolved[index];
         if (index === 0) {
+          // 2026-12-08：多方式时这一行只承担本行金额，先把未收款行金额改成它
+          if (Math.abs(cents(row.amount) - cents(pendingAmount)) > 1e-6) {
+            await gateway.update('paymentRecord', pendingRow.record_id, { amount: row.amount });
+          }
           if (row.isVoucher) {
             await gateway.update('paymentRecord', pendingRow.record_id, {
               status: DELIVERY_PAYMENT.platformPendingStatus,
