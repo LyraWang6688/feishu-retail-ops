@@ -319,7 +319,7 @@ ${hiddenField(write.fields.delistProductIds, '')}
 ${samplePromotionHtml()}
 ${sizeInput}
 ${hideAmountInput ? '' : `<div class="form-row"><label>${escapeHtml(t.amountLabel)}</label><input name="${escapeHtml(fields.amount)}" inputmode="decimal" required placeholder="${escapeHtml(t.amountPlaceholder)}"${amountValueAttr}></div>`}
-${isDiffFlow ? '' : `<style>${REMARK_STYLE}</style><div class="form-row form-row--remark"><label>${escapeHtml(t.remarkLabel || '')}</label><textarea name="${escapeHtml(fields.remark || 'remark')}" maxlength="${Number(write.remarkMaxLength) || 200}" rows="2" placeholder="${escapeHtml(t.remarkPlaceholder || '')}">${escapeHtml(write.remarkValue || '')}</textarea></div>`}
+${isDiffFlow ? '' : `<style>${REMARK_STYLE}</style><details class="size-group size-fold" data-remark-fold="1"${String(write.remarkValue || '').trim() ? ' open' : ''}><summary class="size-group__legend size-fold__summary"><span class="size-group__title">${escapeHtml(t.remarkLabel || '')}</span>${String(write.remarkValue || '').trim() && t.remarkFilledTag ? `<span class="tag tag--warning">${escapeHtml(t.remarkFilledTag)}</span>` : ''}</summary><div class="form-row form-row--remark"><textarea name="${escapeHtml(fields.remark || 'remark')}" maxlength="${Number(write.remarkMaxLength) || 200}" rows="2" placeholder="${escapeHtml(t.remarkPlaceholder || '')}">${escapeHtml(write.remarkValue || '')}</textarea></div></details>`}
 ${alert}
 ${draftLinesInForm}
 ${String(write.errorText || '').trim() ? `${paymentRowsHtml(write)}` : ''}

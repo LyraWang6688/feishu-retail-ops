@@ -517,6 +517,8 @@ const TEXTS = Object.freeze({
   amountPlaceholder: '',
   // ⭐ 2026-12-03：货品页整单备注（非必填，不拦提交）。
   remarkLabel: '备注（可不填）',
+  // 2026-12-08：备注默认折叠；有内容时折叠标题上打这个标签
+  remarkFilledTag: '已填',
   remarkPlaceholder: '选填',
   // ⚠️ 2026-10-16：跳资金页前置判定**按她授权拆到第二刀（task-53）** ⇒ 当时加的两句文案
   //   一并**摘掉**（不许留孤儿 ✗；也不许再把旧列名字面量带回 config ✗ 见 `scanSaleTwoLayerMoney.test.js` 的 AC-11）
