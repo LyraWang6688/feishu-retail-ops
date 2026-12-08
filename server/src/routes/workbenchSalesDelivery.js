@@ -15,6 +15,8 @@ const { getAsyncJobService } = require('../services/asyncJobRuntime');
 const { SUBMIT_TOAST } = require('../config/submitToast');
 const { ASYNC_JOBS } = require('../config/asyncJobs');
 const { logError, logWarn } = require('../utils/logger');
+const { DELIVERY_PAYMENT } = require('../config/salesDeliveryPage');
+const { isRetriableOrderReadError } = require('../config/orderReadRetry');
 
 const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCache } = {}) => {
   const router = express.Router();
@@ -106,7 +108,11 @@ const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCach
     }
     catch (error) {
       logError('workbench.sales.orders.failed', { request_id: req.requestId, chain: 'delivery', error: error.message });
-      return res.status(502).json({ success: false, error: error.message });
+      // 2026-12-08：瞬时读错误（1254607 这类）给人话，别的照旧如实给原文。
+      const message = isRetriableOrderReadError(error)
+        ? `${DELIVERY_PAYMENT.errors.readTransient}（请求编号：${req.requestId || ''}）`
+        : error.message;
+      return res.status(502).json({ success: false, error: message });
     }
   });
 
