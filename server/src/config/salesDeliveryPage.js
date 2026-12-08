@@ -38,6 +38,18 @@ const DELIVERY_PAYMENT = Object.freeze({
   }),
 });
 
+/**
+ * ⭐ 2026-12-08（业务负责人）：「按我们说的逻辑先做筛选，而不是全表读」。
+ *  交割单/订单列表在**没传日期范围**时，默认只读最近 N 天（走既有的 readByDate 筛选路径）。
+ *  - 0 = 不设默认范围（回到整表读，仅排障用）
+ *  - 范围本身仍是既有口径：录单日 / 销售日 / 收付日
+ */
+const DELIVERY_READ_RANGE = Object.freeze({
+  defaultDays: Number.isInteger(Number(process.env.WORKBENCH_DELIVERY_RANGE_DAYS))
+    && Number(process.env.WORKBENCH_DELIVERY_RANGE_DAYS) >= 0
+    ? Number(process.env.WORKBENCH_DELIVERY_RANGE_DAYS) : 90,
+});
+
 const TABLE_FIELD_KEYS = Object.freeze({
   salesEntry: Object.freeze([
     'orderNo', 'recordedAt', 'orderTotal', 'salesDetails', 'paymentRecords',
@@ -62,4 +74,4 @@ const TABLE_FIELD_KEYS = Object.freeze({
   paymentMethod: Object.freeze(['name']),
 });
 
-module.exports = { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, DELIVERY_PAYMENT, SALES_DETAIL_STOCK_FIELD };
+module.exports = { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, DELIVERY_PAYMENT, SALES_DETAIL_STOCK_FIELD, DELIVERY_READ_RANGE };
