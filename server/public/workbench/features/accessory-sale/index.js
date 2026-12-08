@@ -9,13 +9,10 @@ const money = (value) => Number(value || 0).toLocaleString('zh-CN', {
 });
 
 export function createAccessorySaleModule() {
-  const state = { host: null, accessories: [], methods: [], cart: new Map(), total: '', methodId: '', busy: false };
+  // 2026-12-08：不再有手填合计（total 字段删除），合计恒 = Σ(单价×数量)
+  const state = { host: null, accessories: [], methods: [], cart: new Map(), methodId: '', busy: false };
 
   const totalOf = () => [...state.cart.values()].reduce((sum, item) => sum + Number(item.price || 0) * item.quantity, 0);
-  const selectedAmount = () => {
-    const value = Number(state.total);
-    return Number.isFinite(value) && value > 0 ? value : totalOf();
-  };
 
   const renderCart = () => {
     const host = state.host;
@@ -26,12 +23,14 @@ export function createAccessorySaleModule() {
     box.innerHTML = rows.length ? rows.map((item) => `
       <div class="as-line" data-as-line="${escapeHtml(item.recordId)}">
         <div class="as-line-name">${escapeHtml(item.name)}</div>
-        <input class="as-qty" data-as-qty type="number" inputmode="numeric" min="1" step="1" value="${item.quantity}" aria-label="数量">
+        <input class="as-price" data-as-price type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(String(item.price ?? 0))}" aria-label="${escapeHtml(T.priceLabel)}">
+        <input class="as-qty" data-as-qty type="number" inputmode="numeric" min="1" step="1" value="${item.quantity}" aria-label="${escapeHtml(T.quantityLabel)}">
         <div class="as-line-amount">¥${money(Number(item.price || 0) * item.quantity)}</div>
         <button class="as-remove" type="button" data-as-remove>删除</button>
       </div>`).join('') : `<p class="as-empty">${escapeHtml(T.cartEmpty)}</p>`;
-    const totalInput = host.querySelector('[data-as-total]');
-    if (totalInput && state.total === '') totalInput.value = totalOf().toFixed(2);
+    // 2026-12-08：合计改成只读展示 = Σ(单价×数量)
+    const totalView = host.querySelector('[data-as-total-view]');
+    if (totalView) totalView.textContent = `¥${money(totalOf())}`;
   };
 
   const render = () => {
@@ -44,9 +43,9 @@ export function createAccessorySaleModule() {
           <h2>${escapeHtml(T.selectedTitle)}</h2>
           <div data-as-cart></div>
           <div class="as-checkout">
-            <label class="as-field">${escapeHtml(T.totalLabel)}
-              <input data-as-total type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(state.total || totalOf().toFixed(2))}">
-            </label>
+            <div class="as-field"><span>${escapeHtml(T.totalLabel)}</span>
+              <strong class="as-total-view" data-as-total-view>¥${money(totalOf())}</strong>
+            </div>
             <label class="as-field">${escapeHtml(T.methodLabel)}
               <select data-as-method>
                 ${state.methods.map((method) => `<option value="${escapeHtml(method.recordId)}"${method.recordId === state.methodId ? ' selected' : ''}>${escapeHtml(method.name)}</option>`).join('')}
@@ -95,7 +94,6 @@ export function createAccessorySaleModule() {
     if (!accessory) return;
     const current = state.cart.get(recordId);
     state.cart.set(recordId, { ...accessory, quantity: (current?.quantity || 0) + 1 });
-    state.total = '';
     renderCart();
   };
 
@@ -107,7 +105,8 @@ export function createAccessorySaleModule() {
       quantity: item.quantity,
       amount: Math.round(Number(item.price || 0) * item.quantity * 100) / 100,
     }));
-    const amount = selectedAmount();
+    // 2026-12-08：合计 = Σ(单价×数量)，不再取手填值
+    const amount = Math.round(totalOf() * 100) / 100;
     const methodRecordId = String(host.querySelector('[data-as-method]')?.value || '');
     if (!items.length) { showToast(T.invalidItems); return; }
     if (!amount) { showToast(T.invalidAmount); return; }
@@ -141,7 +140,6 @@ export function createAccessorySaleModule() {
       if (removeButton) {
         const id = removeButton.closest('[data-as-line]')?.dataset.asLine;
         state.cart.delete(id);
-        state.total = '';
         renderCart();
         return;
       }
@@ -153,13 +151,25 @@ export function createAccessorySaleModule() {
         const id = qty.closest('[data-as-line]')?.dataset.asLine;
         const item = state.cart.get(id);
         const value = Number(qty.value);
-        if (item && Number.isInteger(value) && value > 0) { item.quantity = value; state.total = ''; renderCart(); }
+        if (item && Number.isInteger(value) && value > 0) { item.quantity = value; renderCart(); }
         return;
       }
       if (event.target.matches('[data-as-method]')) state.methodId = event.target.value;
     });
     host.addEventListener('input', (event) => {
-      if (event.target.matches('[data-as-total]')) state.total = event.target.value;
+      // 2026-12-08：单价输入实时重算小计/合计（不重建整行，避免光标跳动）
+      if (event.target.matches('[data-as-price]')) {
+        const line = event.target.closest('[data-as-line]');
+        const item = state.cart.get(line?.dataset.asLine);
+        const value = Number(event.target.value);
+        if (item && Number.isFinite(value) && value >= 0) {
+          item.price = value;
+          const amountNode = line?.querySelector('.as-line-amount');
+          if (amountNode) amountNode.textContent = `¥${money(value * item.quantity)}`;
+          const view = state.host?.querySelector('[data-as-total-view]');
+          if (view) view.textContent = `¥${money(totalOf())}`;
+        }
+      }
     });
   };
 

@@ -70,6 +70,12 @@ const createAccessorySaleOrderService = ({ gateway, now = () => Date.now(), orde
     if (unique.size !== list.length) return { ok: false, code: 'duplicate_item' };
     const total = Number(amount);
     if (!Number.isFinite(total) || total <= 0) return { ok: false, code: 'invalid_amount' };
+    // 2026-12-08（业务负责人）：合计必须等于各行小计之和（页面已改成自动合计，
+    //   这里再拦一道，杜绝「配品销售金额」与「S交易明细金额」对不上）。
+    const linesTotal = Math.round(list.reduce((sum, item) => sum + item.amount, 0) * 100) / 100;
+    if (Math.abs(linesTotal - Math.round(total * 100) / 100) > 0.005) {
+      return { ok: false, code: 'amount_mismatch', linesTotal };
+    }
     if (!methodRecordId) return { ok: false, code: 'method_missing' };
     // 销售日由飞书创建时间自动生成；occurredAt 只用于收款「收付日」。
     const occurredAt = now();
