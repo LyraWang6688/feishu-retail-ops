@@ -247,7 +247,7 @@ const CHAINS = Object.freeze({
   },
   "'/api/workbench/sales/delivery/payments'": {
     fe: 'features/sales-delivery/index.js', feKey: "'/api/workbench/sales/delivery/payments'",
-    route: 'src/routes/workbenchSalesDelivery.js', routeKey: /router\.post\('\/sales\/delivery\/payments'[\s\S]{0,600}?req\.body\?\.method/,
+    route: 'src/routes/workbenchSalesDelivery.js', routeKey: /router\.post\('\/sales\/delivery\/payments'[\s\S]{0,600}?req\.body\?\.payments/,
     service: 'src/services/salesDeliveryPaymentService.js', serviceKey: /const pay = async/,
     landing: [['paymentRecord', 'amount'], ['paymentRecord', 'status'], ['paymentRecord', 'method'], ['paymentRecord', 'receivedAt'], ['paymentRecord', 'tradeDirection']],
   },

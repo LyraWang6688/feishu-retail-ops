@@ -141,7 +141,8 @@ const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCach
         type: 'payment', requestId: req.body?.requestId,
         payload: {
           salesEntryRecordId: req.body?.salesEntryRecordId,
-          amount: req.body?.amount, method: req.body?.method,
+          // 2026-12-08：多种收款方式（Array<{ method, amount }>，不再接受单行 amount+method）
+          payments: Array.isArray(req.body?.payments) ? req.body.payments : [],
           requestId: req.body?.requestId,
           operatorOpenId: req.workbenchUser?.open_id || '',
           operatorName: req.workbenchUser?.name || '',

@@ -33,6 +33,8 @@ const DELIVERY_PAYMENT = Object.freeze({
     multiplePending: '存在多条待收款记录，请先人工核对',
     badPendingAmount: '待收款金额无效',
     overPending: (amount) => `本次付款超过待付金额 ￥${amount}`,
+    // 2026-12-08：多方式付款合计必须等于待付金额
+    amountMismatch: (amount) => `各付款方式合计必须等于待付金额 ￥${amount}`,
     requestMismatch: 'request_id 对应的付款内容不一致',
     retryPending: '这次付款结果待核对，请勿重新提交',
   }),
