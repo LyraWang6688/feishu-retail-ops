@@ -110,10 +110,13 @@ const mockDeliveryApi = async (page, options = {}) => {
       const order = state.orders.find((item) => item.sales_entry_record_id === body.salesEntryRecordId);
       const pending = order?.payments.find((payment) => payment.status === '未收款');
       if (order && pending) {
-        const value = Number(body.amount) || 0;
+        // 2026-12-08：多方式付款 ⇒ 合计 = Σ payments.amount
+        const list = Array.isArray(body.payments) ? body.payments : [];
+        const value = list.reduce((sum, row) => sum + (Number(row?.amount) || 0), 0);
+        const voucher = list.some((row) => ['抖音代金券（89.9）', '抖音代金券（49.9）'].includes(row?.method));
         if (value >= pending.amount) {
-          pending.status = body.method && ['抖音代金券（89.9）', '抖音代金券（49.9）'].includes(body.method) ? '待平台结算' : '已收款';
-          pending.method = body.method;
+          pending.status = voucher ? '待平台结算' : '已收款';
+          pending.method = list[0]?.method;
         } else {
           pending.amount = Math.round((pending.amount - value) * 100) / 100;
           order.payments.push({ record_id: `p-new-${Date.now()}`, method: body.method, amount: value, status: '已收款' });
