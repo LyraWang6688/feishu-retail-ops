@@ -33,15 +33,17 @@ test('结算计划：部分收款 + 单明细 ⇒ 退已收、差额冲销', () 
   assert.equal(plan.writeOffAmount, 119);
 });
 
-test('结算计划：部分收款 + 多明细 ⇒ 不冲销其他明细', () => {
+test('结算计划：部分收款 + 多明细 ⇒ 按本次退货金额冲销（封顶未收款）', () => {
   const plan = planReturnSettlement({ detailAmount: 219, paidAmount: 100, unpaidAmount: 119, detailCount: 2 });
   assert.equal(plan.rule, 'partial');
   assert.equal(plan.refundAmount, 100);
-  assert.equal(plan.writeOffAmount, 0);
+  // 2026-12-08：多明细也冲销，只冲这次退掉的部分，且不超过未收款余额
+  assert.equal(plan.writeOffAmount, 119);
 });
 
-test('结算计划：未收款 + 多明细 ⇒ 不冲销其他明细', () => {
+test('结算计划：未收款 + 多明细 ⇒ 冲销本次退货金额', () => {
   const plan = planReturnSettlement({ detailAmount: 219, paidAmount: 0, unpaidAmount: 219, detailCount: 2 });
   assert.equal(plan.rule, 'unpaid');
-  assert.equal(plan.writeOffAmount, 0);
+  // 2026-12-08：XSD-20261207-0011 就是这种单（298 应收退掉 219 应收变 79）
+  assert.equal(plan.writeOffAmount, 219);
 });
