@@ -1,4 +1,4 @@
-const { readThemeTokens, canScanNextWithFeishu, PAYMENT_STEP_STYLE, REALM_BAR_STYLE, SKELETON_STYLE, STYLE, SCAN_TOAST_STYLE } = require('./styles');
+const { readThemeTokens, canScanNextWithFeishu, PAYMENT_STEP_STYLE, REALM_BAR_STYLE, SKELETON_STYLE, STYLE } = require('./styles');
 const { buildPaymentRows, paymentRowsHtml, GIFT_ROW_STYLE } = require('./paymentBlock');
 const { SCAN_PAGE, fillText } = require('../../config/scanPage');
 const { SALES_DRAFT } = require('../../config/salesDraft');
@@ -33,20 +33,12 @@ const { realmBlockHtml, realmEmptyHtml } = require('./realmBlock');
  */
 const renderSalesHome = ({ config = SCAN_PAGE, orderNo = '' } = {}) => {
   const texts = config.texts || {};
-  const submittedNo = String(orderNo || '').trim();
-  const toastMs = Number(config.salesHomeToastMs) || 5000;
-  const returnPath = String(config.salesHomeReturnPath || '').trim();
-  const toast = submittedNo
-    ? `<style>${SCAN_TOAST_STYLE}</style><div class="scan-toast" role="status" aria-live="polite" data-view="sales-home-toast">`
-      + `${escapeHtml(fillText(texts.salesHomeToast || texts.salesHomeJustSubmitted || '', { orderNo: submittedNo }))}</div>`
-      + `<script data-view="sales-home-toast-hide">setTimeout(function(){var el=document.querySelector('[data-view="sales-home-toast"]');if(el)el.style.display='none';`
-      + `${returnPath ? `window.location.replace(${JSON.stringify(returnPath)});` : ''}},${toastMs});</script>`
-    : '';
+  // 2026-12-08：扫码首页 toast 已无触发（提交后统一 303 回工作台 + 工作台 toast）
+  //   ⇒ 连同样式/自动隐藏/自动跳转一起删除；首页本身保留。
   return renderDocument({
     title: texts.pageTitle,
     config,
     content: `<main class="page" data-view="sales-home">
-${toast}
 <h1 class="title">${escapeHtml(texts.salesHomeTitle || '')}</h1>
 <p class="notice">${escapeHtml(texts.salesHomeHint || '')}</p>
 </main>`,

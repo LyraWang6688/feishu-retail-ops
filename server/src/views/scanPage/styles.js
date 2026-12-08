@@ -287,8 +287,6 @@ const PAYMENT_STEP_STYLE = `.pay-status__options { display: grid; grid-template-
 
 // 🔴 2026-12-07：`RETURN_PREVIEW_STYLE` / `RETURN_STEPPER_STYLE` 随扫码采购退货一起删除
 //   （前者只服务退货「预览」双区，后者只服务退货数量加减框）。
-const SCAN_TOAST_STYLE = `.scan-toast { position: fixed; left: 50%; top: var(--space-5); transform: translateX(-50%); z-index: 9999; max-width: calc(100vw - var(--space-8)); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--success-soft); color: var(--success); border: 1px solid var(--success); box-shadow: var(--shadow-pop); font-size: var(--font-size-md); font-weight: var(--weight-bold); }`;
-
 // ⭐ 2026-11-26（卖完下架确认）：服务端渲染的确认层（销售货品页提交时）。
 //   样式与工作台/扫码页同一套 tokens；覆盖层用 fixed 居中（与旧站内弹层同形）。
 const DELIST_CONFIRM_STYLE = `.delist-confirm { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: var(--space-5); background: rgba(0,0,0,.38); }
@@ -304,7 +302,6 @@ const DELIST_CONFIRM_STYLE = `.delist-confirm { position: fixed; inset: 0; z-ind
 module.exports = {
   STYLE,
   DELIST_CONFIRM_STYLE,
-  SCAN_TOAST_STYLE,
   readThemeTokens,
   canScanNextWithFeishu,
   SKELETON_STYLE,
