@@ -36,7 +36,6 @@ const WORKBENCH_ORIGINAL_TEXT_PREFIX = '工作台操作';
 const WORKBENCH_ORDERS_TEXTS = Object.freeze({
   // 开关关掉时给她看的话（人话，不是变量名）
   afterSalesDisabled: '工作台的售后操作现在关着，先找管理员打开再说',
-  secondDeliveryDisabled: '工作台的二次交付现在关着，先找管理员打开再说',
   // 入参缺项（都是她会看懂的句子）
   needRequestId: '这次提交缺少有效的 request_id（页面会自动带上；请刷新页面后重试）',
   needOrder: '缺少要处理的销售单',
@@ -143,7 +142,6 @@ const readWorkbenchOrdersConfig = (env = process.env) => ({
   originalTextPrefix: WORKBENCH_ORIGINAL_TEXT_PREFIX,
   settlementLabels: WORKBENCH_SETTLEMENT_LABELS,
   afterSalesEnabled: readFlag(env, 'WORKBENCH_ORDERS_AFTER_SALES_ENABLED', true),
-  secondDeliveryEnabled: readFlag(env, 'WORKBENCH_ORDERS_SECOND_DELIVERY_ENABLED', true),
   // ⭐ 订单列表缓存 TTL（毫秒）：**显式整数**（`readInt`：空串 = 默认；非法 / 越界**当场抛错**）。
   //   `0` 是**合法值** = 显式关掉缓存（每次真读）—— 线上排查数据时用得上。
   ordersCacheMs: readInt(env, 'WORKBENCH_ORDERS_CACHE_MS', DEFAULT_ORDERS_CACHE_MS, { min: 0, max: 600000 }),

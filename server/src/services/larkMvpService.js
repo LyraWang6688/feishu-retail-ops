@@ -13,7 +13,6 @@ const { JsonTaskStore } = require('../infrastructure/jsonTaskStore');
 const { V1BitableGateway, textValue } = require('./v1BitableGateway');
 const { V1PostingService } = require('./v1PostingService');
 const { SalesDeliveryService } = require('./salesDeliveryService');
-const { SecondDeliveryService } = require('./secondDeliveryService');
 const { PurchaseWebhookService } = require('./purchaseWebhookService');
 const { createArrivalMarkHandler } = require('./purchase/arrivalBehavior');
 // 「货品信息.标签二维码」：表变更事件（新增 / 编号变更）→ 自动生成二维码并写回那一列。
@@ -182,12 +181,7 @@ class LarkMvpService {
     //    依据=她 2026-10-16 逐字「**都停掉，与 AI 分析有关的都停掉**」。
     this.posting = options.posting || new V1PostingService({ gateway: this.gateway, references: this.references });
     this.delivery = options.delivery || new SalesDeliveryService({ gateway: this.gateway });
-    // 「第二次交付」：已入账、尚未完成履约的单点「成交」→ 补收款 + 交付。
-    // 刻意把上面那个 delivery 实例传进去：卡片这条路的交付与首次录单的交付
-    // 共用同一个串行队列，两个入口不会各扣一次库存。
-    this.secondDelivery = options.secondDelivery || new SecondDeliveryService({
-      gateway: this.gateway, delivery: this.delivery,
-    });
+    // 2026-12-08：二次交付（SecondDeliveryService）随卡片入口一起删除（路由/UI 已于 2026-10-29 退场）。
     this.purchaseWebhooks = options.purchaseWebhooks || new PurchaseWebhookService({
       client: this.client,
       gateway: this.gateway,

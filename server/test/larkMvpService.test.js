@@ -516,10 +516,9 @@ test('⭐⭐ 源码哨兵：群入口那条链路的符号**一个都不许回�
     '二次交付的卡片回调不许复活');
   assert.equal(/confirmVoucherSettlement\s*\(/.test(source), false,
     '团购券「确认到账」不许复活（9 点推送已退场）');
-  // ✅ 真正的死保项：工作台那条「二次交付」的实现在 service 里，一行没动。
-  const secondDelivery = fs.readFileSync(
-    path.join(__dirname, '../src/services/secondDeliveryService.js'), 'utf8',
-  );
-  assert.match(secondDelivery, /async _confirm\(/, '二次交付（补收款 + 交付）本体必须还在（工作台在用）');
+  // 2026-12-08：二次交付（SecondDeliveryService）整件删除（路由/UI 早已退场，只剩没人调用的实例）
+  //   ⇒ 原来的"死保项"翻成反方向：文件不许再回来。
+  assert.equal(fs.existsSync(path.join(__dirname, '../src/services/secondDeliveryService.js')), false,
+    '二次交付服务不许复活（2026-12-08 随死代码清理删除）');
 });
 
