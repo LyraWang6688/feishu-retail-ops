@@ -336,7 +336,8 @@ test('AC-FORM 付款弹窗：金额/方式在居中弹窗里；提交真实 POST
   // 业务负责人 2026-10-29：金额超过待付 → 前端直接拦（确认按钮不可用），不提交到后端。
   await modal.locator('[data-sd-modal-amount]').fill('101');
   await expect(modal.locator('[data-sd-modal-error]')).toBeVisible();
-  await expect(modal.locator('[data-sd-modal-error]')).toContainText('不能超过待付');
+  // 2026-12-08：多方式付款 ⇒ 合计必须等于待收（原来只判“不能超过待付”）
+  await expect(modal.locator('[data-sd-modal-error]')).toContainText('合计必须等于待收');
   await expect(modal.locator('[data-sd-modal-confirm]')).toBeDisabled();
   await modal.locator('[data-sd-modal-amount]').fill('100');
   await expect(modal.locator('[data-sd-modal-error]')).toBeHidden();
