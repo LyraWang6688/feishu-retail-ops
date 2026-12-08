@@ -3,7 +3,7 @@
 /**
  * 售后换货**写库**验收标准（2026-10-29 定稿 + 2026-11-11 补充）。
  *
- * AC-EX1 换尺码：原明细→已退货；新明细（已交付/交易类型=换货/销售日=当天/金额=原金额）；
+ * AC-EX1 换尺码：原明细→已换货；新明细（已交付/交易类型=换货/销售日=当天/金额=原金额）；
  *        两条库存（旧+1 销售增加 / 新−1 现货销售）都挂原主表；不动钱；
  *        主表售后类型+换货、次数+1、总金额不变。
  * AC-EX2 换款式·补差价：新明细金额=她填的实收金额；新建 `-收款-NN`（收入/已收款/差额）；
@@ -57,7 +57,7 @@ test('AC-EX1 换尺码：货/库存/主表都对，钱完全不动', async () =>
   const h = makeService();
   const result = await h.service.execute(basePayload());
 
-  assert.equal(h.state.detail.fields['履约状态'], '已退货', '原明细 → 已退货');
+  assert.equal(h.state.detail.fields['履约状态'], '已换货', '原明细 → 已换货');
   assert.equal(h.state.details.length, 2, '原有 1 条 + 新建 1 条');
   const created = h.state.details[1].fields;
   assert.equal(created['销售明细ID'], 'XSD-20261111-0001-02', '同单号连续排号');
@@ -91,7 +91,7 @@ test('AC-EX6 ⭐ 0 元原明细换尺码：只走货，不建钱行（2026-11-26
   h.state.detail.fields['实收金额'] = 0;
   const result = await h.service.execute(basePayload());
 
-  assert.equal(h.state.detail.fields['履约状态'], '已退货');
+  assert.equal(h.state.detail.fields['履约状态'], '已换货');
   assert.equal(h.state.details.length, 2);
   assert.equal(h.state.details[1].fields['实收金额'], 0, '新明细金额 = 原金额 0');
   assert.equal(h.state.payments.length, 1, '差价 0 ⇒ 不动钱（只有原收款行）');
@@ -192,7 +192,7 @@ test('AC-EX4 同一 requestId 重放 ⇒ 零新增写入，结果一致', async 
   assert.equal(h.state.calls.update.length, updatesAfterFirst, '不重复写');
 });
 
-test('AC-EX5b 半写入后重试：progress.prepared 存在 ⇒ 不再被已退货原明细拦住', async () => {
+test('AC-EX5b 半写入后重试：progress.prepared 存在 ⇒ 不再被已换货原明细拦住', async () => {
   const h = makeService();
   const payload = basePayload();
   const prepared = await h.service.prepare(payload);
@@ -203,9 +203,9 @@ test('AC-EX5b 半写入后重试：progress.prepared 存在 ⇒ 不再被已退�
     prepared,
   });
   // 模拟第一次已经改了原明细、随后库存失败
-  h.state.detail.fields['履约状态'] = '已退货';
+  h.state.detail.fields['履约状态'] = '已换货';
   const result = await h.service.execute(payload);
-  assert.equal(h.state.detail.fields['履约状态'], '已退货');
+  assert.equal(h.state.detail.fields['履约状态'], '已换货');
   assert.equal(h.state.details.length, 2, '复用已建的新明细，不再新建第二条');
   assert.equal(h.inventoryCalls.length, 2, '从库存步骤继续执行');
   assert.equal(result.newDetail.record_id, 'new_salesDetail_1');
@@ -213,7 +213,7 @@ test('AC-EX5b 半写入后重试：progress.prepared 存在 ⇒ 不再被已退�
 
 test('AC-EX5 非「已交付」明细 ⇒ 400，零写入', async () => {
   const h = makeService();
-  h.state.detail.fields['履约状态'] = '已退货';
+  h.state.detail.fields['履约状态'] = '已换货';
   await assert.rejects(h.service.execute(basePayload()), (error) => error.statusCode === 400);
   assert.equal(h.state.calls.create.length, 0);
   assert.equal(h.state.calls.update.length, 0);

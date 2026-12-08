@@ -27,7 +27,8 @@ const AFTER_SALES_EXCHANGE = Object.freeze({
   // 原明细：只有「已交付」能换；换完写「已退货」（2026-10-29 定稿）。
   original: Object.freeze({
     returnableStatuses: Object.freeze(['已交付']),
-    fulfillmentStatus: '已退货',
+    // 2026-12-08：换完写「已换货」（与退货区分；生产表已有该选项）
+    fulfillmentStatus: '已换货',
   }),
 
   // 新明细（新换出去的那双）。
