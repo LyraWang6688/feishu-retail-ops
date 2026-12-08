@@ -20,6 +20,7 @@ const DELIVERY_PAYMENT = Object.freeze({
   platformPendingStatus: '待平台结算',
   errors: Object.freeze({
     // ⭐ 2026-12-08（业务负责人）：飞书 1254607 抖动时，页面别再显示英文原文。
+    // ⚠️ 不要把请求编号写进这句：页面 `core/ui.js` 的 describeError 会统一补「（请求编号：xxx）」。
     readTransient: '飞书暂时读不出来（不是您操作错了），请点「重新读取」再试一次',
     badRequestId: '付款请求缺少有效 request_id',
     missingOrder: '付款缺少销售主表 record_id',
