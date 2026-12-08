@@ -16,7 +16,8 @@
  */
 const {textValue, personText} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
-const { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, SALES_DETAIL_STOCK_FIELD } = require('../config/salesDeliveryPage');
+const { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, SALES_DETAIL_STOCK_FIELD, DELIVERY_READ_RANGE } = require('../config/salesDeliveryPage');
+const { addDays } = require('../utils/shanghaiDay');
 const { createPaymentMethodsService } = require('./paymentMethodsService');
 const { SCAN_WRITE } = require('../config/scanWrite');
 const { resolveOrderReadRetryConfig } = require('../config/orderReadRetry');
@@ -91,11 +92,20 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     const todayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '').trim())
       ? String(today).trim() : shanghaiDayKey(new Date());
     const activeRetry = retry;
-    const rangeValid = query
+    // ⭐ 2026-12-08（业务负责人）：「按已有的筛选逻辑先筛，不要全表读」。
+    //   页面没传范围时，用**默认范围**（DELIVERY_READ_RANGE.defaultDays，0=不设）
+    //   走上面这条既有的 readByDate 路，不改任何业务算法。
+    const explicitRangeValid = query
       && /^\d{4}-\d{2}-\d{2}$/.test(String(from || '').trim())
       && /^\d{4}-\d{2}-\d{2}$/.test(String(to || '').trim())
       && String(from).trim() <= String(to).trim()
       && String(to).trim() <= todayKey;
+    const defaultDays = Number(DELIVERY_READ_RANGE.defaultDays) || 0;
+    const useDefaultRange = !explicitRangeValid && defaultDays > 0;
+    const fromKey = explicitRangeValid ? String(from).trim()
+      : (useDefaultRange ? addDays(todayKey, -(defaultDays - 1)) : '');
+    const toKey = explicitRangeValid ? String(to).trim() : todayKey;
+    const rangeValid = explicitRangeValid || useDefaultRange;
     const readByDate = async (tableKey, filter, retryConfig = activeRetry) => {
       const options = fieldOptions(tableKey);
       if (!filter) return listAllWithRetry(tableKey, options, retryConfig);
@@ -112,8 +122,8 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     };
     const readPayments = async () => {
       if (!rangeValid) return listAllWithRetry('paymentRecord', fieldOptions('paymentRecord'), activeRetry);
-      const receivedFilter = dateRangeFormula(paymentFieldsForRefs.receivedAt, from, to, todayKey);
-      const pendingFilter = dateRangeFormula(paymentReadOnlyFields.createdTime?.name, from, to, todayKey);
+      const receivedFilter = dateRangeFormula(paymentFieldsForRefs.receivedAt, fromKey, toKey, todayKey);
+      const pendingFilter = dateRangeFormula(paymentReadOnlyFields.createdTime?.name, fromKey, toKey, todayKey);
       // #1707 P1：收付日 + 创建时间两次筛选读合并成一次 OR（结果集 = 两次的并集）。
       const combined = orFormula([receivedFilter, pendingFilter]);
       const rows = await readByDate('paymentRecord', combined);
@@ -123,10 +133,10 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     const methodsService = paymentMethods || createPaymentMethodsService(gateway);
     const [orders, details, payments, methodList] = await Promise.all([
       timed('sales_entry', () => (rangeValid
-        ? readByDate('salesEntry', dateRangeFormula(salesEntryFields.recordedAt, from, to, todayKey))
+        ? readByDate('salesEntry', dateRangeFormula(salesEntryFields.recordedAt, fromKey, toKey, todayKey))
         : listAllWithRetry('salesEntry', fieldOptions('salesEntry'), activeRetry))),
       timed('sales_detail', () => (rangeValid
-        ? readByDate('salesDetail', dateRangeFormula(detailFieldsForRefs.soldAt, from, to, todayKey))
+        ? readByDate('salesDetail', dateRangeFormula(detailFieldsForRefs.soldAt, fromKey, toKey, todayKey))
         : listAllWithRetry('salesDetail', fieldOptions('salesDetail'), activeRetry))),
       timed('payment_record', readPayments),
       timed('payment_method', () => methodsService.listWithVouchers()),
@@ -134,7 +144,7 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     // ⭐ 2026-12-03：销售数量「已交付」按**交付日**统计（预订单交付后落在交付那天）。
     const deliveredDetailsRaw = query && rangeValid && detailFieldsForRefs.deliveredAt
       ? await timed('sales_detail_delivered', () => readByDate('salesDetail',
-        dateRangeFormula(detailFieldsForRefs.deliveredAt, from, to, todayKey)))
+        dateRangeFormula(detailFieldsForRefs.deliveredAt, fromKey, toKey, todayKey)))
       : [];
     const categoryTypeNameById = new Map();
     if (query && typeof gateway.listFields === 'function') {

@@ -410,3 +410,22 @@ test('AC-DR18 销售明细：录单日选单 → 主表关联的全部子行（�
   assert.deepEqual(data.all_details.map((row) => row.record_id), ['detail_old']);
   assert.equal(data.all_payments.length, 0);
 });
+
+test('AC-DR11 ⭐ 没传日期范围时默认走筛选读（不再整表 listAll）', async () => {
+  const calls = { listAll: {}, listByFilter: {} };
+  const records = baseRecords();
+  const gateway = {
+    listAll: async (key) => { calls.listAll[key] = (calls.listAll[key] || 0) + 1; return records[key] || []; },
+    listByFilter: async (key) => { calls.listByFilter[key] = (calls.listByFilter[key] || 0) + 1; return records[key] || []; },
+    getBatch: async (key, ids) => (records[key] || []).filter((row) => ids.includes(row.record_id)),
+    table,
+  };
+  const service = createSalesDeliveryReadService({ gateway });
+  await service.listDeliveryData();
+  assert.equal(calls.listByFilter.salesEntry, 1, '销售主表必须走筛选读');
+  assert.equal(calls.listByFilter.salesDetail, 1, '销售明细必须走筛选读');
+  assert.ok((calls.listByFilter.paymentRecord || 0) >= 1, '收款明细必须走筛选读');
+  assert.equal(calls.listAll.salesEntry, undefined, '销售主表不许整表读');
+  assert.equal(calls.listAll.salesDetail, undefined, '销售明细不许整表读');
+  assert.equal(calls.listAll.paymentRecord, undefined, '收款明细不许整表读');
+});
