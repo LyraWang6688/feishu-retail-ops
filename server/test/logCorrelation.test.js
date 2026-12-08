@@ -28,7 +28,6 @@ const { V1_BITABLE_SCHEMA: SCHEMA } = require('../src/config/v1BitableSchema');
 const { SalesOrderService } = require('../src/services/salesOrderService');
 const { SalesDeliveryService } = require('../src/services/salesDeliveryService');
 const { InventoryService } = require('../src/services/inventoryService');
-const { SecondDeliveryService } = require('../src/services/secondDeliveryService');
 const { JsonTaskStore } = require('../src/infrastructure/jsonTaskStore');
 const { CORRELATION_KEYS, correlationFields, mergeCorrelation } = require('../src/utils/correlationFields');
 
@@ -478,50 +477,3 @@ test('同一个 service 实例连跑两笔单：各自的日志带各自的键�
 ;
 
 // ── ⑥ 「成交」（第二次交付）那条链：收款明细的写入日志也要能串 ────────────────
-test('成交链路：收款明细的写入日志带 sales_entry_record_id ＋ order_no（单号零额外请求）', async () => {
-  const world = makeWorld();
-  world.records.set('salesDetail', [{ record_id: 'detail_1', fields: {
-    销售单号: [{ record_ids: ['rec_sale'] }], 编号: [{ record_ids: ['product_rec'] }], 尺码: [{ record_ids: ['size_40'] }],
-    实收金额: 220, 履约状态: '已交付', 赠品: '',
-  } }]);
-  world.records.set('paymentRecord', [{ record_id: 'receipt_1', fields: {
-    关联销售单: [{ record_ids: ['rec_sale'] }], 交易金额: 220, 钱款状态: '未收款',
-  } }]);
-  // 「成交」要求订单已入账（读「资金状态」）。
-  world.records.get('salesEntry')[0].fields.写入状态 = '成功';
-
-  const service = new SecondDeliveryService({
-    gateway: world.gateway, payments: undefined,
-    store: new JsonTaskStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'log-correlation-2d-')),
-      idField: 'task_id' }),
-  });
-  service.payments.references = world.references;
-
-  const logs = captureLogs();
-  let result;
-  try {
-    result = await service.confirm({ salesEntryRecordId: 'rec_sale', method: '微信' },
-      { correlation: { task_id: 'sale_om_test' } });
-  } finally {
-    logs.restore();
-  }
-  assert.equal(result.collectedAmount, 220);
-
-  const updated = logs.logs('bitable.record.updated')
-    .find((row) => row.table_key === 'paymentRecord');
-  assert.ok(updated, '「未收款 → 已收款」必须真的写下去');
-  assert.equal(updated.sales_entry_record_id, 'rec_sale');
-  assert.equal(updated.order_no, 'XSD-20261007-0004');
-  assert.equal(updated.task_id, 'sale_om_test');
-  assert.equal(typeof updated.record_id, 'string');
-
-  const completed = logs.logs('sales.second_delivery.completed');
-  assert.equal(completed.length, 1);
-  // 既有字段一个不少
-  assert.equal(completed[0].sales_entry_record_id, 'rec_sale');
-  assert.equal(completed[0].collected_amount, 220);
-  assert.deepEqual(completed[0].collected_payment_ids, ['receipt_1']);
-  // 新字段
-  assert.equal(completed[0].task_id, 'sale_om_test');
-  assert.equal(completed[0].order_no, 'XSD-20261007-0004');
-});

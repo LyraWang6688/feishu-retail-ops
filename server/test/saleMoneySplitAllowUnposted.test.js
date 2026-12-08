@@ -32,7 +32,8 @@ const DELIVERY = read('src', 'services', 'salesDeliveryService.js');
  * ⭐ 2026-10-28：原来是三处，`salesThreadProgressService.js`（群话题进展推进）已随
  * 群入口 / 卡片一起整体删除 ⇒ 从名单里去掉（它不是"改了"，是**不存在了**）。
  */
-const OTHER_CALLERS = ['src/routes/workbench.js', 'src/services/secondDeliveryService.js'];
+// 2026-12-08：secondDeliveryService 已删 ⇒ 调用点清单只剩工作台
+const OTHER_CALLERS = ['src/routes/workbench.js'];
 
 test('AC-MS-G1 ⭐⭐ `allowUnposted: true` 全仓**恰好一处**（只在货那一跑 ✓ 别的调用方一个都没有 ✗）', () => {
   const routable = [

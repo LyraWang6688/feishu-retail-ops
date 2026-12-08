@@ -32,7 +32,6 @@ const path = require('node:path');
 
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 const { SalesDeliveryService } = require('../src/services/salesDeliveryService');
-const { SecondDeliveryService } = require('../src/services/secondDeliveryService');
 
 // ── ① 源码级回归锁：单笔动作那几条路不许引用"数据起点" ─────────────────────────
 // ⚠️ 判据只有一处实现（`config/dataSince.js`）—— 这几条路**一个引用都不该有**。
@@ -135,18 +134,3 @@ test('回归锁（行为）：2026-10-01 的老单**照旧能交付**（工作�
   assert.equal(statusWrites.length, 1, '「库存状态」照常写一次');
 });
 
-test('回归锁（行为）：2026-10-01 的老单点「成交」那一刻**照旧放行**（不被数据起点拦）', async () => {
-  // 这一单没有任何待收款 / 未交付明细 ⇒ 正常结果是 `alreadyCompleted`（走完了、不用写账）。
-  // 若哪天有人把"数据起点"接进这条单笔路，它会先被拦下（报"尚未确认入账"之类的闸门错）⇒ 这条就红。
-  const service = new SecondDeliveryService({
-    gateway: gatewayFor({
-      salesEntry: [{ record_id: 'o1', fields: {
-        写入状态: '成功', 销售单号: 'XSD-STALE-1', 录单日: STALE_SOLD_AT,
-      } }],
-    }),
-    store: storeStub(),
-    client: {},
-  });
-  const result = await service.confirm({ salesEntryRecordId: 'o1', method: '微信' });
-  assert.equal(result.alreadyCompleted, true, '老单照旧能点：这一步走完了（不是被起点拦下）');
-});
