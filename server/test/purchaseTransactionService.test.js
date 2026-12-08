@@ -31,11 +31,11 @@ test('AC-PT1 验收写 P交易明细：只写交易明细ID + 报货批次号', 
   });
   assert.equal(result.ok, true);
   assert.equal(result.created, true);
-  assert.equal(result.transaction_detail_id, 'CGD-20261118-0002-信踏');
+  assert.equal(result.transaction_detail_id, 'CGD-20261118-0002');
   assert.equal(gateway.calls.length, 1);
   assert.equal(gateway.calls[0].key, 'paymentTransaction');
   assert.deepEqual(gateway.calls[0].values, {
-    transactionDetailId: 'CGD-20261118-0002-信踏',
+    transactionDetailId: 'CGD-20261118-0002',
     batchNo: ['batch_1'],
   });
 });

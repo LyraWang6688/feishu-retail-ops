@@ -5,7 +5,9 @@
  */
 module.exports = Object.freeze({
   targetTableKey: 'paymentTransaction',
-  idTemplate: '{batchNo}-{supplierName}',
+  // 2026-12-08（业务负责人）：批次号里已经带供应商名，再拼一遍是多余的 ⇒ 只用批次号。
+  //   只认新格式（不做旧格式兼容）；已有数据按新规则重跑一次。
+  idTemplate: '{batchNo}',
   events: Object.freeze({
     created: 'purchase.payment_transaction.created',
     skipped: 'purchase.payment_transaction.skipped',
