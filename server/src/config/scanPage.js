@@ -146,10 +146,7 @@ const TEXTS = Object.freeze({
   salesHomeHint: '用飞书「扫一扫」扫下一个标签；也可以在手输框里填编号。',
   salesHomeJustSubmitted: '✅ 上一单已提交（{orderNo}）',
   // 异步销售：资金页提交后回销售首页，用浮动 toast 告知（不是成功页）
-  salesHomeToast: '信息收集完毕，销售单号：{orderNo}',
   // 资金页提交后：toast 停留后自动回工作台（她 2026-10-27 的口径）
-  salesHomeToastMs: 5000,
-  salesHomeReturnPath: '/workbench',
   degradedSizesNote: '暂时读不到该类别在「尺码管理」里的全部尺码，本页只显示有库存的尺码。',
   unknownStateNote: '有 {count} 双的「所属状态」不在预期取值里，已按原值另列。',
   unknownSizeNote: '有 {count} 双读不出尺码，单独列在最后一行。',
@@ -776,8 +773,6 @@ const SCAN_PAGE = Object.freeze({
   purchaseSizes: PURCHASE_SIZES,
   productActions: PRODUCT_ACTIONS,
   texts: TEXTS,
-  salesHomeToastMs: 5000,
-  salesHomeReturnPath: '/workbench',
   price: PRICE,
   fieldNamesPendingSchema: FIELD_NAMES_PENDING_SCHEMA,
   limits: LIMITS,
