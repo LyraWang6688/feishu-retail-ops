@@ -109,8 +109,9 @@ const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCach
     catch (error) {
       logError('workbench.sales.orders.failed', { request_id: req.requestId, chain: 'delivery', error: error.message });
       // 2026-12-08：瞬时读错误（1254607 这类）给人话，别的照旧如实给原文。
+      // ⚠️ 请求编号由页面统一补（`core/ui.js:describeError`）——这里再拼一次就重复了。
       const message = isRetriableOrderReadError(error)
-        ? `${DELIVERY_PAYMENT.errors.readTransient}（请求编号：${req.requestId || ''}）`
+        ? DELIVERY_PAYMENT.errors.readTransient
         : error.message;
       return res.status(502).json({ success: false, error: message });
     }
