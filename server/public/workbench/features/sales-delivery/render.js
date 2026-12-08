@@ -59,15 +59,18 @@ const paymentModalHtml = (state, T) => `
   <div class="sd-modal-backdrop" data-sd-modal-close></div>
   <div class="sd-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="sd-modal-title">
     <h2 class="sd-modal-title" id="sd-modal-title">${escapeHtml(T.forms.paymentModalTitle)}</h2>
-    <label class="sd-field">${escapeHtml(T.forms.paymentAmount)}
-      <input data-sd-modal-amount type="text" inputmode="decimal" value="" aria-describedby="sd-modal-error">
-    </label>
+    <div class="sd-pay-rows" data-sd-modal-rows>
+      <div class="sd-pay-row" data-sd-pay-row>
+        <select data-sd-modal-method>
+          ${(state.methods || []).map((method, index) => `<option value="${escapeHtml(method)}"${index === 0 ? ' selected' : ''}>${escapeHtml(method)}</option>`).join('')}
+        </select>
+        <input data-sd-modal-amount type="text" inputmode="decimal" value="" aria-label="${escapeHtml(T.forms.paymentAmount)}">
+        <button class="btn" type="button" data-sd-modal-remove hidden>删除</button>
+      </div>
+    </div>
+    <button class="btn" type="button" data-sd-modal-add>${escapeHtml(T.forms.paymentAddRow)}</button>
+    <p class="sd-modal-summary" data-sd-modal-summary></p>
     <p class="sd-modal-error" id="sd-modal-error" data-sd-modal-error hidden></p>
-    <label class="sd-field">${escapeHtml(T.forms.paymentMethod)}
-      <select data-sd-modal-method>
-        ${(state.methods || []).map((method, index) => `<option value="${escapeHtml(method)}"${index === 0 ? ' selected' : ''}>${escapeHtml(method)}</option>`).join('')}
-      </select>
-    </label>
     <div class="sd-modal-actions">
       <button class="btn" type="button" data-sd-modal-close>${escapeHtml(T.forms.paymentCancel)}</button>
       <button class="btn btn-primary" type="button" data-sd-modal-confirm>${escapeHtml(T.forms.paymentSubmit)}</button>

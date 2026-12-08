@@ -20,7 +20,7 @@ import {
 import { fetchDeliveryData } from './data.js';
 import { buildDeliveryGroups } from './filter.js';
 import { buildTabItems } from './items.js';
-import { openPaymentModal, closePaymentModal, validatePaymentAmount } from './payment-modal.js';
+import { openPaymentModal, closePaymentModal, syncPaymentModal, handlePaymentRowClick, readPayments } from './payment-modal.js';
 import { startDeductionScan } from './deduct.js';
 import { showToast, requestId, waitJob } from './ui-feedback.js';
 import { createSkuLock } from './sku-lock.js';
@@ -115,7 +115,7 @@ export function mountSalesDeliveryPage(container) {
 
   let paymentCard = null;
 
-  async function postPayment(card, amountText, method, confirmButton) {
+  async function postPayment(card, payments, confirmButton) {
     const key = `payment:${card?.dataset.sdEntry || ''}`;
     if (!card || busy.has(key)) return;
     busy.add(key);
@@ -123,8 +123,8 @@ export function mountSalesDeliveryPage(container) {
     try {
       const queued = await api.post('/api/workbench/sales/delivery/payments', {
         salesEntryRecordId: card.dataset.sdEntry,
-        amount: String(amountText || '').replace(/[^\d.]/g, ''),
-        method,
+        // 2026-12-08：多种收款方式（逐行提交，合计必须等于待收）
+        payments,
         requestId: requestId(),
       });
       closePaymentModal(container);
@@ -163,15 +163,12 @@ export function mountSalesDeliveryPage(container) {
       paymentCard = null;
       return;
     }
+    if (handlePaymentRowClick(event, { T, card: paymentCard })) return;
     const confirm = event.target.closest('[data-sd-modal-confirm]');
     if (confirm) {
       const modal = confirm.closest('[data-sd-modal]');
-      const amountInput = modal?.querySelector('[data-sd-modal-amount]');
-      if (!validatePaymentAmount(amountInput, paymentCard, T)) return;
-      void postPayment(paymentCard,
-        modal?.querySelector('[data-sd-modal-amount]')?.value,
-        modal?.querySelector('[data-sd-modal-method]')?.value,
-        confirm);
+      if (!syncPaymentModal(modal, paymentCard, T)) return;
+      void postPayment(paymentCard, readPayments(modal), confirm);
       return;
     }
     const toggle = event.target.closest('[data-sd-toggle="payment"]');
@@ -188,7 +185,8 @@ export function mountSalesDeliveryPage(container) {
     }
   });
   container.addEventListener('input', (event) => {
-    if (event.target.matches('[data-sd-modal-amount]')) validatePaymentAmount(event.target, paymentCard, T);
+    if (!event.target.matches('[data-sd-modal-amount]')) return;
+    syncPaymentModal(event.target.closest('[data-sd-modal]'), paymentCard, T);
   });
   container.addEventListener('change', (event) => {
     if (!event.target.matches('[data-sd-field="product"]')) return;

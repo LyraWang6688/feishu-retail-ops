@@ -129,6 +129,10 @@ export const SALES_DELIVERY_TEXTS = Object.freeze({
     paymentMethod: '收款方式',
     paymentMethodEmpty: '暂无收款方式（先到「支付方式管理」维护）',
     paymentSubmit: '确认收款',
+    // 2026-12-08：多种收款方式（可加行，合计必须等于待收）
+    paymentAddRow: '+ 加一种方式',
+    paymentSummary: '待收 {pending}，已填合计 {total}',
+    paymentMismatch: '各方式合计必须等于待收 {amount}',
     paymentAmountInvalid: '请输入大于 0 的收款金额（最多两位小数）',
     paymentAmountTooLarge: '收款金额不能超过待付 ¥{amount}',
     placeholderDash: '—',
