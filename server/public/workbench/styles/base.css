@@ -280,7 +280,10 @@ th { color: var(--text-secondary); background: var(--surface-sunken); font-weigh
 .workbench-toast {
   position: fixed;
   left: 50%;
-  top: var(--space-5);
+  /* 2026-12-08（业务负责人）：原来贴在顶部，会盖住「销售/供应/库存/分析/配置」那一排 tab
+     ⇒ 统一挪到底部（底部安全区之上），顶部留给导航。 */
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-6));
   transform: translateX(-50%);
   z-index: 9999;
   max-width: calc(100vw - var(--space-8));
