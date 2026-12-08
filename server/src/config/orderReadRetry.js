@@ -34,12 +34,19 @@ const DEFAULT_ORDERS_RETRY_MAX = 1;
 const DEFAULT_ORDERS_RETRY_DELAY_MS = 300;
 
 /** 解析订单列表的重试配置（次数 / 退避；两个都是显式整数、越界当场抛 ✗）。 */
-const resolveOrderReadRetryConfig = (env = process.env) => ({
-  maxRetries: readInt(env, WORKBENCH_ORDERS_RETRY_MAX_ENV_KEY, DEFAULT_ORDERS_RETRY_MAX,
-    { min: 0, max: 5 }),
-  delayMs: readInt(env, WORKBENCH_ORDERS_RETRY_DELAY_MS_ENV_KEY, DEFAULT_ORDERS_RETRY_DELAY_MS,
-    { min: 0, max: 5_000 }),
-});
+// 🔴 2026-12-08（业务负责人）：「项目已经有现成的逻辑了，用现成的」——
+//   默认值改成**直接取共享的瞬时重试配置**（`resolveTransientRetryConfig`：3 次尝试、1s→2s 退避），
+//   不再自己另设一套「1 次 / 300ms」（那次线上 1254607 抖动 3~8 分钟，2 次尝试根本躲不过）。
+//   两个 `WORKBENCH_ORDERS_RETRY_*` env 仍然可以**单独覆盖**（显式设了就按它）。
+const resolveOrderReadRetryConfig = (env = process.env) => {
+  const shared = resolveTransientRetryConfig(env);
+  return {
+    maxRetries: readInt(env, WORKBENCH_ORDERS_RETRY_MAX_ENV_KEY, shared.maxRetries,
+      { min: 0, max: 5 }),
+    delayMs: readInt(env, WORKBENCH_ORDERS_RETRY_DELAY_MS_ENV_KEY, shared.baseDelayMs,
+      { min: 0, max: 5_000 }),
+  };
+};
 
 /**
  * 「这个错值不值得再读一次」——**只有一份实现**（借 `config/pushRetry` 的判据 ✓ 不抄第二份 ✗）。
