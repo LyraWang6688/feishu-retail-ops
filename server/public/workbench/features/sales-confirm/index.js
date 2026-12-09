@@ -6,6 +6,10 @@ import { escapeHtml } from '../../core/formatters.js';
 import { salesOrderCardHtml } from '../shared/salesOrderCard.js';
 import { bindProductSearch, productSearchHtml } from '../shared/productSearch.js';
 import { SALES_CORRECTION_API, SALES_CORRECTION_PAYMENT_STATUS, SALES_CORRECTION_TEXTS as T } from '../../config/salesCorrection.js';
+import {
+  accessoryRowHtml, accessoryTotalOfRows, bindRowEvents, giftRowHtml,
+  loadRowOptions, readAccessoryRows, readGiftRows, rowsText,
+} from './rows.js';
 
 const money = (value) => '¥' + Number(value || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 const amountOf = (value) => String(value ?? '').trim();
@@ -19,6 +23,8 @@ export function mountSalesConfirmPage(container) {
   const state = {
     orders: [], methods: [], sizes: new Map(), current: null, saving: false,
     filterProduct: null, filterSender: '', filtersBound: false,
+    // 2026-12-09：配品/赠品下拉候选（懒加载）+ 行是否被动过 + 事件委托只绑一次
+    options: null, rowsTouched: false, modalBound: false, rowsBound: false,
   };
   const productFilter = container.querySelector('[data-view="sales-confirm-product-filter"]');
   const senderFilter = container.querySelector('[data-view="sales-confirm-sender-filter"]');
@@ -158,7 +164,12 @@ export function mountSalesConfirmPage(container) {
     modalBody.querySelectorAll('[data-detail-amount]').forEach((input) => {
       total += Number(input.value || 0);
     });
-    total += Number(modalBody.querySelector('[data-correction-accessory-amount]')?.value || 0);
+    const accessoryTotal = modalBody.querySelectorAll('[data-correction-accessory-row]').length
+      ? accessoryTotalOfRows(modalBody)
+      : Number(modalBody.querySelector('[data-correction-accessory-legacy-amount]')?.value || 0) || 0;
+    total += accessoryTotal;
+    const accessoryTotalNode = modalBody.querySelector('[data-correction-accessory-total]');
+    if (accessoryTotalNode) accessoryTotalNode.textContent = money(accessoryTotal);
     let paid = 0;
     for (const payment of order.payments || []) {
       if (payment.status === SALES_CORRECTION_PAYMENT_STATUS.unpaid) continue;
@@ -215,15 +226,15 @@ export function mountSalesConfirmPage(container) {
       + '<section class="sales-confirm-block"><h3>' + T.goodsTitle + '</h3>' + (detailHtml || '<p class="hint">-</p>') + '</section>'
       // 2026-12-09（业务负责人）：顺序改为 货品 → 配品/赠品 → 资金
       + '<section class="sales-confirm-block"><h3>' + T.accessoryLabel + '</h3>'
-      + '<div data-correction-accessory-rows></div>'
+      + '<div data-correction-accessory-rows>' + (order.accessory_rows || []).map((row) => accessoryRowHtml(row, state.options, T)).join('') + '</div>'
       + '<button type="button" class="btn" data-correction-accessory-add>' + T.accessoryAddRow + '</button>'
       + '<p class="hint">' + T.accessoryAmountLabel + ' <b data-correction-accessory-total>0</b></p>'
       + '<h3>' + T.giftLabel + '</h3>'
-      + '<div data-correction-gift-rows></div>'
+      + '<div data-correction-gift-rows>' + (order.gift_rows || []).map((row) => giftRowHtml(row, state.options, T)).join('') + '</div>'
       + '<button type="button" class="btn" data-correction-gift-add>' + T.giftAddRow + '</button>'
-      + '<input type="hidden" data-correction-gift value="' + escapeHtml(order.gift || '') + '">'
-      + '<input type="hidden" data-correction-accessory value="' + escapeHtml(order.accessory || '') + '">'
-      + '<input type="hidden" data-correction-accessory-amount value="' + escapeHtml(amountOf(order.accessory_amount)) + '"></section>'
+      + '<input type="hidden" data-correction-gift-legacy value="' + escapeHtml(order.gift || '') + '">'
+      + '<input type="hidden" data-correction-accessory-legacy value="' + escapeHtml(order.accessory || '') + '">'
+      + '<input type="hidden" data-correction-accessory-legacy-amount value="' + escapeHtml(amountOf(order.accessory_amount)) + '"></section>'
       + '<section class="sales-confirm-block"><h3>' + T.paymentTitle + '</h3>' + (paymentHtml || '<p class="hint">-</p>') + '</section>'
       + '<div class="sales-confirm-summary" data-correction-summary>' + summaryHtml(order) + '</div>'
       + '<div class="sales-confirm-actions"><button type="button" class="btn" data-correction-close>' + T.cancel + '</button>'
@@ -236,16 +247,20 @@ export function mountSalesConfirmPage(container) {
   const bindModal = () => {
     modalBody.querySelector('[data-correction-save]')?.addEventListener('click', save);
     modalBody.querySelector('[data-correction-close]')?.addEventListener('click', closeModal);
-    modalBody.querySelectorAll('[data-detail-amount], [data-payment-amount], [data-correction-accessory-amount]')
-      .forEach((input) => input.addEventListener('input', recalcSummary));
+    // 行事件走委托：只绑一次（modalBody 不随 renderModal 重建）。
+    if (state.rowsBound) return;
+    state.rowsBound = true;
+    bindRowEvents(modalBody, { onChange: recalcSummary, markTouched: () => { state.rowsTouched = true; } });
   };
 
   const open = async (orderId) => {
     const order = state.orders.find((item) => item.record_id === orderId);
     if (!order || !order.can_edit) return;
     state.current = order;
+    state.rowsTouched = false;
     showModalError('');
     try {
+      await loadRowOptions(state);
       for (const detail of order.details || []) {
         if (state.sizes.has(detail.product_record_id)) continue;
         const result = await api.get(SALES_CORRECTION_API.sizeGroups + '?productRecordId=' + encodeURIComponent(detail.product_record_id));
@@ -279,15 +294,27 @@ export function mountSalesConfirmPage(container) {
         amount: modalBody.querySelector('[data-payment-amount="' + recordId + '"]')?.value || '',
       });
     });
+    const accessoryRows = readAccessoryRows(modalBody);
+    const giftRows = readGiftRows(modalBody);
     const payload = {
       submitKey: globalThis.crypto?.randomUUID?.() || ('correction-' + Date.now() + '-' + Math.random().toString(36).slice(2)),
       salesEntryRecordId: order.record_id,
       details,
       payments,
-      gift: modalBody.querySelector('[data-correction-gift]')?.value || '',
-      accessory: modalBody.querySelector('[data-correction-accessory]')?.value || '',
-      accessoryTotal: modalBody.querySelector('[data-correction-accessory-amount]')?.value || '',
     };
+    if (state.rowsTouched) {
+      // ⭐ 2026-12-09：动过行 ⇒ 整个配品/赠品集合按行提交（服务端先删旧行再写）；
+      //   文本与总额由行推导，不再用那两个隐藏旧值。
+      payload.accessoryRows = accessoryRows;
+      payload.giftRows = giftRows;
+      payload.accessory = rowsText(accessoryRows, state.options, 'accessory', 'accessoryRecordId');
+      payload.gift = rowsText(giftRows, state.options, 'gift', 'recordId');
+      payload.accessoryTotal = String(accessoryTotalOfRows(modalBody));
+    } else {
+      payload.gift = modalBody.querySelector('[data-correction-gift-legacy]')?.value || '';
+      payload.accessory = modalBody.querySelector('[data-correction-accessory-legacy]')?.value || '';
+      payload.accessoryTotal = modalBody.querySelector('[data-correction-accessory-legacy-amount]')?.value || '';
+    }
     if (!globalThis.confirm?.(T.confirmHint)) return;
     state.saving = true;
     const button = modalBody.querySelector('[data-correction-save]');

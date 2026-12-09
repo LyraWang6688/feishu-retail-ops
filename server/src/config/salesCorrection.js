@@ -71,6 +71,14 @@ const SALES_CORRECTION = Object.freeze({
     detailNotFound: '要修改的销售明细不属于这张单',
     paymentNotFound: '要修改的收款记录不属于这张单',
     noChanges: '没有需要修改的内容',
+    // 2026-12-09：配品/赠品改成行结构后的校验与人话
+    accessoryRowInvalid: '配品行要选名称、填数量，金额填 0 或正数',
+    giftRowInvalid: '赠品行要选名称、填数量',
+    accessoryRowDuplicated: '同一个配品只能出现一次，请合并数量',
+    giftRowDuplicated: '同一个赠品只能出现一次，请合并数量',
+    accessoryNeedsPayment: '这张单还没有交易明细，无法写配品',
+    accessoryWriteFailed: '配品没有写进去',
+    giftWriteFailed: '赠品没有写进去',
   }),
 });
 

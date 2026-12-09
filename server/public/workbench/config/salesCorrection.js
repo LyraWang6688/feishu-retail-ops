@@ -40,6 +40,7 @@ export const SALES_CORRECTION_TEXTS = Object.freeze({
   giftAddRow: '+ 加一个赠品',
   quantityLabel: '数量',
   removeRow: '删除',
+  selectPlaceholder: '请选择',
   totalLabel: '合计',
   paidLabel: '已收',
   pendingLabel: '未收',
