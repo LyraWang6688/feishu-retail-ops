@@ -138,6 +138,8 @@ export const SALES_DELIVERY_TEXTS = Object.freeze({
     // 2026-12-09：交割单的配品 / 赠品行 + 应收/未收口径
     accessoryTitle: '配品',
     giftTitle: '赠品',
+    accessoryLabel: '配品',
+    giftLabel: '赠品',
     accessoryAddRow: '+ 加一个配品',
     giftAddRow: '+ 加一个赠品',
     quantityLabel: '数量',

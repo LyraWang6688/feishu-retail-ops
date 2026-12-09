@@ -60,3 +60,14 @@
 .sd-stock-short { flex: none; color: var(--danger); font-size: var(--font-size-xs); white-space: nowrap; }
 .sd-action-btn:disabled { opacity: .55; cursor: not-allowed; }
 
+/* 2026-12-09：弹窗里的「配品 / 赠品」行（与确认单同一套结构）。
+   行本身带 .form-row/.sales-confirm-row，但那张样式表不在本页 ⇒ 这里补齐网格，
+   否则 4 个控件会挤成 2 列（线上实测：下拉框只露出一个原生 picker、金额框被挤到下一行）。 */
+.sd-modal-dialog { max-height: 90vh; overflow: auto; }
+.sd-rows { display: grid; gap: var(--space-2); }
+.sd-rows-title { margin: 0; font-size: var(--font-size-md); color: var(--text); }
+[data-sd-accessory-row] { display: grid; grid-template-columns: minmax(0, 1fr) 56px 88px auto; gap: var(--space-2); align-items: center; }
+[data-sd-gift-row] { display: grid; grid-template-columns: minmax(0, 1fr) 56px auto; gap: var(--space-2); align-items: center; }
+[data-sd-accessory-row] select, [data-sd-accessory-row] input,
+[data-sd-gift-row] select, [data-sd-gift-row] input { width: 100%; min-height: var(--control-height); }
+[data-sd-accessory-row] .btn, [data-sd-gift-row] .btn { min-width: 64px; padding: 0 var(--space-2); }

@@ -25,3 +25,8 @@
 .sales-confirm-note { margin:0; color:var(--text-secondary); font-size:12px; }
 .sales-confirm-unpaid { display:inline-flex; align-items:center; min-height:40px; color:var(--text-secondary); font-size:13px; }
 @media (max-width:520px) { .sales-confirm-row { grid-template-columns:minmax(0,1fr) 76px; } }
+/* 2026-12-09：配品/赠品行是 4 列（下拉 / 数量 / 金额 / 删除）与 3 列（下拉 / 数量 / 删除），
+   覆盖 .sales-confirm-row 的两列网格（否则控件会挤行）。 */
+[data-correction-accessory-row] { grid-template-columns: minmax(0, 1fr) 56px 88px auto; }
+[data-correction-gift-row] { grid-template-columns: minmax(0, 1fr) 56px auto; }
+[data-correction-accessory-row] .btn, [data-correction-gift-row] .btn { min-width: 64px; padding: 0 var(--space-2); }

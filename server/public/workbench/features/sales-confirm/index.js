@@ -250,7 +250,12 @@ export function mountSalesConfirmPage(container) {
     // 行事件走委托：只绑一次（modalBody 不随 renderModal 重建）。
     if (state.rowsBound) return;
     state.rowsBound = true;
-    bindRowEvents(modalBody, 'correction', { onChange: recalcSummary, markTouched: () => { state.rowsTouched = true; } });
+    bindRowEvents(modalBody, 'correction', {
+      onChange: recalcSummary,
+      markTouched: () => { state.rowsTouched = true; },
+      options: () => state.options,
+      T,
+    });
   };
 
   const open = async (orderId) => {
