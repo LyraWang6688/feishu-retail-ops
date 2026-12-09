@@ -19,6 +19,7 @@ const { createSalesJobStore, STATUS } = require('./salesJobStore');
 const { buildSalePayload } = require('./salesPayload');
 const { InventoryService } = require('./inventoryService');
 const { createSamplePromotionService } = require('./samplePromotionService');
+const { createGiftRecordService } = require('./giftRecordService');
 const { logInfo, logWarn, logError } = require('../utils/logger');
 
 const paymentStatusOf = (derived = {}) => {
@@ -46,6 +47,12 @@ const createSalesAsyncWorker = ({
       });
     }
     return samplePromotionInstance;
+  };
+  // 2026-12-09：赠品逐件落「赠品管理」（懒建一次；失败只记 warn，不改销售结果）。
+  let giftRecordInstance = null;
+  const giftRecordsOf = () => {
+    if (!giftRecordInstance) giftRecordInstance = createGiftRecordService({ gateway });
+    return giftRecordInstance;
   };
   const running = new Map();
   // ⭐ 2026-10-27：全局 FIFO 队列。异步提交会连续入队，不能多个 job 同时打飞书。
@@ -149,6 +156,29 @@ const createSalesAsyncWorker = ({
     const ok = result?.ok === true && !(Number(result?.stock?.failed || 0) > 0);
     // ⭐ 2026-11-18：销售库存已经成功 ⇒ 才补样品。补样品失败只记 warn，不改销售结果。
     if (ok) {
+      // 2026-12-09：销售已经写成功 ⇒ 才写赠品（与补样品同一位置、同一套失败处理）。
+      //   ⚠️ 写赠品失败**不改销售结果**（赠品不是钱和货）；日志留 job_id / 本单 record_id 便于补写。
+      const giftRows = Array.isArray(payload.gifts) ? payload.gifts : [];
+      if (giftRows.length) {
+        try {
+          const written = await giftRecordsOf().syncForSale({
+            salesEntryRecordId: mainRecordId,
+            gifts: giftRows,
+            correlation: correlationOf(job),
+          });
+          if (written?.ok === false) {
+            logger.logWarn('sales.gift_record.write_failed', {
+              job_id: job.job_id, sales_entry_record_id: mainRecordId,
+              reason: written.reason || 'not_written', count: giftRows.length,
+            });
+          }
+        } catch (error) {
+          logger.logWarn('sales.gift_record.write_failed', {
+            job_id: job.job_id, sales_entry_record_id: mainRecordId,
+            error: String(error?.message || error), count: giftRows.length,
+          });
+        }
+      }
       const replacements = Array.isArray(result?.stock?.sampleReplacements) ? result.stock.sampleReplacements : [];
       for (const item of replacements) {
         const chosen = String(item?.samplePromotionSize || '').trim();
@@ -345,6 +375,9 @@ const createSalesAsyncWorker = ({
       lines: payload.lines, payments: payload.payments,
     });
     if (!built.ok) return { ok: false, errors: built.errors };
+    // 2026-12-09：`buildSalePayload` 不认识结构化赠品（它只校验钱和货）⇒ 在这里原样带过去；
+    //   不带走的话，路由层解析好的 gifts 会在入队这一步丢掉（销售成功但赠品管理永远是空表）。
+    if (Array.isArray(payload.gifts) && payload.gifts.length) built.payload.gifts = payload.gifts;
     const { job, created } = await jobStore.createIfAbsent(submitKey, built.payload, { tapId });
     // #948：统一任务（幂等：同一个 job_id；升级前入队的旧 job 也能在这里补上统一记录）
     if (asyncJobs) {

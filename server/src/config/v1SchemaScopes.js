@@ -14,7 +14,9 @@ const V1_SCHEMA_SCOPES = {
   // ⭐ 2026-10-17（同一条指令的追加）：「**团购券管理这个数据表也需要**」——
   //   它原来刻意不进闸门（"可选项不拦部署"），现在**进 sales**；schema 里有 5 个字段映射
   //   （券名称 / 售价 / 面值 / 平台结算款 / 销售状态）⇒ 闸门会**逐字段**验 ✓
-  sales: ['product', 'color', 'category', 'accessory', 'paymentMethod', 'salesEntry', 'salesDetail', 'paymentRecord', 'groupBuyVoucher', 'salesSummary', 'customerFunds', 'afterSalesLedger'],
+// ⭐ 2026-12-09：销售赠品逐件落库的「赠品管理」也进 sales 闸门 —— 漏配 tableId / 列改名时
+  //   部署前就红，而不是等销售成功后写赠品时才发现（写失败虽不影响销售，但会静默少数据）。
+  sales: ['product', 'color', 'category', 'accessory', 'paymentMethod', 'salesEntry', 'salesDetail', 'paymentRecord', 'groupBuyVoucher', 'salesSummary', 'customerFunds', 'afterSalesLedger', 'giftRecord'],
   purchase: [
     'product',
     'supplier',

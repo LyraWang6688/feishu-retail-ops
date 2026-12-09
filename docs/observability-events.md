@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **596** 个事件。按前缀分组：
+共 **600** 个事件。按前缀分组：
 
 ## accessory
 
@@ -480,6 +480,10 @@
 | `sales.detail_id.skipped` | 1 | src/services/salesOrderService.js |
 | `sales.entry.total_amount.skipped` | 2 | src/services/sales/oneShotWrite.js<br>src/services/salesOrderService.js |
 | `sales.entry.total_amount.written` | 2 | src/services/sales/oneShotWrite.js<br>src/services/salesOrderService.js |
+| `sales.gift_record.skipped` | 1 | src/services/giftRecordService.js |
+| `sales.gift_record.skipped_existing` | 1 | src/services/giftRecordService.js |
+| `sales.gift_record.write_failed` | 2 | src/services/salesAsyncWorker.js |
+| `sales.gift_record.written` | 1 | src/services/giftRecordService.js |
 | `sales.inventory.applied` | 1 | src/services/salesDeliveryService.js |
 | `sales.order_no.collision` | 1 | src/services/salesEntryService.js |
 | `sales.order_no.generated` | 1 | src/services/salesEntryService.js |

@@ -180,6 +180,8 @@ const renderSalePaymentStepPage = ({
 <div data-gift-rows></div>
 <p class="hint" data-gift-error hidden>${escapeHtml(t.giftLoadFailed || '')}</p>
 <input type="hidden" name="${escapeHtml(fields.gift || 'gift')}" data-gift-value value="${escapeHtml(write.giftValue || '')}">
+<!-- ⭐ 2026-12-09：结构化赠品（配品 recordId + 数量）——销售写库成功后逐件落「赠品管理」；文本那串照旧写主表「赠品说明」 -->
+<input type="hidden" name="${escapeHtml(fields.giftsJson || 'gifts_json')}" data-gift-json value="">
 <template data-gift-template><div class="form-row form-row--gift-row" data-gift-row><select data-gift-name aria-label="${escapeHtml(t.giftSelectLabel || '')}"></select><input type="number" min="1" step="1" value="1" inputmode="numeric" data-gift-quantity aria-label="${escapeHtml(t.giftQuantityLabel || '')}"><button type="button" class="btn" data-gift-remove aria-label="${escapeHtml(t.giftRemoveLabel || '')}">×</button></div></template>
 </div>`;
   const accessoryFieldHtml = `<div class="form-row form-row--gift" data-accessory-section data-accessory-placeholder="${escapeHtml(t.accessorySelectPlaceholder || '')}">

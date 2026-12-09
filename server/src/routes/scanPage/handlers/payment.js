@@ -2,7 +2,7 @@
 const { resolvePaymentSettlement } = require('../../../services/scanWrite/paymentSettlement');
 const { tapIdFromRequest } = require('../../../utils/correlationFields');
 // ⭐ 2026-11-18：资金页与「货品页 0 元直达」共用同一个异步提交件（行为不变）。
-const { enqueueSaleAsync, salePrintProductsOf } = require('../../../services/scanWrite/saleAsyncSubmit');
+const { enqueueSaleAsync, salePrintProductsOf, parseGiftsJson } = require('../../../services/scanWrite/saleAsyncSubmit');
 const { SAMPLE_PROMOTION } = require('../../../config/samplePromotion');
 // ⭐⭐ 2026-10-29：**提交成功 = 统一 toast 共用件**（文案/落点/参数全部走 `config/submitToast.js`）。
 const { redirectWithSubmitToast } = require('../../../utils/submitToast');
@@ -153,6 +153,8 @@ async function handlePaymentPay(ctx) {
               submitKey: String(body[fields.submitKey] || ''),
               orderNo,
               gift: body[fields.gift],
+              // 2026-12-09：结构化赠品（配品 recordId + 数量）随任务入队，销售成功后逐件写「赠品管理」。
+              gifts: parseGiftsJson(body[fields.giftsJson]),
               remark: payRemark,
               accessory: payAccessory,
               accessoryTotalCents: payAccessoryTotalCents,
