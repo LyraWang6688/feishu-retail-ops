@@ -139,7 +139,10 @@ test('A3 schema 里**不再有**「到货验收」表；到货落点 = 「报货
   // ① 整段删除：Base 里已经没有任何名字含「到货」/「验收」的表（`tblvLOXKESNTbZ7v` 已不存在）。
   assert.equal(V1_BITABLE_SCHEMA.tables.purchaseArrival, undefined,
     '「到货验收」表已被业务负责人整个删除 ⇒ schema 里不许再有这一段');
-  const schemaSource = fs.readFileSync(path.join(SERVER_ROOT, 'src/config/v1BitableSchema.js'), 'utf8');
+  // ⭐ 2026-12-09：表定义拆到 v1BitableSchemaTables.js ⇒ 两份源码一起看。
+  const schemaSource = ['v1BitableSchema.js', 'v1BitableSchemaTables.js']
+    .map((name) => fs.readFileSync(path.join(SERVER_ROOT, 'src/config', name), 'utf8'))
+    .join('\n');
   assert.equal(/FEISHU_V1_PURCHASE_ARRIVAL_TABLE_ID/.test(schemaSource), false,
     '那张表的 tableId 环境变量也没有读取点了');
   assert.equal(/tableName:\s*'到货验收'/.test(schemaSource), false, '不许换个位置把这张表映射回来');
@@ -213,7 +216,8 @@ test('A4 schema 同步「创建时间」→「报货日」；到货日由验收�
     path.join(SERVER_ROOT, 'scripts'),
   ];
   const files = roots.flatMap((root) => walk(root)).filter((file) => /\.(js|html)$/.test(file));
-  const SCHEMA_REL = 'src/config/v1BitableSchema.js';
+  // ⭐ 2026-12-09：schema 现在是两个文件（表定义搬到了 v1BitableSchemaTables.js）⇒ 两个都算「schema 里的映射」。
+  const SCHEMA_RELS = new Set(['src/config/v1BitableSchema.js', 'src/config/v1BitableSchemaTables.js']);
   const offenders = [];
   for (const file of files) {
     const rel = path.relative(SERVER_ROOT, file);
@@ -222,7 +226,7 @@ test('A4 schema 同步「创建时间」→「报货日」；到货日由验收�
       .replace(/^\s*\/\/.*$/gm, '')
       .replace(/([^:])\/\/.*$/gm, '$1');
     // 物理名：`「报货日」`只许留在 schema 的映射里；`「到货日」`任何地方都不许有映射/引用。
-    if (rel !== SCHEMA_REL && /['"]报货日['"]/.test(codeOnly)) {
+    if (!SCHEMA_RELS.has(rel) && /['"]报货日['"]/.test(codeOnly)) {
       offenders.push(`${rel}: 代码里出现「报货日」这个物理列名`);
     }
     // 「到货日」现在由验收链路写入，允许出现在实现里；只禁止在 schema 之外硬编码物理列名以外的上下文无法自动判定，故不再全仓禁字。
@@ -232,7 +236,7 @@ test('A4 schema 同步「创建时间」→「报货日」；到货日由验收�
     //      ⇒ 允许出现在取数那一处（`pendingPushCandidateService` / `pendingPushCandidates`）。
     const inBatchContext = /['"]报货批次['"]|purchaseOrderBatch/.test(codeOnly);
     // 「创建时间」这个**物理名**：只允许出现在 schema 的映射里（而且是**别的表**那一列）。
-    if (rel !== SCHEMA_REL && /['"]创建时间['"]/.test(codeOnly)
+    if (!SCHEMA_RELS.has(rel) && /['"]创建时间['"]/.test(codeOnly)
       && /purchaseOrderBatch|报货批次/.test(codeOnly)) {
       offenders.push(`${rel}: 「报货批次」的语境里出现了物理名「创建时间」`);
     }
@@ -240,6 +244,8 @@ test('A4 schema 同步「创建时间」→「报货日」；到货日由验收�
     // 其余任何地方出现都视为"要碰这一列"。
     const CREATED_AT_READONLY_FILES = [
       'src/config/v1BitableSchema.js',
+      // 2026-12-09：表定义拆到 v1BitableSchemaTables.js（createdAt 语义键在那里声明）。
+      'src/config/v1BitableSchemaTables.js',
       'src/services/purchasePendingBatchService.js',
       'src/services/pendingPushCandidateService.js',
       'src/services/pendingDealPushService.js',

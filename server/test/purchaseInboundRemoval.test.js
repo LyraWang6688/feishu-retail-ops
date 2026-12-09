@@ -467,7 +467,10 @@ test('F 「具体信息」→「报货信息」→（2026-10-12）「采购明�
   assert.equal(request.tableName, '鞋类采购明细', '生产真表已改名为「鞋类采购明细」');
   assert.equal(request.tableId, process.env.FEISHU_V1_PURCHASE_REQUEST_TABLE_ID,
     'tableId 来自环境变量（代码零硬编码）');
-  const schemaSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'config', 'v1BitableSchema.js'), 'utf8');
+  // 2026-12-09：表定义拆到 v1BitableSchemaTables.js ⇒ 两份一起扫。
+  const schemaSource = ['v1BitableSchema.js', 'v1BitableSchemaTables.js']
+    .map((name) => fs.readFileSync(path.join(__dirname, '..', 'src', 'config', name), 'utf8'))
+    .join('\n');
   assert.equal(
     /getEnv\('FEISHU_V1_[A-Z_]+_TABLE_ID',\s*'tbl/.test(schemaSource),
     false,
