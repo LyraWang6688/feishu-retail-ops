@@ -66,8 +66,12 @@ export function mountSalesDeliveryPage(container) {
     // 两个弹窗每次 render 都是新节点 ⇒ 行事件重新绑（事件委托，绑在弹窗根上）。
     const payModal = host.querySelector('[data-sd-modal]');
     const deliverModal = host.querySelector('[data-sd-deliver-modal]');
-    if (payModal) bindRowEvents(payModal, 'sd', { onChange: () => syncPaymentModal(payModal, paymentCard, T) });
-    if (deliverModal) bindRowEvents(deliverModal, 'sd', { onChange: () => {} });
+    if (payModal) bindRowEvents(payModal, 'sd', {
+      onChange: () => syncPaymentModal(payModal, paymentCard, T),
+      options: () => state.options,
+      T,
+    });
+    if (deliverModal) bindRowEvents(deliverModal, 'sd', { options: () => state.options, T });
     skuLock.apply();
   }
 
@@ -132,11 +136,14 @@ export function mountSalesDeliveryPage(container) {
     const deliver = event.target.closest('[data-sd-deliver]');
     if (deliver) {
       const card = deliver.closest('[data-sd-entry]');
-      openDeliveryModal(host, {
-        salesEntryRecordId: card?.dataset.sdEntry || '',
-        detailRecordId: String(deliver.dataset.sdDeliver || ''),
-        sku: String(deliver.dataset.sdSku || ''),
-        button: deliver,
+      // 打开前确保配品/赠品候选已加载（否则第一行下拉是空的）。
+      void loadRowOptions(state).then(() => {
+        openDeliveryModal(host, {
+          salesEntryRecordId: card?.dataset.sdEntry || '',
+          detailRecordId: String(deliver.dataset.sdDeliver || ''),
+          sku: String(deliver.dataset.sdSku || ''),
+          button: deliver,
+        });
       });
       return;
     }
@@ -167,7 +174,7 @@ export function mountSalesDeliveryPage(container) {
     const toggle = event.target.closest('[data-sd-toggle="payment"]');
     if (toggle) {
       paymentCard = toggle.closest('[data-sd-entry]');
-      openPaymentModal(container, paymentCard, T);
+      void loadRowOptions(state).then(() => openPaymentModal(container, paymentCard, T));
       return;
     }
     const tab = event.target.closest('[data-sd-tab]');

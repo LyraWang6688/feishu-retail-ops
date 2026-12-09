@@ -75,17 +75,19 @@ export const rowsText = (rows, options, kind, idKey) => (rows || [])
   .join('、');
 
 /** 加行 / 删行 / 改金额（事件委托；每个弹窗只绑一次）。 */
-export const bindRowEvents = (root, ns, { onChange, markTouched } = {}) => {
+export const bindRowEvents = (root, ns, { onChange, markTouched, options, T } = {}) => {
+  // options 允许传函数（弹窗打开时 state.options 可能还没加载完）。
+  const optionsOf = () => (typeof options === 'function' ? options() : (options || {}));
   root.addEventListener('click', (event) => {
     if (event.target.closest('[data-' + ns + '-accessory-add]')) {
       markTouched?.();
-      root.querySelector('[data-' + ns + '-accessory-rows]')?.insertAdjacentHTML('beforeend', accessoryRowHtml(ns, {}));
+      root.querySelector('[data-' + ns + '-accessory-rows]')?.insertAdjacentHTML('beforeend', accessoryRowHtml(ns, {}, optionsOf(), T));
       onChange?.();
       return;
     }
     if (event.target.closest('[data-' + ns + '-gift-add]')) {
       markTouched?.();
-      root.querySelector('[data-' + ns + '-gift-rows]')?.insertAdjacentHTML('beforeend', giftRowHtml(ns, {}));
+      root.querySelector('[data-' + ns + '-gift-rows]')?.insertAdjacentHTML('beforeend', giftRowHtml(ns, {}, optionsOf(), T));
       onChange?.();
       return;
     }
