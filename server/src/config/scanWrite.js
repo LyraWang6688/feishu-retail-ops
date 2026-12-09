@@ -165,6 +165,9 @@ const FIELDS = Object.freeze({
   //    填了 ⇒ 必须 > 0（0 / 非数字照旧拦住，见 `line_amount_invalid`）。
   amount: 'amount',
   gift: 'gift',
+  // ⭐ 2026-12-09：资金页**结构化赠品**（配品 recordId + 数量）——只用于销售成功后逐件写「赠品管理」。
+  //    `gift` 那串文本（名称×数量）照旧写销售主表「赠品说明」，两条路并存、互不替代。
+  giftsJson: 'gifts_json',
   // ⭐ 2026-12-03：货品页整单备注（非必填）。
   remark: 'remark',
   // 资金页配品：文本（名称×数量）＋ 金额合计。
@@ -320,6 +323,9 @@ const SALE = Object.freeze({
     process.env, 'SCAN_SALE_ORIGINAL_TEXT', '扫码建单（{count} 双）：{products}',
   ),
   giftMaxLength: readInt(process.env, 'SCAN_SALE_GIFT_MAX_LENGTH', 100, { min: 1, max: 500 }),
+  // 2026-12-09：结构化赠品（「赠品管理」）的解析上限 —— 超出行数只取前 N 行、数量夹到上限（不静默丢整单）。
+  giftRowsMax: readInt(process.env, 'SCAN_SALE_GIFT_ROWS_MAX', 20, { min: 1, max: 100 }),
+  giftQuantityMax: readInt(process.env, 'SCAN_SALE_GIFT_QTY_MAX', 99, { min: 1, max: 9999 }),
   // ⭐ 2026-12-03：货品页「备注」（非必填）最长 200 字。
   remarkMaxLength: readInt(process.env, 'SCAN_SALE_REMARK_MAX_LENGTH', 200, { min: 1, max: 500 }),
   // 金额文本框允许的小数位（两位 = 分）。

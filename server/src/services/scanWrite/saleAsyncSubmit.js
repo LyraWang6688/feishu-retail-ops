@@ -19,6 +19,32 @@ const { logInfo, logWarn, logError } = require('../../utils/logger');
 const { ASYNC_JOB_TYPES } = require('../../config/asyncJobs');
 const { getStockDelistIntentService } = require('../stockDelistIntentRuntime');
 const { STOCK_DELIST } = require('../../config/stockDelist');
+const { SCAN_WRITE } = require('../../config/scanWrite');
+
+/**
+ * 2026-12-09：把资金页的 `gifts_json` 解析成 `[{ recordId, quantity }]`（结构化赠品）。
+ *
+ *   · 坏 JSON / 不是数组 ⇒ 当成「没有结构化赠品」：销售照常，只是**不写**「赠品管理」；
+ *   · 同一个配品出现多行 ⇒ 数量相加（一件赠品一行，不重复建行）；
+ *   · 行数 / 每行数量上限走 `SCAN_WRITE.sale.giftRowsMax` / `giftQuantityMax`（配置先行，不写死）；
+ *   · 只认 `recordId`：`name:<名称>`（草稿里按名字恢复、但查不到配品的行）**不猜 id** ⇒ 丢掉。
+ */
+const parseGiftsJson = (raw) => {
+  let list;
+  try { list = JSON.parse(String(raw || '[]')); } catch (error) { return []; }
+  if (!Array.isArray(list)) return [];
+  const maxRows = Number(SCAN_WRITE.sale.giftRowsMax) || 20;
+  const maxQty = Number(SCAN_WRITE.sale.giftQuantityMax) || 99;
+  const merged = new Map();
+  for (const row of list) {
+    const recordId = String(row?.recordId ?? row?.record_id ?? '').trim();
+    if (!recordId || recordId.indexOf('name:') === 0) continue;
+    const qty = Math.floor(Number(row?.quantity));
+    if (!Number.isFinite(qty) || qty <= 0) continue;
+    merged.set(recordId, Math.min(maxQty, (merged.get(recordId) || 0) + qty));
+  }
+  return [...merged.entries()].slice(0, maxRows).map(([recordId, quantity]) => ({ recordId, quantity }));
+};
 
 /**
  * 本单涉及的鞋类货品（去重；配品/没有 product_record_id 的不进打印页）。
@@ -59,7 +85,7 @@ const salePrintProductsOf = (lines = [], extra = null) => {
  */
 const enqueueSaleAsync = async ({
   salesAsync, writeService, openId, submitKey, orderNo, gift = '', remark = '', accessory = '', accessoryTotalCents = 0, accessoryRows = [],
-  lines = [], payments = [], tapId = '', printProducts = null, requestId = '', delistProductIds = [],
+  lines = [], payments = [], tapId = '', printProducts = null, requestId = '', delistProductIds = [], gifts = [],
 } = {}) => {
   if (!salesAsync || typeof salesAsync.enqueue !== 'function') {
     return { ok: false, status: 503, code: 'async_disabled', errors: [] };
@@ -75,6 +101,9 @@ const enqueueSaleAsync = async ({
     draftId = String(current?.sale?.draft_id || '').trim();
   } catch (error) { /* 草稿关联读失败不阻塞销售 */ }
   if (draftId) built.payload.draft_id = draftId;
+  // 2026-12-09：结构化赠品随任务**冻结**下发 —— 销售写库成功后由 worker 逐件写「赠品管理」；
+  //   写赠品失败**不影响销售**（worker 里只记 warn），所以这一步不参与 buildSalePayload 的校验。
+  if (Array.isArray(gifts) && gifts.length) built.payload.gifts = gifts;
   const enqueued = await salesAsync.enqueue({
     submitKey: String(submitKey || ''),
     payload: built.payload,
@@ -156,4 +185,4 @@ const enqueueSaleAsync = async ({
   };
 };
 
-module.exports = { enqueueSaleAsync, salePrintProductsOf };
+module.exports = { enqueueSaleAsync, salePrintProductsOf, parseGiftsJson };

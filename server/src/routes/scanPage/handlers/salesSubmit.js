@@ -5,7 +5,7 @@ const { tapIdFromRequest } = require('../../../utils/correlationFields');
 const { salesTradeTypeForStock } = require('../../../config/salesTradeTypePolicy');
 const { prepareSubmitDraft } = require('../../../services/scanWrite/submitDraft');
 const { resolveSaleSubmitPlan } = require('../../../services/scanWrite/saleSubmitPlan');
-const { enqueueSaleAsync, salePrintProductsOf } = require('../../../services/scanWrite/saleAsyncSubmit');
+const { enqueueSaleAsync, salePrintProductsOf, parseGiftsJson } = require('../../../services/scanWrite/saleAsyncSubmit');
 const { SAMPLE_PROMOTION } = require('../../../config/samplePromotion');
 const { sellableCountOf } = require('../../../views/scanPageRealm');
 const { soldOutCandidates, saleItemsOf } = require('../../../services/stockDelistCandidates');
@@ -347,6 +347,8 @@ return sendPaymentStep(res, req, {
             submitKey: String(body[fields.submitKey] || ''),
             orderNo: goodsOrderNo,
             gift: body[fields.gift],
+            // 2026-12-09：结构化赠品（配品 recordId + 数量）随任务入队，销售成功后逐件写「赠品管理」。
+            gifts: parseGiftsJson(body[fields.giftsJson]),
             remark: String(body[fields.remark] ?? '').trim(),
             lines: payloadLines,
             // 0 元单：不写任何收款明细 ⇒ S交易明细 0 条。

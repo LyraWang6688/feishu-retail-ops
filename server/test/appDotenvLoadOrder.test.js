@@ -41,6 +41,8 @@ const FIXTURE_ENV = {
   FEISHU_V1_SIZE_TABLE_ID: 'tbl_fixture_size',
   FEISHU_V1_CUSTOMER_FUNDS_TABLE_ID: 'tbl_fixture_customer_funds',
   FEISHU_V1_ACCESSORY_TABLE_ID: 'tbl_fixture_accessory',
+  // 2026-12-09：「赠品管理」——同样没有硬编码兜底（漏配 = 写赠品时静默少数据）。
+  FEISHU_V1_GIFT_RECORD_TABLE_ID: 'tbl_fixture_gift_record',
 };
 
 test('app.js 必须在 require 任何业务模块之前把 .env 灌进 process.env', () => {

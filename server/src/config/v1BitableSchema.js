@@ -107,8 +107,7 @@ const V1_BITABLE_SCHEMA = {
       fields: { tag: '标签' },
     },
     // 「颜色管理」：货品信息的「颜色」是**关联字段**，不是文本。
-    // 给新品自动建档时必须按颜色名找到对应记录；颜色表里没有的颜色要先新建一条
-    // （并告知用户），否则新品建不了档。
+    // 给新品自动建档时必须按颜色名找到对应记录；颜色表里没有的颜色要先新建一条（并告知用户），否则新品建不了档。
     color: {
       tableName: '颜色管理',
       tableId: getEnv('FEISHU_V1_COLOR_TABLE_ID'),
@@ -146,6 +145,7 @@ const V1_BITABLE_SCHEMA = {
         updatedAt: Object.freeze({ name: '更新时间', type: 1002, uiType: 'ModifiedTime', writable: false }),
       }),
     },
+    giftRecord: { tableName: '赠品管理', tableId: getEnv('FEISHU_V1_GIFT_RECORD_TABLE_ID'), fields: { gift: '赠品', quantity: '数量', salesEntry: '关联销售' }, backFieldOnSalesEntry: '赠品管理' }, // 2026-12-09：销售赠品逐件落库（赠品=配品记录、数量、关联销售=本单）；「销售日」飞书自动、「价值」公式 ⇒ 代码不写
     productGroup: { tableName: '货品组', tableId: getEnv('FEISHU_V1_PRODUCT_GROUP_TABLE_ID'), fields: { name: '货品组', products: '关联货品', price: '单价', color: '颜色', recordId: '记录ID' } },
     staff: { tableName: '花名册', tableId: getEnv('FEISHU_V1_STAFF_TABLE_ID'), fields: { name: '姓名', role: '角色', active: '在职', attendance: '是否考勤', dailyWage: '日薪' } }, staffRole: { tableName: '角色管理', tableId: getEnv('FEISHU_V1_STAFF_ROLE_TABLE_ID'), fields: { name: '角色', note: '权限说明' } }, attendance: { tableName: '考勤记录', tableId: getEnv('FEISHU_V1_ATTENDANCE_TABLE_ID'), fields: { date: '出勤日', hours: '工时', startAt: '开始时间', endAt: '结束时间', staff: '姓名', staffUser: '考勤人' } },
     salarySettlement: { tableName: '工资结算', tableId: getEnv('FEISHU_V1_SALARY_TABLE_ID'), fields: { settlementDate: '结算日', periodStart: '结算开始日', periodEnd: '结算结束日', grossAmount: '应发金额', nextPayDate: '下一个计薪日', staff: '姓名', deduction: '扣除金额', netAmount: '实发金额', deductionNote: '扣除说明' } },

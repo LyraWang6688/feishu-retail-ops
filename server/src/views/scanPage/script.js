@@ -274,7 +274,12 @@ module.exports = {
 
 /**
  * 资金页「赠品」行：默认不出现；点添加才拉候选并出现一行，
- * 数量默认 1，可删除；提交前把「名称×数量、…」写进既有 hidden gift 字段。
+ * 数量默认 1，可删除。提交前同时产出**两份**：
+ *   ① hidden `gift`（`名称×数量、…`）—— 照旧写销售主表「赠品说明」；
+ *   ② hidden `gifts_json`（`[{recordId, quantity}]`）—— 只给销售写库成功后逐件落「赠品管理」。
+ * ⚠️ 下拉 option 的 value 是**配品 recordId**（「赠品管理·赠品」列靠它），显示文本仍是名称；
+ *   草稿按**名称**恢复：找到同名选项就选中它，找不到才退化成 `name:<名称>`（只保留文本、
+ *   不猜 id ⇒ 不写赠品管理）。
  * 仅当页面有 `data-gift-add` 时注入。
  */
 const giftRowsScriptHtml = () => `<script data-view="gift-rows">
@@ -284,6 +289,7 @@ const giftRowsScriptHtml = () => `<script data-view="gift-rows">
   var rows = section.querySelector('[data-gift-rows]');
   var tpl = section.querySelector('[data-gift-template]');
   var value = section.querySelector('[data-gift-value]');
+  var jsonField = section.querySelector('[data-gift-json]');
   var error = section.querySelector('[data-gift-error]');
   var add = section.querySelector('[data-gift-add]');
   if (!rows || !tpl || !value || !add) return;
@@ -300,15 +306,20 @@ const giftRowsScriptHtml = () => `<script data-view="gift-rows">
   }
   function refresh() {
     var parts = [];
+    var rowsJson = [];
     var list = rows.querySelectorAll('[data-gift-row]');
     for (var i = 0; i < list.length; i++) {
       var select = list[i].querySelector('[data-gift-name]');
       var qty = list[i].querySelector('[data-gift-quantity]');
-      var name = select ? String(select.value || '').trim() : '';
+      var opt = select && select.selectedOptions ? select.selectedOptions[0] : null;
+      var recordId = opt ? String(opt.value || '').trim() : '';
+      var name = opt ? String(opt.textContent || '').trim() : '';
       var n = qty ? Math.max(1, Math.floor(Number(qty.value) || 1)) : 1;
       if (name) parts.push(name + '×' + n);
+      if (recordId && recordId.indexOf('name:') !== 0) rowsJson.push({ recordId: recordId, quantity: n });
     }
     value.value = parts.join('、');
+    if (jsonField) jsonField.value = rowsJson.length ? JSON.stringify(rowsJson) : '';
     if (error) error.hidden = true;
   }
   function addRow(initialName, initialQty) {
@@ -320,21 +331,22 @@ const giftRowsScriptHtml = () => `<script data-view="gift-rows">
       placeholder.value = '';
       placeholder.textContent = section.getAttribute('data-gift-placeholder') || '';
       select.appendChild(placeholder);
-      var known = false;
+      var known = -1;
       for (var i = 0; i < items.length; i++) {
         var option = document.createElement('option');
-        option.value = String(items[i].name || '');
+        option.value = String(items[i].record_id || items[i].recordId || '');
         option.textContent = String(items[i].name || '');
         select.appendChild(option);
-        if (initialName && String(items[i].name || '') === String(initialName)) known = true;
+        if (initialName && String(items[i].name || '') === String(initialName)) known = i;
       }
-      if (initialName && !known) {
+      if (initialName && known < 0) {
         var restored = document.createElement('option');
-        restored.value = String(initialName);
+        restored.value = 'name:' + String(initialName);
         restored.textContent = String(initialName);
         select.appendChild(restored);
+        known = items.length;
       }
-      if (initialName) select.value = String(initialName);
+      if (initialName) select.selectedIndex = known + 1;
       var qty = row.querySelector('[data-gift-quantity]');
       if (qty) qty.value = String(initialQty || 1);
       row.querySelector('[data-gift-remove]').addEventListener('click', function () {
