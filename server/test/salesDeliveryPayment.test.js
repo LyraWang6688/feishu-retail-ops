@@ -10,13 +10,22 @@ const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 const { createSalesDeliveryPaymentService } = require('../src/services/salesDeliveryPaymentService');
 const { DELIVERY_PAYMENT, UNPAID_PAYMENT_STATUS } = require('../src/config/salesDeliveryPage');
 
+const link = [{ record_ids: ['order_1'] }];
 const pending = (id, amount) => ({
   record_id: id,
-  fields: { [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.status]: [UNPAID_PAYMENT_STATUS], [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.amount]: amount },
+  fields: {
+    [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.salesEntry]: link,
+    [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.status]: [UNPAID_PAYMENT_STATUS],
+    [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.amount]: amount,
+  },
 });
 const paid = (id, amount) => ({
   record_id: id,
-  fields: { [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.status]: [DELIVERY_PAYMENT.paidStatus], [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.amount]: amount },
+  fields: {
+    [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.salesEntry]: link,
+    [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.status]: [DELIVERY_PAYMENT.paidStatus],
+    [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.amount]: amount,
+  },
 });
 
 const harness = ({ rows, methods = {}, voucherMethods = new Set(), rowAppender = null } = {}) => {
@@ -29,9 +38,21 @@ const harness = ({ rows, methods = {}, voucherMethods = new Set(), rowAppender =
       record_id: id,
       fields: { [V1_BITABLE_SCHEMA.tables.salesEntry.fields.writeStatus]: '成功' },
     } : null),
-    update: async (key, id, fields) => { updates.push({ key, id, fields }); return { recordId: id }; },
-    create: async (key, fields) => { creates.push({ key, fields }); return { recordId: 'created_' + creates.length }; },
+    update: async (key, id, fields) => {
+      updates.push({ key, id, fields });
+      // 真库语义：更新后读出来就是新值（共用件第二轮会再读一次）。
+      const target = records.find((record) => record.record_id === id);
+      if (target && key === 'paymentRecord') Object.assign(target.fields, fields);
+      return { recordId: id };
+    },
+    create: async (key, fields) => {
+      creates.push({ key, fields });
+      // 让共用件第二轮读得到这条新行（真库语义：写进去就能读出来）。
+      if (key === 'paymentRecord') records.push({ record_id: 'created_' + creates.length, fields });
+      return { recordId: 'created_' + creates.length };
+    },
     table: (key) => V1_BITABLE_SCHEMA.tables[key],
+    listAll: async (key) => (key === 'paymentRecord' ? records : []),
   };
   const payments = {
     recordsForSale: async () => records,
@@ -41,8 +62,28 @@ const harness = ({ rows, methods = {}, voucherMethods = new Set(), rowAppender =
         record: { fields: { [V1_BITABLE_SCHEMA.tables.paymentMethod.fields.voucher]: voucherMethods.has(name) ? [{ record_ids: ['voucher_1'] }] : [] } },
       }),
     },
-    collectPendingReceipt: async (id, input) => { writes.push({ action: 'collect', id, input }); return { recordId: id }; },
-    record: async (input) => { writes.push({ action: 'create', input }); return { recordId: 'pay_new' }; },
+    collectPendingReceipt: async (id, input) => {
+      writes.push({ action: 'collect', id, input });
+      // 真库语义：核销后这条就从「未收款」变成「已收款」。
+      const target = records.find((record) => record.record_id === id);
+      if (target) {
+        target.fields[V1_BITABLE_SCHEMA.tables.paymentRecord.fields.status] = [DELIVERY_PAYMENT.paidStatus];
+        target.fields[V1_BITABLE_SCHEMA.tables.paymentRecord.fields.amount] = input.amount;
+      }
+      return { recordId: id };
+    },
+    record: async (input) => {
+      writes.push({ action: 'create', input });
+      records.push({
+        record_id: 'pay_new_' + writes.length,
+        fields: {
+          [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.salesEntry]: link,
+          [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.status]: [DELIVERY_PAYMENT.paidStatus],
+          [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.amount]: input.amount,
+        },
+      });
+      return { recordId: 'pay_new_' + writes.length };
+    },
   };
   const storeData = new Map();
   const store = {
@@ -88,10 +129,12 @@ test('AC-DP3 付清（团购券）：原未收款改待平台结算，不写收�
   const result = await service.pay({ salesEntryRecordId: 'order_1', payments: [{ method: '抖音代金券（89.9）', amount: 220 }], requestId: '33333333-3333-4333-8333-333333333333' });
   assert.equal(result.status, DELIVERY_PAYMENT.platformPendingStatus);
   assert.equal(writes.filter((item) => item.action === 'collect').length, 0);
-  assert.equal(updates.length, 1);
-  assert.equal(updates[0].fields.status, DELIVERY_PAYMENT.platformPendingStatus);
-  assert.equal(updates[0].fields.receivedAt, undefined);
-  assert.equal(updates[0].fields.tradeDirection, undefined);
+  // 共用件会先把未收行对齐应收（多一次 amount 更新）——判据落在「状态只改一次」与「不写日期/方向」。
+  const statusUpdates = updates.filter((item) => item.fields && item.fields.status === DELIVERY_PAYMENT.platformPendingStatus);
+  assert.equal(statusUpdates.length, 1);
+  assert.equal(statusUpdates[0].fields.receivedAt, undefined);
+  assert.equal(statusUpdates[0].fields.tradeDirection, undefined);
+  assert.equal(updates.filter((item) => item.fields && ('receivedAt' in item.fields || 'tradeDirection' in item.fields)).length, 0);
 });
 
 test('AC-DP4 多条未收款 / 超过待付：写之前拒绝', async () => {

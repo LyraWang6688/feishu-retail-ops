@@ -79,6 +79,8 @@ const SALES_CORRECTION = Object.freeze({
     accessoryNeedsPayment: '这张单还没有交易明细，无法写配品',
     accessoryWriteFailed: '配品没有写进去',
     giftWriteFailed: '赠品没有写进去',
+    // 2026-12-09：差额落未收的共用件要的报错文案（与交割单同一句）
+    multiplePending: '存在多条待收款记录，请先人工核对',
   }),
 });
 
