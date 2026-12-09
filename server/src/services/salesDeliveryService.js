@@ -14,7 +14,8 @@ const { SalesStatusWriter } = require('./salesStatusWriter');
 const { logError, logInfo, logWarn } = require('../utils/logger');
 const { relation } = require('./v1ReferenceResolver');
 const { createSalesDeliveryRowAppender } = require('./salesDeliveryRowAppender');
-const { UNPAID_PAYMENT_STATUS, DELIVERY_ROWS } = require('../config/salesDeliveryPage');
+const { DELIVERY_ROWS } = require('../config/salesDeliveryPage');
+const { syncUnpaidRow, readPaymentTotals } = require('./unpaidRow');
 const { mergeCorrelation } = require('../utils/correlationFields');
 
 class SalesDeliveryService {
@@ -337,27 +338,17 @@ class SalesDeliveryService {
     });
   }
 
-  /** 配品金额加到「未收」：有未收行就抬高；没有就新建一条（= 她又欠钱了）。 */
+  /** 配品金额加到「未收」：差额落未收走共用件（与确认单 / 交割单付款同一份实现）。 */
   async _ensureUnpaidRowForAccessory({ salesEntryRecordId, amount = 0, correlation = {} } = {}) {
-    const pf = this.gateway.table('paymentRecord').fields;
-    const rows = (await this.gateway.listAll('paymentRecord')).filter((row) =>
-      strictLinkedRecordIds(row.fields?.[pf.salesEntry]).includes(salesEntryRecordId));
-    const unpaid = rows.filter((row) => textValue(row.fields?.[pf.status]) === UNPAID_PAYMENT_STATUS);
-    if (unpaid.length > 1) throw new Error(DELIVERY_ROWS.errors.multiplePending);
-    if (unpaid.length === 1) {
-      if (amount > 0) {
-        const next = Math.round((Number(textValue(unpaid[0].fields?.[pf.amount]) || 0) + amount) * 100) / 100;
-        await this.gateway.update('paymentRecord', unpaid[0].record_id, { amount: next }, { correlation });
-      }
-      return unpaid[0].record_id;
-    }
-    if (amount > 0) {
-      const created = await this.gateway.create('paymentRecord', {
-        salesEntry: relation(salesEntryRecordId), amount, status: UNPAID_PAYMENT_STATUS, tradeDirection: DELIVERY_ROWS.tradeDirection.income,
-      }, { correlation });
-      return String(created?.recordId || '');
-    }
-    return rows.map((row) => row.record_id)[0] || '';
+    const totals = await readPaymentTotals({ gateway: this.gateway, salesEntryRecordId, statuses: DELIVERY_ROWS.statuses });
+    if (totals.unpaidRows.length > 1) throw new Error(DELIVERY_ROWS.errors.multiplePending);
+    const receivable = Math.round((totals.paid + totals.unpaidAmount + Number(amount || 0)) * 100) / 100;
+    const synced = await syncUnpaidRow({
+      gateway: this.gateway, salesEntryRecordId, receivable,
+      statuses: DELIVERY_ROWS.statuses, tradeDirection: DELIVERY_ROWS.tradeDirection.income,
+      multiplePendingError: DELIVERY_ROWS.errors.multiplePending, correlation,
+    });
+    return synced.recordId;
   }
   async _applySalesInventory(lines, correlation, operatorOpenId = '') {
     if (!Array.isArray(lines) || !lines.length) return [];

@@ -24,6 +24,7 @@ const { relation, V1ReferenceResolver } = require('./v1ReferenceResolver');
 const { createAccessorySaleOrderService, createAccessoryOrderNoCache } = require('./accessorySaleOrderService');
 const { createGiftRecordService } = require('./giftRecordService');
 const { openCorrectionRows, attachRowLists } = require('./salesCorrectionRows');
+const { syncUnpaidRow } = require('./unpaidRow');
 const { getConfigRows } = require('./configTableCache');
 const { saleSizeGroups } = require('../views/scanPageRealm');
 const { salesTradeTypeForStock } = require('../config/salesTradeTypePolicy');
@@ -365,25 +366,17 @@ class SalesCorrectionService {
     }
   }
 
+  /** 差额落「未收」：口径与交割单付款**同一份实现**（services/unpaidRow.js）。 */
   async syncPending(salesEntryRecordId, grandTotal, requestId) {
-    const pf = this.gateway.table('paymentRecord').fields;
-    const rows = (await this.gateway.listAll('paymentRecord')).filter((row) =>
-      strictLinkedRecordIds(row.fields?.[pf.salesEntry]).includes(salesEntryRecordId));
-    const paid = rows.filter((row) => {
-      const status = textValue(row.fields?.[pf.status]).trim();
-      return status && status !== this.config.paymentStatus.unpaid && status !== this.config.paymentStatus.refunded && status !== this.config.paymentStatus.retained;
-    }).reduce((sum, row) => sum + Number(textValue(row.fields?.[pf.amount]) || 0), 0);
-    const owed = Math.max(0, Math.round((grandTotal - paid) * 100) / 100);
-    const pending = rows.filter((row) => textValue(row.fields?.[pf.status]).trim() === this.config.paymentStatus.unpaid);
-    if (pending.length > 1) throw new Error('存在多条待收款记录，请先人工核对');
-    if (pending.length === 1) {
-      await this.gateway.update('paymentRecord', pending[0].record_id, { amount: owed }, { correlation: { request_id: requestId } });
-    } else if (owed > 0) {
-      await this.gateway.create('paymentRecord', {
-        salesEntry: relation(salesEntryRecordId), amount: owed, status: this.config.paymentStatus.unpaid,
-        tradeDirection: this.config.tradeDirection.income,
-      }, { correlation: { request_id: requestId } });
-    }
+    await syncUnpaidRow({
+      gateway: this.gateway,
+      salesEntryRecordId,
+      receivable: grandTotal,
+      statuses: this.config.paymentStatus,
+      tradeDirection: this.config.tradeDirection.income,
+      multiplePendingError: this.config.texts.multiplePending,
+      correlation: { request_id: requestId, sales_entry_record_id: salesEntryRecordId },
+    });
   }
 }
 

@@ -18,6 +18,7 @@ const { relation } = require('./v1ReferenceResolver');
 const { postedOf, isPosted } = require('../config/salesStatusDimensions');
 const { UNPAID_PAYMENT_STATUS, DELIVERY_PAYMENT, DELIVERY_ROWS } = require('../config/salesDeliveryPage');
 const { createSalesDeliveryRowAppender } = require('./salesDeliveryRowAppender');
+const { syncUnpaidRow, readPaymentTotals } = require('./unpaidRow');
 const { logWarn } = require('../utils/logger');
 const cents = (value) => Math.round(Number(value) * 100);
 const E = DELIVERY_PAYMENT.errors;
@@ -75,18 +76,18 @@ const createSalesDeliveryPaymentService = ({ gateway, payments, store, now = Dat
       const accessoryTotal = Math.round(accessories.reduce((sum, row) => sum + row.amount, 0) * 100) / 100;
       const accessoryCents = cents(accessoryTotal);
 
-      const paymentFields = gateway.table('paymentRecord').fields;
-      const pendingRows = (await payments.recordsForSale(salesEntryRecordId)).filter((record) =>
-        textValue(record.fields?.[paymentFields.status]) === UNPAID_PAYMENT_STATUS);
-      if (pendingRows.length > 1) throw new Error(E.multiplePending);
-      const pendingRow = pendingRows[0] || null;
-      const pendingAmount = pendingRow ? Number(textValue(pendingRow.fields?.[paymentFields.amount])) : 0;
+      // 未收行的读/算与「差额落未收」共用 services/unpaidRow.js（与确认单同一份实现）。
+      const totals = await readPaymentTotals({ gateway, salesEntryRecordId, statuses: DELIVERY_ROWS.statuses });
+      if (totals.unpaidRows.length > 1) throw new Error(DELIVERY_ROWS.errors.multiplePending);
+      const pendingRow = totals.unpaidRows[0] || null;
+      const pendingAmount = totals.unpaidAmount;
       if (pendingRow && (!Number.isFinite(pendingAmount) || pendingAmount <= 0)) throw new Error(E.badPendingAmount);
       if (!pendingRow && !accessoryCents) throw new Error(E.noPending);
 
-      // 应收 = 原未收 + 配品总额；收款合计 ≤ 应收（差额留未收）。
-      const receivableCents = (pendingRow ? cents(pendingAmount) : 0) + accessoryCents;
+      // 本次要收的 = 原未收 + 配品总额；整单应收（落未收用）= 已收 + 本次要收。
+      const receivableCents = cents(pendingAmount) + accessoryCents;
       if (totalCents > receivableCents) throw new Error(DELIVERY_ROWS.errors.overReceivable(receivableCents / 100));
+      const grandReceivableCents = cents(totals.paid) + receivableCents;
 
       const methodFields = gateway.table('paymentMethod').fields;
       const resolved = [];
@@ -102,19 +103,14 @@ const createSalesDeliveryPaymentService = ({ gateway, payments, store, now = Dat
 
       await store.create({ task_id: taskId, fingerprint, status: 'pending' });
 
-      // ① 先把「未收」抬到应收（有就抬高；没有就建一条）——配品行要挂在这条 S 交易明细上。
-      let unpaidRecordId = pendingRow?.record_id || '';
-      if (pendingRow && accessoryCents) {
-        await gateway.update('paymentRecord', unpaidRecordId, { amount: receivableCents / 100 });
-      }
-      if (!unpaidRecordId) {
-        const created = await gateway.create('paymentRecord', {
-          salesEntry: relation(salesEntryRecordId), amount: receivableCents / 100,
-          status: UNPAID_PAYMENT_STATUS, tradeDirection: DELIVERY_ROWS.tradeDirection.income,
-        });
-        unpaidRecordId = String(created?.recordId || created?.record_id || '');
-        if (!unpaidRecordId) throw new Error(E.noPending);
-      }
+      // ① 先把「未收」对齐到整单应收（有就改、没有就建）——配品行要挂在这条 S 交易明细上。
+      const syncedBeforeCollect = await syncUnpaidRow({
+        gateway, salesEntryRecordId, receivable: grandReceivableCents / 100,
+        statuses: DELIVERY_ROWS.statuses, tradeDirection: DELIVERY_ROWS.tradeDirection.income,
+        multiplePendingError: DELIVERY_ROWS.errors.multiplePending,
+      });
+      const unpaidRecordId = syncedBeforeCollect.recordId;
+      if (!unpaidRecordId) throw new Error(E.noPending);
 
       // ② 追加配品/赠品（失败只 warn：不能因为赠品没写进去就把收到的钱退回去）。
       let rowsError = '';
@@ -162,16 +158,14 @@ const createSalesDeliveryPaymentService = ({ gateway, payments, store, now = Dat
         }
       }
 
-      // ④ 差额（应收 − 已收）留一条未收；等于 0 就不留。
-      const remainderCents = Math.max(0, receivableCents - totalCents);
-      let remainderRecordId = '';
-      if (remainderCents > 0) {
-        const created = await gateway.create('paymentRecord', {
-          salesEntry: relation(salesEntryRecordId), amount: remainderCents / 100,
-          status: UNPAID_PAYMENT_STATUS, tradeDirection: DELIVERY_ROWS.tradeDirection.income,
-        });
-        remainderRecordId = String(created?.recordId || created?.record_id || '');
-      }
+      // ④ 差额交给共用件落/改「未收款」；等于 0 时它什么都不写。
+      const settled = await syncUnpaidRow({
+        gateway, salesEntryRecordId, receivable: grandReceivableCents / 100,
+        statuses: DELIVERY_ROWS.statuses, tradeDirection: DELIVERY_ROWS.tradeDirection.income,
+        multiplePendingError: DELIVERY_ROWS.errors.multiplePending,
+      });
+      const remainderCents = cents(settled.amount);
+      const remainderRecordId = settled.amount > 0 ? settled.recordId : '';
 
       const result = {
         recordId: written[0]?.recordId || '',

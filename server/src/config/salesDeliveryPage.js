@@ -88,8 +88,9 @@ const DELIVERY_ROWS = Object.freeze({
     overReceivable: (amount) => `收款合计超过应收 ￥${amount}`,
     multiplePending: '存在多条待收款记录，请先人工核对',
   }),
-  // 未收行的收支方向（写 paymentRecord 时用；与 salesCorrection 的 tradeDirection 同值）。
+  // 未收行的收支方向与状态值（写 paymentRecord / 算已收时用；与 salesCorrection 同值）。
   tradeDirection: Object.freeze({ income: '收入' }),
+  statuses: Object.freeze({ unpaid: UNPAID_PAYMENT_STATUS, refunded: '已退款', retained: '已留存' }),
 });
 
 module.exports = { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, DELIVERY_PAYMENT, SALES_DETAIL_STOCK_FIELD, DELIVERY_READ_RANGE, DELIVERY_ROWS };
