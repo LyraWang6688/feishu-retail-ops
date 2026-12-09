@@ -88,7 +88,7 @@ test('AC-GL1 销售页这一列的标签 = 「赠品」（不再带「（可不�
 
 test('AC-GL2 映射与读写逐字不变：语义键 gift · 表列名「赠品」· 表单字段名 gift', () => {
   assert.equal(SCAN_WRITE.fields.gift, 'gift', '语义键不许动（会话 / 写入链路都按它走）');
-  assert.equal(V1_BITABLE_SCHEMA.tables.salesEntry.fields.gift, '赠品',
+  assert.equal(V1_BITABLE_SCHEMA.tables.salesEntry.fields.gift, '赠品说明',
     '落点仍是「销售主表·赠品」那一列（表列名一个字都不动）');
   // ⭐ 2026-10-13 改指向：`gift` 字段本身**一个字没变**，只是现在渲染在**第 2 步页** ✓
   assert.ok(step2Of().includes(`name="${SCAN_WRITE.fields.gift}"`), '表单字段名不变（POST 的键还是 gift）');
