@@ -68,6 +68,9 @@ const createWorkbenchSalesCorrectionRoutes = ({ options = {}, followup } = {}) =
         gift: req.body?.gift,
         accessory: req.body?.accessory,
         accessoryTotal: req.body?.accessoryTotal,
+        // 2026-12-09：配品/赠品改成**行**（与资金页同一套形状）；不传 = 老行为（只改文本/总额）。
+        accessoryRows: req.body?.accessoryRows,
+        giftRows: req.body?.giftRows,
       };
       const actor = actorOf(req);
       const result = await resolveCorrectionJobs().submit({

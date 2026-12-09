@@ -18,6 +18,12 @@ const { JsonTaskStore } = require('../infrastructure/jsonTaskStore');
 const { textValue, personText } = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { relation, V1ReferenceResolver } = require('./v1ReferenceResolver');
+// ⭐ 2026-12-09：确认单弹窗的配品/赠品行复用这两件（不新造写入逻辑）：
+//   配品 → `accessorySaleOrderService.createDetailsForExistingSale`（挂本单的 S交易明细）；
+//   赠品 → `giftRecordService.syncForSale`（写「赠品管理」，按销售单号查重）。
+const { createAccessorySaleOrderService, createAccessoryOrderNoCache } = require('./accessorySaleOrderService');
+const { createGiftRecordService } = require('./giftRecordService');
+const { openCorrectionRows, attachRowLists } = require('./salesCorrectionRows');
 const { getConfigRows } = require('./configTableCache');
 const { saleSizeGroups } = require('../views/scanPageRealm');
 const { salesTradeTypeForStock } = require('../config/salesTradeTypePolicy');
@@ -52,6 +58,8 @@ class SalesCorrectionService {
   constructor({
     gateway, followup, inventory, scanPageService, config = SALES_CORRECTION,
     store, auditDir, now = () => Date.now(), references,
+    // 2026-12-09：配品/赠品写入件可注入（用例替身）；不注入 = 懒建真件。
+    accessorySales, giftRecords,
   } = {}) {
     if (!gateway) throw new Error('SalesCorrectionService requires gateway');
     if (!followup) throw new Error('SalesCorrectionService requires followup');
@@ -63,6 +71,9 @@ class SalesCorrectionService {
     this.config = config;
     this.now = now;
     this.references = references || new V1ReferenceResolver(gateway);
+    // 可注入（用例替身）；不注入就懒建真件 —— 与 `salesOrderService` 的接线同一套口径。
+    this.accessorySales = accessorySales || null;
+    this.giftRecords = giftRecords || null;
     this.store = store || new JsonTaskStore({
       dir: path.join(__dirname, '../../data/sales_corrections'),
       idField: 'task_id',
@@ -81,6 +92,23 @@ class SalesCorrectionService {
     if (this.isAdmin(actor)) return true;
     const openId = String(actor.openId || actor.open_id || '').trim();
     return Boolean(openId) && (order.sender_open_ids || []).includes(openId);
+  }
+
+  /** 配品写入件（懒建）：复用 salesOrderService 那条路的同一个 service。 */
+  accessorySaleService() {
+    if (!this.accessorySales) {
+      this.accessorySales = createAccessorySaleOrderService({
+        gateway: this.gateway,
+        orderNoCache: createAccessoryOrderNoCache({ gateway: this.gateway }),
+      });
+    }
+    return this.accessorySales;
+  }
+
+  /** 赠品写入件（懒建）：复用扫码销售成功后那同一个 service（按销售单号查重）。 */
+  giftRecordWriter() {
+    if (!this.giftRecords) this.giftRecords = createGiftRecordService({ gateway: this.gateway });
+    return this.giftRecords;
   }
 
   async list({ actor = {}, days = this.config.windowDays } = {}) {
@@ -120,14 +148,16 @@ class SalesCorrectionService {
       preview.can_edit = this.canEdit(preview, actor);
       return preview;
     }).sort((a, b) => dayKey(b.recorded_at) - dayKey(a.recorded_at));
+    // 2026-12-09：把本单已有的配品 / 赠品行挂上去（读在 salesCorrectionRows.js）。
+    await attachRowLists({ gateway: this.gateway, orders });
     return { days, windowStart: new Date(start).toISOString(), methods: base.methods || [], orders };
   }
 
-  async correct({ submitKey, salesEntryRecordId, details = [], payments = [], gift, accessory, accessoryTotal } = {}, { actor = {}, requestId = '' } = {}) {
+  async correct({ submitKey, salesEntryRecordId, details = [], payments = [], gift, accessory, accessoryTotal, accessoryRows, giftRows } = {}, { actor = {}, requestId = '' } = {}) {
     const key = String(submitKey || '').trim();
     if (!key) throw new Error(this.config.texts.submitKeyMissing);
     const taskId = `sales_correction_${crypto.createHash('sha256').update(key).digest('hex').slice(0, 24)}`;
-    const fingerprint = JSON.stringify([salesEntryRecordId, details, payments, gift, accessory, accessoryTotal]);
+    const fingerprint = JSON.stringify([salesEntryRecordId, details, payments, gift, accessory, accessoryTotal, accessoryRows, giftRows]);
     const existing = await this.store.get(taskId).catch(() => null);
     if (existing) {
       if (existing.fingerprint !== fingerprint) throw new Error('同一个提交键对应了不同的修改内容');
@@ -152,6 +182,20 @@ class SalesCorrectionService {
       strictLinkedRecordIds(row.fields?.[this.gateway.table('paymentRecord').fields.salesEntry]).includes(salesEntryRecordId));
     const detailById = new Map(detailRows.map((row) => [row.record_id, row]));
     const paymentById = new Map(paymentRows.map((row) => [row.record_id, row]));
+
+    // ⭐ 2026-12-09：配品/赠品**按行**改（读写件在 salesCorrectionRows.js，这里只做接线）。
+    const rowBook = await openCorrectionRows({
+      gateway: this.gateway, config: this.config, money, salesEntryRecordId, paymentRows,
+      accessorySaleService: () => this.accessorySaleService(),
+      giftRecordWriter: () => this.giftRecordWriter(),
+    });
+    const accessoryRowsProvided = Array.isArray(accessoryRows);
+    const giftRowsProvided = Array.isArray(giftRows);
+    const nextAccessoryRows = accessoryRowsProvided ? rowBook.normalizeAccessoryRows(accessoryRows) : null;
+    const nextGiftRows = giftRowsProvided ? rowBook.normalizeGiftRows(giftRows) : null;
+    const rowsText = rowBook.text;
+    const existingAccessoryRows = rowBook.accessoryRows;
+    const existingGiftRows = rowBook.giftRows;
     const behaviorRows = await getConfigRows({ gateway: this.gateway, tableKey: 'behavior' });
     const behaviorFields = this.gateway.table('behavior').fields;
     const codeOfTradeType = (id) => textValue(behaviorRows.find((row) => row.record_id === strictLinkedRecordIds(id)[0])?.fields?.[behaviorFields.code]).trim();
@@ -204,10 +248,25 @@ class SalesCorrectionService {
       changedPayments.push({ row, nextAmount, nextMethod, methodChanged });
     }
 
+    const currentGiftText = textValue(master.fields?.[fields.gift]).trim();
+    const currentAccessoryText = textValue(master.fields?.[fields.accessory]).trim();
+    const currentAccessoryAmount = Number(textValue(master.fields?.[fields.accessoryAmount]) || 0);
+    const nextGiftText = giftRowsProvided ? rowsText(nextGiftRows) : (gift === undefined ? currentGiftText : String(gift));
+    const nextAccessoryText = accessoryRowsProvided ? rowsText(nextAccessoryRows) : (accessory === undefined ? currentAccessoryText : String(accessory));
+    const nextAccessoryAmount = accessoryRowsProvided
+      ? Math.round(nextAccessoryRows.reduce((sum, row) => sum + Number(row.amount || 0), 0) * 100) / 100
+      : (accessoryTotal === undefined ? currentAccessoryAmount : money(accessoryTotal, this.config.labels.accessoryAmount));
+    const existingAccessorySignature = rowBook.accessorySignature(existingAccessoryRows);
+    const nextAccessorySignature = accessoryRowsProvided ? rowBook.accessorySignature(nextAccessoryRows) : existingAccessorySignature;
+    const existingGiftSignature = rowBook.giftSignature(existingGiftRows);
+    const nextGiftSignature = giftRowsProvided ? rowBook.giftSignature(nextGiftRows) : existingGiftSignature;
+    const accessoryRowsChanged = accessoryRowsProvided && nextAccessorySignature !== existingAccessorySignature;
+    const giftRowsChanged = giftRowsProvided && nextGiftSignature !== existingGiftSignature;
     if (!changedDetails.length && !changedPayments.length
-      && String(gift ?? '') === textValue(master.fields?.[fields.gift])
-      && String(accessory ?? '') === textValue(master.fields?.[fields.accessory])
-      && (accessoryTotal === undefined || String(accessoryTotal) === textValue(master.fields?.[fields.accessoryAmount]))) {
+      && nextGiftText === currentGiftText
+      && nextAccessoryText === currentAccessoryText
+      && Math.abs(nextAccessoryAmount - currentAccessoryAmount) < 0.005
+      && !accessoryRowsChanged && !giftRowsChanged) {
       throw new Error(this.config.texts.noChanges);
     }
 
@@ -217,8 +276,7 @@ class SalesCorrectionService {
     ]));
     for (const item of changedDetails) detailAmountById.set(item.row.record_id, Number(item.nextAmount) || 0);
     const projectedDetailTotal = [...detailAmountById.values()].reduce((sum, value) => sum + value, 0);
-    const projectedAccessory = accessoryTotal === undefined
-      ? Number(textValue(master.fields?.[fields.accessoryAmount]) || 0) : money(accessoryTotal, this.config.labels.accessoryAmount);
+    const projectedAccessory = nextAccessoryAmount;
     const projectedGrandTotal = projectedDetailTotal + projectedAccessory;
     const paymentAmountById = new Map(paymentRows.map((row) => [
       row.record_id, Number(textValue(row.fields?.[this.gateway.table('paymentRecord').fields.amount]) || 0),
@@ -273,15 +331,27 @@ class SalesCorrectionService {
       const allDetails = (await this.gateway.listAll('salesDetail')).filter((row) =>
         strictLinkedRecordIds(row.fields?.[this.gateway.table('salesDetail').fields.salesEntry]).includes(salesEntryRecordId));
       const totalAmount = allDetails.reduce((sum, row) => sum + Number(textValue(row.fields?.[this.gateway.table('salesDetail').fields.actualAmount]) || 0), 0);
-      const nextAccessoryAmount = accessoryTotal === undefined ? Number(textValue(master.fields?.[fields.accessoryAmount]) || 0) : money(accessoryTotal, this.config.labels.accessoryAmount);
       await this.gateway.update('salesEntry', salesEntryRecordId, {
         totalAmount,
-        ...(gift === undefined ? {} : { gift: String(gift) }),
-        ...(accessory === undefined ? {} : { accessory: String(accessory) }),
-        ...(accessoryTotal === undefined ? {} : { accessoryAmount: nextAccessoryAmount }),
+        gift: nextGiftText,
+        accessory: nextAccessoryText,
+        accessoryAmount: nextAccessoryAmount,
       }, { correlation: { request_id: requestId } });
 
+      // 差额先进「未收款」行，再把配品行挂到本单的交易明细上（挂哪条见 replaceAccessoryRows）。
       await this.syncPending(salesEntryRecordId, totalAmount + nextAccessoryAmount, requestId);
+      if (accessoryRowsChanged) {
+        await rowBook.replaceAccessory({ nextRows: nextAccessoryRows, operatorOpenId: audit.operator, requestId });
+        audit.accessory_rows = nextAccessoryRows.map((row) => ({ accessory_record_id: row.accessoryRecordId, quantity: row.quantity, amount: row.amount }));
+      }
+      if (giftRowsChanged) {
+        await rowBook.replaceGift({
+          nextRows: nextGiftRows,
+          orderNo: textValue(master.fields?.[fields.orderNo]).trim(),
+          requestId,
+        });
+        audit.gift_rows = nextGiftRows.map((row) => ({ accessory_record_id: row.accessoryRecordId, quantity: row.quantity }));
+      }
       await fs.promises.mkdir(this.auditDir, { recursive: true });
       await fs.promises.writeFile(path.join(this.auditDir, `${taskId}.audit.json`), JSON.stringify(audit, null, 2));
       await this.store.update(taskId, { status: 'completed', result: { ok: true, total_amount: totalAmount, audit } });

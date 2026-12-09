@@ -35,6 +35,12 @@ export const SALES_CORRECTION_TEXTS = Object.freeze({
   giftLabel: '赠品',
   accessoryLabel: '配品',
   accessoryAmountLabel: '配品总额',
+  // 2026-12-09：配品/赠品改成行结构（与资金页同一套：下拉 + 数量 [+ 金额]）
+  accessoryAddRow: '+ 加一个配品',
+  giftAddRow: '+ 加一个赠品',
+  quantityLabel: '数量',
+  removeRow: '删除',
+  selectPlaceholder: '请选择',
   totalLabel: '合计',
   paidLabel: '已收',
   pendingLabel: '未收',
