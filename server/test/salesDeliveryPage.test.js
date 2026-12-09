@@ -394,10 +394,12 @@ test('AC-SD-JOBTIMEOUT 轮询统一读 asyncJobs 配置：120s 且超时只提�
   const pageConfig = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public/workbench/config/sales-delivery.js'), 'utf8');
   const feedback = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public/workbench/features/sales-delivery/ui-feedback.js'), 'utf8');
   const index = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public/workbench/features/sales-delivery/index.js'), 'utf8');
+  // 2026-12-09：交付/收款的网络编排搬到了 writes.js（模块 ≤200 行门禁）⇒ 判据跟着看两个文件。
+  const writes = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public/workbench/features/sales-delivery/writes.js'), 'utf8');
   assert.match(asyncConfig, /ASYNC_JOB_POLL_MAX_MS', 120000/, '统一轮询上限必须是 120s');
   assert.doesNotMatch(pageConfig, /jobPoll/, '页面不再自建轮询参数');
   assert.match(feedback, /onTimeout/, '超时不能只走 onFailure');
-  assert.match(index, /onTimeout:.*T\.stillWriting/, '超时要提示仍在写入');
+  assert.match(writes, /onTimeout:.*T\.stillWriting/, '超时要提示仍在写入');
 });
 
 test('AC-SD-ZERO 0 元未收款不算钱未清（退货冲销后的占位行）', async () => {

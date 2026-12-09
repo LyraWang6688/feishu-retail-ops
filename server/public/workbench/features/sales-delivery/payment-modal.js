@@ -1,5 +1,6 @@
-/** 付款确认弹窗：多行（方式 + 金额），合计必须等于待收。 */
+/** 付款确认弹窗：多行（方式 + 金额）+ 配品/赠品行；合计 ≤ 应收（差额留未收）。 */
 import { formatMoney } from './format.js';
+import { accessoryTotalOfRows } from '../shared/giftAccessoryRows.js';
 
 const rowsOf = (modal) => [...modal.querySelectorAll('[data-sd-pay-row]')];
 const amountOf = (row) => Number(String(row.querySelector('[data-sd-modal-amount]')?.value || '').replace(/[^\d.]/g, ''));
@@ -21,17 +22,27 @@ export const readPayments = (modal) => rowsOf(modal).map((row) => ({
 export const syncPaymentModal = (modal, card, T) => {
   if (!modal) return false;
   const pending = pendingOf(card);
+  const accessoryTotal = accessoryTotalOfRows(modal, 'sd');
+  const receivable = Math.round((pending + accessoryTotal) * 100) / 100;
   const payments = readPayments(modal);
-  const total = payments.reduce((sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0), 0);
+  const total = Math.round(payments.reduce((sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0), 0) * 100) / 100;
   const bad = payments.some((item) => !item.method || !Number.isFinite(item.amount) || item.amount <= 0 || !/^\d+(\.\d{1,2})?$/.test(String(item.amount)));
-  const equal = Math.abs(total - pending) < 0.005;
+  const over = total > receivable + 1e-6;
+  const accessoryNode = modal.querySelector('[data-sd-accessory-total]');
+  if (accessoryNode) accessoryNode.textContent = formatMoney(accessoryTotal);
+  const pendingLeft = Math.max(0, Math.round((receivable - total) * 100) / 100);
   const summary = modal.querySelector('[data-sd-modal-summary]');
-  if (summary) summary.textContent = `${T.forms.paymentSummary.replace('{pending}', formatMoney(pending)).replace('{total}', formatMoney(total))}`;
+  if (summary) {
+    summary.textContent = T.forms.summaryTemplate
+      .replace('{receivable}', formatMoney(receivable))
+      .replace('{total}', formatMoney(total))
+      .replace('{pending}', formatMoney(pendingLeft));
+  }
   const errorNode = modal.querySelector('[data-sd-modal-error]');
-  const message = bad ? T.forms.paymentAmountInvalid : (equal ? '' : T.forms.paymentMismatch.replace('{amount}', formatMoney(pending)));
+  const message = bad ? T.forms.paymentAmountInvalid : (over ? T.forms.overReceivable.replace('{amount}', formatMoney(receivable)) : '');
   if (errorNode) { errorNode.textContent = message; errorNode.hidden = !message; }
   const confirm = modal.querySelector('[data-sd-modal-confirm]');
-  if (confirm) confirm.disabled = Boolean(message);
+  if (confirm) confirm.disabled = Boolean(message) || (!payments.length && accessoryTotal <= 0);
   return !message;
 };
 
@@ -47,6 +58,13 @@ export const openPaymentModal = (container, card, T) => {
     const select = first.querySelector('[data-sd-modal-method]');
     if (select) select.selectedIndex = 0;
   }
+  // 2026-12-09：每次打开都是「这一次送的」——配品/赠品行清空（追加模式）。
+  ['accessory', 'gift'].forEach((kind) => {
+    const rows = modal.querySelector('[data-sd-' + kind + '-rows]');
+    if (rows) rows.innerHTML = '';
+  });
+  const accessoryTotalNode = modal.querySelector('[data-sd-accessory-total]');
+  if (accessoryTotalNode) accessoryTotalNode.textContent = formatMoney(0);
   refreshRows(modal);
   modal.hidden = false;
   syncPaymentModal(modal, card, T);

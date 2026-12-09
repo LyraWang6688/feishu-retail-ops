@@ -12,12 +12,17 @@ const { createSizeReferenceAccess } = require('./sizeReferenceService');
 const { postedOf, isPosted, SALES_STATUS_WRITE_VALUES: WRITE } = require('../config/salesStatusDimensions');
 const { SalesStatusWriter } = require('./salesStatusWriter');
 const { logError, logInfo, logWarn } = require('../utils/logger');
+const { relation } = require('./v1ReferenceResolver');
+const { createSalesDeliveryRowAppender } = require('./salesDeliveryRowAppender');
+const { UNPAID_PAYMENT_STATUS, DELIVERY_ROWS } = require('../config/salesDeliveryPage');
 const { mergeCorrelation } = require('../utils/correlationFields');
 
 class SalesDeliveryService {
-  constructor({ gateway, inventory, progress, sizeReferences, status } = {}) {
+  constructor({ gateway, inventory, progress, sizeReferences, status, rowAppender = null } = {}) {
     if (!gateway) throw new Error('SalesDeliveryService requires gateway');
     this.gateway = gateway;
+    // 可注入（用例替身）；不注入 = 懒建真件。
+    this.rowAppender = rowAppender;
     // 「库存状态」的写入口（名字与取值都在 config/salesStatusDimensions）。
     this.status = status || new SalesStatusWriter({ gateway });
     // 「尺码」是关联字段：走共享服务解析，不靠关联单元格自带的显示文本。
@@ -46,6 +51,8 @@ class SalesDeliveryService {
   }
 
   async _deliver({ salesEntryRecordId, detailRecordIds, paymentRecordIds = [], occurredAt, operatorOpenId = '',
+    // 2026-12-09：交割弹窗里的配品 / 赠品（追加；写失败只 warn，不影响交付）
+    accessoryRows = [], giftRows = [],
     // ⭐⭐ 2026-10-16（业务负责人 22:0x 逐字：「**啥叫钱没入账就不许出库存？不用呀。**」）：
     //    **只给"货那一跑（货品页建单）"开这道口子** ✓ —— 显式布尔 · **缺省 false** ✓
     //    ⇒ 其它调用方（资金页 / 工作台 / 二次交付）**行为一字不变** ✗。
@@ -278,6 +285,13 @@ class SalesDeliveryService {
       detail_count: results.length, failed_count: failures.length,
       delivered_quantity: deliveredTotal, fulfillment_status: progress.fulfillmentStatus,
       ...correlation });
+    // 2026-12-09：交付成功后再追加配品 / 赠品（追加模式；失败只记 warn，不回滚交付）。
+    await this._appendRowsAfterDelivery({
+      salesEntryRecordId, orderNo: textValue(entry?.fields?.[entryFields.orderNo]),
+      accessoryRows, giftRows, operatorOpenId, correlation, taskId: String(options.task_id || ''),
+    }).catch((error) => logWarn('sales.delivery.rows.failed', {
+      sales_entry_record_id: salesEntryRecordId, error: String(error?.message || error), ...correlation,
+    }));
     return { salesEntryRecordId, results, failures, deliveredQuantity: deliveredTotal,
       totalQuantity: total, fulfillmentStatus: progress.fulfillmentStatus, sampleReplacements };
   }
@@ -299,6 +313,52 @@ class SalesDeliveryService {
    *   size:number, quantity:number, occurredAt:number}>} lines
    * @returns {Promise<Array<{ok:boolean, result?:object, error?:Error}>>}
    */
+  rowAppenderOf() {
+    if (!this.rowAppender) this.rowAppender = createSalesDeliveryRowAppender({ gateway: this.gateway });
+    return this.rowAppender;
+  }
+
+
+  /**
+   * 交付后追加配品 / 赠品，并把配品金额加到「未收款」上（2026-12-09 业务负责人口径）。
+   * ⚠️ 先校验（配品金额必须 > 0），再抬未收行，最后写行 —— 写失败由调用方 warn。
+   */
+  async _appendRowsAfterDelivery({ salesEntryRecordId, orderNo = '', accessoryRows = [], giftRows = [], operatorOpenId = '', correlation = {}, taskId = '' } = {}) {
+    const appender = this.rowAppenderOf();
+    const accessories = appender.normalizeAccessoryRows(accessoryRows);
+    const gifts = appender.normalizeGiftRows(giftRows);
+    if (!accessories.length && !gifts.length) return;
+    const accessoryTotal = Math.round(accessories.reduce((sum, row) => sum + row.amount, 0) * 100) / 100;
+    const paymentRecordId = await this._ensureUnpaidRowForAccessory({ salesEntryRecordId, amount: accessoryTotal, correlation });
+    if (accessories.length && !paymentRecordId) throw new Error(DELIVERY_ROWS.errors.paymentRecordMissing);
+    await appender.appendForSale({
+      salesEntryRecordId, orderNo, accessoryRows: accessories, giftRows: gifts,
+      paymentRecordId, taskId, operatorOpenId, correlation,
+    });
+  }
+
+  /** 配品金额加到「未收」：有未收行就抬高；没有就新建一条（= 她又欠钱了）。 */
+  async _ensureUnpaidRowForAccessory({ salesEntryRecordId, amount = 0, correlation = {} } = {}) {
+    const pf = this.gateway.table('paymentRecord').fields;
+    const rows = (await this.gateway.listAll('paymentRecord')).filter((row) =>
+      strictLinkedRecordIds(row.fields?.[pf.salesEntry]).includes(salesEntryRecordId));
+    const unpaid = rows.filter((row) => textValue(row.fields?.[pf.status]) === UNPAID_PAYMENT_STATUS);
+    if (unpaid.length > 1) throw new Error(DELIVERY_ROWS.errors.multiplePending);
+    if (unpaid.length === 1) {
+      if (amount > 0) {
+        const next = Math.round((Number(textValue(unpaid[0].fields?.[pf.amount]) || 0) + amount) * 100) / 100;
+        await this.gateway.update('paymentRecord', unpaid[0].record_id, { amount: next }, { correlation });
+      }
+      return unpaid[0].record_id;
+    }
+    if (amount > 0) {
+      const created = await this.gateway.create('paymentRecord', {
+        salesEntry: relation(salesEntryRecordId), amount, status: UNPAID_PAYMENT_STATUS, tradeDirection: DELIVERY_ROWS.tradeDirection.income,
+      }, { correlation });
+      return String(created?.recordId || '');
+    }
+    return rows.map((row) => row.record_id)[0] || '';
+  }
   async _applySalesInventory(lines, correlation, operatorOpenId = '') {
     if (!Array.isArray(lines) || !lines.length) return [];
     const payloads = lines.map((line) => ({

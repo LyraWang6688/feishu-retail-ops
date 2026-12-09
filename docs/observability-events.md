@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **599** 个事件。按前缀分组：
+共 **604** 个事件。按前缀分组：
 
 ## accessory
 
@@ -477,6 +477,10 @@
 | `sales.delivery.completed` | 1 | src/services/salesDeliveryService.js |
 | `sales.delivery.inventory_batch_fallback` | 1 | src/services/salesDeliveryService.js |
 | `sales.delivery.line.failed` | 1 | src/services/salesDeliveryService.js |
+| `sales.delivery.rows.appended` | 1 | src/services/salesDeliveryRowAppender.js |
+| `sales.delivery.rows.failed` | 1 | src/services/salesDeliveryService.js |
+| `sales.delivery.rows.marker_failed` | 1 | src/services/salesDeliveryRowAppender.js |
+| `sales.delivery.rows.skipped_existing` | 1 | src/services/salesDeliveryRowAppender.js |
 | `sales.detail_id.skipped` | 1 | src/services/salesOrderService.js |
 | `sales.entry.total_amount.skipped` | 2 | src/services/sales/oneShotWrite.js<br>src/services/salesOrderService.js |
 | `sales.entry.total_amount.written` | 2 | src/services/sales/oneShotWrite.js<br>src/services/salesOrderService.js |
@@ -487,6 +491,7 @@
 | `sales.inventory.applied` | 1 | src/services/salesDeliveryService.js |
 | `sales.order_no.collision` | 1 | src/services/salesEntryService.js |
 | `sales.order_no.generated` | 1 | src/services/salesEntryService.js |
+| `sales.payment.rows.failed` | 1 | src/services/salesDeliveryPaymentService.js |
 | `sales.pending_deal_push.purchase_link.mapping_lookup_failed` | 1 | src/services/purchasePendingBatchService.js |
 | `sales.pending_deal_push.purchase_link.unmapped` | 1 | src/services/purchasePendingBatchService.js |
 | `sales.pending_deal_push.purchase_supplier_index_failed` | 1 | src/services/purchasePendingBatchService.js |

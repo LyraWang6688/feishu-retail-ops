@@ -124,6 +124,9 @@ const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCach
         payload: {
           salesEntryRecordId: req.body?.salesEntryRecordId,
           detailRecordIds: Array.isArray(req.body?.detailRecordIds) ? req.body.detailRecordIds : [],
+          // 2026-12-09：交付弹窗里的配品 / 赠品（每次只带这一次送的，服务端**追加**）
+          accessoryRows: Array.isArray(req.body?.accessoryRows) ? req.body.accessoryRows : [],
+          giftRows: Array.isArray(req.body?.giftRows) ? req.body.giftRows : [],
           operatorOpenId: req.workbenchUser?.open_id || '',
           operatorName: req.workbenchUser?.name || '',
         },
@@ -143,6 +146,9 @@ const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCach
           salesEntryRecordId: req.body?.salesEntryRecordId,
           // 2026-12-08：多种收款方式（Array<{ method, amount }>，不再接受单行 amount+method）
           payments: Array.isArray(req.body?.payments) ? req.body.payments : [],
+          // 2026-12-09：付款弹窗里的配品 / 赠品（追加；配品金额加到应收上）
+          accessoryRows: Array.isArray(req.body?.accessoryRows) ? req.body.accessoryRows : [],
+          giftRows: Array.isArray(req.body?.giftRows) ? req.body.giftRows : [],
           requestId: req.body?.requestId,
           operatorOpenId: req.workbenchUser?.open_id || '',
           operatorName: req.workbenchUser?.name || '',

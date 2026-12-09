@@ -54,6 +54,34 @@ const itemCardHtml = (item, T, statuses) => `
   </article>`;
 
 /** 付款确认弹窗（居中；金额/方式在这里收集；提交由 index.js 负责）。 */
+const rowsBlockHtml = (ns, T) => [
+  '<div class="sd-rows">',
+  '  <h3 class="sd-rows-title">' + escapeHtml(T.forms.accessoryTitle) + '</h3>',
+  '  <div data-' + ns + '-accessory-rows></div>',
+  '  <button class="btn" type="button" data-' + ns + '-accessory-add>' + escapeHtml(T.forms.accessoryAddRow) + '</button>',
+  '  <p class="sd-modal-summary">' + escapeHtml(T.forms.accessoryTotalLabel) + ' <b data-' + ns + '-accessory-total>0</b></p>',
+  '  <h3 class="sd-rows-title">' + escapeHtml(T.forms.giftTitle) + '</h3>',
+  '  <div data-' + ns + '-gift-rows></div>',
+  '  <button class="btn" type="button" data-' + ns + '-gift-add>' + escapeHtml(T.forms.giftAddRow) + '</button>',
+  '</div>',
+].join('');
+
+const deliveryModalHtml = (state, T) => [
+  '<div class="sd-modal" data-sd-deliver-modal hidden>',
+  '  <div class="sd-modal-backdrop" data-sd-deliver-close></div>',
+  '  <div class="sd-modal-dialog" role="dialog" aria-modal="true">',
+  '    <h2 class="sd-modal-title">' + escapeHtml(T.forms.deliveryModalTitle) + '</h2>',
+  '    <p class="sd-modal-summary" data-sd-deliver-detail></p>',
+  '    ' + rowsBlockHtml('sd', T),
+  '    <p class="sd-modal-error" data-sd-deliver-error hidden></p>',
+  '    <div class="sd-modal-actions">',
+  '      <button class="btn" type="button" data-sd-deliver-close>' + escapeHtml(T.forms.paymentCancel) + '</button>',
+  '      <button class="btn btn-primary" type="button" data-sd-deliver-confirm>' + escapeHtml(T.forms.deliverySubmit) + '</button>',
+  '    </div>',
+  '  </div>',
+  '</div>',
+].join('');
+
 const paymentModalHtml = (state, T) => `
 <div class="sd-modal" data-sd-modal hidden>
   <div class="sd-modal-backdrop" data-sd-modal-close></div>
@@ -69,6 +97,7 @@ const paymentModalHtml = (state, T) => `
       </div>
     </div>
     <button class="btn" type="button" data-sd-modal-add>${escapeHtml(T.forms.paymentAddRow)}</button>
+    ${rowsBlockHtml('sd', T)}
     <p class="sd-modal-summary" data-sd-modal-summary></p>
     <p class="sd-modal-error" id="sd-modal-error" data-sd-modal-error hidden></p>
     <div class="sd-modal-actions">
@@ -142,5 +171,6 @@ export const renderPage = (state, config, T, statuses, tabs) => {
   ${tabsHtml(state, tabs, T)}
   ${filterHtml(state, T)}
   ${panelHtml(state, activeTab, T, statuses)}
-  ${paymentModalHtml(state, T)}`;
+  ${paymentModalHtml(state, T)}
+  ${deliveryModalHtml(state, T)}`;
 };

@@ -9,7 +9,7 @@ import { SALES_CORRECTION_API, SALES_CORRECTION_PAYMENT_STATUS, SALES_CORRECTION
 import {
   accessoryRowHtml, accessoryTotalOfRows, bindRowEvents, giftRowHtml,
   loadRowOptions, readAccessoryRows, readGiftRows, rowsText,
-} from './rows.js';
+} from '../shared/giftAccessoryRows.js';
 
 const money = (value) => '¥' + Number(value || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 const amountOf = (value) => String(value ?? '').trim();
@@ -165,7 +165,7 @@ export function mountSalesConfirmPage(container) {
       total += Number(input.value || 0);
     });
     const accessoryTotal = modalBody.querySelectorAll('[data-correction-accessory-row]').length
-      ? accessoryTotalOfRows(modalBody)
+      ? accessoryTotalOfRows(modalBody, 'correction')
       : Number(modalBody.querySelector('[data-correction-accessory-legacy-amount]')?.value || 0) || 0;
     total += accessoryTotal;
     const accessoryTotalNode = modalBody.querySelector('[data-correction-accessory-total]');
@@ -226,11 +226,11 @@ export function mountSalesConfirmPage(container) {
       + '<section class="sales-confirm-block"><h3>' + T.goodsTitle + '</h3>' + (detailHtml || '<p class="hint">-</p>') + '</section>'
       // 2026-12-09（业务负责人）：顺序改为 货品 → 配品/赠品 → 资金
       + '<section class="sales-confirm-block"><h3>' + T.accessoryLabel + '</h3>'
-      + '<div data-correction-accessory-rows>' + (order.accessory_rows || []).map((row) => accessoryRowHtml(row, state.options, T)).join('') + '</div>'
+      + '<div data-correction-accessory-rows>' + (order.accessory_rows || []).map((row) => accessoryRowHtml('correction', row, state.options, T)).join('') + '</div>'
       + '<button type="button" class="btn" data-correction-accessory-add>' + T.accessoryAddRow + '</button>'
       + '<p class="hint">' + T.accessoryAmountLabel + ' <b data-correction-accessory-total>0</b></p>'
       + '<h3>' + T.giftLabel + '</h3>'
-      + '<div data-correction-gift-rows>' + (order.gift_rows || []).map((row) => giftRowHtml(row, state.options, T)).join('') + '</div>'
+      + '<div data-correction-gift-rows>' + (order.gift_rows || []).map((row) => giftRowHtml('correction', row, state.options, T)).join('') + '</div>'
       + '<button type="button" class="btn" data-correction-gift-add>' + T.giftAddRow + '</button>'
       + '<input type="hidden" data-correction-gift-legacy value="' + escapeHtml(order.gift || '') + '">'
       + '<input type="hidden" data-correction-accessory-legacy value="' + escapeHtml(order.accessory || '') + '">'
@@ -250,7 +250,7 @@ export function mountSalesConfirmPage(container) {
     // 行事件走委托：只绑一次（modalBody 不随 renderModal 重建）。
     if (state.rowsBound) return;
     state.rowsBound = true;
-    bindRowEvents(modalBody, { onChange: recalcSummary, markTouched: () => { state.rowsTouched = true; } });
+    bindRowEvents(modalBody, 'correction', { onChange: recalcSummary, markTouched: () => { state.rowsTouched = true; } });
   };
 
   const open = async (orderId) => {
@@ -294,8 +294,8 @@ export function mountSalesConfirmPage(container) {
         amount: modalBody.querySelector('[data-payment-amount="' + recordId + '"]')?.value || '',
       });
     });
-    const accessoryRows = readAccessoryRows(modalBody);
-    const giftRows = readGiftRows(modalBody);
+    const accessoryRows = readAccessoryRows(modalBody, 'correction');
+    const giftRows = readGiftRows(modalBody, 'correction');
     const payload = {
       submitKey: globalThis.crypto?.randomUUID?.() || ('correction-' + Date.now() + '-' + Math.random().toString(36).slice(2)),
       salesEntryRecordId: order.record_id,

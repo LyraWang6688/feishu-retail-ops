@@ -45,7 +45,9 @@ const createGiftRecordService = ({ gateway } = {}) => {
   /**
    * @returns {Promise<{ok:boolean, written:number, skipped?:boolean, reason?:string}>}
    */
-  const syncForSale = async ({ salesEntryRecordId = '', orderNo = '', gifts = [], correlation = {} } = {}) => {
+  // `append=true`（2026-12-09）：交割单分多次交付/收款时**追加**赠品行 —— 跳过「按单号查重」
+  //   （那是扫码销售一次成单的幂等）；重复提交的幂等由调用方按 task_id 保证。
+  const syncForSale = async ({ salesEntryRecordId = '', orderNo = '', gifts = [], correlation = {}, append = false } = {}) => {
     const entryId = String(salesEntryRecordId || '').trim();
     const saleNo = String(orderNo || '').trim();
     const rows = normalizeRows(gifts);
@@ -66,7 +68,7 @@ const createGiftRecordService = ({ gateway } = {}) => {
       return { ok: false, written: 0, skipped: true, reason: 'order_no_missing' };
     }
 
-    const existing = await existingRowsOf(table, saleNo);
+    const existing = append ? [] : await existingRowsOf(table, saleNo);
     if (existing.length) {
       logInfo('sales.gift_record.skipped_existing', {
         sales_entry_record_id: entryId, order_no: saleNo, existing_count: existing.length, count: rows.length, ...correlation,
