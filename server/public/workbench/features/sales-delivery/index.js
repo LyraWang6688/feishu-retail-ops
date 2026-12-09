@@ -22,7 +22,14 @@ import { buildDeliveryGroups } from './filter.js';
 import { buildTabItems } from './items.js';
 import { openPaymentModal, closePaymentModal, syncPaymentModal, handlePaymentRowClick, readPayments } from './payment-modal.js';
 import { startDeductionScan } from './deduct.js';
-import { showToast, requestId, waitJob } from './ui-feedback.js';
+import { createDeliveryWriters } from './writes.js';
+import {
+  bindRowEvents, loadRowOptions, readAccessoryRows, readGiftRows,
+} from '../shared/giftAccessoryRows.js';
+import {
+  clearDeliveryContext, closeDeliveryModal, currentDeliveryContext, deliveryRowsInvalid,
+  openDeliveryModal, readDeliveryRows, showDeliveryError,
+} from './delivery-modal.js';
 import { createSkuLock } from './sku-lock.js';
 import { renderPage } from './render.js';
 import { viewState } from './view-state.js';
@@ -56,6 +63,11 @@ export function mountSalesDeliveryPage(container) {
     const products = [...new Set((state.itemsByTab[state.activeTab] || [])
       .flatMap((item) => (item.details || []).map((line) => line.product).filter(Boolean)))].sort();
     host.innerHTML = renderPage({ ...view, counts, products }, CONFIG, T, STATUSES, TABS);
+    // 两个弹窗每次 render 都是新节点 ⇒ 行事件重新绑（事件委托，绑在弹窗根上）。
+    const payModal = host.querySelector('[data-sd-modal]');
+    const deliverModal = host.querySelector('[data-sd-deliver-modal]');
+    if (payModal) bindRowEvents(payModal, 'sd', { onChange: () => syncPaymentModal(payModal, paymentCard, T) });
+    if (deliverModal) bindRowEvents(deliverModal, 'sd', { onChange: () => {} });
     skuLock.apply();
   }
 
@@ -68,6 +80,8 @@ export function mountSalesDeliveryPage(container) {
     try {
       const data = await fetchDeliveryData(api, CONFIG, FIELDS);
       Object.assign(state, { methods: data.methods, orders: data.orders, submitToastText: data.submitToastText || '', jobPoll: data.jobPoll });
+      // 配品/赠品候选（懒加载一次，两个弹窗共用）
+      void loadRowOptions(state);
       state.itemsByTab = buildTabItems(
         buildDeliveryGroups(data.orders, STATUSES),
         STATUSES,
@@ -88,59 +102,22 @@ export function mountSalesDeliveryPage(container) {
   /** 预览交付：本轮只改前端状态 + toast；真正写库存/销售明细待接写库接口。 */
   const busy = new Set();
 
-  async function postDelivery(salesEntryRecordId, detailRecordId, sku, button) {
-    const key = `delivery:${detailRecordId}`;
-    if (!salesEntryRecordId || !detailRecordId || busy.has(key) || skuLock.has(sku)) return;
-    busy.add(key);
-    skuLock.add(sku);
+  // 交付 / 收款两个写操作（网络编排在 writes.js；行随 payload 一起交）
+  const { postDelivery, postPayment } = createDeliveryWriters({ host, state, busy, skuLock, T, load });
+
+  async function confirmDelivery(modal, button) {
+    const ctx = currentDeliveryContext();
+    if (!ctx) return;
+    const rows = readDeliveryRows(modal);
+    if (deliveryRowsInvalid(rows)) {
+      showDeliveryError(modal, T.forms.accessoryAmountInvalid);
+      return;
+    }
     button.disabled = true;
-    skuLock.apply();
-    try {
-      const queued = await api.post('/api/workbench/sales/delivery/deliveries', {
-        salesEntryRecordId, detailRecordIds: [detailRecordId], requestId: requestId(),
-      });
-      showToast(state.submitToastText);
-      await waitJob(api, queued.jobId, {
-        onSuccess: async () => { skuLock.delete(sku); busy.delete(key); await load(); },
-        onFailure: async (message) => { skuLock.delete(sku); busy.delete(key); showToast(message || T.loadFailed); await load(); },
-        onTimeout: () => showToast(T.stillWriting), intervalMs: state.jobPoll?.intervalMs, timeoutMs: state.jobPoll?.timeoutMs,
-      });
-    } catch (error) {
-      showToast(describeError(error));
-      skuLock.delete(sku);
-      busy.delete(key);
-      skuLock.apply();
-    }
+    closeDeliveryModal(host);
+    await postDelivery(ctx.salesEntryRecordId, ctx.detailRecordId, ctx.sku, ctx.button, rows);
   }
-
   let paymentCard = null;
-
-  async function postPayment(card, payments, confirmButton) {
-    const key = `payment:${card?.dataset.sdEntry || ''}`;
-    if (!card || busy.has(key)) return;
-    busy.add(key);
-    confirmButton.disabled = true;
-    try {
-      const queued = await api.post('/api/workbench/sales/delivery/payments', {
-        salesEntryRecordId: card.dataset.sdEntry,
-        // 2026-12-08：多种收款方式（逐行提交，合计必须等于待收）
-        payments,
-        requestId: requestId(),
-      });
-      closePaymentModal(container);
-      paymentCard = null;
-      showToast(state.submitToastText);
-      await waitJob(api, queued.jobId, {
-        onSuccess: async () => { await load(); busy.delete(key); },
-        onFailure: (message) => { showToast(message || T.loadFailed); busy.delete(key); },
-        onTimeout: () => showToast(T.stillWriting), intervalMs: state.jobPoll?.intervalMs, timeoutMs: state.jobPoll?.timeoutMs,
-      });
-    } catch (error) {
-      showToast(describeError(error));
-      busy.delete(key);
-      confirmButton.disabled = false;
-    }
-  }
 
   container.addEventListener('click', (event) => {
     if (event.target.closest('[data-sd-action="retry"]')) {
@@ -155,7 +132,21 @@ export function mountSalesDeliveryPage(container) {
     const deliver = event.target.closest('[data-sd-deliver]');
     if (deliver) {
       const card = deliver.closest('[data-sd-entry]');
-      void postDelivery(card?.dataset.sdEntry || '', String(deliver.dataset.sdDeliver || ''), String(deliver.dataset.sdSku || ''), deliver);
+      openDeliveryModal(host, {
+        salesEntryRecordId: card?.dataset.sdEntry || '',
+        detailRecordId: String(deliver.dataset.sdDeliver || ''),
+        sku: String(deliver.dataset.sdSku || ''),
+        button: deliver,
+      });
+      return;
+    }
+    if (event.target.closest('[data-sd-deliver-close]')) {
+      closeDeliveryModal();
+      return;
+    }
+    const deliverConfirm = event.target.closest('[data-sd-deliver-confirm]');
+    if (deliverConfirm) {
+      void confirmDelivery(deliverConfirm.closest('[data-sd-deliver-modal]'), deliverConfirm);
       return;
     }
     if (event.target.closest('[data-sd-modal-close]')) {
@@ -168,7 +159,9 @@ export function mountSalesDeliveryPage(container) {
     if (confirm) {
       const modal = confirm.closest('[data-sd-modal]');
       if (!syncPaymentModal(modal, paymentCard, T)) return;
-      void postPayment(paymentCard, readPayments(modal), confirm);
+      void postPayment(paymentCard, readPayments(modal), confirm, {
+        accessoryRows: readAccessoryRows(modal, 'sd'), giftRows: readGiftRows(modal, 'sd'),
+      });
       return;
     }
     const toggle = event.target.closest('[data-sd-toggle="payment"]');

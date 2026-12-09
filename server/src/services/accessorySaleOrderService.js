@@ -160,8 +160,10 @@ const createAccessorySaleOrderService = ({ gateway, now = () => Date.now(), orde
    * 资金页配品：复用 PX 取号与配品销售行构造，但**不新建 S交易明细**。
    * 交易明细固定关联这张销售单已有的 S交易明细（调用方取第一条）。
    */
+  // `append=true`（2026-12-09）：交割单分多次交付/收款时**追加**配品行 —— 不做
+  //   「同一交易明细已有就复用」的查重（那是资金页一次成单的幂等）；重复提交的幂等由调用方按 task_id 保证。
   const createDetailsForExistingSale = async ({
-    paymentRecordId = '', items = [], operatorOpenId = '', correlation = {},
+    paymentRecordId = '', items = [], operatorOpenId = '', correlation = {}, append = false,
   } = {}) => {
     const linkId = String(paymentRecordId || '').trim();
     if (!linkId) return { ok: false, code: 'payment_record_missing' };
@@ -176,9 +178,11 @@ const createAccessorySaleOrderService = ({ gateway, now = () => Date.now(), orde
     }
     const unique = new Set(list.map((item) => item.accessoryRecordId));
     if (unique.size !== list.length) return { ok: false, code: 'duplicate_item' };
-    const existing = (await gateway.listAll('accessorySale') || []).filter((row) =>
-      strictLinkedRecordIds(row?.fields?.[detail.fields.payment]).includes(linkId));
-    if (existing.length) return { ok: true, reused: true, paymentRecordId: linkId, details: existing.map((row) => ({ recordId: row.record_id })) };
+    if (!append) {
+      const existing = (await gateway.listAll('accessorySale') || []).filter((row) =>
+        strictLinkedRecordIds(row?.fields?.[detail.fields.payment]).includes(linkId));
+      if (existing.length) return { ok: true, reused: true, paymentRecordId: linkId, details: existing.map((row) => ({ recordId: row.record_id })) };
+    }
     if (!orderNoCache || typeof orderNoCache.next !== 'function') return { ok: false, code: 'order_no_cache_missing' };
     const reserved = await orderNoCache.next();
     const orderNo = String(reserved?.orderNo || '').trim();

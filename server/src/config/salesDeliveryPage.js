@@ -76,4 +76,20 @@ const TABLE_FIELD_KEYS = Object.freeze({
   paymentMethod: Object.freeze(['name']),
 });
 
-module.exports = { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, DELIVERY_PAYMENT, SALES_DETAIL_STOCK_FIELD, DELIVERY_READ_RANGE };
+// 2026-12-09：交割单的「配品 / 赠品」行（交付 / 付款弹窗共用同一套校验与人话）。
+const DELIVERY_ROWS = Object.freeze({
+  errors: Object.freeze({
+    accessoryRowInvalid: '配品要选名称、填数量',
+    accessoryAmountInvalid: '配品金额必须大于 0',
+    giftRowInvalid: '赠品要选名称、填数量',
+    accessoryWriteFailed: '配品没有写进去',
+    giftWriteFailed: '赠品没有写进去',
+    paymentRecordMissing: '这张单还没有交易明细，无法写配品',
+    overReceivable: (amount) => `收款合计超过应收 ￥${amount}`,
+    multiplePending: '存在多条待收款记录，请先人工核对',
+  }),
+  // 未收行的收支方向（写 paymentRecord 时用；与 salesCorrection 的 tradeDirection 同值）。
+  tradeDirection: Object.freeze({ income: '收入' }),
+});
+
+module.exports = { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, DELIVERY_PAYMENT, SALES_DETAIL_STOCK_FIELD, DELIVERY_READ_RANGE, DELIVERY_ROWS };

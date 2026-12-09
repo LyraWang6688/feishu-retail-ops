@@ -19,9 +19,10 @@ const paid = (id, amount) => ({
   fields: { [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.status]: [DELIVERY_PAYMENT.paidStatus], [V1_BITABLE_SCHEMA.tables.paymentRecord.fields.amount]: amount },
 });
 
-const harness = ({ rows, methods = {}, voucherMethods = new Set() } = {}) => {
+const harness = ({ rows, methods = {}, voucherMethods = new Set(), rowAppender = null } = {}) => {
   const writes = [];
   const updates = [];
+  const creates = [];
   const records = rows || [pending('pay_pending', 220)];
   const gateway = {
     get: async (key, id) => (key === 'salesEntry' ? {
@@ -29,6 +30,7 @@ const harness = ({ rows, methods = {}, voucherMethods = new Set() } = {}) => {
       fields: { [V1_BITABLE_SCHEMA.tables.salesEntry.fields.writeStatus]: '成功' },
     } : null),
     update: async (key, id, fields) => { updates.push({ key, id, fields }); return { recordId: id }; },
+    create: async (key, fields) => { creates.push({ key, fields }); return { recordId: 'created_' + creates.length }; },
     table: (key) => V1_BITABLE_SCHEMA.tables[key],
   };
   const payments = {
@@ -48,8 +50,8 @@ const harness = ({ rows, methods = {}, voucherMethods = new Set() } = {}) => {
     create: async (value) => { storeData.set(value.task_id, { ...value }); },
     update: async (id, patch) => { storeData.set(id, { ...(storeData.get(id) || {}), ...patch }); },
   };
-  const service = createSalesDeliveryPaymentService({ gateway, payments, store, now: () => 1700000000000 });
-  return { service, writes, updates, storeData };
+  const service = createSalesDeliveryPaymentService({ gateway, payments, store, now: () => 1700000000000, rowAppender });
+  return { service, writes, updates, creates, storeData };
 };
 
 test('AC-DP1 付清（非券）：改原未收款记录，不新增记录', async () => {
@@ -96,6 +98,75 @@ test('AC-DP4 多条未收款 / 超过待付：写之前拒绝', async () => {
   const multiple = harness({ rows: [pending('a', 100), pending('b', 100)] });
   await assert.rejects(() => multiple.service.pay({ salesEntryRecordId: 'order_1', payments: [{ method: '现金', amount: 50 }], requestId: '44444444-4444-4444-8444-444444444444' }), /多条待收款/);
   const over = harness();
-  await assert.rejects(() => over.service.pay({ salesEntryRecordId: 'order_1', payments: [{ method: '现金', amount: 300 }], requestId: '55555555-5555-4555-8555-555555555555' }), /合计必须等于待付金额/);
+  await assert.rejects(() => over.service.pay({ salesEntryRecordId: 'order_1', payments: [{ method: '现金', amount: 300 }], requestId: '55555555-5555-4555-8555-555555555555' }), /收款合计超过应收/);
   assert.equal(over.writes.length, 0);
+});
+
+test('AC-DP5 部分收款：差额留一条未收（不再要求一分不差）', async () => {
+  const h = harness();
+  const result = await h.service.pay({ salesEntryRecordId: 'order_1', payments: [{ method: '现金', amount: 100 }], requestId: '66666666-6666-4666-8666-666666666666' });
+  assert.equal(result.pendingAmount, 120, '未收 = 220 - 100');
+  assert.equal(result.written.length, 1);
+  const remainder = h.creates.find((item) => item.key === 'paymentRecord');
+  assert.ok(remainder, '差额要新建一条未收');
+  assert.equal(remainder.fields.amount, 120);
+  assert.equal(remainder.fields.status, '未收款');
+});
+
+test('AC-DP6 配品加钱：应收 = 原未收 + 配品总额；配品行走 append 写入件', async () => {
+  const calls = { accessoryRows: null };
+  const rowAppender = {
+    normalizeAccessoryRows: (rows) => (rows || []).map((row) => ({ ...row, quantity: Number(row.quantity), amount: Number(row.amount) })),
+    normalizeGiftRows: (rows) => rows || [],
+    appendForSale: async (input) => { calls.append = input; return { ok: true }; },
+  };
+  const h = harness({ rowAppender });
+  const result = await h.service.pay({
+    salesEntryRecordId: 'order_1',
+    payments: [{ method: '现金', amount: 255 }],
+    accessoryRows: [{ accessoryRecordId: 'acc_pad', quantity: 1, amount: 35 }],
+    requestId: '77777777-7777-4777-8777-777777777777',
+  });
+  assert.equal(result.pendingAmount, 0, '收齐了就没有未收');
+  assert.equal(calls.append.paymentRecordId, 'pay_pending', '配品行挂在未收款那条 S 交易明细上');
+  assert.deepEqual(calls.append.accessoryRows, [{ accessoryRecordId: 'acc_pad', quantity: 1, amount: 35 }]);
+  // 先抬未收 = 220 + 35 = 255
+  assert.ok(h.updates.some((item) => item.fields && item.fields.amount === 255), '未收行要先抬到应收 255');
+});
+
+test('AC-DP7 一分钱不收、只加配品：应收留在未收行', async () => {
+  const rowAppender = {
+    normalizeAccessoryRows: (rows) => rows || [],
+    normalizeGiftRows: (rows) => rows || [],
+    appendForSale: async () => ({ ok: true }),
+  };
+  const h = harness({ rowAppender });
+  const result = await h.service.pay({
+    salesEntryRecordId: 'order_1',
+    payments: [],
+    accessoryRows: [{ accessoryRecordId: 'acc_pad', quantity: 1, amount: 35 }],
+    requestId: '88888888-8888-4888-8888-888888888888',
+  });
+  assert.equal(result.pendingAmount, 255);
+  assert.equal(result.written.length, 0, '没有收款行就不核销');
+  assert.equal(h.writes.filter((item) => item.action === 'collect').length, 0);
+});
+
+test('AC-DP8 配品金额为 0 ⇒ 写之前拒绝（业务负责人口径：配品必须有金额）', async () => {
+  const rowAppender = {
+    normalizeAccessoryRows: (rows) => (rows || []).map((row) => {
+      if (!(Number(row.amount) > 0)) throw new Error('配品金额必须大于 0');
+      return row;
+    }),
+    normalizeGiftRows: (rows) => rows || [],
+    appendForSale: async () => ({ ok: true }),
+  };
+  const h = harness({ rowAppender });
+  await assert.rejects(() => h.service.pay({
+    salesEntryRecordId: 'order_1',
+    payments: [{ method: '现金', amount: 255 }],
+    accessoryRows: [{ accessoryRecordId: 'acc_pad', quantity: 1, amount: 0 }],
+    requestId: '99999999-9999-4999-8999-999999999999',
+  }), /配品金额必须大于 0/);
+  assert.equal(h.writes.length, 0, '拒绝时一笔都不写');
 });

@@ -228,7 +228,8 @@ const CHAINS = Object.freeze({
     ],
   },
   "'/api/workbench/sales/delivery/deliveries'": {
-    fe: 'features/sales-delivery/index.js', feKey: "'/api/workbench/sales/delivery/deliveries'",
+    // 2026-12-09：交付/收款的网络编排搬到了 writes.js（模块 ≤200 行门禁）
+    fe: 'features/sales-delivery/writes.js', feKey: "'/api/workbench/sales/delivery/deliveries'",
     route: 'src/routes/workbenchSalesDelivery.js', routeKey: /router\.post\('\/sales\/delivery\/deliveries'[\s\S]{0,600}?req\.body\?\.detailRecordIds/,
     service: 'src/services/salesDeliveryService.js', serviceKey: /deliver\(/,
     landing: [['salesDetail', 'fulfillmentStatus'], ['liveInventory', 'stockKey']],
@@ -246,7 +247,7 @@ const CHAINS = Object.freeze({
     landing: [['liveInventory', 'season'], ['inventoryLedger', 'quantityChange'], ['inventoryLedger', 'behavior'], ['inventoryLedger', 'operator']],
   },
   "'/api/workbench/sales/delivery/payments'": {
-    fe: 'features/sales-delivery/index.js', feKey: "'/api/workbench/sales/delivery/payments'",
+    fe: 'features/sales-delivery/writes.js', feKey: "'/api/workbench/sales/delivery/payments'",
     route: 'src/routes/workbenchSalesDelivery.js', routeKey: /router\.post\('\/sales\/delivery\/payments'[\s\S]{0,600}?req\.body\?\.payments/,
     service: 'src/services/salesDeliveryPaymentService.js', serviceKey: /const pay = async/,
     landing: [['paymentRecord', 'amount'], ['paymentRecord', 'status'], ['paymentRecord', 'method'], ['paymentRecord', 'receivedAt'], ['paymentRecord', 'tradeDirection']],
