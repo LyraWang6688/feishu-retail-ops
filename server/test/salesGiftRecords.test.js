@@ -3,11 +3,12 @@
 /**
  * 「赠品管理」逐件落库（2026-12-09）的判据。
  *
- * 覆盖四件事：
+ * 覆盖五件事：
  *   ① 资金页 gifts_json 的解析（坏数据不炸、同配品合并、上限生效）；
  *   ② worker 只在**销售写成功**后写赠品，且写的是「赠品 / 数量 / 关联销售」三列；
- *   ③ 幂等：本单已有赠品行 ⇒ 整单跳过（重放不叠加）；
- *   ④ 赠品写失败 ⇒ **销售结果不受影响**（只记 warn）。
+ *   ③ 幂等：本单已有赠品行 ⇒ 整单跳过（**按销售单号查赠品表**，不是读反向字段）；
+ *   ④ 赠品写失败 ⇒ **销售结果不受影响**（只记 warn）；
+ *   ⑤ 没有单号 ⇒ **不写**（查不了重就不冒重复写的险）。
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -63,11 +64,15 @@ test('gifts_json：行数与单行数量都夹到配置上限', () => {
   assert.equal(parseGiftsJson(JSON.stringify(big))[0].quantity, SCAN_WRITE.sale.giftQuantityMax);
 });
 
+// ── service ─────────────────────────────────────────────────────────────────
 const giftGateway = ({ existing = [], tableId = 'tblGift', failBatch = false, calls } = {}) => ({
   table: (key) => (key === 'giftRecord'
-    ? { tableName: '赠品管理', tableId, fields: { gift: '赠品', quantity: '数量', salesEntry: '关联销售' }, backFieldOnSalesEntry: '赠品管理' }
+    ? { tableName: '赠品管理', tableId, fields: { gift: '赠品', quantity: '数量', salesEntry: '关联销售' } }
     : { fields: { orderNo: '销售单号' } }),
-  get: async () => ({ record_id: 'main_1', fields: existing.length ? { 赠品管理: [{ record_ids: existing }] } : {} }),
+  listByFilter: async (tableKey, filter) => {
+    if (calls) calls.filter = filter;
+    return existing.map((id) => ({ record_id: id }));
+  },
   createBatch: async (tableKey, rows) => {
     if (calls) calls.giftRows = rows;
     if (failBatch) throw new Error('gift batch boom');
@@ -80,6 +85,7 @@ test('service：写三列 —— 赠品=配品 recordId、数量、关联销售=
   const service = createGiftRecordService({ gateway: giftGateway({ calls }) });
   const out = await service.syncForSale({
     salesEntryRecordId: 'main_1',
+    orderNo: 'XSD-20261209-0001',
     gifts: [{ recordId: 'recA', quantity: 2 }, { recordId: 'recB', quantity: 1 }],
   });
   assert.equal(out.ok, true);
@@ -88,30 +94,49 @@ test('service：写三列 —— 赠品=配品 recordId、数量、关联销售=
     { gift: ['recA'], quantity: 2, salesEntry: ['main_1'] },
     { gift: ['recB'], quantity: 1, salesEntry: ['main_1'] },
   ]);
+  assert.match(calls.filter, /XSD-20261209-0001/, '查重必须按销售单号（反向字段读不到）');
+  assert.match(calls.filter, /关联销售/, '查的是赠品表的「关联销售」列');
 });
 
 test('service：本单已有赠品行 ⇒ 整单跳过（幂等，不重复建行）', async () => {
   const calls = {};
   const service = createGiftRecordService({ gateway: giftGateway({ existing: ['gift_old'], calls }) });
-  const out = await service.syncForSale({ salesEntryRecordId: 'main_1', gifts: [{ recordId: 'recA', quantity: 1 }] });
+  const out = await service.syncForSale({
+    salesEntryRecordId: 'main_1', orderNo: 'XSD-20261209-0001', gifts: [{ recordId: 'recA', quantity: 1 }],
+  });
   assert.equal(out.written, 0);
   assert.equal(out.reason, 'already_written');
   assert.equal(calls.giftRows, undefined);
 });
 
+test('service：没有单号 ⇒ 不写（查不了重就不冒重复写的险）', async () => {
+  const calls = {};
+  const service = createGiftRecordService({ gateway: giftGateway({ calls }) });
+  const out = await service.syncForSale({ salesEntryRecordId: 'main_1', gifts: [{ recordId: 'recA', quantity: 1 }] });
+  assert.equal(out.ok, false);
+  assert.equal(out.reason, 'order_no_missing');
+  assert.equal(calls.giftRows, undefined);
+});
+
 test('service：没配 tableId ⇒ 不写、返回 table_not_configured（不抛）', async () => {
   const service = createGiftRecordService({ gateway: giftGateway({ tableId: '' }) });
-  const out = await service.syncForSale({ salesEntryRecordId: 'main_1', gifts: [{ recordId: 'recA', quantity: 1 }] });
+  const out = await service.syncForSale({
+    salesEntryRecordId: 'main_1', orderNo: 'XSD-20261209-0001', gifts: [{ recordId: 'recA', quantity: 1 }],
+  });
   assert.equal(out.ok, false);
   assert.equal(out.reason, 'table_not_configured');
 });
 
+// ── worker 接线 ─────────────────────────────────────────────────────────────
 const makeWorker = ({ existing = [], failGift = false, stock = { failed: 0 } } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sale-gift-'));
-  const calls = { createBatch: 0, giftRows: null, warns: [] };
+  const calls = { giftRows: null, warns: [], filter: '' };
   const gateway = {
     ...giftGateway({ existing, failBatch: failGift, calls }),
-    listByFilter: async () => [],
+    listByFilter: async (tableKey, filter) => {
+      if (tableKey === 'giftRecord') { calls.filter = filter; return existing.map((id) => ({ record_id: id })); }
+      return [];
+    },
     create: async () => ({ recordId: 'main_1' }),
   };
   const sessions = {
@@ -154,6 +179,7 @@ test('worker：销售写成功后逐件写赠品管理；没有 gifts 的旧 job
     assert.equal(done.status, STATUS.succeeded);
     await waitFor(() => h.calls.giftRows);
     assert.deepEqual(h.calls.giftRows, [{ gift: ['recA'], quantity: 1, salesEntry: ['main_1'] }]);
+    assert.match(h.calls.filter, /XSD-20261209-0001/, '查重用的是本单销售单号');
 
     const legacy = await h.worker.enqueue({ submitKey: 'scan_sale:s:2', payload: salePayload({ gifts: undefined }) });
     const legacyDone = await h.worker.process(legacy.job.job_id);

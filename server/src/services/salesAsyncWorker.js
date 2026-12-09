@@ -163,6 +163,8 @@ const createSalesAsyncWorker = ({
         try {
           const written = await giftRecordsOf().syncForSale({
             salesEntryRecordId: mainRecordId,
+            // 查重按**销售单号**（赠品表关联列只有显示文本能过滤，反向字段读不到）。
+            orderNo: String(payload.order_no || ''),
             gifts: giftRows,
             correlation: correlationOf(job),
           });
