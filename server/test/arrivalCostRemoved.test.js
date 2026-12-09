@@ -71,6 +71,7 @@ test('加库存 / 验收仍然活着（删建档不许误伤）', () => {
 });
 
 test('「货品.成本」schema 映射保留（列还在，只是代码不写）', () => {
-  const schema = read('src/config/v1BitableSchema.js');
+  // 2026-12-09：表定义拆到 v1BitableSchemaTables.js ⇒ 两份一起读。
+  const schema = read('src/config/v1BitableSchema.js') + read('src/config/v1BitableSchemaTables.js');
   assert.match(schema, /cost:\s*'成本'/, '「货品.成本」列仍在真表 ⇒ 映射保留（供读取/手工维护）');
 });

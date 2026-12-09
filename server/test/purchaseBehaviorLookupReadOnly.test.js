@@ -87,7 +87,8 @@ test('AC-B1 源码哨兵：建「采购明细」行的 payload 里不许再写�
 // ═══════════════════════════════════════════════════════════════════════════
 
 test('AC-B2 读取照旧：schema 映射还在，工作台采购查询直接投影发生行为', () => {
-  const schema = read('config/v1BitableSchema.js');
+  // 2026-12-09：表定义拆到 v1BitableSchemaTables.js ⇒ 两份一起读。
+  const schema = read('config/v1BitableSchema.js') + read('config/v1BitableSchemaTables.js');
   // ⭐ 2026-10-17 成对迁移（依据 = 她逐字「采购主表里面的采购行为，目前字段名称改为了发生行为」）：
   //   改前逐字：`/behavior: '采购行为'/`；改后逐字：`/behavior: '发生行为'/`（真表已改名）。
   assert.match(schema, /behavior: '发生行为'/, 'schema 映射必须留着（读取靠它；真表列名 = 发生行为）');

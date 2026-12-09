@@ -53,7 +53,13 @@ import dotenv from 'dotenv';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const serverRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(serverRoot, '..');
+// ⭐ 2026-12-09：表定义搬到了 v1BitableSchemaTables.js（800 行上限）⇒ 「表 → 环境变量名」要从**两份源码**解析。
 const schemaSourcePath = path.join(serverRoot, 'src', 'config', 'v1BitableSchema.js');
+const schemaTablesSourcePath = path.join(serverRoot, 'src', 'config', 'v1BitableSchemaTables.js');
+const readSchemaSource = () => [schemaSourcePath, schemaTablesSourcePath]
+  .filter((file) => fs.existsSync(file))
+  .map((file) => fs.readFileSync(file, 'utf8'))
+  .join('\n');
 
 // ── 参数 ─────────────────────────────────────────────────────────────────────
 const argv = process.argv.slice(2);
@@ -74,7 +80,7 @@ export const fingerprint = (value) => {
 };
 
 /**
- * 从 `v1BitableSchema.js` 源码里解析出「每个表 → 它读的环境变量名」。
+ * 从 `v1BitableSchema.js` + `v1BitableSchemaTables.js` 源码里解析出「每个表 → 它读的环境变量名」。
  *
  * 为什么不写死一张表：**schema 会加表、会改变量名**；写死的映射一旦漏了新表，
  * 自检就会"**静默地少检查一张表**"——那正是这个脚本要防的那类假绿。
@@ -457,7 +463,7 @@ export const main = async () => {
   const targetInForbidden = forbidden.includes(appToken);
 
   // 表清单 + 「每个表读哪个变量」（源码解析，随后与 schema 交叉核对）
-  const envVarMap = parseTableEnvVars(fs.readFileSync(schemaSourcePath, 'utf8'));
+  const envVarMap = parseTableEnvVars(readSchemaSource());
   const schemaKeys = Object.keys(V1_BITABLE_SCHEMA.tables || {});
   const mappingProblems = [];
   for (const key of schemaKeys) {

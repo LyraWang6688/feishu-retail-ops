@@ -77,7 +77,8 @@ test('AC-AN2 ⭐⭐「验收原话」整条概念已删净（真表无此列；�
 });
 
 test('AC-AN3 ⭐ 真表 / 前端也不许把那个输入或字段带回来（反向哨兵）', () => {
-  const schema = read('src/config/v1BitableSchema.js');
+  // 2026-12-09：表定义拆到 v1BitableSchemaTables.js ⇒ 两份一起读。
+  const schema = read('src/config/v1BitableSchema.js') + read('src/config/v1BitableSchemaTables.js');
   assert.equal(/acceptanceText:/.test(schema), false, '⛔ schema 不许再映射那一列（真表已无）');
   const copy = read('public/workbench/config/orders.js');
   assert.equal(/acceptanceText/.test(copy), false, '⛔ 前端字段表不许再有 acceptanceText');

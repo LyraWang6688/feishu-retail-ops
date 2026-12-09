@@ -88,9 +88,10 @@ test('parseTableEnvVars：解析 schema 源码里的「表 → 环境变量名�
 
 test('真 schema 源码：每张表都能解析到它读的环境变量名（新增表不许被静默漏检）', async () => {
   const { parseTableEnvVars } = await load();
-  const source = fs.readFileSync(
-    path.resolve(__dirname, '..', 'src', 'config', 'v1BitableSchema.js'), 'utf8',
-  );
+  // ⭐ 2026-12-09：表定义搬到 v1BitableSchemaTables.js ⇒ 两份源码一起扫（少扫一份 = 判据静默失效）。
+  const source = ['v1BitableSchema.js', 'v1BitableSchemaTables.js']
+    .map((name) => fs.readFileSync(path.resolve(__dirname, '..', 'src', 'config', name), 'utf8'))
+    .join('\n');
   const parsed = parseTableEnvVars(source);
   // 在**不加载 env** 的前提下 require schema（tableId 取默认值即可，我们只比对 key）
   const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');

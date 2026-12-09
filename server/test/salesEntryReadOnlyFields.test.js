@@ -73,7 +73,9 @@ test('AC-RO3 🔴 源码级：写侧**不认识**它（任何写入路径的字�
   assert.equal(writer.includes(READ_ONLY_NAME), false,
     `🔴 写侧**不许**出现「${READ_ONLY_NAME}」（出现 ⇒ 有路径在碰只读字段 ✗）`);
   // 全仓：schema 的**其它**语义键里也不许混进 Lookup 类登记
-  const schema = readSrc('src', 'config', 'v1BitableSchema.js');
+  // 2026-12-09：表定义拆到 v1BitableSchemaTables.js ⇒ 两份一起读。
+  const schema = readSrc('src', 'config', 'v1BitableSchema.js')
+    + readSrc('src', 'config', 'v1BitableSchemaTables.js');
   const leaks = [...schema.matchAll(/uiType:\s*'Lookup'[^}]*writable:\s*true/g)];
   assert.deepEqual(leaks, [], '🔴 全仓不许有"Lookup 且可写"的登记 ✗');
 });

@@ -52,7 +52,8 @@ test('S交易明细同步已接线，联系方式字段已映射', () => {
 });
 
 test('客户资金往来表配置与 schema 挂钩', () => {
-  assert.match(readServer('src/config/v1BitableSchema.js'), /customerFunds/);
+  // 2026-12-09：表定义拆到 v1BitableSchemaTables.js ⇒ 这张表的映射在那里。
+  assert.match(readServer('src/config/v1BitableSchemaTables.js'), /customerFunds/);
   assert.match(readServer('src/config/v1SchemaScopes.js'), /'customerFunds'/);
   assert.match(readServer('src/routes/workbench.js'), /createWorkbenchCustomerFundsRoutes/);
 });
