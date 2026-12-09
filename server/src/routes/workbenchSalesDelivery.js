@@ -41,11 +41,15 @@ const createWorkbenchSalesDeliveryRoutes = ({ options = {}, followup, ordersCach
         jobs,
         legacyDir: options.salesDeliveryLegacyJobsDir,
         deliver: async (payload, correlation) => {
+          // ⚠️ 2026-12-09：弹窗里的配品/赠品 + 幂等键必须**原样透传**。
+          //    少传一个字段不会报错，只会静默丢行（2026-12-09 线上就是这样丢了 2 条赠品）。
           const result = await followup.delivery.deliver({
             salesEntryRecordId: payload.salesEntryRecordId,
             detailRecordIds: payload.detailRecordIds,
+            accessoryRows: Array.isArray(payload.accessoryRows) ? payload.accessoryRows : [],
+            giftRows: Array.isArray(payload.giftRows) ? payload.giftRows : [],
             operatorOpenId: payload.operatorOpenId,
-          }, { correlation });
+          }, { correlation: { ...(correlation || {}), task_id: correlation?.task_id || '' } });
           return result;
         },
         pay: (payload) => getPay().pay(payload),
