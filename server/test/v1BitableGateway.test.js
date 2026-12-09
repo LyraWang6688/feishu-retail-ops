@@ -114,7 +114,7 @@ test('sales schema matches the live three-table field snapshot', () => {
     //      按 Lead 给的只读事实同步；真表若没有这一列，闸门在上线前会当场报红，不静默）。
     //    写入点 = `services/salesOrderService.js` 的 `_confirm`（与赠品同一次 PATCH）。
     salesEntry: ['收款状态', '录单日', '写入状态', '销售单号',
-      '录单人', '待交付数量', '交付数量', '交易类型', '赠品',
+      '录单人', '待交付数量', '交付数量', '交易类型', '赠品说明',
       '售后次数', '总金额', '鞋类总额', '配品', '配品总额', '售后类型', '售后人', '备注'],
     // 2026-11-23：生产删除「采购明细」；新增公式列「recordID」= 编号关联货品的 record_id。
     salesDetail: ['销售单价', '履约状态', '销售明细ID', '销售单号', '销售日', '交付日', '尺码', '实收金额', '编号', '配品', '交易类型', '库存数量', 'recordID'],
@@ -135,7 +135,7 @@ test('sales schema matches the live three-table field snapshot', () => {
   }
   assert.equal(V1_BITABLE_SCHEMA.tables.paymentRecord.tableName, 'S交易明细');
   // ⭐ 赠品的落点（2026-10-08）：**只在销售主表**；明细不再有 `gift` 映射。
-  assert.equal(V1_BITABLE_SCHEMA.tables.salesEntry.fields.gift, '赠品');
+  assert.equal(V1_BITABLE_SCHEMA.tables.salesEntry.fields.gift, '赠品说明');
   assert.equal(V1_BITABLE_SCHEMA.tables.salesDetail.fields.gift, undefined);
   // 🔴 2026-10-09：这 5 列已被她删掉 ⇒ 映射**一个都不许留**（留了就是写库 FieldNameNotFound）。
   for (const key of ['originalText', 'parseStatus', 'parseSummary', 'failureReason', 'messageLink']) {

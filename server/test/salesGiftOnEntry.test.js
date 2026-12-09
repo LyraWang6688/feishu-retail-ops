@@ -61,12 +61,12 @@ const references = {
   resolvePaymentMethod: async (method) => ({ recordId: `method_${method}` }),
 };
 
-const entryGift = (gateway) => gateway.records.get('salesEntry')[0].fields['赠品'];
+const entryGift = (gateway) => gateway.records.get('salesEntry')[0].fields['赠品说明'];
 const detailFields = (gateway) => gateway.records.get('salesDetail').map((row) => row.fields);
 
 // ── ⑤ schema 守门：明细不再有 gift 映射；主表有 ───────────────────────────────
 test('⑤ schema 守门：赠品映射在销售主表、不在销售明细', () => {
-  assert.equal(V1_BITABLE_SCHEMA.tables.salesEntry.fields.gift, '赠品');
+  assert.equal(V1_BITABLE_SCHEMA.tables.salesEntry.fields.gift, '赠品说明');
   assert.equal(V1_BITABLE_SCHEMA.tables.salesDetail.fields.gift, undefined);
 });
 
@@ -81,7 +81,7 @@ test('① 单件有赠品：写进销售主表，明细行不带「赠品」', a
   });
   assert.equal(entryGift(gateway), '鞋垫一双');
   assert.equal(detailFields(gateway).length, 1);
-  assert.equal(detailFields(gateway)[0]['赠品'], undefined);
+  assert.equal(detailFields(gateway)[0]['赠品说明'], undefined);
 });
 
 // ── ② 多件各有赠品 → 主表按明细顺序合并、去重 ─────────────────────────────────
@@ -98,7 +98,7 @@ test('② 多件各有赠品：主表按明细顺序用「、」连起来', asyn
   });
   assert.equal(entryGift(gateway), '鞋垫一双、袜子一双');
   // 每一件都不带赠品列
-  assert.ok(detailFields(gateway).every((fields) => fields['赠品'] === undefined));
+  assert.ok(detailFields(gateway).every((fields) => fields['赠品说明'] === undefined));
 });
 
 test('② 合并去重是"逐个赠品"级：一件里的多个赠品与后一件重复时只留一次', async () => {
@@ -136,7 +136,7 @@ test('③ 没有赠品：主表「赠品」写空串（同既有语义）', asyn
     payments: [{ method: '微信', amount: 250 }],
   });
   assert.equal(entryGift(gateway), '');
-  assert.equal(detailFields(gateway)[0]['赠品'], undefined);
+  assert.equal(detailFields(gateway)[0]['赠品说明'], undefined);
 });
 
 // ── ④ 幂等：重放不重复写；赠品串相同判一致、变了要能被识别 ────────────────────

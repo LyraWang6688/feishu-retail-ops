@@ -261,7 +261,7 @@ test('AC-DR13 销售查询必须读取主表赠品 / 配品字段', async () => 
   const records = baseRecords();
   records.salesEntry[0].fields['销售明细'] = [{ record_ids: ['detail_1'] }];
   records.salesEntry[0].fields['收款明细'] = [{ record_ids: ['pay_1'] }];
-  records.salesEntry[0].fields['赠品'] = '袜子×1';
+  records.salesEntry[0].fields['赠品说明'] = '袜子×1';
   records.salesEntry[0].fields['配品'] = '鞋油×1';
   records.salesEntry[0].fields['配品总额'] = 10;
   const calls = [];
@@ -277,7 +277,7 @@ test('AC-DR13 销售查询必须读取主表赠品 / 配品字段', async () => 
   });
   const salesEntryCall = calls.find((call) => call.key === 'salesEntry');
   assert.ok(salesEntryCall, '销售主表必须走过滤读');
-  for (const field of ['赠品', '配品', '配品总额']) {
+  for (const field of ['赠品说明', '配品', '配品总额']) {
     assert.ok(salesEntryCall.fields.includes(field), `销售主表 fieldNames 缺少 ${field}`);
   }
   assert.equal(data.orders[0].gift, '袜子×1');
