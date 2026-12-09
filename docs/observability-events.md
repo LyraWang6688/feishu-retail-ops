@@ -480,7 +480,7 @@
 | `sales.detail_id.skipped` | 1 | src/services/salesOrderService.js |
 | `sales.entry.total_amount.skipped` | 2 | src/services/sales/oneShotWrite.js<br>src/services/salesOrderService.js |
 | `sales.entry.total_amount.written` | 2 | src/services/sales/oneShotWrite.js<br>src/services/salesOrderService.js |
-| `sales.gift_record.skipped` | 1 | src/services/giftRecordService.js |
+| `sales.gift_record.skipped` | 2 | src/services/giftRecordService.js |
 | `sales.gift_record.skipped_existing` | 1 | src/services/giftRecordService.js |
 | `sales.gift_record.write_failed` | 2 | src/services/salesAsyncWorker.js |
 | `sales.gift_record.written` | 1 | src/services/giftRecordService.js |

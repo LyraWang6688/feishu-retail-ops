@@ -52,7 +52,7 @@ const { createPurchaseWriteBackgroundService } = require('../../services/purchas
 const { createPaymentMethodsService } = require('../../services/paymentMethodsService');
 const { createVoucherPaymentService } = require('../../services/voucherPaymentService');
 const { SalesFollowupService } = require('../../services/salesFollowupService');
-const { renderSalesHome, renderScanSkeleton, renderScanPage, renderScanMessagePage, renderMinimalPage, renderSalePaymentStepPage, buildPaymentRows } = require('../../views/scanPageRenderer');
+const { renderScanSkeleton, renderScanPage, renderScanMessagePage, renderMinimalPage, renderSalePaymentStepPage, buildPaymentRows } = require('../../views/scanPageRenderer');
 // 🔴 2026-12-07：扫码采购退货退场 ⇒ 本文件不再 require 退货出图装配件
 //   （`services/purchaseReturnImageWiring.js` **文件保留**，由工作台退货另行接线）。
 // ⚠️ 只借这两个**纯函数**：所选尺码在「样品 + 门盒」有没有货（= 页面上那两个分组的判据），
@@ -138,7 +138,7 @@ const { createScanPageSetup } = require('./setup');
 const { createScanPageHelpers } = require('./helpers');
 
 const createScanPageRouter = (options = {}) => {
-  const deps = { COOKIE_NAME, DEFAULT_REALM, FUNNEL, REALM_SCAN, SCAN_AUTH_REDIRECT, SCAN_PAGE, SCAN_WRITE, SalesFollowupService, TICKET, V1BitableGateway, asList, buildLoginStartUrl, buildPaymentRows, createLarkJsapiService, createLegacySessionProbe, createPageContext, createPageTokenMiddleware, createPaymentMethodsService, createSalesAsyncRuntime, createScanPageRouter, createScanPageService, createScanWriteService, createVoucherPaymentService, encodeSession, express, feishuAuthEnabled, fillWriteText, getSessionUser, handleAddLineOf, handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit, handleSubmitOrderOf, handleUiTap, installScanPageRoutes, invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logWarn, markRealmUsedOf, markTapCode, mountedPathOf, pageSessionKey, pageSessionKeyOfRequest, parseNumberSegments, parsePaymentRows, pathWithoutTicket, realmEntryParams, realmOfActionOf, redeemSessionTicket, renderFlowOf, renderMinimalPage, renderSalePaymentStepPage, renderSalesHome, renderScanMessagePage, renderScanPage, renderScanSkeleton, requireWorkbenchAccess, resolveMultiItemOrderConfig, resolveRealm, resolveScanNext, roleOf, sellableSizeTexts, sendHtml, setTraceFields, sizesForCategory, uiTapResultMiddleware, withPageSession };
+  const deps = { COOKIE_NAME, DEFAULT_REALM, FUNNEL, REALM_SCAN, SCAN_AUTH_REDIRECT, SCAN_PAGE, SCAN_WRITE, SalesFollowupService, TICKET, V1BitableGateway, asList, buildLoginStartUrl, buildPaymentRows, createLarkJsapiService, createLegacySessionProbe, createPageContext, createPageTokenMiddleware, createPaymentMethodsService, createSalesAsyncRuntime, createScanPageRouter, createScanPageService, createScanWriteService, createVoucherPaymentService, encodeSession, express, feishuAuthEnabled, fillWriteText, getSessionUser, handleAddLineOf, handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit, handleSubmitOrderOf, handleUiTap, installScanPageRoutes, invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logWarn, markRealmUsedOf, markTapCode, mountedPathOf, pageSessionKey, pageSessionKeyOfRequest, parseNumberSegments, parsePaymentRows, pathWithoutTicket, realmEntryParams, realmOfActionOf, redeemSessionTicket, renderFlowOf, renderMinimalPage, renderSalePaymentStepPage, renderScanMessagePage, renderScanPage, renderScanSkeleton, requireWorkbenchAccess, resolveMultiItemOrderConfig, resolveRealm, resolveScanNext, roleOf, sellableSizeTexts, sendHtml, setTraceFields, sizesForCategory, uiTapResultMiddleware, withPageSession };
   const setupCtx = createScanPageSetup({ options, deps });
   const { salesAsync, SUBMIT_TOAST, addBackPath, badNumberPage, candidatePaymentMethods, config, configuredPaymentMethods, gateway, larkJsapi, logFunnelPage, logRendered, multiItemOrderConfig, notFoundPage, paymentMethodsService, realmScanActive, realmScanConfig, realmScanPageConfig, renderContext, renderMessage, renderScan, resolveLarkJsapi, respondFailure, respondSettlementBlock, respondWriteFailure, responses, salesRuntime, sendHuman, sendPaymentStep, service, step2WriteOf, unknownActionFailure, voucherPayments, withoutRealmQuery, writeConfig, writeService } = setupCtx;
 
@@ -243,7 +243,7 @@ const createScanPageRouter = (options = {}) => {
     notFoundPage, openIdOf, options, pageSessionKey, parsePaymentRows,
     postActionFor,
     realmOfAction, realmScanConfig, realmScanPageConfig, renderFlowOf,
-    renderMinimalPage, renderSalesHome, renderScan, renderScanSkeleton,
+    renderMinimalPage, renderScan, renderScanSkeleton,
     resolveLarkJsapi, resolveRealm, respondFailure, respondSettlementBlock, respondWriteFailure,
     salesRuntime, scanTargetOf, sellableSizeTexts, sendHtml, sendHuman,
     sendPaymentStep, service, sessionIdOf, uiTapResultMiddleware, unknownActionFailure,

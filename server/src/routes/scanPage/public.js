@@ -3,16 +3,14 @@
 /** 扫码页公共入口（P4-2a 从 routes.js 搬出）。 */
 const installScanPagePublicRoutes = ({ router, ctx }) => {
   const {
-    SUBMIT_TOAST, config, handleUiTap, logInfo, logWarn, realmScanConfig, renderSalesHome, resolveLarkJsapi,
-    resolveRealm, sendHtml,
+    config, handleUiTap, logInfo, logWarn, realmScanConfig, resolveLarkJsapi,
+    resolveRealm,
   } = ctx;
 
-  router.get('/', async (req, res) => {
-    // 🔴 2026-11-11：不再支持 `?number=` 手输编号入口（旧贴纸不兼容；二维码只认 /r/{recordId}）。
-    const requestId = req.requestId;
-    const noticeKey = SUBMIT_TOAST.noticeKey || 'done';
-    const orderNo = String(req.query?.[noticeKey] || '').trim().slice(0, 40);
-    return sendHtml(res, 200, renderSalesHome({ config, orderNo }));
+  router.get('/', (req, res) => {
+    // 2026-12-09（业务负责人）：根路径那页「请扫下一个标签」一天 0 次访问 ⇒ 退场。
+    //   老书签/老链接不 404：直接 302 回工作台（贴纸二维码走 /r/{recordId}，不受影响）。
+    return res.redirect(302, '/workbench/');
   });
 
   /**
