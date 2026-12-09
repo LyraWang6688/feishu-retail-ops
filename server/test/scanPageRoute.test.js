@@ -146,11 +146,10 @@ test('编号读不出来（只有空格 / 解码失败）→ 400 + 人话页；�
     //  如果我再操作的话，**应该就跟这一单没关系了**，除非我是选"**再加一双**"呀」）：
     //  `/s`（**不带编号**）现在 = **销售领域入口页**（她的"销售首页" ✓ 200 ✓），
     //  不再是"缺编号 ⇒ 400 这个链接不对" ✗。**认不出的编号**（空白 / 解不开）仍然 400 ✓。
-    const home = await fetch(`${base}/r/`, { headers: { cookie: sessionCookie() } });
-    assert.equal(home.status, 200, '不带编号的 /s 现在是销售首页 ✓');
-    const homeHtml = await home.text();
-    assert.match(homeHtml, /data-view="sales-home"/);
-    assert.equal(homeHtml.includes('data-view="draft-bar"'), false, '销售首页不带本单清单 ✗');
+    // 2026-12-09（业务负责人）：根路径那页「请扫下一个标签」一天 0 次访问 ⇒ 改为 302 回工作台。
+    const home = await fetch(`${base}/r/`, { headers: { cookie: sessionCookie() }, redirect: 'manual' });
+    assert.equal(home.status, 302, '不带编号的 /r/ 现在 302 回工作台 ✓');
+    assert.equal(home.headers.get('location'), '/workbench/');
     for (const path of ['/r/%20']) {
       const response = await fetch(`${base}${path}?from=inventory`, { headers: { cookie: sessionCookie() } });
       assert.equal(response.status, 400, path);
