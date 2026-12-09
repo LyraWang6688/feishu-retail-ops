@@ -22,29 +22,6 @@ const { realmBlockHtml, realmEmptyHtml } = require('./realmBlock');
  * `page.userAgent`（可选，路由从请求头传）= 【继续扫下一个】那一个按钮的判据
  * （见 `canScanNextWithFeishu`）；不传 = 认成"不是飞书客户端" ⇒ 给那句人话，不给死按钮。
  */
-/**
- * ⭐⭐ 2026-10-13（她的口径，逐字）：「"提交这一单"就说明**这一单已经结了**呀，如果我再操作的话，
- *   **应该就跟这一单没关系了**，除非我是选"**再加一双**"呀」
- *  ⇒ **销售领域入口页**（= 她说的"销售首页"）：**不带任何编号/货号** ✗，只有
- *     ①（可选）「上一单已提交（单号）」（来自回跳 URL 的 `?done=` ✓ 无状态）
- *     ②「请扫下一个标签」
- *  ⚠️ 文案全走 config（模板里不写中文 ✓）；**不含本单清单**（那是"同一单"才有的东西 ✗）。
- *  ⚠️ 2026-11-28：删掉手输编号框（根路由已不认 `?number=`，留着只会让人以为能用）。
- */
-const renderSalesHome = ({ config = SCAN_PAGE, orderNo = '' } = {}) => {
-  const texts = config.texts || {};
-  // 2026-12-08：扫码首页 toast 已无触发（提交后统一 303 回工作台 + 工作台 toast）
-  //   ⇒ 连同样式/自动隐藏/自动跳转一起删除；首页本身保留。
-  return renderDocument({
-    title: texts.pageTitle,
-    config,
-    content: `<main class="page" data-view="sales-home">
-<h1 class="title">${escapeHtml(texts.salesHomeTitle || '')}</h1>
-<p class="notice">${escapeHtml(texts.salesHomeHint || '')}</p>
-</main>`,
-  });
-};
-
 const renderScanPage = (view = {}, config = SCAN_PAGE, write = null, realm = DEFAULT_REALM, page = {}) => {
   const safeRealm = resolveRealm(realm);
   // ⭐ 2026-11-26（业务负责人）：把「已加的货品」（标题 + 每行金额）从销售表单里
@@ -395,7 +372,6 @@ module.exports = {
   renderSalePaymentStepPage,
   renderScanPage,
   renderScanSkeleton,
-  renderSalesHome,
   renderScanMessagePage,
   renderMinimalPage,
 };

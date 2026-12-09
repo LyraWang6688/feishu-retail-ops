@@ -142,9 +142,6 @@ const TEXTS = Object.freeze({
 
   justSubmittedPrefix: '✅ 上一单已提交',
   justSubmitted: '✅ 上一单已提交（{orderNo}）· 请扫下一个标签',
-  salesHomeTitle: '请扫下一个标签',
-  salesHomeHint: '用飞书「扫一扫」扫下一个标签；也可以在手输框里填编号。',
-  salesHomeJustSubmitted: '✅ 上一单已提交（{orderNo}）',
   // 异步销售：资金页提交后回销售首页，用浮动 toast 告知（不是成功页）
   // 资金页提交后：toast 停留后自动回工作台（她 2026-10-27 的口径）
   degradedSizesNote: '暂时读不到该类别在「尺码管理」里的全部尺码，本页只显示有库存的尺码。',
@@ -557,8 +554,6 @@ const SIZE_SEGMENTS = Object.freeze({
  */
 const EVENTS = Object.freeze({
     // ⭐ 2026-10-13：`/accept`（批次列表页）的分段耗时（她点 4、5 次才过去 ✗）
-    // ⭐ 2026-10-13：销售首页（不带编号）被打开过（手输编号那条也记一条 ✓）
-    salesHomeOpened: 'scan.sales_home.opened',
   viewed: 'scan.page.viewed',
   // ⭐⭐ 2026-10-16（task-58 · 她真机 05:34「扫货品码却出现资金页」）：
   //   `scan.page.viewed` **证明不了**最后渲染了哪一页 —— 资金页接管那条路**也要**先
