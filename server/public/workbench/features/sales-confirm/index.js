@@ -213,12 +213,13 @@ export function mountSalesConfirmPage(container) {
     modalBody.innerHTML = '<h2 class="as-modal-title" id="correction-title">' + T.modalTitle + '</h2>'
       + '<p class="sales-confirm-note">' + escapeHtml(order.order_no || '') + '</p>'
       + '<section class="sales-confirm-block"><h3>' + T.goodsTitle + '</h3>' + (detailHtml || '<p class="hint">-</p>') + '</section>'
-      + '<section class="sales-confirm-block"><h3>' + T.paymentTitle + '</h3>' + (paymentHtml || '<p class="hint">-</p>') + '</section>'
+      // 2026-12-09（业务负责人）：顺序改为 货品 → 配品/赠品 → 资金
       + '<section class="sales-confirm-block"><h3>' + T.giftLabel + ' / ' + T.accessoryLabel + '</h3>'
       + '<label>' + T.giftLabel + '<input data-correction-gift value="' + escapeHtml(order.gift || '') + '"></label>'
       + '<label>' + T.accessoryLabel + '<input data-correction-accessory value="' + escapeHtml(order.accessory || '') + '"></label>'
       + '<label>' + T.accessoryAmountLabel + '<input data-correction-accessory-amount inputmode="decimal" value="'
       + escapeHtml(amountOf(order.accessory_amount)) + '"></label></section>'
+      + '<section class="sales-confirm-block"><h3>' + T.paymentTitle + '</h3>' + (paymentHtml || '<p class="hint">-</p>') + '</section>'
       + '<div class="sales-confirm-summary" data-correction-summary>' + summaryHtml(order) + '</div>'
       + '<div class="sales-confirm-actions"><button type="button" class="btn" data-correction-close>' + T.cancel + '</button>'
       + '<button type="button" class="btn btn--primary" data-correction-save>' + T.save + '</button></div>';
