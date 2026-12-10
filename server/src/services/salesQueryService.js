@@ -107,7 +107,6 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
       : (data.orders || []).flatMap((order) => (order.details || []).map((detail) => ({
         ...detail, recorded_at: order.recorded_at, order_no: order.order_no,
       })));
-    const afterSalesDetails = Array.isArray(data.after_sales_details) ? data.after_sales_details : [];
     const isDelivered = (row) => row.fulfillment_status === SALES_QUERY.deliveredStatus;
     const isUndelivered = (row) => row.fulfillment_status === SALES_QUERY.undeliveredStatus;
     const dayOf = (value) => {
@@ -152,65 +151,39 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
     const delivered = { count: deliveredRows.length, amount: sumAmount(deliveredRows), exchange_count: exchangeRows.length };
     const undelivered = { count: reservedRows.length, amount: sumAmount(reservedRows) };
 
-    // ⭐ 2026-12-03：售后情况（只做总数）。
-    const orderTypeById = new Map();
-    for (const row of [...deliveredRows, ...afterSalesDetails]) {
-      if (row.order_id && Array.isArray(row.order_after_sales_type)) {
-        orderTypeById.set(row.order_id, row.order_after_sales_type);
-      }
-    }
-    const typeOf = (orderId) => orderTypeById.get(orderId) || [];
-    const returnOrders = new Set();
-    const returnItems = [];
-    const moneyOrderIds = new Set([...refundRows, ...retainedRows]
-      .map((row) => row.sales_entry_record_id));
-    for (const row of afterSalesDetails) {
-      if (row.fulfillment_status !== SALES_QUERY.returnedFulfillment) continue;
-      if (!moneyOrderIds.has(row.order_id)) continue;
-      if (!typeOf(row.order_id).includes(SALES_QUERY.returnType)) continue;
-      returnOrders.add(row.order_id);
-      returnItems.push(row);
-    }
-    const moneyOfOrder = (rows, orderIds) => round2(rows
-      .filter((row) => orderIds.has(row.sales_entry_record_id))
-      .reduce((sum, row) => sum + Number(row.amount || 0), 0));
-    let returns = {
-      orders: returnOrders.size,
-      items: returnItems.length,
-      refund_amount: moneyOfOrder(refundRows, returnOrders),
-      retained_amount: moneyOfOrder(retainedRows, returnOrders),
-    };
-    const exchangeOrders = new Set(exchangeRows.map((row) => row.order_id).filter(Boolean));
-    let exchanges = { orders: exchangeOrders.size, items: exchangeRows.length };
-
-    // 售后流水按「售后完成日」取明细；读不到/空表时保留上面的旧汇总兜底。
+    // ⭐ 2026-12-10：售后情况**只认「售后流水」**（删掉旧算法兜底）。
+    //   为什么删：历史已按单补齐（35 行 / 33 单，主表 27 张有售后单 0 缺失）；
+    //   两套口径会打架（单数/金额算法不同），而且兜底是静默的 —— 页面看不出用的是哪套。
+    //   读失败 ⇒ 不再猜数字：returns/exchanges 为 0，并返回 unavailable 让页面明说。
     let afterSalesRows = [];
+    let afterSalesUnavailable = false;
     if (ledgerReader) {
       try {
         afterSalesRows = await ledgerReader.listByCompletedAt({ from: fromText, to: toText, today });
       } catch (error) {
+        afterSalesUnavailable = true;
         logWarn('workbench.sales.after_sales.ledger_read_failed', {
           from: fromText, to: toText, error: String(error?.message || error).slice(0, 200),
         });
       }
+    } else {
+      afterSalesUnavailable = true;
     }
-    if (afterSalesRows.length) {
-      const ledgerReturns = afterSalesRows.filter((row) => row.action === SALES_QUERY.returnType);
-      const ledgerExchanges = afterSalesRows.filter((row) => row.action === SALES_QUERY.exchangeType);
-      const sumMoney = (rows, action) => round2(rows
-        .filter((row) => row.money?.action === action)
-        .reduce((sum, row) => sum + Number(row.money?.amount || 0), 0));
-      returns = {
-        orders: new Set(ledgerReturns.map((row) => row.order_no).filter(Boolean)).size,
-        items: ledgerReturns.length,
-        refund_amount: sumMoney(ledgerReturns, AFTER_SALES_LEDGER.moneyAction.refund),
-        retained_amount: sumMoney(ledgerReturns, AFTER_SALES_LEDGER.moneyAction.retained),
-      };
-      exchanges = {
-        orders: new Set(ledgerExchanges.map((row) => row.order_no).filter(Boolean)).size,
-        items: ledgerExchanges.length,
-      };
-    }
+    const ledgerReturns = afterSalesRows.filter((row) => row.action === SALES_QUERY.returnType);
+    const ledgerExchanges = afterSalesRows.filter((row) => row.action === SALES_QUERY.exchangeType);
+    const sumMoney = (rows, action) => round2(rows
+      .filter((row) => row.money?.action === action)
+      .reduce((sum, row) => sum + Number(row.money?.amount || 0), 0));
+    const returns = {
+      orders: new Set(ledgerReturns.map((row) => row.order_no).filter(Boolean)).size,
+      items: ledgerReturns.length,
+      refund_amount: sumMoney(ledgerReturns, AFTER_SALES_LEDGER.moneyAction.refund),
+      retained_amount: sumMoney(ledgerReturns, AFTER_SALES_LEDGER.moneyAction.retained),
+    };
+    const exchanges = {
+      orders: new Set(ledgerExchanges.map((row) => row.order_no).filter(Boolean)).size,
+      items: ledgerExchanges.length,
+    };
 
     const productId = String(productRecordId || '').trim();
     const ordersInRange = (data.orders || [])
@@ -280,7 +253,7 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
         pending_methods: pendingMethods,
         delivered,
         undelivered,
-        after_sales: { returns, exchanges },
+        after_sales: { returns, exchanges, unavailable: afterSalesUnavailable },
         after_sales_rows: afterSalesRows,
         by_category: groupDetails('category_type'),
         by_type: groupDetails('category_name'),
