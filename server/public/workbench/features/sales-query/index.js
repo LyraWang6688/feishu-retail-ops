@@ -141,7 +141,7 @@ export function overviewHtml(data) {
       ? afterSalesDetailHtml(summary.after_sales_rows)
       : `<div class="sq-after-sales">
       <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.returnsLabel)}</span><b>${returns.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${returns.items} ${escapeHtml(PAGE.texts.itemsUnit)}</b>${returnsMoney.length ? `<small>${escapeHtml(returnsMoney.join(' · '))}</small>` : ''}</div>
-      <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.exchangesLabel)}</span><b>${exchanges.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${exchanges.items} ${escapeHtml(PAGE.texts.itemsUnit)}（补发）</b></div>
+      <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.exchangesLabel)}</span><b>${exchanges.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${exchanges.items} ${escapeHtml(PAGE.texts.itemsUnit)}</b></div>
     </div>`}
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.preorderTakenTitle)}</h2></div>
     ${preorderTakenHtml(summary.preorder_taken)}`;
