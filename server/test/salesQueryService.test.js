@@ -217,3 +217,26 @@ test('AC-SQ15 源码哨兵：售后统计只认「售后流水」，不得再回
   assert.doesNotMatch(src, /after_sales_details/, '销售查询不得再读 after_sales_details 做售后统计');
   assert.match(src, /afterSalesUnavailable = true/, '读失败必须标记 unavailable（不能静默猜数字）');
 });
+test('AC-SQ16 预定拿走：只取预定明细（含已退货），按交付日从新到旧', async () => {
+  const at3 = (text) => Date.parse(text);
+  const data = fixture();
+  data.delivered_details = [
+    { record_id: 'd_pre', order_id: 'e1', order_no: 'XSD-A', number: '832-607', color: '黑色', size: 38,
+      fulfillment_status: '已交付', actual_amount: 269, trade_type: 'SALE_PREPAID',
+      sold_at: at3('2026-12-04T09:56:00+08:00'), delivered_at: at3('2026-12-09T22:58:00+08:00') },
+    { record_id: 'd_cash', order_id: 'e1', order_no: 'XSD-A', number: 'X1', color: '黑色', size: 39,
+      fulfillment_status: '已交付', actual_amount: 320, trade_type: 'SALE_CASH',
+      sold_at: at3('2026-12-04T09:56:00+08:00'), delivered_at: at3('2026-12-09T22:58:00+08:00') },
+    { record_id: 'd_ret', order_id: 'e2', order_no: 'XSD-B', number: '5689', color: '黑色', size: 40,
+      fulfillment_status: '已退货', actual_amount: 298, trade_type: 'SALE_PREPAID',
+      sold_at: at3('2026-11-25T15:40:00+08:00'), delivered_at: at3('2026-11-28T18:10:00+08:00') },
+  ];
+  const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => data }, now: () => TODAY });
+  const out = await svc.getSalesQuery({ from: '2026-11-28', to: '2026-12-09' });
+  const pre = out.summary.preorder_taken;
+  assert.equal(pre.count, 2, '两条预定（含已退货）；现货不进');
+  assert.equal(pre.amount, 567, '269 + 298');
+  assert.deepEqual(pre.rows.map((row) => row.order_no), ['XSD-A', 'XSD-B'], '按交付日从新到旧');
+  assert.equal(pre.rows[0].sold_at, at3('2026-12-04T09:56:00+08:00'), '预定时间用明细销售日');
+  assert.equal(pre.rows[1].status, '已退货', '退货的也要列并带状态');
+});

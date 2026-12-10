@@ -176,3 +176,13 @@
 .sq-order-remark { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px; padding:8px 12px; border-top:1px solid var(--border-light); color:var(--text); font-size:var(--font-size-xs); line-height:1.5; overflow-wrap:anywhere; }
 .sq-order-remark .sq-remark-label { color:var(--text-secondary); flex:none; }
 .sq-order-remark .sq-remark-value { min-width:0; }
+/* 2026-12-10（业务负责人）：售后情况后面的「预定拿走」区（按交付日筛）。 */
+.sq-preorder-summary { margin:0 0 6px; color:var(--text-secondary); font-size:var(--font-size-xs); }
+.sq-preorder-empty { margin:0; color:var(--text-muted); font-size:var(--font-size-sm); }
+.sq-preorder-list { display:grid; gap:6px; }
+.sq-preorder-row { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); }
+.sq-preorder-main { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; }
+.sq-preorder-main span { color:var(--text-secondary); font-size:var(--font-size-sm); }
+.sq-preorder-times { display:flex; flex-wrap:wrap; gap:10px; color:var(--text-muted); font-size:var(--font-size-xs); }
+.sq-preorder-tag { color:var(--danger); }
+.sq-preorder-amount { font-variant-numeric:tabular-nums; }
