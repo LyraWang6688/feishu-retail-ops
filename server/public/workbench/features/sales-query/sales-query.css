@@ -23,10 +23,17 @@
 .sq-revenue b { font-size:24px; line-height:1.2; font-variant-numeric:tabular-nums; }
 .sq-revenue small { color:var(--text-secondary); font-size:var(--font-size-xs); line-height:1.4; }
 .sq-revenue-formula { display:flex; flex-direction:column; gap:2px; margin:2px 0 4px; max-width:100%; overflow-x:auto; }
-.sq-revenue-formula-labels, .sq-revenue-formula-amounts { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr); align-items:baseline; gap:4px; }
+/* 2026-12-10：金额位数变多时，三等分列 + 数字不换行 ⇒ 数字溢出格子、把中间的 = / − 盖住。
+   改法：操作符列给最小宽度 + 列间距 8px；金额字号随视口缩（24 上限、16 下限）；
+   极窄屏（<360px）不再缩字，改成按内容宽度排 + 父级横向滚动。 */
+.sq-revenue-formula-labels, .sq-revenue-formula-amounts { display:grid; grid-template-columns:minmax(0,1fr) minmax(10px,auto) minmax(0,1fr) minmax(10px,auto) minmax(0,1fr); align-items:baseline; column-gap:8px; }
 .sq-revenue-formula-labels span { color:var(--text-secondary); font-size:var(--font-size-xs); text-align:center; white-space:nowrap; }
-.sq-revenue-formula-labels em, .sq-revenue-formula-amounts em { font-style:normal; color:var(--text-muted); font-size:var(--font-size-xs); text-align:center; }
-.sq-revenue-formula-amounts b { font-size:24px; line-height:1.2; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap; }
+.sq-revenue-formula-labels em, .sq-revenue-formula-amounts em { font-style:normal; color:var(--text-muted); font-size:var(--font-size-xs); text-align:center; white-space:nowrap; }
+.sq-revenue-formula-amounts b { font-size:clamp(16px, 4.6vw, 24px); line-height:1.2; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap; }
+@media (max-width:360px) {
+  .sq-revenue-formula-amounts { grid-template-columns:max-content minmax(10px,auto) max-content minmax(10px,auto) max-content; justify-content:space-between; }
+  .sq-revenue-formula-amounts b { font-size:16px; }
+}
 .sq-bar-row { display:grid; grid-template-columns:96px minmax(0,1fr) 96px; gap:8px; align-items:center; margin:9px 0; font-size:var(--font-size-sm); }
 .sq-bar { height:8px; border-radius:999px; background:var(--primary-soft); overflow:hidden; }
 .sq-bar i { display:block; height:100%; border-radius:999px; background:var(--primary); }
