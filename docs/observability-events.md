@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **604** 个事件。按前缀分组：
+共 **605** 个事件。按前缀分组：
 
 ## accessory
 
@@ -424,6 +424,7 @@
 | `purchase.payment_transaction.created` | 1 | src/config/purchaseTransaction.js |
 | `purchase.payment_transaction.failed` | 1 | src/config/purchaseTransaction.js |
 | `purchase.payment_transaction.skipped` | 1 | src/config/purchaseTransaction.js |
+| `purchase.payment.read` | 1 | src/config/permissions.js |
 | `purchase.pending.behavior_unavailable` | 1 | src/services/purchasePendingBatchService.js |
 | `purchase.request.created` | 1 | src/services/purchaseWebhookService.js |
 | `purchase.request.image.attachment_exists` | 2 | src/services/purchase/documentImages.js |
