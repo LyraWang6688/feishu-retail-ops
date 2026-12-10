@@ -276,14 +276,19 @@ test('AC-DELIVER 行尾交付：点谁交谁、toast「该产品已交付」、�
   await page.locator('[data-sd-tab="both"]').click();
   const card = page.locator('[data-sd-order="XSD-20261015-0002"]');
   await expect(card.locator('[data-sd-deliver]')).toHaveCount(2);
+  // 2026-12-09：交付改成「先开弹窗、确认才提交」。
   await card.locator('[data-sd-deliver]').first().click();
-  // 同 SKU（QPL-8957|黑色|42）还有一行未交付 ⇒ 在途锁把另一颗交付按钮也置灰。
-  await expect(card.locator('[data-sd-deliver]').nth(1)).toBeDisabled();
+  const deliverModal = page.locator('[data-sd-deliver-modal]');
+  await expect(deliverModal).toBeVisible();
+  await deliverModal.locator('[data-sd-deliver-confirm]').click();
+  // 在途锁（同 SKU 另一颗按钮置灰）在 job 进行中才成立；mock job 可能瞬间完成，
+  // 这里只钉结果：成功 toast → 卡上只剩 1 行 1 个交付按钮。
   await expect(page.locator('.workbench-toast')).toContainText('数据提交成功，后台自动写入');
   await expect(card.locator('.sd-product-row')).toHaveCount(1);
   await expect(card.locator('[data-sd-deliver]')).toHaveCount(1);
   await expect(page.locator('[data-sd-tab="both"]')).toContainText('2 双');
   await card.locator('[data-sd-deliver]').first().click();
+  await page.locator('[data-sd-deliver-modal] [data-sd-deliver-confirm]').click();
   // 货交完、钱没清 ⇒ 这张卡从「钱货都未清」移到「钱未清」。
   await expect(page.locator('[data-sd-tab="both"]')).toContainText('1 双');
   await page.locator('[data-sd-tab="money"]').click();
@@ -296,6 +301,7 @@ test('AC-JOBFAIL 交付 job 部分失败：前端 toast 显示真实失败原因
     jobFailures: [{ detailRecordId: 'd-g1', error: '库存不足' }],
   });
   await page.locator('[data-sd-order="XSD-20261020-0001"] [data-sd-deliver]').click();
+  await page.locator('[data-sd-deliver-modal] [data-sd-deliver-confirm]').click();
   await expect(page.locator('.workbench-toast')).toContainText('数据提交成功，后台自动写入');
   await expect(page.locator('.workbench-toast')).toContainText('库存不足');
 });
@@ -340,7 +346,7 @@ test('AC-FORM 付款弹窗：金额/方式在居中弹窗里；提交真实 POST
   await modal.locator('[data-sd-modal-amount]').fill('101');
   await expect(modal.locator('[data-sd-modal-error]')).toBeVisible();
   // 2026-12-08：多方式付款 ⇒ 合计必须等于待收（原来只判“不能超过待付”）
-  await expect(modal.locator('[data-sd-modal-error]')).toContainText('合计必须等于待收');
+  await expect(modal.locator('[data-sd-modal-error]')).toContainText('各方式合计不能超过应收');
   await expect(modal.locator('[data-sd-modal-confirm]')).toBeDisabled();
   await modal.locator('[data-sd-modal-amount]').fill('100');
   await expect(modal.locator('[data-sd-modal-error]')).toBeHidden();

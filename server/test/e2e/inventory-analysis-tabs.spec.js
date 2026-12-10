@@ -121,7 +121,7 @@ test('变动分析：只剩库存变动 + 库存流水；实时库存单独一�
   await expect(snapshot).toContainText('门盒');
   await expect(snapshot).toContainText('单鞋');
   await expect(snapshot).toContainText('信踏');
-  await expect(page.getByText('实时快照，不受日期影响')).toBeVisible();
+  await expect(page.getByText('实时快照，不受上方日期影响')).toBeVisible();
   await expect(page.locator('.ledger-filters')).toHaveCount(0);
   expect(calls.some((url) => url.includes('parts=snapshot'))).toBe(true);
 });

@@ -29,14 +29,14 @@ const mock = async (page, { permission = true } = {}) => {
   });
 };
 
-test('销售录单：7 张卡，全部整行铺', async ({ page }) => {
+test('销售录单：7 张卡，全部整行铺（配品销售在每日现金前）', async ({ page }) => {
   await mock(page);
   await page.goto('/workbench/?module=sales&page=sales-entry');
 
   const cards = page.locator('.domain-cards .entry-card');
   await expect(cards).toHaveCount(7);
   await expect(page.locator('.domain-cards .entry-card h3')).toHaveText([
-    '鞋类销售', '售后单', '交割单', '每日现金', '配品销售', '确认单', '草稿单',
+    '鞋类销售', '售后单', '配品销售', '每日现金', '交割单', '确认单', '草稿单',
   ]);
   await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '扫描二维码' })).toHaveCount(2);
@@ -49,14 +49,14 @@ test('销售录单：7 张卡，全部整行铺', async ({ page }) => {
   }
 });
 
-test('分析：5 张卡；卡片在同一个 Tab 内展开；再点分析回到卡片', async ({ page }) => {
+test('分析：6 张卡；卡片在同一个 Tab 内展开；再点分析回到卡片', async ({ page }) => {
   await mock(page);
   await page.goto('/workbench/?module=analysis&page=analysis-home');
 
   const cards = page.locator('[data-analysis-cards] .entry-card');
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(6);
   await expect(page.locator('[data-analysis-cards] h3')).toHaveText([
-    '销售分析', '供应分析', '库存分析', '客户往来', '供应商名录',
+    '实时库存', '销售分析', '供应分析', '变动分析', '客户往来', '供应商名录',
   ]);
   await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
 
@@ -66,5 +66,5 @@ test('分析：5 张卡；卡片在同一个 Tab 内展开；再点分析回到�
 
   await page.getByRole('button', { name: '分析', exact: true }).click();
   await expect(page.locator('[data-analysis-cards]')).toBeVisible();
-  await expect(page.locator('[data-analysis-cards] .entry-card')).toHaveCount(5);
+  await expect(page.locator('[data-analysis-cards] .entry-card')).toHaveCount(6);
 });

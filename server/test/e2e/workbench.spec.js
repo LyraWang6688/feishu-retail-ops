@@ -256,7 +256,7 @@ test('五个领域 tab + 销售录单卡片', async ({ page }) => {
   await expect(page.locator('.main-tab')).toHaveText(['销售', '供应', '库存', '分析', '配置']);
   await expect(page.locator('.domain-cards .entry-card')).toHaveCount(7);
   await expect(page.locator('.domain-cards .entry-card h3')).toHaveText([
-    '鞋类销售', '售后单', '交割单', '每日现金', '配品销售', '确认单', '草稿单',
+    '鞋类销售', '售后单', '配品销售', '每日现金', '交割单', '确认单', '草稿单',
   ]);
   expect(orderRequests).toHaveLength(0);
 
@@ -267,11 +267,11 @@ test('五个领域 tab + 销售录单卡片', async ({ page }) => {
   expect(orderRequests, '原型页不请求订单接口').toHaveLength(0);
 });
 
-test('分析 tab：5 张卡，无子 Tab', async ({ page }) => {
+test('分析 tab：6 张卡（实时库存第一），无子 Tab', async ({ page }) => {
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '分析', exact: true }).click();
   await expect(page.locator('[data-analysis-cards] .entry-card h3')).toHaveText([
-    '销售分析', '供应分析', '库存分析', '客户往来', '供应商名录',
+    '实时库存', '销售分析', '供应分析', '变动分析', '客户往来', '供应商名录',
   ]);
   await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
   await expect(page.getByText(/未知工作台模块/)).toHaveCount(0);
