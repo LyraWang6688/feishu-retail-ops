@@ -135,3 +135,17 @@ test('AC-SQ17 经营概览：预定拿走区在售后情况后面，显示预定
   assert.match(html, /交付 12-09/);
   assert.match(html, /已退货/);
 });
+test('AC-SQ18 交易方式支持横向滚动：长方式名不截断，整行在 scroll-hint 容器里', async () => {
+  const { overviewHtml } = await load();
+  const longName = '100元代金券部分商品适用参考吊牌价89.9';
+  const html = overviewHtml({
+    summary: summary({
+      payment_methods: [{ method: longName, amount: 512.4, count: 6 }, { method: '微信扫码', amount: 100, count: 1 }],
+      pending_methods: [{ method: '抖音团购券', amount: 50, count: 1 }],
+    }),
+  });
+  assert.match(html, /sq-methods-scroll/, '交易方式必须在横滑容器里');
+  assert.match(html, /scroll-hint-wrap/, '要复用销售明细那套右侧渐变提示');
+  assert.match(html, /data-scroll-area/, '要有真正的横滑区域');
+  assert.match(html, new RegExp(longName), '长方式名不能被截断/省略');
+});
