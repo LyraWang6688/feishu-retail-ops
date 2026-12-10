@@ -285,6 +285,7 @@ const EVENTS = Object.freeze([
   'purchase.payment_transaction.created',
   'purchase.payment_transaction.failed',
   'purchase.payment_transaction.skipped',
+  'purchase.payment.read',
   'purchase.pending.behavior_unavailable',
   'purchase.request.created',
   'purchase.request.image.attachment_exists',

@@ -31,6 +31,8 @@ const PERMISSIONS = Object.freeze({
   'sales.correction.any': Object.freeze([ROLES.ADMIN]),
   // 2026-12-04（业务负责人）：每日现金只给「结算人」，管理员也不看。
   'sales.dailyCash.read': Object.freeze([ROLES.SETTLEMENT]),
+  // 2026-12-10（业务负责人）：供应 →「货款」卡只对「结算人」开放（管理员也不看）。
+  'purchase.payment.read': Object.freeze([ROLES.SETTLEMENT]),
 });
 
 const can = (role, permission) => (PERMISSIONS[permission] || []).includes(String(role || '').trim());

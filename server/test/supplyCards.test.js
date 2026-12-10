@@ -1,0 +1,53 @@
+'use strict';
+
+/**
+ * 供应 tab 卡片（2026-12-10 业务负责人口径）：
+ *   · 鞋类 = 3 个按钮（采购 / 验收 / 退货），一行三等分 —— 和「配置 → 货品资料」同形态；
+ *   · 货款 = 单独一张卡，整卡点击跳飞书表单；
+ *   · 货款只对「结算人」开放（管理员也不看，与每日现金同口径）。
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { canAny } = require('../src/config/permissions');
+
+const DOMAINS = fs.readFileSync(
+  path.join(__dirname, '..', 'public/workbench/config/domains.js'),
+  'utf8',
+);
+
+test('AC-SUP-1 鞋类恰好 3 个动作：采购 / 验收 / 退货，且不再含「货款」', () => {
+  const block = DOMAINS.match(/title: '鞋类',([\s\S]*?)\n          \},\n/);
+  assert.ok(block, '必须能找到鞋类卡片配置');
+  const body = block[1];
+  assert.match(body, /label: '采购'/);
+  assert.match(body, /label: '验收'/);
+  assert.match(body, /label: '退货'/);
+  assert.doesNotMatch(body, /label: '货款'/, '货款必须拆成独立卡片，不再在鞋类里');
+  assert.doesNotMatch(body, /actionColumns: 2/, '三个按钮要一行三等分（不能再是 2 列网格）');
+});
+
+test('AC-SUP-2 货款是独立整行卡：整卡 href 跳表单 + 带 permission', () => {
+  const block = DOMAINS.match(/title: '货款',([\s\S]*?)\n          \},\n/);
+  assert.ok(block, '必须能找到货款卡片配置');
+  const body = block[1];
+  assert.match(body, /href: PURCHASE_TRANSACTION_FORM_URL/, '货款要直接跳飞书表单');
+  assert.match(body, /permission: 'purchase\.payment\.read'/, '货款必须挂权限');
+  assert.match(body, /fullWidth: true/);
+});
+
+test('AC-SUP-3 权限矩阵：只有结算人有 purchase.payment.read', () => {
+  assert.equal(canAny(['结算人'], 'purchase.payment.read'), true);
+  for (const role of ['管理员', '店员', '考勤人', '']) {
+    assert.equal(canAny([role], 'purchase.payment.read'), false, role + ' 不该看到货款');
+  }
+});
+
+test('AC-SUP-4 渲染层按 permission 过滤（不是页面里写死角色名）', () => {
+  const launch = fs.readFileSync(
+    path.join(__dirname, '..', 'public/workbench/features/scan/launch.js'),
+    'utf8',
+  );
+  assert.match(launch, /permissions\.includes\(card\.permission\)/);
+});

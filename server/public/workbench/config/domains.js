@@ -126,19 +126,26 @@ export const DOMAIN_TABS = [
         label: '供应',
         kind: 'scan-cards',
         cards: [
-          // 2026-12-04：供应直接是卡片，不再有「录单」子 Tab。
-          //   鞋类四个动作合并为一张整行宽卡，2 行 2 列：采购 / 验收 / 退货 / 货款。
+          // 2026-12-10（业务负责人）：鞋类拆成 3 个按钮（采购 / 验收 / 退货），**一行三等分**
+          //   —— 与「配置 → 货品资料」那张三按钮卡同形态：去掉 actionColumns 的 2 列网格即可。
           {
             icon: '👟',
             title: '鞋类',
             fullWidth: true,
-            actionColumns: 2,
             actions: [
               { label: '采购', href: '/workbench/procurement.html' },
               { label: '验收', href: '/workbench/purchase-acceptance.html' },
               { label: '退货', href: '/workbench/return.html' },
-              { label: '货款', href: PURCHASE_TRANSACTION_FORM_URL },
             ],
+          },
+          // 2026-12-10（业务负责人）：货款单独一张卡，整卡点击直接跳飞书表单；
+          //   只对「结算人」展示（管理员也不看，与每日现金同口径）。
+          {
+            icon: '💰',
+            title: '货款',
+            href: PURCHASE_TRANSACTION_FORM_URL,
+            fullWidth: true,
+            permission: 'purchase.payment.read',
           },
           {
             icon: '🛒',
