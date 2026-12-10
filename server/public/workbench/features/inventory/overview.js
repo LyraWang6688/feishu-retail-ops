@@ -44,15 +44,11 @@ const changeHtml = (change = {}) => {
   const visible = groups.filter((group) => group.records > 0 || group.key !== 'unknown');
   const totalRecords = groups.reduce((sum, group) => sum + Number(group.records || 0), 0);
   const net = Number(change.net_pairs || 0);
-  const sameDay = change.from && change.from === change.to;
-  const hint = sameDay
-    ? fill(T.changeHintSingle, { from: change.from })
-    : fill(T.changeHint, { from: change.from || '', to: change.to || '' });
+  // 2026-12-10（业务负责人）：去掉「库存变动」标题与「统计区间 … 按库存流水创建时间」那行 ——
+  //   tab 已经叫「变动分析」，这行是重复信息。
   const inboundPairs = Number(change.inbound && change.inbound.pairs) || 0;
   const outboundPairs = Number(change.outbound && change.outbound.pairs) || 0;
   return '<section class="ledger-section" data-overview-change>'
-    + '<div class="ledger-section-head"><h2>' + escapeHtml(T.changeTitle) + '</h2>'
-    + '<span class="ledger-hint">' + escapeHtml(hint) + '</span></div>'
     // 2026-12-10（业务负责人）：三张数字卡换成公式（复用销售分析同一套 .formula-* 样式）。
     + '<div class="formula" data-overview-formula role="group" aria-label="' + escapeHtml(T.net) + ' = ' + escapeHtml(T.inbound) + ' − ' + escapeHtml(T.outbound) + '">'
     + '<div class="formula-row formula-labels"><span>' + escapeHtml(T.net) + '</span><em>=</em><span>' + escapeHtml(T.inbound) + '</span><em>−</em><span>' + escapeHtml(T.outbound) + '</span></div>'
