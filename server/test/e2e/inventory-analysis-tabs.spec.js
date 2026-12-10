@@ -82,8 +82,9 @@ test('库存分析：只剩库存变动 + 库存流水；实时库存单独一�
   // A 段「库存现状」已搬走：这一页不能再出现快照。
   await expect(page.locator('[data-overview-snapshot]')).toHaveCount(0);
 
-  await expect(change).toContainText('库存变动');
-  await expect(change).toContainText('统计区间 2026-11-25 · 按库存流水创建时间');
+  // 2026-12-10（业务负责人）：标题「库存变动」与「统计区间 … 按库存流水创建时间」已去掉。
+  await expect(change).not.toContainText('库存变动');
+  await expect(change).not.toContainText('统计区间');
   // 状态调整组头是「X 双 · N 笔」，所以这里不再断言「没有笔」。
   await expect(page.locator('[data-change-group="inbound"]')).toContainText('手工调增');
   await expect(page.locator('[data-change-group="inbound"]')).toContainText('3 双');
