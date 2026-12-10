@@ -33,10 +33,11 @@ const CUSTOMER_FUNDS_TABLE = Object.freeze({
   sync: Object.freeze({
     sourceLabel: 'S交易明细',
     initPrefix: 'INIT:',
-    statuses: Object.freeze({ unpaid: '未收款', retained: '已留存', paid: '已收款', refunded: '已退款', pending: '待平台结算' }),
+    statuses: Object.freeze({ unpaid: '未收款', retained: '已留存', deducted: '已抵扣', paid: '已收款', refunded: '已退款', pending: '待平台结算' }),
     types: Object.freeze({ unpaid: '客户未付款', retained: '客户留存款' }),
     openStatuses: Object.freeze(['未收款', '已留存']),
-    settledStatuses: Object.freeze(['已收款', '已退款']),
+    // 2026-12-10：已抵扣 = 留存被消费，客户往来里算已结清（不再挂客户留存款）。
+    settledStatuses: Object.freeze(['已收款', '已退款', '已抵扣']),
     settledStatus: '已结清',
     openStatus: '未结清',
   }),

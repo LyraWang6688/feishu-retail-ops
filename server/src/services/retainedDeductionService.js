@@ -207,18 +207,18 @@ class RetainedDeductionService {
       progress = await save({ status: 'stock_applied', stock });
     }
 
-    // ④ 原留存记录：金额改成实际抵扣额，状态改已收款，关联原单 + 新单
+    // ④ 原留存记录：金额改成实际抵扣额，状态改**已抵扣**（不是已收款 —— 抵扣不是现金收入），关联原单 + 新单
     const usedAmount = Math.min(prepared.retainedAmount, prepared.newAmount);
     const remainAmount = Number((prepared.retainedAmount - usedAmount).toFixed(2));
     if (!progress?.retained_updated) {
       await this.gateway.update('paymentRecord', prepared.retainedPaymentRecordId, {
         amount: usedAmount,
-        status: CFG.statuses.paid,
+        status: CFG.statuses.deducted,
         salesEntry: relation([prepared.originalEntryId, newEntryId]),
       }, { correlation });
       progress = await save({
         status: 'retained_updated',
-        retained_updated: { amount: usedAmount, status: CFG.statuses.paid },
+        retained_updated: { amount: usedAmount, status: CFG.statuses.deducted },
       });
     }
 

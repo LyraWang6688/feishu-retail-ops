@@ -240,3 +240,14 @@ test('AC-SQ16 预定拿走：只取预定明细（含已退货），按交付日
   assert.equal(pre.rows[0].sold_at, at3('2026-12-04T09:56:00+08:00'), '预定时间用明细销售日');
   assert.equal(pre.rows[1].status, '已退货', '退货的也要列并带状态');
 });
+test('AC-SQ19 已抵扣不计入营业总额（留存被消费不是新收入）', async () => {
+  const data = fixture();
+  data.all_payments.push(
+    { record_id: 'p_deducted', status: '已抵扣', amount: 79, method: '', received_at: at(18, 30), sales_entry_record_id: 'e1' },
+  );
+  const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => data }, now: () => TODAY });
+  const result = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
+  assert.equal(result.summary.revenue, 169, '已抵扣不是现金收入，不计入营业总额');
+  assert.equal(result.summary.net_revenue, 169, '净额也不变');
+  assert.deepEqual(result.summary.retained, { amount: 0, count: 0 }, '已抵扣不再是留存款');
+});
