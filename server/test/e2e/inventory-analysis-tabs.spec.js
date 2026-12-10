@@ -14,7 +14,8 @@ const OVERVIEW = {
     groups: [
       { key: 'inbound', label: '入库', direction: '增加', records: 2, pairs: 3, behaviors: [{ key: 'b1', name: '手工调增', records: 2, pairs: 3 }] },
       { key: 'outbound', label: '出库', direction: '减少', records: 1, pairs: 1, behaviors: [{ key: 'b2', name: '销售减少', records: 1, pairs: 1 }] },
-      { key: 'state', label: '状态调整', direction: '不影响', records: 1, pairs: 0, behaviors: [{ key: 'b3', name: '转样品', records: 1, pairs: 0 }] },
+      // 状态调整：双数 = 笔数（后端 buildChange 就是这么算的；mock 直接给接口数据，要一致）。
+      { key: 'state', label: '状态调整', direction: '不影响', records: 1, pairs: 1, behaviors: [{ key: 'b3', name: '转样品', records: 1, pairs: 1 }] },
       { key: 'unknown', label: '未分类', direction: '', records: 0, pairs: 0, behaviors: [] },
     ],
     truncated: false,
