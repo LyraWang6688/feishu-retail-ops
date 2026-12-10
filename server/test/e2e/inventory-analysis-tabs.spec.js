@@ -121,7 +121,9 @@ test('变动分析：只剩库存变动 + 库存流水；实时库存单独一�
   await expect(snapshot).toContainText('门盒');
   await expect(snapshot).toContainText('单鞋');
   await expect(snapshot).toContainText('信踏');
-  await expect(page.getByText('实时快照，不受上方日期影响')).toBeVisible();
+  // 2026-12-10（业务负责人）：这行提示已删；刷新和标题同字号。
+  await expect(page.getByText('实时快照，不受上方日期影响')).toHaveCount(0);
+  await expect(page.locator('[data-snapshot-refresh]')).toHaveClass(/ledger-refresh-text/);
   await expect(page.locator('.ledger-filters')).toHaveCount(0);
   expect(calls.some((url) => url.includes('parts=snapshot'))).toBe(true);
 });

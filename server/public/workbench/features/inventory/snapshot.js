@@ -70,8 +70,9 @@ export function createInventorySnapshotModule() {
       state.stale = false;
       container.innerHTML = '<div class="ledger-page" data-inventory-snapshot-page>'
         + '<div class="ledger-page-head"><h2>' + escapeHtml(PAGE.texts.snapshotPageTitle) + '</h2>'
-        + '<button class="btn" type="button" data-snapshot-refresh>' + escapeHtml(PAGE.texts.snapshotRefresh) + '</button></div>'
-        + '<p class="ledger-hint">' + escapeHtml(PAGE.texts.snapshotHint) + '</p>'
+        // 2026-12-10（业务负责人）：去掉「实时快照，不受上方日期影响」这句；
+        //   刷新做成和标题同字号的文字按钮（不要带边框的大按钮）。
+        + '<button class="ledger-refresh-text" type="button" data-snapshot-refresh>' + escapeHtml(PAGE.texts.snapshotRefresh) + '</button></div>'
         + '<div data-snapshot-body></div></div>';
       container.querySelector('[data-snapshot-refresh]')?.addEventListener('click', () => { void load(); });
       void load();
