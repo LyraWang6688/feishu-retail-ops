@@ -93,9 +93,10 @@ export const DOMAIN_TABS = [
               { label: '输入货号', href: '/workbench/manual-entry.html?realm=afterSales' },
             ],
           },
-          { icon: '🧾', title: '交割单', href: '/workbench/sales-delivery.html', fullWidth: true },
-          { icon: '💵', title: '每日现金', href: '/workbench/sales-daily-cash.html', permission: 'sales.dailyCash.read', fullWidth: true },
+          // 2026-12-10（业务负责人）：配品销售与交割单**对调**（配品销售在上、交割单在下，每日现金不动）。
           { icon: '🛒', title: '配品销售', href: '/workbench/accessory-sale.html', fullWidth: true },
+          { icon: '💵', title: '每日现金', href: '/workbench/sales-daily-cash.html', permission: 'sales.dailyCash.read', fullWidth: true },
+          { icon: '🧾', title: '交割单', href: '/workbench/sales-delivery.html', fullWidth: true },
           { icon: '✅', title: '确认单', href: '/workbench/sales-confirm.html', fullWidth: true },
           { icon: '📝', title: '草稿单', href: '/workbench/sales-drafts.html', fullWidth: true },
         ],
