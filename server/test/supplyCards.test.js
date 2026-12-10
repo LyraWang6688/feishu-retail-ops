@@ -58,3 +58,10 @@ test('AC-SUP-5 销售 tab 卡顺序：配品销售 → 每日现金 → 交割�
   assert.ok(at('配品销售') < at('每日现金'), '配品销售要在每日现金之前');
   assert.ok(at('每日现金') < at('交割单'), '每日现金要在交割单之前（等于配品销售与交割单对调）');
 });
+test('AC-SUP-6 供应 tab 卡顺序：鞋类 → 配品 → 货款（2026-12-10）', () => {
+  const block = DOMAINS.slice(DOMAINS.indexOf('// ── ③ 供应'), DOMAINS.indexOf('// ── ④ 配置'));
+  const at = (title) => block.indexOf("title: '" + title + "'");
+  assert.ok(at('鞋类') > 0 && at('配品') > 0 && at('货款') > 0, '三张卡都要在');
+  assert.ok(at('鞋类') < at('配品'), '配品要在货款之前');
+  assert.ok(at('配品') < at('货款'), '货款排最后');
+});

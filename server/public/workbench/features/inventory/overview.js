@@ -106,14 +106,15 @@ const missingNote = (missing = {}) => {
   return parts.length ? '<p class="ledger-footnote">' + escapeHtml(fill(T.missingNote, { parts: parts.join(' · ') })) + '</p>' : '';
 };
 
-const snapshotHtml = (snapshot = {}) => {
+const snapshotHtml = (snapshot = {}, options = {}) => {
   const seasons = snapshot.seasons || {};
   const current = snapshot.current || {};
   const currentLabel = seasons.current && seasons.current.label ? seasons.current.label : '';
   const states = Array.isArray(current.states) ? current.states : [];
+  const head = options.head === false ? '' : '<div class="ledger-section-head"><h2>' + escapeHtml(T.snapshotTitle) + '</h2>'
+    + '<span class="ledger-hint">' + escapeHtml(T.snapshotHint) + '</span></div>';
   return '<section class="ledger-section" data-overview-snapshot>'
-    + '<div class="ledger-section-head"><h2>' + escapeHtml(T.snapshotTitle) + '</h2>'
-    + '<span class="ledger-hint">' + escapeHtml(T.snapshotHint) + '</span></div>'
+    + head
     + '<div class="ledger-season-cards">' + seasonCard(seasons.current) + seasonCard(seasons.off) + '</div>'
     + '<div class="ledger-state-row">' + states.map((state) => stateCard(state, Number(current.pairs || 0))).join('') + '</div>'
     + '<div class="ledger-structure">'
@@ -125,7 +126,10 @@ const snapshotHtml = (snapshot = {}) => {
     + '</section>';
 };
 
+// 2026-12-10：A 段「库存现状」搬去分析 tab 的「实时库存」卡后，
+//   库存分析（改名「变动分析」）里只剩 B 段。
 export const overviewHtml = (data = {}) => '<div class="ledger-overview" data-overview>'
   + changeHtml(data.change)
-  + snapshotHtml(data.snapshot)
   + '</div>';
+
+export { snapshotHtml };

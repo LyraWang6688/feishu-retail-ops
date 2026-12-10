@@ -139,15 +139,6 @@ export const DOMAIN_TABS = [
               { label: '退货', href: '/workbench/return.html' },
             ],
           },
-          // 2026-12-10（业务负责人）：货款单独一张卡，整卡点击直接跳飞书表单；
-          //   只对「结算人」展示（管理员也不看，与每日现金同口径）。
-          {
-            icon: '💰',
-            title: '货款',
-            href: PURCHASE_TRANSACTION_FORM_URL,
-            fullWidth: true,
-            permission: 'purchase.payment.read',
-          },
           {
             icon: '🛒',
             title: '配品',
@@ -156,6 +147,16 @@ export const DOMAIN_TABS = [
               { label: '采购', href: '/workbench/accessory-purchase.html' },
               { label: '验收', href: '/workbench/accessory-purchase-acceptance.html' },
             ],
+          },
+          // 2026-12-10（业务负责人）：货款单独一张卡，整卡点击直接跳飞书表单；
+          //   只对「结算人」展示（管理员也不看，与每日现金同口径）。
+          //   顺序：鞋类 → 配品 → 货款。
+          {
+            icon: '💰',
+            title: '货款',
+            href: PURCHASE_TRANSACTION_FORM_URL,
+            fullWidth: true,
+            permission: 'purchase.payment.read',
           },
         ],
       },
@@ -224,9 +225,12 @@ export const DOMAIN_TABS = [
         label: '分析',
         kind: 'analysis-hub',
         cards: [
+          // 2026-12-10（业务负责人）：第一张是「实时库存」（原库存分析里的库存现状搬出来）；
+          //   「库存分析」改名「变动分析」（只剩库存变动 + 库存流水）。
+          { id: 'inventory-status', icon: '📦', title: '实时库存', module: 'inventory-snapshot' },
           { id: 'sales-analysis', icon: '📊', title: '销售分析', module: 'sales-query' },
           { id: 'supplier-analysis', icon: '🚚', title: '供应分析', module: 'supplier-balance' },
-          { id: 'inventory-analysis', icon: '📦', title: '库存分析', module: 'inventory-ledger' },
+          { id: 'inventory-analysis', icon: '📈', title: '变动分析', module: 'inventory-ledger' },
           { id: 'customer-funds', icon: '💰', title: '客户往来', module: 'customer-funds' },
           { id: 'supplier-directory', icon: '📇', title: '供应商名录', href: SUPPLIER_DIRECTORY_URL },
         ],

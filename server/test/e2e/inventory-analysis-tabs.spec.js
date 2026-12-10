@@ -39,50 +39,47 @@ const OVERVIEW = {
   },
 };
 
-test('库存分析：总览（变动→现状）/ 流水标签，查询栏固定，日期栏不新增', async ({ page }) => {
+const mockApi = async (page) => page.route('**/api/**', async (route) => {
+  const url = new URL(route.request().url());
+  const path = url.pathname;
+  if (path === '/api/auth/feishu/me') return route.fulfill(json({ enabled: true, authenticated: true, user: { name: 'E2E' } }));
+  if (path === '/api/workbench/scan-entry') return route.fulfill(json({ success: true, canScan: false }));
+  if (path === '/api/workbench/ui-tap') return route.fulfill({ status: 204, body: '' });
+  if (path === '/api/workbench/inventory/overview') return route.fulfill(json(OVERVIEW));
+  if (path === '/api/workbench/inventory/ledger') return route.fulfill(json({
+    success: true,
+    from: '2026-11-22',
+    to: '2026-11-22',
+    total: 1,
+    truncated: false,
+    rows: [{
+      created_at: '2026-11-22T04:50:00.000Z',
+      behavior: '销售减少',
+      number: '1033-8|棕色|女|超长货号用于测试横向滚动',
+      size: '39',
+      quantity_change: 1,
+    }],
+  }));
+  return route.fulfill(json({ success: true }));
+});
+
+test('变动分析：只剩库存变动 + 库存流水；实时库存单独一张卡（无日期栏）', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 800 });
-  await page.route('**/api/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === '/api/auth/feishu/me') return route.fulfill(json({ enabled: true, authenticated: true, user: { name: 'E2E' } }));
-    if (path === '/api/workbench/scan-entry') return route.fulfill(json({ success: true, canScan: false }));
-    if (path === '/api/workbench/ui-tap') return route.fulfill({ status: 204, body: '' });
-    if (path === '/api/workbench/inventory/overview') return route.fulfill(json(OVERVIEW));
-    if (path === '/api/workbench/inventory/ledger') return route.fulfill(json({
-      success: true,
-      from: '2026-11-22',
-      to: '2026-11-22',
-      total: 1,
-      truncated: false,
-      rows: [{
-        created_at: '2026-11-22T04:50:00.000Z',
-        behavior: '销售减少',
-        number: '1033-8|棕色|女|超长货号用于测试横向滚动',
-        size: '39',
-        quantity_change: 1,
-      }],
-    }));
-    return route.fulfill(json({ success: true }));
-  });
+  await mockApi(page);
   await page.goto('/workbench/?module=analysis&page=analysis-home', { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: '库存分析' }).click();
+
+  // 2026-12-10：第一张卡是「实时库存」；原「库存分析」改名「变动分析」。
+  await expect(page.getByRole('button', { name: '实时库存' })).toBeVisible();
+  await page.getByRole('button', { name: '变动分析' }).click();
 
   await expect(page.locator('[data-ledger-tab]').first()).toBeVisible();
   await expect(page.locator('[data-ledger-tab]')).toHaveText(['库存总览', '库存流水']);
-  // 日期栏沿用页面上已有那一个：总览不新增第二个控件。
   await expect(page.locator('.ledger-filters')).toHaveCount(1);
-  await expect(page.locator('.ledger-filters')).toBeVisible();
 
   const change = page.locator('[data-overview-change]');
-  const snapshot = page.locator('[data-overview-snapshot]');
   await expect(change).toBeVisible();
-  await expect(snapshot).toBeVisible();
-
-  // B 段在前、A 段在后（业务负责人 2026-11-25 定）。
-  const order = await page.evaluate(() => ({
-    change: document.querySelector('[data-overview-change]').getBoundingClientRect().top,
-    snapshot: document.querySelector('[data-overview-snapshot]').getBoundingClientRect().top,
-  }));
-  expect(order.change).toBeLessThan(order.snapshot);
+  // A 段「库存现状」已搬走：这一页不能再出现快照。
+  await expect(page.locator('[data-overview-snapshot]')).toHaveCount(0);
 
   await expect(change).toContainText('库存变动');
   await expect(change).toContainText('统计区间 2026-11-25 · 按库存流水创建时间');
@@ -93,12 +90,6 @@ test('库存分析：总览（变动→现状）/ 流水标签，查询栏固定
   await expect(page.locator('[data-change-group="state"]')).toContainText('转样品');
   await expect(page.locator('[data-change-group="state"]')).toContainText('不影响库存总量');
   await expect(page.locator('.ledger-metric--net')).toContainText('+2 双');
-
-  await expect(snapshot).toContainText('库存现状');
-  await expect(snapshot).toContainText('实时快照，不受上方日期影响');
-  await expect(snapshot).toContainText('门盒');
-  await expect(snapshot).toContainText('单鞋');
-  await expect(snapshot).toContainText('信踏');
 
   await page.locator('[data-ledger-tab="ledger"]').click();
   await expect(page.locator('.ledger-table')).toBeVisible();
@@ -116,4 +107,21 @@ test('库存分析：总览（变动→现状）/ 流水标签，查询栏固定
   expect(boxes.stickyTop).toBeGreaterThanOrEqual(boxes.mainBottom - 2);
   await expect(page.locator('.ledger-filters')).toBeVisible();
   await expect(page.locator('.ledger-tabs')).toBeVisible();
+
+  // 实时库存：快照单独一页，没有日期栏，只请求 parts=snapshot。
+  const calls = [];
+  await page.route('**/api/workbench/inventory/overview**', (route) => {
+    calls.push(route.request().url());
+    return route.fulfill(json(OVERVIEW));
+  });
+  await page.goto('/workbench/?module=analysis&page=analysis-home', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: '实时库存' }).click();
+  const snapshot = page.locator('[data-overview-snapshot]');
+  await expect(snapshot).toBeVisible();
+  await expect(snapshot).toContainText('门盒');
+  await expect(snapshot).toContainText('单鞋');
+  await expect(snapshot).toContainText('信踏');
+  await expect(page.getByText('实时快照，不受上方日期影响')).toBeVisible();
+  await expect(page.locator('.ledger-filters')).toHaveCount(0);
+  expect(calls.some((url) => url.includes('parts=snapshot'))).toBe(true);
 });

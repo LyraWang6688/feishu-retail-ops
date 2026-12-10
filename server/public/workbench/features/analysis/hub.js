@@ -2,6 +2,7 @@ import { escapeHtml } from '../../core/formatters.js';
 import { createSalesQueryModule } from '../sales-query/index.js';
 import { createSupplierBalanceModule } from '../domains/supplierBalance.js';
 import { createInventoryLedgerModule } from '../inventory/ledger.js';
+import { createInventorySnapshotModule } from '../inventory/snapshot.js';
 import { createCustomerFundsModule } from '../domains/customerFunds.js';
 
 /**
@@ -10,6 +11,7 @@ import { createCustomerFundsModule } from '../domains/customerFunds.js';
  * 没有返回按钮：再点一次一级「分析」Tab = 回到这 5 张卡（沿用库存的交互）。
  */
 const factories = {
+  'inventory-snapshot': () => createInventorySnapshotModule(),
   'sales-query': () => createSalesQueryModule(),
   'supplier-balance': () => createSupplierBalanceModule(),
   'inventory-ledger': () => createInventoryLedgerModule(),

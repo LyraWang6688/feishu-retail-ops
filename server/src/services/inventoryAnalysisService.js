@@ -350,8 +350,21 @@ const createInventoryAnalysisService = ({ gateway, now = () => new Date() } = {}
     };
   };
 
-  const getOverview = async ({ from = '', to = '' } = {}) => {
+  const getOverview = async ({ from = '', to = '', parts = '' } = {}) => {
+    const mode = String(parts || INVENTORY_ANALYSIS.overviewParts.all).trim();
+    if (mode !== INVENTORY_ANALYSIS.overviewParts.all && mode !== INVENTORY_ANALYSIS.overviewParts.snapshot) {
+      throw badRequest(INVENTORY_ANALYSIS.invalidPartsMessage);
+    }
     const range = validateRange(from, to);
+    // 实时库存卡只要快照：只读「实时库存 + 货品索引」，不读流水/行为表。
+    if (mode === INVENTORY_ANALYSIS.overviewParts.snapshot) {
+      const [liveRecords, productIndex] = await Promise.all([readLiveRecords(), readProductIndex()]);
+      return {
+        parts: mode,
+        range: { from: range.from, to: range.to, days: range.days },
+        snapshot: buildSnapshot(liveRecords, productIndex),
+      };
+    }
     const [liveRecords, behaviorMap, ledger, productIndex] = await Promise.all([
       readLiveRecords(),
       readBehaviorMap(),
@@ -359,6 +372,7 @@ const createInventoryAnalysisService = ({ gateway, now = () => new Date() } = {}
       readProductIndex(),
     ]);
     return {
+      parts: mode,
       range: { from: range.from, to: range.to, days: range.days },
       snapshot: buildSnapshot(liveRecords, productIndex),
       change: buildChange({

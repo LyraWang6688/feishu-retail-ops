@@ -203,3 +203,27 @@ test('流水超过上限 ⇒ 截断标记 + limit', async () => {
   assert.equal(change.limit, 20000);
   assert.equal(change.inbound.records, 20000);
 });
+test('parts=snapshot：只读实时库存，不读流水/行为表（实时库存卡专用）', async () => {
+  const gateway = gatewayFor({
+    live: baseLive(),
+    products: baseProducts(),
+    suppliers: baseSuppliers(),
+    behaviors: baseBehaviors(),
+    ledger: [],
+  });
+  const service = serviceFor(gateway);
+  const out = await service.getOverview({ parts: 'snapshot' });
+  assert.equal(out.parts, 'snapshot');
+  assert.ok(out.snapshot, '必须返回快照');
+  assert.equal(out.change, undefined, '快照模式不返回库存变动');
+  assert.equal(gateway.calls.ledgerFilter + gateway.calls.ledgerAll, 0, '不读流水（这是最贵的一步）');
+  assert.equal(gateway.calls.behavior, 0, '不读行为表');
+  assert.equal(gateway.calls.live, 1, '读一次实时库存');
+});
+
+test('parts 非法 ⇒ 400，不去读任何表', async () => {
+  const gateway = gatewayFor({ live: baseLive() });
+  const service = serviceFor(gateway);
+  await assert.rejects(() => service.getOverview({ parts: 'nope' }), /库存总览参数无效/);
+  assert.equal(gateway.calls.live, 0);
+});
