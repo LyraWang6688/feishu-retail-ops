@@ -29,6 +29,7 @@ const createAccessoryPurchaseService = (options = {}) => {
   const references = options.references || new V1ReferenceResolver(gateway);
   const paymentTransactions = options.paymentTransactions || createPurchaseTransactionService({ gateway });
   const documents = options.documents || createAccessoryPurchaseDocumentService({ gateway, client: options.client });
+  const orderBatches = options.orderBatches || new PurchaseOrderBatchService({ gateway });
   const now = options.now || (() => new Date());
 
   const tables = () => V1_BITABLE_SCHEMA.tables;
@@ -115,10 +116,21 @@ const createAccessoryPurchaseService = (options = {}) => {
     }
     const actualAmount = positiveAmount(amount);
     if (!actualAmount) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.amountRequired), { statusCode: 400 });
-    await gateway.update('purchaseOrderBatch', batch.record_id, {
-      actualAmount, arrivalDate: now().getTime(),
-      ...personPatch({ tableKey: 'purchaseOrderBatch', fieldKey: 'acceptedBy', operatorOpenId: openId }),
-    }, { correlation: { batch_no: batchNo } });
+    // 2026-12-10（业务负责人）：配品**全部明细验收完成**时，供应主表的「发生行为」必须改成「入库」。
+    //   与鞋类验收同一份实现（PurchaseOrderBatchService.markArrived），不另写一套；
+    //   金额/验收人和「行为=入库」一次写完（extraValues），避免半截状态。
+    const inbound = await references.resolveBehavior(PURCHASE_BEHAVIORS.inbound);
+    const inboundId = String(inbound?.recordId || '').trim();
+    if (!inboundId) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.inboundBehaviorMissing), { statusCode: 500 });
+    await orderBatches.markArrived(batchNo, {
+      behaviorRecordId: inboundId,
+      arrivalDate: now().toISOString(),
+      extraValues: {
+        actualAmount,
+        ...personPatch({ tableKey: 'purchaseOrderBatch', fieldKey: 'acceptedBy', operatorOpenId: openId }),
+      },
+      correlation: { batch_no: batchNo },
+    });
     const supplierName = pickText(batch, batchFields().supplier);
     const supplier = (await listSuppliers()).find((row) => row.name === supplierName);
     if (!supplier) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.supplierRecordMissing), { statusCode: 400 });

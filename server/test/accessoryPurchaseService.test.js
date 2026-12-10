@@ -53,23 +53,32 @@ test('配品报货 service：写供应主表头 + 配品采购明细，不写数
   assert.equal('acceptanceStatus' in details[0], false);
 });
 
-test('配品逐行验收：最后一行完成才写头行金额 + P交易', async () => {
-  const { gateway, updates, batches } = makeGateway();
+test('配品逐行验收：最后一行完成才写头行金额 + P交易 + 行为=入库', async () => {
+  const { gateway, batches } = makeGateway();
   batches.push({ record_id: 'bat1', fields: { 报货批次号: 'B-1', 采购类型: '配品', 供应商: '王丰收' } });
   const payments = [];
+  const arrivals = [];
   const service = createAccessoryPurchaseService({
     gateway,
+    references: { async resolveBehavior(code) { return { recordId: 'bh_' + code }; } },
+    orderBatches: { async markArrived(batchNo, options) { arrivals.push([batchNo, options]); return { updated: true }; } },
     paymentTransactions: { async writeForSupplier(arg) { payments.push(arg); } },
     now: () => new Date('2026-12-06T03:00:00.000Z'),
   });
   const first = await service.acceptLine({ openId: 'ou1', batchNo: 'B-1', detailId: 'B-01', amount: 99 });
   assert.equal(first.completed, false);
   assert.deepEqual(payments, []);
+  assert.equal(arrivals.length, 0, '只验了一部分 ⇒ 不能改成入库');
   const second = await service.acceptLine({ openId: 'ou1', batchNo: 'B-1', detailId: 'B-02', amount: 99 });
   assert.equal(second.completed, true);
   assert.equal(payments.length, 1);
   assert.equal(payments[0].supplierRecordId, 'sup1');
-  const headerUpdate = updates.find(([key, id, values]) => key === 'purchaseOrderBatch' && id === 'bat1' && values.actualAmount === 99);
-  assert.ok(headerUpdate);
-  assert.equal(headerUpdate[2].actualQuantity, undefined);
+  // 2026-12-10：全部验收完成 ⇒ 与鞋类同一份实现 markArrived，把「发生行为」改成入库，
+  //   并把金额/验收人一起写（extraValues），避免「金额写了、行为没写」。
+  assert.equal(arrivals.length, 1);
+  const [batchNo, options] = arrivals[0];
+  assert.equal(batchNo, 'B-1');
+  assert.equal(options.behaviorRecordId, 'bh_PURCHASE_IN');
+  assert.equal(options.extraValues.actualAmount, 99);
+  assert.ok(options.arrivalDate, '必须写出入库日');
 });

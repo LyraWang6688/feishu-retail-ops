@@ -12,6 +12,7 @@
  * 避免历史批次全量展示时的 N+1 查询。
  */
 const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
+const { purchaseKindOf } = require('../config/purchaseKinds');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { textValue, linkedRecordIds } = require('./v1BitableGateway');
 const { dayStart } = require('./procurementPageData');
@@ -78,6 +79,8 @@ const createProcurementSubmittedService = ({
       supplier_name: textValue(batch?.fields?.[fields.supplier]).trim(),
       submitted_at: Number(batch?.fields?.[fields.createdAt]) || null,
       is_order: behaviorCodes.includes(PURCHASE_BEHAVIORS.order),
+      // 2026-12-10：采购页「已报货/预览」只列鞋类；配品批次有自己的页面。
+      purchase_type: textValue(batch?.fields?.[fields.purchaseType]).trim(),
       is_reporter: personIdsOf(batch?.fields?.[fields.reportedBy]),
       record_id: batch?.record_id || '',
     };
@@ -102,10 +105,13 @@ const createProcurementSubmittedService = ({
     ]);
     const todayStart = dayStart(now(), 480);
     const todayEnd = todayStart + 24 * 60 * 60 * 1000;
+    const shoeLabel = purchaseKindOf('shoe')?.label || '';
     const rows = (batches || [])
       .map((batch) => summaryOf(batch, codes))
       .filter((row) => row.batch_no && row.is_order && row.is_reporter.includes(open))
-      .map(({ is_order, is_reporter, ...row }) => ({
+      // 2026-12-10：按「采购类型 = 鞋类」过滤（配置化，不写死中文）——配品批次不再混进鞋类预览区。
+      .filter((row) => !shoeLabel || row.purchase_type === shoeLabel)
+      .map(({ is_order, is_reporter, purchase_type, ...row }) => ({
         ...row,
         is_today: row.submitted_at != null && row.submitted_at >= todayStart && row.submitted_at < todayEnd,
       }))
