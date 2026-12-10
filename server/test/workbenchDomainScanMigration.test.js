@@ -32,7 +32,8 @@ test('新 IA：一级 tab = 销售 · 供应 · 库存 · 分析 · 配置，没
 test('新 IA：销售 / 供应直接是卡片；分析 5 张卡；库存直接是调整模块', () => {
   const domains = read('public/workbench/config/domains.js');
   // 销售：9 张卡，无订单列表子 tab
-  const salesTitles = ['鞋类销售', '售后单', '交割单', '每日现金', '配品销售', '确认单', '草稿单'];
+  // 2026-12-10（业务负责人）：配品销售与交割单对调 ⇒ 配品销售 → 每日现金 → 交割单。
+  const salesTitles = ['鞋类销售', '售后单', '配品销售', '每日现金', '交割单', '确认单', '草稿单'];
   for (const title of salesTitles) {
     assert.ok(domains.includes("title: '" + title + "'"), '销售缺卡片：' + title);
   }

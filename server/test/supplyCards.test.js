@@ -51,3 +51,10 @@ test('AC-SUP-4 渲染层按 permission 过滤（不是页面里写死角色名�
   );
   assert.match(launch, /permissions\.includes\(card\.permission\)/);
 });
+test('AC-SUP-5 销售 tab 卡顺序：配品销售 → 每日现金 → 交割单（2026-12-10 对调）', () => {
+  const block = DOMAINS.slice(DOMAINS.indexOf("label: '销售'"), DOMAINS.indexOf('// ── ② 库存'));
+  const at = (title) => block.indexOf("title: '" + title + "'");
+  assert.ok(at('配品销售') > 0 && at('每日现金') > 0 && at('交割单') > 0, '三张卡都要在');
+  assert.ok(at('配品销售') < at('每日现金'), '配品销售要在每日现金之前');
+  assert.ok(at('每日现金') < at('交割单'), '每日现金要在交割单之前（等于配品销售与交割单对调）');
+});
