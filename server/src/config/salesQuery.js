@@ -14,6 +14,8 @@ const SALES_QUERY = Object.freeze({
   retainedStatus: '已留存',
   unpaidStatus: '未收款',
   // 售后情况用到的字面量（售后类型 / 明细状态）
+  // 2026-12-10：预定拿走区按交易类型筛（明细「交易类型」→ 行为管理 code）。
+  preorderTradeType: 'SALE_PREPAID',
   returnType: '退货',
   exchangeType: '换货',
   returnedFulfillment: '已退货',

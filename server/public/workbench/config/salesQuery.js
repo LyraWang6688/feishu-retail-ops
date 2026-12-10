@@ -68,6 +68,13 @@ export const SALES_QUERY_PAGE = Object.freeze({
     afterSalesVolume: '退换货',
     exchangeIncluded: '其中换货补发',
     afterSalesTitle: '售后情况',
+    // 2026-12-10（业务负责人）：售后情况后面加「预定拿走」区（按交付日筛）。
+    preorderTakenTitle: '预定拿走',
+    preorderTakenEmpty: '这段时间没有预定拿走',
+    preorderTakenSummary: '共 {n} 双 · ¥{amount}',
+    preorderAtLabel: '预定',
+    deliveredAtLabel: '交付',
+    returnedTag: '已退货',
     // 2026-12-10：删掉旧算法兜底后，读失败不再猜数字 —— 页面要明说。
     afterSalesUnavailable: '售后流水读取失败，暂时无法统计',
     afterSalesAt: '售后',

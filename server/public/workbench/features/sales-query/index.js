@@ -142,7 +142,32 @@ export function overviewHtml(data) {
       : `<div class="sq-after-sales">
       <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.returnsLabel)}</span><b>${returns.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${returns.items} ${escapeHtml(PAGE.texts.itemsUnit)}</b>${returnsMoney.length ? `<small>${escapeHtml(returnsMoney.join(' · '))}</small>` : ''}</div>
       <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.exchangesLabel)}</span><b>${exchanges.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${exchanges.items} ${escapeHtml(PAGE.texts.itemsUnit)}（补发）</b></div>
-    </div>`}`;
+    </div>`}
+    <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.preorderTakenTitle)}</h2></div>
+    ${preorderTakenHtml(summary.preorder_taken)}`;
+}
+
+function preorderTakenHtml(section = {}) {
+  const rows = Array.isArray(section.rows) ? section.rows : [];
+  const money = (value) => '¥' + Number(value || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+  if (!rows.length) return `<p class="sq-preorder-empty">${escapeHtml(PAGE.texts.preorderTakenEmpty)}</p>`;
+  const summary = PAGE.texts.preorderTakenSummary
+    .replace('{n}', String(Number(section.count || 0)))
+    .replace('{amount}', money(section.amount).slice(1));
+  const list = rows.map((row) => {
+    const item = [row.number || row.product, row.color, row.size === '' ? '' : row.size + PAGE.texts.sizeUnit]
+      .filter(Boolean).join(' · ');
+    return `<div class="sq-preorder-row" data-sq-preorder>
+      <div class="sq-preorder-main"><b>${escapeHtml(row.order_no || '')}</b><span>${escapeHtml(item)}</span></div>
+      <div class="sq-preorder-times">
+        <span>${escapeHtml(PAGE.texts.preorderAtLabel)} ${escapeHtml(shortDate(row.sold_at))}</span>
+        <span>${escapeHtml(PAGE.texts.deliveredAtLabel)} ${escapeHtml(shortDate(row.delivered_at))}</span>
+        ${row.status === PAGE.texts.returnedTag ? `<span class="sq-preorder-tag">${escapeHtml(PAGE.texts.returnedTag)}</span>` : ''}
+      </div>
+      <b class="sq-preorder-amount">${escapeHtml(money(row.amount))}</b>
+    </div>`;
+  }).join('');
+  return `<p class="sq-preorder-summary">${escapeHtml(summary)}</p><div class="sq-preorder-list">${list}</div>`;
 }
 
 function detailsHtml(data, product) {

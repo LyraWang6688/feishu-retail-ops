@@ -110,3 +110,27 @@ test('AC-SQ12 售后流水：逐条展示原成交、退款/留存、换货新�
   assert.doesNotMatch(html, /退货 0 单 · 0 双/);
 });
 
+test('AC-SQ17 经营概览：预定拿走区在售后情况后面，显示预定/交付时间与已退货标记', async () => {
+  const { overviewHtml } = await load();
+  const html = overviewHtml({
+    summary: summary({
+      after_sales: { returns: { orders: 0, items: 0, refund_amount: 0, retained_amount: 0 }, exchanges: { orders: 0, items: 0 }, unavailable: false },
+      after_sales_rows: [],
+      preorder_taken: {
+        count: 2,
+        amount: 567,
+        rows: [
+          { order_no: 'XSD-A', number: '832-607', color: '黑色', size: 38, amount: 269, sold_at: Date.parse('2026-12-04T09:56:00+08:00'), delivered_at: Date.parse('2026-12-09T22:58:00+08:00'), status: '已交付' },
+          { order_no: 'XSD-B', number: '5689', color: '黑色', size: 40, amount: 298, sold_at: Date.parse('2026-11-25T15:40:00+08:00'), delivered_at: Date.parse('2026-11-28T18:10:00+08:00'), status: '已退货' },
+        ],
+      },
+    }),
+  });
+  assert.match(html, /预定拿走/);
+  assert.ok(html.indexOf('售后情况') < html.indexOf('预定拿走'), '预定拿走必须在售后情况后面');
+  assert.match(html, /共 2 双 · ¥567/);
+  assert.match(html, /XSD-A/);
+  assert.match(html, /预定 12-04/);
+  assert.match(html, /交付 12-09/);
+  assert.match(html, /已退货/);
+});

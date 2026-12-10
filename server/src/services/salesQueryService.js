@@ -151,6 +151,29 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
     const delivered = { count: deliveredRows.length, amount: sumAmount(deliveredRows), exchange_count: exchangeRows.length };
     const undelivered = { count: reservedRows.length, amount: sumAmount(reservedRows) };
 
+    // ⭐ 2026-12-10（业务负责人）：「预定拿走」= 预定明细里**交付日**落在区间的那些。
+    //   口径：按交付日筛（预定时间可能更早）；已交付 / 已退货都算（拿走过就算，退货的标一下）。
+    //   ⚠️ 用 deliveredSource（交付日区间读，含已退货），不是 deliveredRows（它只留"已交付"）。
+    const preorderTakenRows = deliveredSource
+      .filter((row) => String(row.trade_type || '').trim() === SALES_QUERY.preorderTradeType)
+      .filter((row) => row.delivered_at != null)
+      .sort((left, right) => Number(right.delivered_at || 0) - Number(left.delivered_at || 0));
+    const preorderTaken = {
+      count: preorderTakenRows.length,
+      amount: sumAmount(preorderTakenRows),
+      rows: preorderTakenRows.slice(0, SALES_QUERY.defaultOrderLimit).map((row) => ({
+        record_id: row.record_id || '',
+        order_no: row.order_no || '',
+        number: row.number || row.product || '',
+        color: row.color || '',
+        size: row.size == null ? '' : row.size,
+        amount: Number(row.actual_amount || 0),
+        sold_at: row.sold_at ?? null,
+        delivered_at: row.delivered_at ?? null,
+        status: row.fulfillment_status || '',
+      })),
+    };
+
     // ⭐ 2026-12-10：售后情况**只认「售后流水」**（删掉旧算法兜底）。
     //   为什么删：历史已按单补齐（35 行 / 33 单，主表 27 张有售后单 0 缺失）；
     //   两套口径会打架（单数/金额算法不同），而且兜底是静默的 —— 页面看不出用的是哪套。
@@ -256,6 +279,7 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
         delivered,
         undelivered,
         after_sales: { returns, exchanges, unavailable: afterSalesUnavailable },
+        preorder_taken: preorderTaken,
         after_sales_rows: afterSalesRows,
         by_category: groupDetails('category_type'),
         by_type: groupDetails('category_name'),
