@@ -60,7 +60,7 @@ test('客户往来紧凑卡：只保留货品和尺码，不显示金额与状�
   assert.match(html, /colspan="2"/, '操作行按实际列数合并');
 });
 
-test('共享订单卡：预定是交易类型标签，和已交付/未交付无关', async () => {
+test('共享订单卡：预定是整单标签（与售后类型同排），明细仍显示已交付/未交付', async () => {
   const { salesOrderCardHtml } = await import(pathToFileURL(path.join(PUBLIC, 'features/shared/salesOrderCard.js')).href);
   const html = salesOrderCardHtml({
     order_no: 'XSD-PREORDER', recorded_at: Date.parse('2026-12-04T10:00:00+08:00'), total_amount: 300,
@@ -70,11 +70,24 @@ test('共享订单卡：预定是交易类型标签，和已交付/未交付无�
       { record_id: 'c1', number: 'A3', size: 42, actual_amount: 100, trade_type: 'SALE_CASH', fulfillment_status: '未交付' },
     ],
   });
-  assert.equal((html.match(/sq-status preorder/g) || []).length, 2, '两条预定行都显示预定');
-  assert.equal((html.match(/>预定</g) || []).length, 2, '预定的文案');
-  assert.match(html, /sq-status wait">未交付</, '普通现货未交付仍显示未交付');
+  // 2026-12-10（业务负责人）：预定不盖掉状态 —— 状态位还是已交付/未交付。
+  assert.equal((html.match(/sq-status preorder/g) || []).length, 0, '状态位不再替换成预定');
+  assert.equal((html.match(/sq-status wait">未交付/g) || []).length, 2, '两条未交付照常显示');
+  assert.equal((html.match(/sq-status ok">已交付/g) || []).length, 1, '已交付照常显示');
+  // 整单一个「预定」chip，和售后类型同排。
+  assert.match(html, /sq-after-type sq-after-type--preorder">预定</, '整单带一个预定标签');
+  assert.equal((html.match(/>预定</g) || []).length, 1, '整单只出现一次');
 });
 
+test('共享订单卡：全现货单不带「预定」标签', async () => {
+  const { salesOrderCardHtml } = await import(pathToFileURL(path.join(PUBLIC, 'features/shared/salesOrderCard.js')).href);
+  const html = salesOrderCardHtml({
+    order_no: 'XSD-CASH', recorded_at: Date.parse('2026-12-04T10:00:00+08:00'), total_amount: 100,
+    details: [{ record_id: 'c1', number: 'A1', size: 40, actual_amount: 100, trade_type: 'SALE_CASH', fulfillment_status: '已交付' }],
+  });
+  assert.doesNotMatch(html, /sq-after-type--preorder/);
+  assert.doesNotMatch(html, />预定</);
+});
 test('共享订单卡：售后类型（只显示值）/ 明细行交付时刻 / 退款负数 / 换货状态样式', async () => {
   const { salesOrderCardHtml } = await import(pathToFileURL(path.join(PUBLIC, 'features/shared/salesOrderCard.js')).href);
   const html = salesOrderCardHtml({

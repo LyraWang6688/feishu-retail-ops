@@ -28,7 +28,8 @@ test('销售订单卡：录单人 / 售后人（方案 A：单独一行，空则
   assert.match(js, /sq-person--after/, '售后人保留语义类');
   assert.match(js, /order\.sender/, '必须读 sender');
   assert.match(js, /order\.after_sales_by/, '必须读 after_sales_by');
-  assert.match(js, /\(sender \|\| afterSales \|\| afterTypeChip\)/, '三者都没有时整行不渲染');
+  // 2026-12-10：预定 chip 同排，人员行判据要把它算进去。
+  assert.match(js, /\(sender \|\| afterSales \|\| afterTypeChip \|\| preorderChip\)/, '四者都没有时整行不渲染');
   assert.match(js, /sq-after-type/, '售后类型与录单人/售后人同一行');
   assert.match(css, /\.sq-order-head--people \{[^}]*grid-template-areas/, '有人员时用三行网格（方案 A）');
   assert.doesNotMatch(css, /\.sq-person--after\s*\{/, '售后人不再单独加高亮');
