@@ -164,8 +164,10 @@ test('AC-SQ10 销售数量：已交付按交付日（含换货补发）+ 预定�
   const result = await svc.getSalesQuery({ from: '2026-12-03', to: '2026-12-03' });
   assert.deepEqual(result.summary.delivered, { count: 2, amount: 180, exchange_count: 1 });
   assert.deepEqual(result.summary.undelivered, { count: 1, amount: 60 });
-  assert.deepEqual(result.summary.after_sales.returns, { orders: 1, items: 1, refund_amount: 40, retained_amount: 20 });
-  assert.deepEqual(result.summary.after_sales.exchanges, { orders: 1, items: 1 });
+  // 2026-12-10：删掉旧算法兜底 ⇒ 没有流水就是 0（不再从明细/收款猜），并标记 unavailable。
+  assert.deepEqual(result.summary.after_sales.returns, { orders: 0, items: 0, refund_amount: 0, retained_amount: 0 });
+  assert.deepEqual(result.summary.after_sales.exchanges, { orders: 0, items: 0 });
+  assert.equal(result.summary.after_sales.unavailable, true, '没有流水读取器 ⇒ 标记 unavailable');
   assert.deepEqual(result.summary.after_sales_rows, []);
 });
 
@@ -191,5 +193,27 @@ test('AC-SQ13 售后流水按售后完成日读取，并覆盖售后数量/金�
     orders: 2, items: 2, refund_amount: 40, retained_amount: 20,
   });
   assert.deepEqual(data.summary.after_sales.exchanges, { orders: 1, items: 1 });
+  assert.equal(data.summary.after_sales.unavailable, false, '流水读到了 ⇒ 可用');
 });
 
+test('AC-SQ14 售后流水读取失败 ⇒ 不猜数字：0 + unavailable（不再退回旧口径）', async () => {
+  const svc = createSalesQueryService({
+    gateway: {},
+    deliveryRead: { listDeliveryData: async () => fixture() },
+    afterSalesLedgerRead: { listByCompletedAt: async () => { throw new Error('feishu timeout'); } },
+    now: () => TODAY,
+  });
+  const data = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
+  assert.equal(data.summary.after_sales.unavailable, true);
+  assert.deepEqual(data.summary.after_sales.returns, { orders: 0, items: 0, refund_amount: 0, retained_amount: 0 });
+  assert.deepEqual(data.summary.after_sales.exchanges, { orders: 0, items: 0 });
+  assert.deepEqual(data.summary.after_sales_rows, []);
+});
+
+test('AC-SQ15 源码哨兵：售后统计只认「售后流水」，不得再回到 after_sales_details 兜底', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src/services/salesQueryService.js'), 'utf8');
+  assert.doesNotMatch(src, /after_sales_details/, '销售查询不得再读 after_sales_details 做售后统计');
+  assert.match(src, /afterSalesUnavailable = true/, '读失败必须标记 unavailable（不能静默猜数字）');
+});

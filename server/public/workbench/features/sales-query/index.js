@@ -136,6 +136,7 @@ export function overviewHtml(data) {
       </div>
     </div>
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.afterSalesTitle)}</h2></div>
+    ${afterSales.unavailable ? `<p class="sq-after-unavailable">${escapeHtml(PAGE.texts.afterSalesUnavailable)}</p>` : ''}
     ${Array.isArray(summary.after_sales_rows) && summary.after_sales_rows.length
       ? afterSalesDetailHtml(summary.after_sales_rows)
       : `<div class="sq-after-sales">

@@ -68,6 +68,8 @@ export const SALES_QUERY_PAGE = Object.freeze({
     afterSalesVolume: '退换货',
     exchangeIncluded: '其中换货补发',
     afterSalesTitle: '售后情况',
+    // 2026-12-10：删掉旧算法兜底后，读失败不再猜数字 —— 页面要明说。
+    afterSalesUnavailable: '售后流水读取失败，暂时无法统计',
     afterSalesAt: '售后',
     originalSaleAt: '原成交',
     exchangeTo: '换为',
