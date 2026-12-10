@@ -95,6 +95,8 @@ test('库存分析：只剩库存变动 + 库存流水；实时库存单独一�
   await expect(formula).toContainText('期间净增');
   await expect(formula.locator('.formula-amounts b').first()).toHaveText('2 双');
   await expect(page.locator('[data-change-group="state"]')).toContainText('1 双');
+  // 2026-12-10：状态调整**每行**也要各自的双数（不只是组头合计）。
+  await expect(page.locator('[data-change-group="state"] li').first()).toContainText('1 双');
 
   await page.locator('[data-ledger-tab="ledger"]').click();
   await expect(page.locator('.ledger-table')).toBeVisible();
