@@ -71,7 +71,8 @@ test('AC-SQ11 销售数量：已交付 / 预定未交付 / 退换货三张卡', 
   assert.match(html, /退款 ¥40/);
   assert.match(html, /留存/);
   assert.match(html, /换货/);
-  assert.match(html, /（补发）/);
+  // 2026-12-10（业务负责人）：换货那行去掉「（补发）」。
+  assert.doesNotMatch(html, /（补发）/);
   const afterSales = html.indexOf('售后情况');
   assert.ok(afterSales > html.indexOf('按类别'), '售后情况必须在按类别卡片之后');
   assert.ok(afterSales > html.indexOf('按品类'), '售后情况必须在按品类卡片之后');
