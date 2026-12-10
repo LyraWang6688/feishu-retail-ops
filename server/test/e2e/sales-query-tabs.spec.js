@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const json = (body) => ({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(body) });
 
-test('销售查询三标签：概览 / 明细 / 趋势，查询条件和标签栏固定', async ({ page }) => {
+test('销售查询四标签：概览 / 明细 / 售后明细 / 趋势，查询条件和标签栏固定', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 800 });
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -48,11 +48,14 @@ test('销售查询三标签：概览 / 明细 / 趋势，查询条件和标签�
   await page.getByRole('button', { name: '销售分析' }).click();
 
   await expect(page.locator('[data-sq-tab]').first()).toBeVisible();
-  await expect(page.locator('[data-sq-tab]')).toHaveText(['经营概览', '销售明细', '趋势分析']);
+  await expect(page.locator('[data-sq-tab]')).toHaveText(['经营概览', '销售明细', '售后明细', '趋势分析']);
   await expect(page.getByRole('heading', { name: '销售金额' })).toBeVisible();
   await page.locator('[data-sq-tab="details"]').click();
   await expect(page.getByRole('heading', { name: '销售明细' })).toBeVisible();
   await expect(page.getByText('XSD-20261122-0003')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '销售金额' })).toHaveCount(0);
+  await page.locator('[data-sq-tab="after-sales"]').click();
+  await expect(page.getByRole('heading', { name: '售后情况' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '销售金额' })).toHaveCount(0);
   await page.locator('[data-sq-tab="trend"]').click();
   await expect(page.getByRole('heading', { name: '营业额 / 净额' })).toBeVisible();

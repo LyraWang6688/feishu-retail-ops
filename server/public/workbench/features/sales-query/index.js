@@ -97,12 +97,11 @@ export function overviewHtml(data) {
   const methods = Array.isArray(summary.payment_methods) ? summary.payment_methods : [];
   const delivered = summary.delivered || { count: 0, amount: 0 };
   const undelivered = summary.undelivered || { count: 0, amount: 0 };
+  // 2026-12-10（业务负责人）：售后情况搬去独立 tab「售后明细」；
+  //   这里只留「销售数量」里的售后小卡（退货/换货双数）。
   const afterSales = summary.after_sales || {};
   const returns = afterSales.returns || { orders: 0, items: 0, refund_amount: 0, retained_amount: 0 };
   const exchanges = afterSales.exchanges || { orders: 0, items: 0 };
-  const returnsMoney = [];
-  if (Number(returns.refund_amount || 0) > 0) returnsMoney.push(PAGE.texts.refundLabel + ' ' + amountText(returns.refund_amount));
-  if (Number(returns.retained_amount || 0) > 0) returnsMoney.push(PAGE.texts.retainedLabel + ' ' + amountText(returns.retained_amount));
   const excluded = [];
   if (Number(pending.amount || 0) > 0) excluded.push(PAGE.texts.pendingLabel + ' ' + amountText(pending.amount));
   if (Number(unpaid.amount || 0) > 0) excluded.push(PAGE.texts.unpaidLabel + ' ' + amountText(unpaid.amount));
@@ -141,16 +140,27 @@ export function overviewHtml(data) {
         <div class="sq-table-scroll"><table class="sq-table"><thead><tr><th>品类</th><th>已交付（双 / 元）</th><th>预定未交付（双 / 元）</th></tr></thead><tbody>${breakdownRows(summary.by_type || [])}</tbody></table></div>
       </div>
     </div>
-    <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.afterSalesTitle)}</h2></div>
+    <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.preorderTakenTitle)}</h2></div>
+    ${preorderTakenHtml(summary.preorder_taken)}`;
+}
+
+// 2026-12-10（业务负责人）：售后情况独立成 tab「售后明细」，位置在销售明细与趋势分析之间。
+export function afterSalesHtml(data) {
+  const summary = data?.summary || {};
+  const afterSales = summary.after_sales || {};
+  const returns = afterSales.returns || { orders: 0, items: 0, refund_amount: 0, retained_amount: 0 };
+  const exchanges = afterSales.exchanges || { orders: 0, items: 0 };
+  const returnsMoney = [];
+  if (Number(returns.refund_amount || 0) > 0) returnsMoney.push(PAGE.texts.refundLabel + ' ' + amountText(returns.refund_amount));
+  if (Number(returns.retained_amount || 0) > 0) returnsMoney.push(PAGE.texts.retainedLabel + ' ' + amountText(returns.retained_amount));
+  return `<div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.afterSalesTitle)}</h2></div>
     ${afterSales.unavailable ? `<p class="sq-after-unavailable">${escapeHtml(PAGE.texts.afterSalesUnavailable)}</p>` : ''}
     ${Array.isArray(summary.after_sales_rows) && summary.after_sales_rows.length
       ? afterSalesDetailHtml(summary.after_sales_rows)
       : `<div class="sq-after-sales">
       <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.returnsLabel)}</span><b>${returns.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${returns.items} ${escapeHtml(PAGE.texts.itemsUnit)}</b>${returnsMoney.length ? `<small>${escapeHtml(returnsMoney.join(' · '))}</small>` : ''}</div>
       <div class="sq-after-row"><span>${escapeHtml(PAGE.texts.exchangesLabel)}</span><b>${exchanges.orders} ${escapeHtml(PAGE.texts.ordersUnit)} · ${exchanges.items} ${escapeHtml(PAGE.texts.itemsUnit)}</b></div>
-    </div>`}
-    <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.preorderTakenTitle)}</h2></div>
-    ${preorderTakenHtml(summary.preorder_taken)}`;
+    </div>`}`;
 }
 
 function preorderTakenHtml(section = {}) {
@@ -225,9 +235,11 @@ export function createSalesQueryModule() {
     const current = activeTab();
     const content = current === 'details'
       ? detailsHtml(state.data, state.product)
-      : current === 'trend'
-        ? trendHtml(state.data)
-        : overviewHtml(state.data);
+      : current === 'after-sales'
+        ? afterSalesHtml(state.data)
+        : current === 'trend'
+          ? trendHtml(state.data)
+          : overviewHtml(state.data);
     body.innerHTML = notice + content;
     if (current === 'details') {
       bindProductSearch(body, {
