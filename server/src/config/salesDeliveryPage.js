@@ -64,9 +64,11 @@ const TABLE_FIELD_KEYS = Object.freeze({
     // ⭐ 2026-12-03：售后类型（多选：退货 / 换货 / 赔货），卡片只显示值、不显示标签。
     'afterSalesType',
   ]),
+  // 2026-12-10（业务负责人）：「预定」标签不显示 —— 筛选读漏了交易类型这一列，
+  //   `trade_type` 永远空串 ⇒ 共用订单卡只能显示已交付/未交付。必须读出来。
   salesDetail: Object.freeze([
     'salesEntry', 'product', 'size', 'fulfillmentStatus', 'stockQuantity',
-    'actualAmount', 'soldAt', 'deliveredAt', 'categoryName', 'categoryType',
+    'actualAmount', 'soldAt', 'deliveredAt', 'categoryName', 'categoryType', 'tradeType',
   ]),
   // ⭐ 2026-12-03：`receiptId` 必须读 —— 销售分析「其中包括配品销售」要靠「交易明细ID」
   //   识别 `PX-` 开头的**独立配品单**（无关联销售单）。漏了它 ⇒ all_payments.receipt_id
