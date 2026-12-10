@@ -80,11 +80,18 @@ export const salesOrderCardHtml = (order, {
   const afterTypeChip = afterTypes.length
     ? '<span class="sq-after-type' + (afterTypeClass ? ' sq-after-type--' + afterTypeClass : '') + '">' + escapeHtml(afterTypes.join('、')) + '</span>'
     : '';
-  const people = (sender || afterSales || afterTypeChip)
+  // 2026-12-10（业务负责人）：整单只要有一条预定明细，就带「预定」标签（与售后类型同排）。
+  const hasPreorder = (Array.isArray(order.details) ? order.details : [])
+    .some((detail) => String(detail?.trade_type || '').trim() === TEXT.preorderTradeType);
+  const preorderChip = hasPreorder
+    ? '<span class="sq-after-type sq-after-type--' + escapeHtml(TEXT.preorderClassName || 'preorder') + '">' + escapeHtml(TEXT.preorder) + '</span>'
+    : '';
+  const people = (sender || afterSales || afterTypeChip || preorderChip)
     ? '<div class="sq-order-people">'
       + (sender ? '<span class="sq-person sq-person--sender"><span class="sq-person-label">' + escapeHtml(TEXT.sender) + '</span><span class="sq-person-value">' + escapeHtml(sender) + '</span></span>' : '')
       + (afterSales ? '<span class="sq-person sq-person--after"><span class="sq-person-label">' + escapeHtml(TEXT.afterSales) + '</span><span class="sq-person-value">' + escapeHtml(afterSales) + '</span></span>' : '')
       + afterTypeChip
+      + preorderChip
       + '</div>'
     : '';
   const detailColspan = 4 - (hideDetailAmount ? 1 : 0) - (hideDetailStatus ? 1 : 0);
@@ -95,9 +102,10 @@ export const salesOrderCardHtml = (order, {
     const productClass = strikeDelisted && detail.delisted === true ? ' product-delisted' : '';
     // 2026-12-04（业务负责人）：预定是交易类型；预定行在状态位直接显示「预定」，
     //   与已交付/未交付无关（预定交付后仍显示预定）。
-    const isPreorder = String(detail.trade_type || '').trim() === TEXT.preorderTradeType;
-    const statusText = isPreorder ? TEXT.preorder : (detail.fulfillment_status || '');
-    const statusClassName = isPreorder ? TEXT.statusClasses.preorder.className : statusClass(detail.fulfillment_status);
+    // 2026-12-10（业务负责人修正）：预定不再盖掉履约状态 —— 状态位始终显示已交付/未交付；
+    //   预定作为整单标签显示在「退货/换货」同一排（见上面的 preorderChip）。
+    const statusText = detail.fulfillment_status || '';
+    const statusClassName = statusClass(detail.fulfillment_status);
     const row = `<tr class="${highlighted ? 'sq-detail-highlight' : ''}" data-detail-id="${escapeHtml(recordId)}">
       <td class="sq-detail-product${productClass}">${escapeHtml(detail.number || detail.product || '')}${showColor && detail.color ? `<span class="sq-detail-color"> · ${escapeHtml(detail.color)}</span>` : ''}</td>
       <td class="sq-detail-size">${escapeHtml(detail.size == null ? '' : detail.size)} ${TEXT.sizeSuffix}</td>

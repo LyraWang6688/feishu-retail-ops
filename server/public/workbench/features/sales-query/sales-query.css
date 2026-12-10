@@ -96,6 +96,8 @@
 .sq-after-type--return { background:var(--danger-soft); color:var(--danger); }
 .sq-after-type--exchange { background:var(--primary-soft); color:var(--primary); }
 .sq-after-type--compensate { background:var(--warning-soft); color:var(--warning); }
+/* 2026-12-10（业务负责人）：预定 = 整单标签，和售后类型同排；明细状态位仍显示已交付/未交付。 */
+.sq-after-type--preorder { background:var(--warning-soft); color:var(--warning); }
 /* 退款：负数 + danger 语义色 */
 .sq-pay-tag--refund { background:var(--danger-soft); }
 .sq-pay-tag--refund, .sq-pay-tag--refund b { color:var(--danger); }
@@ -126,7 +128,6 @@
 .sq-status { display:inline-block; border-radius:999px; padding:2px 8px; font-size:var(--font-size-xs); white-space:nowrap; }
 .sq-status.ok { color:var(--success); background:var(--success-soft); }
 .sq-status.wait { color:var(--warning); background:var(--warning-soft); }
-.sq-status.preorder { color:var(--warning); background:var(--warning-soft); }
 .sq-status.back { color:var(--danger); background:var(--danger-soft); }
 .sq-status.exchange { color:var(--primary); background:var(--primary-soft); }
 .sq-status.compensate { color:var(--warning); background:var(--warning-soft); }
