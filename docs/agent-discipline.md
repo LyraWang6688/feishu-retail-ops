@@ -404,3 +404,32 @@ config/submitToast.js + utils/submitToast.js
   幂等判据都用它）；`stock_key_label` = `货号|颜色|类别|尺码`（飞书「库存键」公式算好的那串）。
 - `stock_key_label` **抄**自**这次已经读到的**「实时库存」记录上的「库存键」列 ⇒
   **零额外请求、零漂移**；抄不到时只给 `stock_key_label_source: 'unavailable'`，**不猜**。
+
+## ⭐ 汇报口径：合并/部署后固定带「三端一致性」块（2026-12-10 业务负责人定）
+
+> 她的原话（逐字，**2026-12-10 18:09（+8）**）：
+> 「**下次合并的时候，给我带上这个**」
+> —— 指的是下面这种「三端一致性」代码块（本地 / origin / 服务器 checkout / 运行进程）。
+
+**规则**：以后**每次合并 PR**、**每次部署**的回复末尾，固定附这个块，不用她再问：
+
+```
+仓库
+本地 main = origin/main = 服务器 checkout = <sha>
+运行进程 = <sha>（<version>，与 main 只差 <N> 行/文档）
+open PR：<N>
+```
+
+**取数（只读，别靠记忆）**：
+
+```bash
+git fetch origin --prune -q
+git log --oneline -1                              # 本地 main
+git rev-list --left-right --count main...origin/main   # 本地 vs origin（0 0 才算一致）
+git ls-remote --heads origin                      # 远端分支
+gh pr list --state open --json number --jq length # open PR 数
+ssh -o ConnectTimeout=10 -o BatchMode=yes ubuntu@43.143.239.42 'cd /opt/box2bitable && git rev-parse --short HEAD && git describe --tags --abbrev=0 && curl -sS --max-time 5 http://127.0.0.1:5000/health'
+git log --oneline <部署commit>..main              # 与 main 的真实差异（只应有文档提交）
+```
+
+**判据**：合并/部署类回复里能找到「本地 main = origin/main = 服务器 checkout =」这一行，且 open PR 数写明。
