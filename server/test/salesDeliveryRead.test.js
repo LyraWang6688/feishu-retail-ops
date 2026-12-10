@@ -432,3 +432,26 @@ test('AC-DR11 ⭐ 没传日期范围时默认走筛选读（不再整表 listAll
   assert.equal(calls.listAll.salesDetail, undefined, '销售明细不许整表读');
   assert.equal(calls.listAll.paymentRecord, undefined, '收款明细不许整表读');
 });
+test('AC-DR15 销售明细读必须带「交易类型」：预定行的 trade_type 要透传到订单卡', async () => {
+  const records = baseRecords();
+  records.salesEntry[0].fields['销售明细'] = [{ record_ids: ['detail_1'] }];
+  records.salesEntry[0].fields['收款明细'] = [{ record_ids: ['pay_1'] }];
+  const calls = [];
+  const gateway = {
+    ...fakeGateway(records),
+    listByFilter: async (key, filter, options = {}) => {
+      calls.push({ key, fields: options.fieldNames || [] });
+      return (records[key] || []).map((row) => ({ record_id: row.record_id, fields: normalizeLinkFields(row.fields) }));
+    },
+  };
+  const data = await createSalesDeliveryReadService({ gateway }).listDeliveryData({
+    query: true, from: '2026-10-18', to: '2026-10-19', today: '2026-10-19',
+  });
+  const detailCalls = calls.filter((call) => call.key === 'salesDetail');
+  assert.ok(detailCalls.length > 0, '明细必须走过滤读');
+  for (const call of detailCalls) {
+    assert.ok(call.fields.includes('交易类型'), '销售明细 fieldNames 缺少「交易类型」（预定标签会丢）');
+  }
+  assert.equal(data.orders[0].details[0].trade_type, 'SALE_PREPAID', '预定行必须透传 SALE_PREPAID');
+  assert.equal(data.orders[0].details[0].trade_type_label, '预定');
+});
