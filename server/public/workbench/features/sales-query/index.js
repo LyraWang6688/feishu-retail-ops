@@ -62,7 +62,13 @@ function methodsHtml(methods, pendingMethods, revenue) {
     <b>${escapeHtml(amountText(item.amount))} <small>${escapeHtml(`${Number(item.count) || 0} 笔`)}</small></b>
     <em>${escapeHtml(PAGE.texts.pendingExcluded)}</em>
   </div>`).join('');
-  return normal + pending || `<p class="sq-empty">${escapeHtml(PAGE.texts.empty)}</p>`;
+  const rows = normal + pending;
+  if (!rows) return `<p class="sq-empty">${escapeHtml(PAGE.texts.empty)}</p>`;
+  // 2026-12-10（业务负责人）：交易方式也支持横向滚动（和销售明细卡同一套 scroll-hint 机制）。
+  //   长方式名不换行、不省略号 ⇒ 整行变宽，左右滑看全；「待结算」那几行一起放在同一个容器里。
+  return `<div class="sq-methods-scroll scroll-hint-wrap" data-scroll-wrap>
+    <div class="sq-methods-viewport" data-scroll-area><div class="sq-methods-rows">${rows}</div></div>
+  </div>`;
 }
 
 function breakdownRows(rows) {
