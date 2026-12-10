@@ -48,7 +48,7 @@ test('360px 销售查询 / 库存流水不撑出页面', async ({ page }) => {
 
   for (const kind of ['sales', 'inventory']) {
     await page.goto('/workbench/?module=analysis&page=analysis-home', { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: kind === 'sales' ? /销售分析/ : /变动分析/ }).click();
+    await page.getByRole('button', { name: kind === 'sales' ? /销售分析/ : /库存分析/ }).click();
     if (kind === 'sales') {
       await expect(page.locator('.sq-filters .date-control')).toHaveCount(2);
       await expect(page.locator('.sq-filters .date-control__value').first()).toHaveText(/^\d{4}-\d{2}-\d{2}$/);

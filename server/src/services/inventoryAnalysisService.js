@@ -330,10 +330,14 @@ const createInventoryAnalysisService = ({ gateway, now = () => new Date() } = {}
       label: group.label,
       direction: group.direction,
       records: group.records,
-      pairs: group.pairs,
+      // 2026-12-10（业务负责人）：状态调整也要双数。
+      //   它的流水是**逐双**写的（1 行 = 改了一条实时库存记录 = 1 双），
+      //   而「变动数量」按口径恒 0 ⇒ 这里用笔数当双数；它仍然不计入 net_pairs（只在 in/out 里算）。
+      pairs: group.key === 'state' ? group.records : group.pairs,
       behaviors: [...group.behaviors.values()].sort((left, right) => right.pairs - left.pairs
         || right.records - left.records
-        || left.name.localeCompare(right.name, 'zh-CN')),
+        || left.name.localeCompare(right.name, 'zh-CN'))
+        .map((item) => (group.key === 'state' ? { ...item, pairs: item.records } : item)),
     }));
     const inbound = byKey.get('inbound');
     const outbound = byKey.get('outbound');

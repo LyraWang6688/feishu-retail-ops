@@ -63,17 +63,17 @@ const mockApi = async (page) => page.route('**/api/**', async (route) => {
   return route.fulfill(json({ success: true }));
 });
 
-test('变动分析：只剩库存变动 + 库存流水；实时库存单独一张卡（无日期栏）', async ({ page }) => {
+test('库存分析：只剩库存变动 + 库存流水；实时库存单独一张卡（无日期栏）', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 800 });
   await mockApi(page);
   await page.goto('/workbench/?module=analysis&page=analysis-home', { waitUntil: 'networkidle' });
 
-  // 2026-12-10：第一张卡是「实时库存」；原「库存分析」改名「变动分析」。
+  // 2026-12-10：第一张卡是「实时库存」；分析卡名回到「库存分析」，页内 tab 叫「变动分析」。
   await expect(page.getByRole('button', { name: '实时库存' })).toBeVisible();
-  await page.getByRole('button', { name: '变动分析' }).click();
+  await page.getByRole('button', { name: '库存分析' }).click();
 
   await expect(page.locator('[data-ledger-tab]').first()).toBeVisible();
-  await expect(page.locator('[data-ledger-tab]')).toHaveText(['库存总览', '库存流水']);
+  await expect(page.locator('[data-ledger-tab]')).toHaveText(['变动分析', '库存流水']);
   await expect(page.locator('.ledger-filters')).toHaveCount(1);
 
   const change = page.locator('[data-overview-change]');
@@ -88,8 +88,11 @@ test('变动分析：只剩库存变动 + 库存流水；实时库存单独一�
   await expect(page.locator('[data-change-group="inbound"]')).toContainText('3 双');
   await expect(page.locator('[data-change-group="outbound"]')).toContainText('1 双');
   await expect(page.locator('[data-change-group="state"]')).toContainText('转样品');
-  await expect(page.locator('[data-change-group="state"]')).toContainText('不影响库存总量');
-  await expect(page.locator('.ledger-metric--net')).toContainText('+2 双');
+  await expect(page.locator('[data-change-group="state"]')).toContainText('不改库存总量');
+  const formula = page.locator('[data-overview-formula]');
+  await expect(formula).toContainText('期间净增');
+  await expect(formula.locator('.formula-amounts b').first()).toHaveText('2 双');
+  await expect(page.locator('[data-change-group="state"]')).toContainText('1 双');
 
   await page.locator('[data-ledger-tab="ledger"]').click();
   await expect(page.locator('.ledger-table')).toBeVisible();

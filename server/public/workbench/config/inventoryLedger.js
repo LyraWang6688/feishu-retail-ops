@@ -15,7 +15,8 @@ export const INVENTORY_LEDGER_PAGE = Object.freeze({
   api: '/api/workbench/inventory/ledger',
   overviewApi: '/api/workbench/inventory/overview',
   tabs: Object.freeze([
-    { id: 'overview', label: '库存总览' },
+    // 2026-12-10（业务负责人）：「库存总览」改名「变动分析」（分析 tab 的卡片名回到「库存分析」）。
+    { id: 'overview', label: '变动分析' },
     { id: 'ledger', label: '库存流水' },
   ]),
   columns: Object.freeze([
@@ -42,7 +43,7 @@ export const INVENTORY_LEDGER_PAGE = Object.freeze({
     pairsWord: '双',
     stylesWord: '款',
     pairsUnit: '{n} 双',
-    stateNoQuantity: '不影响库存总量',
+    stateNoQuantity: '状态调整不改库存总量，不计入期间净增',
     stateAnomaly: '状态调整里有数量不为 0 的记录，已按状态调整处理，未并进进出。',
     truncated: '流水超过统计上限，仅统计最近一部分。',
 

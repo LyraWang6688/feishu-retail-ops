@@ -71,7 +71,7 @@ test('新 IA：销售 / 供应直接是卡片；分析 5 张卡；库存直接�
   assert.equal(inventoryBlock.includes("kind: 'inventory-ledger'"), false, '库存分析已移到分析 Tab');
 
   // 分析：6 张卡（2026-12-10 加「实时库存」并改名），无子 tab 内容页
-  for (const title of ['实时库存', '销售分析', '供应分析', '变动分析', '客户往来', '供应商名录']) {
+  for (const title of ['实时库存', '销售分析', '供应分析', '库存分析', '客户往来', '供应商名录']) {
     assert.ok(domains.includes("title: '" + title + "'"), '分析缺卡片：' + title);
   }
   assert.ok(domains.includes("kind: 'analysis-hub'"), '分析必须是 hub');

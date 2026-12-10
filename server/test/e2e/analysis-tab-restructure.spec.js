@@ -56,7 +56,7 @@ test('分析：6 张卡；卡片在同一个 Tab 内展开；再点分析回到�
   const cards = page.locator('[data-analysis-cards] .entry-card');
   await expect(cards).toHaveCount(6);
   await expect(page.locator('[data-analysis-cards] h3')).toHaveText([
-    '实时库存', '销售分析', '供应分析', '变动分析', '客户往来', '供应商名录',
+    '实时库存', '销售分析', '供应分析', '库存分析', '客户往来', '供应商名录',
   ]);
   await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
 

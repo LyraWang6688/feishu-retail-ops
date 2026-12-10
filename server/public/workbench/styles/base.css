@@ -327,3 +327,16 @@ th { color: var(--text-secondary); background: var(--surface-sunken); font-weigh
 
 /* 下架货品统一展示：只加删除线，不改颜色。 */
 .product-delisted { text-decoration: line-through; text-decoration-thickness: 1px; }
+/* 2026-12-10：公式行（共用）——销售分析「营业净额 = 营业总额 − 退款」、
+   库存分析「期间净增 = 入库 − 出库」同一套：操作符列最小 10px、列间距 8px、
+   数字 clamp(16px, 4.6vw, 24px)（窄屏缩字不重叠），<360px 按内容宽度排 + 父级横滑。 */
+.formula { display:flex; flex-direction:column; gap:2px; margin:2px 0 4px; max-width:100%; overflow-x:auto; }
+.formula-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(10px,auto) minmax(0,1fr) minmax(10px,auto) minmax(0,1fr); align-items:baseline; column-gap:8px; }
+.formula-labels span { color:var(--text-secondary); font-size:var(--font-size-xs); text-align:center; white-space:nowrap; }
+.formula-labels em, .formula-amounts em { font-style:normal; color:var(--text-muted); font-size:var(--font-size-xs); text-align:center; white-space:nowrap; }
+.formula-amounts b { font-size:clamp(16px, 4.6vw, 24px); line-height:1.2; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap; }
+.formula-amounts b.is-negative { color:var(--primary); }
+@media (max-width:360px) {
+  .formula-amounts { grid-template-columns:max-content minmax(10px,auto) max-content minmax(10px,auto) max-content; justify-content:space-between; }
+  .formula-amounts b { font-size:16px; }
+}

@@ -136,7 +136,7 @@ test('库存现状：季节/状态/品类/类别/供应商口径', async () => {
   assert.equal(snapshot.missing.category_pairs, 0);
 });
 
-test('库存变动：增加=入库 / 减少=出库；状态调整只记笔数，不进进出', async () => {
+test('库存变动：增加=入库 / 减少=出库；状态调整记双数（=笔数），不进进出', async () => {
   const ledger = [
     ledgerRow({ behaviorId: 'b_in', quantity: 3, createdAt: at('2026-11-25T09:00:00+08:00') }),
     ledgerRow({ behaviorId: 'b_manual_in', quantity: 2, createdAt: at('2026-11-25T09:10:00+08:00') }),
@@ -160,7 +160,9 @@ test('库存变动：增加=入库 / 减少=出库；状态调整只记笔数，
     ['手工调增', 1, 2],
   ]);
   assert.equal(byKey.get('state').records, 1);
-  assert.equal(byKey.get('state').pairs, 0);
+  // 2026-12-10：状态调整流水逐双写 ⇒ 双数 = 笔数（仍然不进 net_pairs）。
+  assert.equal(byKey.get('state').pairs, 1);
+  assert.equal(byKey.get('state').behaviors[0].pairs, 1);
   assert.equal(byKey.get('state').behaviors[0].name, '转样品');
   assert.equal(byKey.get('unknown').records, 1, '方向为空的行为进未分类，不并进进出');
   assert.equal(byKey.get('unknown').pairs, 5);
