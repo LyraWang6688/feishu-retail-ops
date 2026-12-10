@@ -57,6 +57,8 @@ const TABLE_FIELD_KEYS = Object.freeze({
     'orderNo', 'recordedAt', 'orderTotal', 'salesDetails', 'paymentRecords',
     // 销售查询订单卡：赠品 / 配品 / 配品总额。漏掉这三列会让接口永远返回空。
     'gift', 'accessory', 'accessoryAmount',
+    // 2026-12-10：主表备注（订单卡显示在赠品/配品下面）。漏掉 ⇒ 过滤读永远返回空。
+    'remark',
     // 订单卡第二行（2026-11-25 业务负责人定）：录单人 / 售后人。两列都是「人员」列。
     'sender', 'afterSalesBy',
     // ⭐ 2026-12-03：售后类型（多选：退货 / 换货 / 赔货），卡片只显示值、不显示标签。

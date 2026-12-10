@@ -140,6 +140,8 @@ class SalesCorrectionService {
         after_sales_type: afterType,
         write_status: writeStatus,
         gift: textValue(mf[fields.gift]),
+        // 2026-12-10：备注也带出来，和赠品/配品一起显示在共用订单卡上。
+        remark: textValue(mf[fields.remark]),
         accessory: textValue(mf[fields.accessory]),
         accessory_amount: Number(textValue(mf[fields.accessoryAmount]) || 0),
         total_amount: Number(textValue(mf[fields.totalAmount]) || order.total_amount || 0),

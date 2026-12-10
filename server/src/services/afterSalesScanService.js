@@ -273,6 +273,8 @@ class AfterSalesScanService {
           total_amount: numberOf(entry.fields?.[entryFields.orderTotal]),
           // 与销售查询共用同一张订单卡：赠品 / 配品 / 配品总额必须一起带出。
           gift: asText(textValue(entry.fields?.[entryFields.gift])),
+          // 2026-12-10：主表备注（赠品/配品下面一行）。
+          remark: asText(textValue(entry.fields?.[entryFields.remark])),
           // ⭐ 2026-11-25：卡片第二行的「录单人 / 售后人」（人员列，多人用「、」连）。
           sender: personText(entry.fields?.[entryFields.sender]),
           after_sales_by: personText(entry.fields?.[entryFields.afterSalesBy]),
