@@ -23,14 +23,13 @@ const stylesText = (value) => fill(T.stylesUnit, { n: num(value) });
 const changeGroupHtml = (group) => {
   const isState = group.key === 'state';
   const behaviors = Array.isArray(group.behaviors) ? group.behaviors : [];
-  // 2026-12-10：状态调整也显示双数 —— 它的流水是**逐双**写的（1 行 = 改一条实时库存 = 1 双），
-  //   所以双数 = 笔数；组头写成「X 双 · N 笔」；它仍然不进「期间净增」（方向=不影响）。
-  //   明细行（转样品/门盒→样品…）保持原样，只列行为名。
+  // 2026-12-10（业务负责人）：状态调整的每一行（转样品 / 转门盒…）也要**各自的双数**，
+  //   不只是组头合计。状态调整流水是逐双写的（1 行 = 1 双），item.pairs 在服务层已按行数给。
   const items = behaviors.map((item) => '<li>'
     + '<span class="ledger-behavior-name" title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</span>'
-    + (isState ? '' : '<b>' + pairsText(item.pairs) + '</b>')
+    + '<b>' + pairsText(item.pairs) + '</b>'
     + '</li>').join('');
-  // 2026-12-10（业务负责人修正）：**只显示双数**，不要「· N 笔」。
+  // 只显示双数，不要「· N 笔」。
   const headCount = pairsText(group.pairs);
   return '<div class="ledger-change-group" data-change-group="' + escapeHtml(group.key) + '">'
     + '<h3><span>' + escapeHtml(group.label) + '</span><small>' + headCount + '</small></h3>'
