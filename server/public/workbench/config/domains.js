@@ -230,7 +230,7 @@ export const DOMAIN_TABS = [
           { id: 'inventory-status', icon: '📦', title: '实时库存', module: 'inventory-snapshot' },
           { id: 'sales-analysis', icon: '📊', title: '销售分析', module: 'sales-query' },
           { id: 'supplier-analysis', icon: '🚚', title: '供应分析', module: 'supplier-balance' },
-          { id: 'inventory-analysis', icon: '📈', title: '变动分析', module: 'inventory-ledger' },
+          { id: 'inventory-analysis', icon: '📈', title: '库存分析', module: 'inventory-ledger' },
           { id: 'customer-funds', icon: '💰', title: '客户往来', module: 'customer-funds' },
           { id: 'supplier-directory', icon: '📇', title: '供应商名录', href: SUPPLIER_DIRECTORY_URL },
         ],

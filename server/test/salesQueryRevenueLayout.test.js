@@ -1,45 +1,47 @@
 'use strict';
 
 /**
- * 销售分析「营业净额 = 营业总额 − 退款」的排版判据（2026-12-10）。
+ * 公式行排版判据（2026-12-10）：
+ *   销售分析「营业净额 = 营业总额 − 退款」与库存分析「期间净增 = 入库 − 出库」
+ *   共用 base.css 的 .formula-*（改一处两边同时生效）。
  *
- * 事故：金额位数变多（¥12,003.9 = ¥12,381.9 − ¥378）时，三等分列 + 数字不换行
- * ⇒ 数字溢出格子、把中间的 = / − 盖住，看起来"没有间距"。
- *
- * 判据（少一条就红）：
- * 1) 列间距 ≥ 8px；
- * 2) 两个操作符列都有最小宽度 10px；
- * 3) 金额字号用 clamp 且下限 16px（窄屏缩字，而不是溢出）；
- * 4) <360px 有横向滚动分支（按内容宽度排，不再缩字）。
+ * 事故背景：金额位数变多时，三等分列 + 数字不换行 ⇒ 数字溢出格子、把 = / − 盖住。
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CSS = fs.readFileSync(
-  path.join(__dirname, '..', 'public/workbench/features/sales-query/sales-query.css'),
+const BASE = fs.readFileSync(
+  path.join(__dirname, '..', 'public/workbench/styles/base.css'),
   'utf8',
 );
 
-test('AC-SQ-REV-1 金额行：列间距 ≥8px、操作符列有 10px 最小宽度', () => {
-  const row = CSS.match(/\.sq-revenue-formula-labels, \.sq-revenue-formula-amounts \{([^}]*)\}/);
-  assert.ok(row, '必须能找到金额行规则');
+test('AC-REV-1 公式行：列间距 ≥8px、操作符列有 10px 最小宽度', () => {
+  const row = BASE.match(/\.formula-row \{([^}]*)\}/);
+  assert.ok(row, 'base.css 必须有 .formula-row');
   const body = row[1];
   assert.match(body, /column-gap:\s*8px/, '列间距必须是 8px');
   assert.equal((body.match(/minmax\(10px,auto\)/g) || []).length, 2, '= 和 − 两个操作符列都要有 10px 最小宽度');
 });
 
-test('AC-SQ-REV-2 金额字号：clamp 且下限 16px（窄屏缩字，不溢出）', () => {
-  const amount = CSS.match(/\.sq-revenue-formula-amounts b \{([^}]*)\}/);
-  assert.ok(amount, '必须能找到金额字号规则');
-  assert.match(amount[1], /font-size:\s*clamp\(16px,\s*4\.6vw,\s*24px\)/, '字号必须是 clamp(16px, 4.6vw, 24px)');
-  assert.doesNotMatch(amount[1], /font-size:\s*24px/, '不能再写死 24px');
+test('AC-REV-2 公式数字：clamp 且下限 16px（窄屏缩字，不溢出）', () => {
+  const amount = BASE.match(/\.formula-amounts b \{([^}]*)\}/);
+  assert.ok(amount, 'base.css 必须有 .formula-amounts b');
+  assert.match(amount[1], /font-size:\s*clamp\(16px,\s*4\.6vw,\s*24px\)/);
 });
 
-test('AC-SQ-REV-3 极窄屏（<360px）：按内容宽度排 + 允许横向滚动', () => {
-  const media = CSS.match(/@media \(max-width:360px\) \{([\s\S]*?)\n\}/);
+test('AC-REV-3 极窄屏（<360px）：按内容宽度排 + 允许横向滚动', () => {
+  const media = BASE.match(/@media \(max-width:360px\) \{([\s\S]*?)\n\}/);
   assert.ok(media, '必须有 <360px 的媒体查询');
-  assert.match(media[1], /grid-template-columns:max-content/, '极窄屏按内容宽度排，不再平分');
+  assert.match(media[1], /grid-template-columns:max-content/);
   assert.match(media[1], /justify-content:space-between/);
+});
+
+test('AC-REV-4 两个页面都引用共用公式类（不许各写一套）', () => {
+  const read = (rel) => fs.readFileSync(path.join(__dirname, '..', 'public/workbench', rel), 'utf8');
+  assert.match(read('features/sales-query/index.js'), /formula-row formula-amounts/, '销售分析要用共用类');
+  assert.match(read('features/inventory/overview.js'), /formula-row formula-amounts/, '库存分析要用共用类');
+  // 负数在库存分析里用蓝色（销售分析没有负数场景）。
+  assert.match(BASE, /\.formula-amounts b\.is-negative \{[^}]*var\(--primary\)/);
 });

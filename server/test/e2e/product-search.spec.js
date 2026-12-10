@@ -61,7 +61,7 @@ test('销售明细 / 库存流水都按 recordId 过滤（搜索候选带记录 
   await expect(page.locator('[data-ps-selected]')).toContainText(productNumber);
 
   await page.goto('/workbench/?module=analysis&page=analysis-home', { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: /变动分析/ }).click();
+  await page.getByRole('button', { name: /库存分析/ }).click();
   await page.locator('[data-ledger-tab="ledger"]').click();
   await page.locator('[data-ps-input]').fill('1033');
   await expect(page.locator('[data-ps-result]')).toContainText(productNumber);

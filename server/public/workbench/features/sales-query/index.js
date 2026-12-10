@@ -105,10 +105,10 @@ export function overviewHtml(data) {
     <div class="sq-top">
       <div class="sq-revenue">
         <div class="sq-revenue-formula" role="group" aria-label="${escapeHtml(PAGE.texts.netRevenue)} = ${escapeHtml(PAGE.texts.revenue)} − ${escapeHtml(PAGE.texts.refundLabel)}">
-          <div class="sq-revenue-formula-labels">
+          <div class="formula-row formula-labels">
             <span>${escapeHtml(PAGE.texts.netRevenue)}</span><em>=</em><span>${escapeHtml(PAGE.texts.revenue)}</span><em>−</em><span>${escapeHtml(PAGE.texts.refundLabel)}</span>
           </div>
-          <div class="sq-revenue-formula-amounts">
+          <div class="formula-row formula-amounts">
             <b>${escapeHtml(amountText(netRevenue))}</b><em>=</em><b>${escapeHtml(amountText(revenue))}</b><em>−</em><b>${escapeHtml(amountText(refundAmount))}</b>
           </div>
         </div>

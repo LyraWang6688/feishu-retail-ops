@@ -271,7 +271,7 @@ test('分析 tab：6 张卡（实时库存第一），无子 Tab', async ({ page
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '分析', exact: true }).click();
   await expect(page.locator('[data-analysis-cards] .entry-card h3')).toHaveText([
-    '实时库存', '销售分析', '供应分析', '变动分析', '客户往来', '供应商名录',
+    '实时库存', '销售分析', '供应分析', '库存分析', '客户往来', '供应商名录',
   ]);
   await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
   await expect(page.getByText(/未知工作台模块/)).toHaveCount(0);
