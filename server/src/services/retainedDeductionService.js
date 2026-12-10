@@ -214,6 +214,8 @@ class RetainedDeductionService {
       await this.gateway.update('paymentRecord', prepared.retainedPaymentRecordId, {
         amount: usedAmount,
         status: CFG.statuses.deducted,
+        // 2026-12-10（业务负责人）：收付日 = **实际抵扣当天**（客户往来的结清日跟着它走）。
+        receivedAt: this.now(),
         salesEntry: relation([prepared.originalEntryId, newEntryId]),
       }, { correlation });
       progress = await save({
