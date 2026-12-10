@@ -23,6 +23,8 @@ export const SALES_QUERY_PAGE = Object.freeze({
     tabs: Object.freeze([
       { id: 'overview', label: '经营概览' },
       { id: 'details', label: '销售明细' },
+      // 2026-12-10（业务负责人）：售后情况从经营概览独立成 tab，放在销售明细与趋势分析之间。
+      { id: 'after-sales', label: '售后明细' },
       { id: 'trend', label: '趋势分析' },
     ]),
     trendBuilding: '趋势分析正在建设中。',

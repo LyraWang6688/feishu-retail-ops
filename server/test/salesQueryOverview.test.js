@@ -65,22 +65,14 @@ test('AC-SQ11 销售数量：已交付 / 预定未交付 / 退换货三张卡', 
   assert.doesNotMatch(volume, /按交付日|按销售日|其中换货补发/, '数量卡不再带日期说明/换货补发');
   const breakdown = html.slice(html.indexOf('sq-breakdown'));
   assert.doesNotMatch(breakdown, /按交付日|按销售日/, '按类别/按品类表头也不带日期说明');
-  assert.match(html, /售后情况/);
-  assert.match(html, /退货/);
-  assert.match(html, /1 单 · 1 双/);
-  assert.match(html, /退款 ¥40/);
-  assert.match(html, /留存/);
-  assert.match(html, /换货/);
-  // 2026-12-10（业务负责人）：换货那行去掉「（补发）」。
-  assert.doesNotMatch(html, /（补发）/);
-  const afterSales = html.indexOf('售后情况');
-  assert.ok(afterSales > html.indexOf('按类别'), '售后情况必须在按类别卡片之后');
-  assert.ok(afterSales > html.indexOf('按品类'), '售后情况必须在按品类卡片之后');
+  // 2026-12-10（业务负责人）：售后情况搬到独立 tab「售后明细」，经营概览里不再有这一段。
+  assert.doesNotMatch(html, /售后情况/);
+  assert.match(html, /预定拿走/);
 });
 
 test('AC-SQ12 售后流水：逐条展示原成交、退款/留存、换货新鞋与差价', async () => {
-  const { overviewHtml } = await load();
-  const html = overviewHtml({ summary: summary({
+  const { afterSalesHtml } = await load();
+  const html = afterSalesHtml({ summary: summary({
     after_sales_rows: [
       {
         action: '退货',
@@ -111,7 +103,7 @@ test('AC-SQ12 售后流水：逐条展示原成交、退款/留存、换货新�
   assert.doesNotMatch(html, /退货 0 单 · 0 双/);
 });
 
-test('AC-SQ17 经营概览：预定拿走区在售后情况后面，显示预定/交付时间与已退货标记', async () => {
+test('AC-SQ17 经营概览：预定拿走区保留，售后情况已搬去独立 tab', async () => {
   const { overviewHtml } = await load();
   const html = overviewHtml({
     summary: summary({
@@ -128,7 +120,7 @@ test('AC-SQ17 经营概览：预定拿走区在售后情况后面，显示预定
     }),
   });
   assert.match(html, /预定拿走/);
-  assert.ok(html.indexOf('售后情况') < html.indexOf('预定拿走'), '预定拿走必须在售后情况后面');
+  assert.doesNotMatch(html, /售后情况/, '售后情况已搬到「售后明细」tab，经营概览里不再出现');
   assert.match(html, /共 2 双 · ¥567/);
   assert.match(html, /XSD-A/);
   assert.match(html, /预定 12-04/);
@@ -148,4 +140,25 @@ test('AC-SQ18 交易方式支持横向滚动：长方式名不截断，整行在
   assert.match(html, /scroll-hint-wrap/, '要复用销售明细那套右侧渐变提示');
   assert.match(html, /data-scroll-area/, '要有真正的横滑区域');
   assert.match(html, new RegExp(longName), '长方式名不能被截断/省略');
+});
+
+test('AC-SQ20 售后明细 tab：明细卡 / 两行汇总 / 读失败三种分支', async () => {
+  const { afterSalesHtml } = await load();
+  const withRows = afterSalesHtml({ summary: summary({
+    after_sales: { returns: { orders: 1, items: 1, refund_amount: 0, retained_amount: 0 }, exchanges: { orders: 0, items: 0 }, unavailable: false },
+    after_sales_rows: [{
+      action: '退货', completed_at: Date.parse('2026-12-04T10:00:00+08:00'),
+      original: { sold_at: Date.parse('2026-11-28T18:00:00+08:00'), number: '5689', color: '黑色', size: 40, amount: 298 },
+      money: { action: '退款', amount: 298, method: '微信' },
+    }],
+  }) });
+  assert.match(withRows, /售后情况/);
+  assert.match(withRows, /黑色 · 40码/);
+  assert.match(withRows, /退款 · ¥298 · 微信/);
+  const fallback = afterSalesHtml({ summary: summary({ after_sales_rows: [] }) });
+  assert.match(fallback, /sq-after-sales/);
+  assert.match(fallback, /退货/);
+  assert.match(fallback, /换货/);
+  const unavailable = afterSalesHtml({ summary: summary({ after_sales: { unavailable: true, returns: { orders: 0, items: 0 }, exchanges: { orders: 0, items: 0 } }, after_sales_rows: [] }) });
+  assert.match(unavailable, /sq-after-unavailable/);
 });
