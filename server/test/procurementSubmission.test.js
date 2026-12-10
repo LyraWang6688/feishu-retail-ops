@@ -8,6 +8,7 @@ const { JsonTaskStore } = require('../src/infrastructure/jsonTaskStore');
 const { createProcurementSubmissionIndex } = require('../src/services/procurementSubmissionIndex');
 const { createProcurementSubmittedService } = require('../src/services/procurementSubmittedService');
 const { PURCHASE_BEHAVIORS } = require('../src/config/purchaseBehaviors');
+const { purchaseKindOf } = require('../src/config/purchaseKinds');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'proc-submission-'));
@@ -47,26 +48,33 @@ test('已报货：按报货人 + 发生行为=报货筛选，不限日期；摘�
     { record_id: 'b1', fields: {
       [batchFields.batchNo]: 'CGD-1', [batchFields.behavior]: [{ record_ids: ['bh_order'] }],
       [batchFields.reportedBy]: [{ id: 'ou_a', name: '赵瑞玲' }],
-      [batchFields.createdAt]: Date.parse('2026-11-22T08:10:00Z'), [batchFields.supplier]: '供应商A',
+      [batchFields.purchaseType]: purchaseKindOf('shoe').label, [batchFields.createdAt]: Date.parse('2026-11-22T08:10:00Z'), [batchFields.supplier]: '供应商A',
     } },
     { record_id: 'b2', fields: {
       [batchFields.batchNo]: 'CGD-2', [batchFields.behavior]: [{ record_ids: ['bh_in'] }],
       [batchFields.reportedBy]: [{ id: 'ou_a' }],
-      [batchFields.createdAt]: Date.parse('2026-11-22T08:20:00Z'), [batchFields.supplier]: '供应商A',
+      [batchFields.purchaseType]: purchaseKindOf('shoe').label, [batchFields.createdAt]: Date.parse('2026-11-22T08:20:00Z'), [batchFields.supplier]: '供应商A',
     } },
     { record_id: 'b3', fields: {
       [batchFields.batchNo]: 'CGD-3', [batchFields.behavior]: [{ record_ids: ['bh_order'] }],
       [batchFields.reportedBy]: [{ id: 'ou_a' }],
-      [batchFields.createdAt]: Date.parse('2026-11-21T08:10:00Z'), [batchFields.supplier]: '供应商B',
+      [batchFields.purchaseType]: purchaseKindOf('shoe').label, [batchFields.createdAt]: Date.parse('2026-11-21T08:10:00Z'), [batchFields.supplier]: '供应商B',
     } },
     { record_id: 'b4', fields: {
       [batchFields.batchNo]: 'CGD-4', [batchFields.behavior]: [{ record_ids: ['bh_order'] }],
       [batchFields.reportedBy]: [{ id: 'ou_b' }],
-      [batchFields.createdAt]: Date.parse('2026-11-22T08:30:00Z'), [batchFields.supplier]: '供应商C',
+      [batchFields.purchaseType]: purchaseKindOf('shoe').label, [batchFields.createdAt]: Date.parse('2026-11-22T08:30:00Z'), [batchFields.supplier]: '供应商C',
+    } },
+    // 2026-12-10：配品批次（发生行为=报货、报货人=当前用户）不能出现在鞋类预览区。
+    { record_id: 'b6', fields: {
+      [batchFields.batchNo]: 'CGD-ACC', [batchFields.behavior]: [{ record_ids: ['bh_order'] }],
+      [batchFields.purchaseType]: purchaseKindOf('accessory').label,
+      [batchFields.reportedBy]: [{ id: 'ou_a' }],
+      [batchFields.createdAt]: Date.parse('2026-11-22T08:50:00Z'), [batchFields.supplier]: '供应商E',
     } },
     { record_id: 'b5', fields: {
       [batchFields.batchNo]: 'CGD-5', [batchFields.behavior]: [{ record_ids: ['bh_order'] }],
-      [batchFields.reportedBy]: [], [batchFields.createdAt]: Date.parse('2026-11-22T08:40:00Z'), [batchFields.supplier]: '供应商D',
+      [batchFields.reportedBy]: [], [batchFields.purchaseType]: purchaseKindOf('shoe').label, [batchFields.createdAt]: Date.parse('2026-11-22T08:40:00Z'), [batchFields.supplier]: '供应商D',
     } },
   ];
   const detailRows = [

@@ -228,13 +228,15 @@ class PurchaseOrderBatchService {
    *
    * ⚠️ 调用方必须把它当**增强**：入库事实已经落地，这一步失败**不能**把整单判失败。
    */
-  async markArrived(batchNo, { behaviorRecordId = '', arrivalDate = '', correlation = {} } = {}) {
+  async markArrived(batchNo, { behaviorRecordId = '', arrivalDate = '', correlation = {}, extraValues = {} } = {}) {
     const record = await this.findByBatchNo(batchNo);
     if (!record) {
       logWarn('purchase.batch.arrived.no_record', { batch_no: batchNo });
       return { updated: false, reason: 'no_batch_record', batch_no: batchNo };
     }
-    const values = {};
+    // 2026-12-10：允许同一笔写入里带上调用方自己的字段（配品验收：实际金额 / 验收人），
+    //   这样「行为=入库」与金额一次写完，不会出现「金额写了、行为没写」的半截状态。
+    const values = { ...(extraValues || {}) };
     const behaviorId = String(behaviorRecordId || '').trim();
     if (behaviorId) values.behavior = relation(behaviorId);
     const arrivedAt = String(arrivalDate || '').trim();
