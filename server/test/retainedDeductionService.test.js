@@ -96,6 +96,8 @@ test('留存抵扣：新单更贵，原留存改已抵扣并关联两单，新�
   const retained = gateway.tables.paymentRecord.find((row) => row.record_id === 'retained_1');
   assert.equal(retained.fields[P.amount], 79);
   assert.equal(retained.fields[P.status], '已抵扣');
+  // 2026-12-10：收付日 = 实际抵扣当天（客户往来的结清日跟着它）。
+  assert.equal(retained.fields[P.receivedAt], 1796000000000);
   assert.deepEqual(retained.fields[P.salesEntry], ['orig_entry', result.newEntryId]);
   const diff = gateway.tables.paymentRecord.find((row) => row.fields[P.amount] === 121);
   assert.equal(diff.fields[P.status], '已收款');
