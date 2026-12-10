@@ -84,7 +84,7 @@ const payload = (overrides = {}) => ({
   ...overrides,
 });
 
-test('留存抵扣：新单更贵，原留存改已收款并关联两单，新单补差价', async () => {
+test('留存抵扣：新单更贵，原留存改已抵扣并关联两单，新单补差价', async () => {
   const gateway = fakeGateway();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retained-deduction-'));
   const service = serviceOf(gateway, dir);
@@ -95,7 +95,7 @@ test('留存抵扣：新单更贵，原留存改已收款并关联两单，新�
   assert.equal(result.newEntryId, gateway.tables.salesEntry[1].record_id);
   const retained = gateway.tables.paymentRecord.find((row) => row.record_id === 'retained_1');
   assert.equal(retained.fields[P.amount], 79);
-  assert.equal(retained.fields[P.status], '已收款');
+  assert.equal(retained.fields[P.status], '已抵扣');
   assert.deepEqual(retained.fields[P.salesEntry], ['orig_entry', result.newEntryId]);
   const diff = gateway.tables.paymentRecord.find((row) => row.fields[P.amount] === 121);
   assert.equal(diff.fields[P.status], '已收款');
@@ -116,7 +116,7 @@ test('留存抵扣：新单更便宜，剩余退款只关联原单', async () =>
   assert.equal(result.remainAmount, 29);
   const retained = gateway.tables.paymentRecord.find((row) => row.record_id === 'retained_1');
   assert.equal(retained.fields[P.amount], 50);
-  assert.equal(retained.fields[P.status], '已收款');
+  assert.equal(retained.fields[P.status], '已抵扣');
   const refund = gateway.tables.paymentRecord.find((row) => row.fields[P.status] === '已退款');
   assert.equal(refund.fields[P.amount], 29);
   assert.deepEqual(refund.fields[P.salesEntry], ['orig_entry']);
