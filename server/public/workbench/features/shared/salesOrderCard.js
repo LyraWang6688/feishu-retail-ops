@@ -64,6 +64,11 @@ export const salesOrderCardHtml = (order, {
         + '<b class="sq-benefit-amount">' + escapeHtml(amountText(order.accessory_amount)) + '</b>' : '')
       + '</div>'
     : '';
+  // 2026-12-10（业务负责人）：主表「备注」，显示在赠品/配品下面；空备注整行不渲染。
+  const remark = String(order.remark || '').trim();
+  const remarkHtml = remark
+    ? '<div class="sq-order-remark" data-sq-remark><span class="sq-remark-label">' + escapeHtml(TEXT.remark) + '：</span><span class="sq-remark-value">' + escapeHtml(remark) + '</span></div>'
+    : '';
   // ⭐ 2026-11-25：录单人 / 售后人（人员列）。没有值就不占位置 ——
   //   生产上「售后人」只有极少数单有值（3/122），整行空标签会把它变成噪音。
   const sender = String(order.sender || '').trim();
@@ -111,5 +116,6 @@ export const salesOrderCardHtml = (order, {
     <table class="sq-detail-table"><tbody>${details}</tbody></table>
     ${summaryHtml ? `<div class="sq-order-summary" data-sq-summary>${summaryHtml}</div>` : ''}
     ${benefits}
+    ${remarkHtml}
   </article></div></div>`;
 };

@@ -5,6 +5,8 @@ export const SALES_ORDER_CARD = Object.freeze({
   undelivered: '未交付',
   gift: '赠品',
   accessory: '配品',
+  // 2026-12-10（业务负责人）：主表「备注」显示在赠品/配品下面。
+  remark: '备注',
   // ⭐ 2026-12-04：预定是交易类型标签，不是履约状态；预定行在明细状态位直接显示「预定」。
   preorder: '预定',
   preorderTradeType: 'SALE_PREPAID',

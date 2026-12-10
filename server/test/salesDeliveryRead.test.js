@@ -264,6 +264,8 @@ test('AC-DR13 销售查询必须读取主表赠品 / 配品字段', async () => 
   records.salesEntry[0].fields['赠品说明'] = '袜子×1';
   records.salesEntry[0].fields['配品'] = '鞋油×1';
   records.salesEntry[0].fields['配品总额'] = 10;
+  // 2026-12-10：主表备注也要读出来（卡片上显示在赠品/配品下面）。
+  records.salesEntry[0].fields['备注'] = '客户要求鞋盒压扁';
   const calls = [];
   const gateway = {
     ...fakeGateway(records),
@@ -277,12 +279,13 @@ test('AC-DR13 销售查询必须读取主表赠品 / 配品字段', async () => 
   });
   const salesEntryCall = calls.find((call) => call.key === 'salesEntry');
   assert.ok(salesEntryCall, '销售主表必须走过滤读');
-  for (const field of ['赠品说明', '配品', '配品总额']) {
+  for (const field of ['赠品说明', '配品', '配品总额', '备注']) {
     assert.ok(salesEntryCall.fields.includes(field), `销售主表 fieldNames 缺少 ${field}`);
   }
   assert.equal(data.orders[0].gift, '袜子×1');
   assert.equal(data.orders[0].accessory, '鞋油×1');
   assert.equal(data.orders[0].accessory_amount, 10);
+  assert.equal(data.orders[0].remark, '客户要求鞋盒压扁', '备注要透传给共用订单卡');
 });
 
 test('AC-DR14 订单卡读「录单人 / 售后人」：人员列多人用「、」连，且列进 fieldNames', async () => {

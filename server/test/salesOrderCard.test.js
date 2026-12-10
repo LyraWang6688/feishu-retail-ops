@@ -103,3 +103,24 @@ test('共享订单卡：售后类型（只显示值）/ 明细行交付时刻 / 
   assert.match(html, /sq-status back/, '已退货红');
   assert.match(html, /sq-status exchange/, '已换货单独样式');
 });
+test('共享订单卡：主表备注显示在赠品/配品下面；空备注不渲染', async () => {
+  const { salesOrderCardHtml } = await import(pathToFileURL(path.join(PUBLIC, 'features/shared/salesOrderCard.js')).href);
+  const order = {
+    order_no: 'XSD-REMARK',
+    total_amount: 100,
+    gift: '袜子×1',
+    accessory: '鞋油×1',
+    accessory_amount: 10,
+    remark: '客户要求鞋盒压扁',
+    details: [{ record_id: 'd1', number: '8012|黑|男', size: 39, actual_amount: 100, fulfillment_status: '已交付' }],
+  };
+  const html = salesOrderCardHtml(order);
+  assert.match(html, /data-sq-remark/);
+  assert.match(html, /备注：/);
+  assert.match(html, /客户要求鞋盒压扁/);
+  // 顺序：赠品/配品区 → 备注（备注在最后）。
+  assert.ok(html.indexOf('sq-benefits') < html.indexOf('data-sq-remark'), '备注必须在赠品/配品下面');
+
+  const without = salesOrderCardHtml({ ...order, remark: '   ' });
+  assert.doesNotMatch(without, /data-sq-remark/, '空备注整行不渲染');
+});

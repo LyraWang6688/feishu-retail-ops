@@ -172,4 +172,7 @@
 
 
 /* 2026-12-10：售后流水读失败时明说（删掉旧算法兜底后，不再用另一套口径猜数字）。 */
-.sq-after-unavailable { margin:0 0 6px; color:var(--danger); font-size:var(--font-size-sm); }
+.sq-after-unavailable { margin:0 0 6px; color:var(--danger); font-size:var(--font-size-sm); }/* 2026-12-10（业务负责人）：主表备注，在赠品/配品下面一行（长文本换行，不撑破卡片）。 */
+.sq-order-remark { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px; padding:8px 12px; border-top:1px solid var(--border-light); color:var(--text); font-size:var(--font-size-xs); line-height:1.5; overflow-wrap:anywhere; }
+.sq-order-remark .sq-remark-label { color:var(--text-secondary); flex:none; }
+.sq-order-remark .sq-remark-value { min-width:0; }

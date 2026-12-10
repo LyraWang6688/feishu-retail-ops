@@ -214,6 +214,8 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
         recorded_at: order.recorded_at,
         total_amount: order.payable_amount,
         gift: order.gift || '',
+        // 2026-12-10：主表备注透传给共用订单卡（只读展示）。
+        remark: order.remark || '',
         // 2026-11-25：卡片第二行「录单人 / 售后人」——只做透传，不参与任何统计口径。
         sender: order.sender || '',
         after_sales_by: order.after_sales_by || '',

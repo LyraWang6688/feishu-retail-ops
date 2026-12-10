@@ -264,6 +264,8 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     const accessoryAmountById = new Map(orders.map((order) => [order.record_id,
       Number(textValue(order.fields?.[orderFields.accessoryAmount])) || 0]));
     const giftById = new Map(orders.map((order) => [order.record_id, textValue(order.fields?.[orderFields.gift]).trim()]));
+    // ⭐ 2026-12-10（业务负责人）：销售主表「备注」要在销售明细卡片里显示（赠品/配品下面）。
+    const remarkById = new Map(orders.map((order) => [order.record_id, textValue(order.fields?.[orderFields.remark]).trim()]));
     // ⭐ 2026-11-25：订单卡第二行的「录单人 / 售后人」（人员列，多人用「、」连；空 ⇒ ''）。
     const senderById = new Map(orders.map((order) => [order.record_id, personText(order.fields?.[orderFields.sender])]));
     const afterSalesById = new Map(orders.map((order) => [order.record_id, personText(order.fields?.[orderFields.afterSalesBy])]));
@@ -386,6 +388,7 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
         payments: paymentRows,
         payable_amount: group.totalAmount == null || group.totalAmount === '' ? null : Number(group.totalAmount),
         gift: giftById.get(group.salesEntryRecordId) || '',
+        remark: remarkById.get(group.salesEntryRecordId) || '',
         sender: senderById.get(group.salesEntryRecordId) || '',
         after_sales_by: afterSalesById.get(group.salesEntryRecordId) || '',
         after_sales_type: afterSalesTypeById.get(group.salesEntryRecordId) || [],
