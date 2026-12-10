@@ -84,3 +84,6 @@
   .ledger-change-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ledger-structure { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+/* 2026-12-10：分析 tab「实时库存」卡（快照单独成页，无日期栏）。 */
+.ledger-page-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); margin:0 0 var(--space-2); }
+.ledger-page-head h2 { margin:0; font-size:var(--font-size-lg); }

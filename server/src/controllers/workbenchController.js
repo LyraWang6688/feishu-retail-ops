@@ -70,7 +70,7 @@ const queryInventoryOverview = async (req, res) => {
   try {
     return res.json({
       success: true,
-      ...await analysisService.getOverview({ from: req.query.from, to: req.query.to }),
+      ...await analysisService.getOverview({ from: req.query.from, to: req.query.to, parts: req.query.parts }),
     });
   } catch (error) {
     return respondQueryFailure(res, error, {

@@ -40,6 +40,11 @@ const INVENTORY_ANALYSIS = Object.freeze({
   unknownLabel: '未分类',
   seasonLabels: Object.freeze({ current: '当季', off: '非当季' }),
   invalidRangeMessage: '日期范围不合法',
+  // 2026-12-10：库存总览接口支持分段取数 ——
+  //   · all（默认）= 库存变动 + 库存现状（行为与以前一致）；
+  //   · snapshot = 只读实时库存快照（分析 tab 的「实时库存」卡用，不白读流水）。
+  overviewParts: Object.freeze({ all: 'all', snapshot: 'snapshot' }),
+  invalidPartsMessage: '库存总览参数无效',
   // 防御：区间太大/流水太多时直接拒绝或截断，不把页面拖死。
   maxRangeDays: 366,
   maxLedgerRecords: 20000,

@@ -48,6 +48,10 @@ export const INVENTORY_LEDGER_PAGE = Object.freeze({
 
     // ── 库存总览：A 段（库存现状，实时快照）──
     snapshotTitle: '库存现状',
+    // 2026-12-10：分析 tab 的「实时库存」卡（快照单独成页，无日期栏）。
+    snapshotPageTitle: '实时库存',
+    snapshotRefresh: '刷新',
+    snapshotLoadFailed: '实时库存读取失败，请稍后刷新。',
     snapshotHint: '实时快照，不受上方日期影响',
     stylesUnit: '{n} 款',
     stateTitle: '门盒 / 样品',
