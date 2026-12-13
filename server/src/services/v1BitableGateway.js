@@ -24,7 +24,7 @@ const BATCH_GET_CHUNK_SIZE = 500;
 const { compact, recordIdOf, textValue, personText, linkedRecordIds, singleLinked } = require('./v1Gateway/cells');
 const { listAllRecords, listByFilterRecords, getBatchRecords } = require('./v1Gateway/readRecords');
 const { runScheduledWrite, assertResponseSuccess } = require('./v1Gateway/writePath');
-const { mirrorListAll, mirrorGet, mirrorGetBatch } = require('./v1Gateway/mirrorRead');
+const { mirrorListAll, mirrorGet, mirrorGetBatch, mirrorListByFilter } = require('./v1Gateway/mirrorRead');
 
 class V1BitableGateway {
   constructor(options = {}) {
@@ -711,6 +711,9 @@ class V1BitableGateway {
     const expression = String(filter ?? '').trim();
     // 没有可用的条件 ⇒ 语义上等价于"整表读"（调用方一般不会走到这里，走到了也不该炸）。
     if (!expression) return this.listAll(tableKey);
+    // 本地镜像优先：公式能解析就本地筛；不认识的公式返回 null ⇒ 回退飞书。
+    const mirrored = mirrorListByFilter(this, tableKey, expression, options);
+    if (mirrored) return mirrored;
     const maxRecords = Number.isInteger(options.maxRecords) && options.maxRecords > 0 ? options.maxRecords : 0;
     const requested = Number.isInteger(options.pageSize) && options.pageSize > 0 ? options.pageSize : 500;
     const pageSize = Math.min(requested, 500);
