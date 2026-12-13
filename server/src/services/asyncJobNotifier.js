@@ -19,6 +19,21 @@ const { ASYNC_JOBS } = require('../config/asyncJobs');
 const { createDefaultNotificationService } = require('./notificationService');
 
 const { logInfo, logWarn } = require('../utils/logger');
+const { NOTIFICATION_EVENTS, NOTIFICATION_TEXTS } = require('../config/notifications');
+
+const addInbox = (job, text) => {
+  try {
+    // eslint-disable-next-line global-require
+    const { getSharedWorkbenchNotificationService } = require('./workbenchNotificationService');
+    getSharedWorkbenchNotificationService().add({
+      level: 'error',
+      title: NOTIFICATION_EVENTS.async_job_failed?.title || NOTIFICATION_TEXTS.asyncJobFallbackTitle,
+      text: `${job.meta?.order_no ? NOTIFICATION_TEXTS.inboxOrderPrefix.replace('{no}', job.meta.order_no) : ''}${job.type || ''}：${text}`,
+      toOpenId: String(job.owner_open_id || '').trim(),
+      toName: String(job.operator_name || '').trim(),
+    });
+  } catch (_) { /* 通知箱失败不影响主流程 */ }
+};
 
 const SHANGHAI_OFFSET_MINUTES = 480;
 
@@ -97,6 +112,7 @@ const createAsyncJobNotifier = ({
     }
     // ③ 目标解析 / 发送统一由 notificationService 负责（private/group 两个固定目标）。
     const text = renderAsyncJobFailureMessage(job, config);
+    addInbox(job, String(job.last_error || job.error || text).slice(0, 500));
     const startedAt = Date.now();
     try {
       const lines = String(text || '').split('\n');
