@@ -101,7 +101,9 @@ const createAsyncJobNotifier = ({
     try {
       const lines = String(text || '').split('\n');
       const title = lines.shift() || config.texts?.groupTitle || '';
-      const sent = await cards.send('async_job_failed', { title, lines });
+      const sent = await cards.send('async_job_failed', { title, lines }, {
+        actorOpenId: job.owner_open_id, actorName: job.operator_name,
+      });
       if (!sent.ok) {
         const reason = sent.reason || 'send_failed';
         if (reason === 'target_missing') {

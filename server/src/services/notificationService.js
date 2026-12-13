@@ -60,6 +60,7 @@ const createNotificationService = ({
         title: String(data.title || NOTIFICATION_EVENTS[event]?.title || event),
         text: String(text || ''),
         toOpenId: String(options.actorOpenId || data.actorOpenId || '').trim(),
+        toName: String(options.actorName || data.actorName || '').trim(),
       });
     } catch (_) { /* 站内通知写失败不影响群发送 */ }
   };

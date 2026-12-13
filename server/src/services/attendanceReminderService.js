@@ -43,7 +43,10 @@ const createAttendanceReminderService = ({
         const text = String(config.text || '').replace('{name}', person.name || '');
         const result = await notifications.send('attendance_clock_out_reminder', {
           card: buildAttendanceClockOutCard({ text, staffRecordId: person.recordId }),
-        }, { target: { receiveId: person.openId, receiveIdType: 'open_id' } });
+        }, {
+          target: { receiveId: person.openId, receiveIdType: 'open_id' },
+          actorOpenId: person.openId, actorName: person.name,
+        });
         if (result?.ok) {
           rememberReminderCard({ openId: person.openId, date: today, cardId: result.cardId });
           reminded.set(person.openId, today);

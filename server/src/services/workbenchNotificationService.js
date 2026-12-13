@@ -40,6 +40,7 @@ const createWorkbenchNotificationService = (options = {}) => {
       title: String(entry.title || '').slice(0, 120),
       text: String(entry.text || '').slice(0, 2000),
       toOpenId: String(entry.toOpenId || '').trim(),
+      toName: String(entry.toName || '').trim(),
       readBy: [],
     };
     state.items.push(item);
@@ -49,30 +50,35 @@ const createWorkbenchNotificationService = (options = {}) => {
     return item;
   };
 
-  const listFor = ({ openId = '', isSuperAdmin = false, limit = 50 } = {}) => {
+  const listFor = ({ openId = '', name = '', isSuperAdmin = false, limit = 50 } = {}) => {
     const state = load() || empty();
     const me = String(openId || '').trim();
-    const rows = state.items.filter((item) => (isSuperAdmin ? true : (me && item.toOpenId === me)));
+    const myName = String(name || '').trim();
+    const mine = (item) => (me && item.toOpenId === me) || (myName && item.toName === myName);
+    const rows = state.items.filter((item) => (isSuperAdmin ? true : mine(item)));
     return rows.slice(-Math.max(1, Number(limit) || 50)).reverse();
   };
 
-  const markRead = ({ openId = '', ids = [], all = false } = {}) => {
+  const markRead = ({ openId = '', name = '', ids = [], all = false } = {}) => {
     const me = String(openId || '').trim();
-    if (!me) return 0;
+    const myName = String(name || '').trim();
+    if (!me && !myName) return 0;
+    const mine = (item) => (me && item.toOpenId === me) || (myName && item.toName === myName);
     const state = load() || empty();
     const wanted = Array.isArray(ids) ? new Set(ids.map(String)) : new Set();
     let changed = 0;
     for (const item of state.items) {
-      if (item.toOpenId !== me) continue;
+      if (!mine(item)) continue;
       if (!all && wanted.size && !wanted.has(String(item.id))) continue;
-      if (!item.readBy.includes(me)) { item.readBy.push(me); changed += 1; }
+      const key = me || myName;
+      if (!item.readBy.includes(key)) { item.readBy.push(key); changed += 1; }
     }
     if (changed) save(state);
     return changed;
   };
 
-  const unreadCount = ({ openId = '', isSuperAdmin = false } = {}) => listFor({ openId, isSuperAdmin, limit: max })
-    .filter((item) => !item.readBy.includes(String(openId || '').trim())).length;
+  const unreadCount = ({ openId = '', name = '', isSuperAdmin = false } = {}) => listFor({ openId, name, isSuperAdmin, limit: max })
+    .filter((item) => !item.readBy.includes(String(openId || name || '').trim())).length;
 
   return { add, listFor, markRead, unreadCount, file };
 };
