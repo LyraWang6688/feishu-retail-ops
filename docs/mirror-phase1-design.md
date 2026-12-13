@@ -17,13 +17,17 @@
    │ ① 事件订阅 bitable.record.changed（官方：事件订阅不计入调用量）
    │ ② 每日一次全量校对
    ▼
-本地镜像 data/mirror/mirror.db（node:sqlite，Node 24 内置）
+本地镜像 data/mirror/*.json（内存索引 + 原子写盘；无新依赖）
    ▲            │
    │ 写成功后回写 │ 读（0 飞书调用）
 gateway ────► 扫码页 / 工作台 / 销售分析 / 供应 / 库存 / 售后 / 客户往来
    │
    └─ 写：仍走 feishuWriteScheduler → 飞书
 ```
+
+> **存储选型说明**：CI 跑 Node 20（`node:sqlite` 从 22.5 才有），因此用**本地文件存储**：
+> 每张表一个 `data/mirror/<table>.json`，进程内内存索引 + 变更后原子写盘。
+> 规模只有 MB 级，读是内存查表（毫秒），不引第三方依赖；后续要换 SQLite 只需替换存储层。
 
 ## 3. 镜像表与字段（18 张）
 
@@ -110,7 +114,7 @@ CurrentValue.[字段] >= 数字                （数值字段）
 
 ```
 MIRROR_ENABLED=false                  # 总开关，关掉 = 与现状逐字一致
-MIRROR_DB_PATH=data/mirror/mirror.db
+MIRROR_DIR=data/mirror
 MIRROR_TABLES=<默认 18 张>            # 可缩小范围灰度
 MIRROR_FULL_SYNC_HOUR=3               # 每日校对（上海时间）
 MIRROR_FULL_SYNC_ON_START=true        # 启动时若镜像为空则全量
@@ -149,7 +153,7 @@ MIRROR_FULL_SYNC_ON_START=true        # 启动时若镜像为空则全量
 |---|---|
 | 公式/lookup 值短暂偏旧 | 事件回读 + 每日校对 |
 | 筛选公式不识别 | 回退飞书，日志可查 |
-| 本地库损坏 | 删除 mirror.db 重建（首次全量） |
+| 本地库损坏 | 删除 data/mirror 重建（首次全量） |
 | 首次全量耗时 | 低峰执行、限速、失败可续 |
 | 事件漏推 | 每日全量校对 |
 
