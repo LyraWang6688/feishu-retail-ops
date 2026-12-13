@@ -80,5 +80,7 @@ const getSharedAppRouter = () => {
   return shared;
 };
 const resetSharedAppRouter = () => { shared = null; };
+// 仅测试：注入一个自定义 router（避免测试里真的去连飞书发通知）。
+const setSharedAppRouter = (router) => { shared = router; };
 
-module.exports = { createAppRouter, getSharedAppRouter, resetSharedAppRouter };
+module.exports = { createAppRouter, getSharedAppRouter, resetSharedAppRouter, setSharedAppRouter };
