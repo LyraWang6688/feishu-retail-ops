@@ -208,9 +208,8 @@ export const DOMAIN_TABS = [
       {
         id: 'product-notifications',
         label: '消息通知',
-        // 2026-11-09 业务负责人：放在「配置」子 tab 最右边，先占位；
-        // 后续做统一通知（群聊 / 私聊）的归集页。
-        kind: 'placeholder',
+        // 2026-12-13 业务负责人：占位页改成站内通知（按人归属；超级管理员看全部）。
+        kind: 'notifications',
       },
     ],
   },

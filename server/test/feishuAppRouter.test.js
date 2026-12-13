@@ -60,3 +60,21 @@ test('AC-APPR-3 gateway：额度错误后自动切到另一个应用，下一次
   assert.equal(rows.length, 1);
   assert.deepEqual(calls, ['data', 'agent']);
 });
+test('AC-APPR-5 两边都额度用尽 ⇒ 停止切换并给出人话错误；次月自动恢复', () => {
+  let now = Date.UTC(2026, 11, 15, 0, 0, 0); // 2026-12（上海 12-15 08:00）
+  const router = createAppRouter({
+    agent: { appId: 'agent', appSecret: 'a', source: 'lark_agent' },
+    data: { appId: 'data', appSecret: 'd', source: 'data_app' },
+    clientFactory: (creds) => ({ tag: creds.appId }),
+    notify: async () => {},
+    now: () => now,
+  });
+  assert.equal(router.noteQuotaExceeded(), true);
+  assert.equal(router.currentSource(), 'agent');
+  assert.equal(router.noteQuotaExceeded(), false);
+  assert.equal(router.isBothExhausted(), true);
+  assert.throws(() => router.getClient(), /额度/);
+  now = Date.UTC(2027, 0, 1, 0, 0, 0); // 2027-01
+  assert.equal(router.getClient().tag, 'agent');
+  assert.equal(router.isBothExhausted(), false);
+});
