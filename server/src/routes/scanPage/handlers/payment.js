@@ -253,8 +253,20 @@ async function handlePaymentPay(ctx) {
           // eslint-disable-next-line no-await-in-loop
           // ⭐ 2026-10-18：资金页上的「赠品」也要落主表（之前被丢弃）。
           const payGift = String(body[fields.gift] || '').trim();
+          // 2026-12-13：人员字段必须用「读花名册那个应用」的 open_id（名空间不同）。
+          let actorOpenId = openIdOf(req);
+          try {
+            const { getSessionUser } = require('../../feishuWebAuth');
+            const { resolveActor } = require('../../../services/authorizationService');
+            const { V1BitableGateway } = require('../../../services/v1BitableGateway');
+            const actor = await resolveActor({
+              gateway: new V1BitableGateway(), openId: openIdOf(req), name: getSessionUser(req)?.name,
+            });
+            if (actor?.openId) actorOpenId = actor.openId;
+          } catch (_) { /* 兜底用登录 open_id */ }
           createdResult = await writeService.submitSale({
             openId: openIdOf(req),
+            operatorOpenId: actorOpenId,
             requestId,
             // 🔴 **同一把 `submitKey`**（幂等不许拆 ✗）：连点两次 / 重试都走这一个键 ✓
             submitKey: body[fields.submitKey],

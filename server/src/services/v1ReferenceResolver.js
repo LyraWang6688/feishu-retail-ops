@@ -21,7 +21,13 @@ const relation = (recordId) => {
   if (Array.isArray(recordId)) return recordId.length ? recordId : undefined;
   return recordId ? [recordId] : undefined;
 };
-const person = (openId) => (openId ? [{ id: openId }] : undefined);
+const person = (openId) => {
+  if (!openId) return undefined;
+  // 2026-12-13：登录 open_id 与写表应用的名空间可能不同 ⇒ 写人员字段前统一翻译。
+  // eslint-disable-next-line global-require
+  const { resolve } = require('./personOpenIdMap');
+  return [{ id: resolve(openId) }];
+};
 // 人员字段是多选：追加新操作人，保留历史上已经出现的人（同一个人不重复加）。
 const appendPerson = (value, openId) => {
   const current = Array.isArray(value) ? value : (value ? [value] : []);

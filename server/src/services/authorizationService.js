@@ -28,6 +28,10 @@ const resolveActor = async ({ gateway, openId, name = '' } = {}) => {
     if (matches.length !== 1) return null;
     staff = matches[0];
     matchedByName = true;
+    try {
+      // eslint-disable-next-line global-require
+      require('./personOpenIdMap').remember(openId, staff.openId);
+    } catch (_) { /* 映射失败不影响登录 */ }
   }
   const roleNames = Array.isArray(staff.roleNames) && staff.roleNames.length
     ? staff.roleNames
