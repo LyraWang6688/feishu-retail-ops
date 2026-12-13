@@ -499,6 +499,7 @@ const EVENTS = Object.freeze([
   'workbench.accessories.write_submitted',
   'workbench.accessory_sales.create_failed',
   'workbench.accessory_sales.options_failed',
+  'workbench.actor.matched_by_name',
   'workbench.async_job.viewed',
   'workbench.auth.failed',
   'workbench.auth.provider_error',
