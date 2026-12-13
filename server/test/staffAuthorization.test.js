@@ -144,3 +144,10 @@ test('下班：只回填今天的记录并算工时', async () => {
     assert.equal(update.fields.staffUser, undefined, '下班不覆盖上班打卡的操作人');
   });
 });
+test('AC-ACTOR-NAME 登录 open_id 与花名册不同名空间时，按姓名唯一匹配兜底', async () => {
+  const gateway = makeGateway();
+  const actor = await resolveActor({ gateway, openId: 'ou_other_tenant', name: '赵瑞玲' });
+  assert.equal(actor?.recordId, 'staff_att');
+  assert.equal(actor?.matchedByName, true);
+  assert.equal(await resolveActor({ gateway, openId: 'ou_other_tenant', name: '查无此人' }), null);
+});
