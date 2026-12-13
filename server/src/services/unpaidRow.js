@@ -13,6 +13,8 @@
  *   · 没有、且有欠款 ⇒ 新建一条
  *   · 多于一条「未收款」 ⇒ 报错（绝不猜）
  */
+const { PaymentService } = require('./paymentService');
+
 const text = (value) => {
   // 飞书单选/文本读回来可能是 ['未收款']（字符串数组）或 [{ text: '未收款' }]，两种都认。
   if (Array.isArray(value)) return value.map((item) => (typeof item === 'string' ? item : (item && (item.text ?? item.name)) || '')).join('').trim();
@@ -60,13 +62,27 @@ const syncUnpaidRow = async ({
   const totals = await readPaymentTotals({ gateway, salesEntryRecordId: entryId, statuses });
   if (totals.unpaidRows.length > 1) throw new Error(multiplePendingError);
   const owed = Math.max(0, Math.round((Number(receivable || 0) - totals.paid) * 100) / 100);
+  const payments = new PaymentService({ gateway });
   if (totals.unpaidRows.length === 1) {
-    await gateway.update('paymentRecord', totals.unpaidRows[0].record_id, { amount: owed }, { correlation });
-    return { recordId: totals.unpaidRows[0].record_id, amount: owed, created: false, paid: totals.paid };
+    const row = totals.unpaidRows[0];
+    await gateway.update('paymentRecord', row.record_id, { amount: owed }, { correlation });
+    // 2026-12-13：历史差额行可能没写「交易明细ID」⇒ 按既有排号规则补上（支付方式按口径仍为空）。
+    const pf = gateway.table('paymentRecord').fields;
+    if (pf.receiptId && !text(row.fields?.[pf.receiptId])) {
+      try {
+        const receiptId = await payments.buildReceiptId(entryId, { correlation });
+        if (receiptId) await gateway.update('paymentRecord', row.record_id, { receiptId }, { correlation });
+      } catch (_) { /* 拿不到单号就不编（与资金页同口径） */ }
+    }
+    return { recordId: row.record_id, amount: owed, created: false, paid: totals.paid };
   }
   if (owed > 0) {
+    // 复用资金页同一套「收款明细ID」排号（{单号}-收款-{NN}）；未收款按既有口径不写支付方式。
+    let receiptId = '';
+    try { receiptId = await payments.buildReceiptId(entryId, { correlation }); } catch (_) { receiptId = ''; }
     const created = await gateway.create('paymentRecord', {
       salesEntry: [entryId], amount: owed, status: statuses.unpaid, tradeDirection,
+      ...(receiptId ? { receiptId } : {}),
     }, { correlation });
     return { recordId: String(created?.recordId || created?.record_id || ''), amount: owed, created: true, paid: totals.paid };
   }
