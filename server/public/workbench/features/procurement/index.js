@@ -9,7 +9,7 @@ import { createReplenishPanel } from './replenish.js';
 import { createNewProductsPanel } from './newProducts.js';
 import { createSubmitController } from './submit.js';
 import { createRefresher } from './refresh.js';
-import { customSizeErrorMessage, customRowsError } from './customSize.js';
+import { addCustomSizesRespectingStandard, customSizeErrorMessage, customRowsError, sizesOfGroup } from './customSize.js';
 import { restoreProcurementDraft, startProcurementDraftAutoSave, createDraftMarker } from './draftController.js';
 import { saveDraftFromClick, clearDraftFromClick, submitDraftFromClick } from './draftActions.js';
 import { createCustomSizeModal } from './customSizeModal.js';
@@ -122,7 +122,8 @@ export function mountProcurementPage(host) {
         const group = groupOf(id);
         const error = customRowsError({ group, draft, recordId: id, rows, store });
         if (error) return { error: error === 'duplicate' ? config.texts.customSizeDuplicate : (error === 'required' ? config.texts.customSizeRequired : config.texts.customSizeInvalid) };
-        setDraft(markDirty(store.addCustomSizes(draft, metaOf(id), rows)));
+        setDraft(markDirty(addCustomSizesRespectingStandard({
+          draft, meta: metaOf(id), rows, standardSizes: sizesOfGroup(group), store })));
         paint(); refreshNumbers();
         return {};
       });
