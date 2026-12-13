@@ -77,6 +77,7 @@ const NOTIFICATION_EVENTS = Object.freeze({
 // 用户可见文案（service 层不许写中文；错误文案也在这里）。
 const NOTIFICATION_TEXTS = Object.freeze({
   defaultTitle: '通知',
+  purchaseFallbackTitle: '采购通知',
   cardUnsupported: '飞书客户端不支持 CardKit 创建卡片',
   cardCreateFailed: '创建卡片实体',
   cardMissingId: '创建卡片实体未返回 card_id',
