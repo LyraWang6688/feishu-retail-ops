@@ -129,10 +129,12 @@ const createProductDelistService = ({
       try {
         archive = await archiveImages({ recordId: id, recordFields });
       } catch (error) {
+        // 2026-12-13：云盘归档失败**不再阻断下架**（跨租户数据应用拿不到云盘权限）。
+        //   记一条 warn，下架照常生效；图片暂时留在在售文件夹，之后补归档。
+        archive = { archived: 0, moved: 0, uploaded: 0, failed: true, error: String(error?.message || error).slice(0, 300) };
         logWarn('product.delisted.archive_failed', {
-          record_id: id, error: String(error?.message || error).slice(0, 300),
+          record_id: id, error: archive.error, best_effort: true,
         });
-        return { ok: false, reason: 'archive_failed', error: String(error?.message || error).slice(0, 300) };
       }
     }
     await gateway.update('product', id, {
