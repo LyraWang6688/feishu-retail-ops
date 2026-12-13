@@ -51,4 +51,27 @@ const mirrorGetBatch = (gateway, tableKey, ids) => {
   return rows.length === wanted.length ? rows : null;
 };
 
-module.exports = { resolveMirror, mirrorListAll, mirrorGet, mirrorGetBatch };
+const { compileFilter, isMirrorFilterError } = require('../mirror/filter');
+const { logWarn } = require('../../utils/logger');
+
+/** listByFilter：本地解析 + 筛选；不认识的公式返回 null ⇒ 网关回退飞书。 */
+const mirrorListByFilter = (gateway, tableKey, filter, options = {}) => {
+  const mirror = resolveMirror(gateway, tableKey);
+  if (!mirror) return null;
+  let predicate;
+  try {
+    predicate = compileFilter(filter);
+  } catch (error) {
+    if (!isMirrorFilterError(error)) throw error;
+    logWarn('mirror.fallback', { table_key: tableKey, reason: 'filter_unparsed' });
+    return null;
+  }
+  const matched = (mirror.listAll(tableKey) || []).filter((row) => {
+    try { return predicate(row.fields || {}); } catch (_) { return false; }
+  });
+  const maxRecords = Number.isInteger(options.maxRecords) && options.maxRecords > 0
+    ? options.maxRecords : 0;
+  return maxRecords > 0 ? matched.slice(0, maxRecords) : matched;
+};
+
+module.exports = { resolveMirror, mirrorListAll, mirrorGet, mirrorGetBatch, mirrorListByFilter };

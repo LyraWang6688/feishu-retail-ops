@@ -84,3 +84,32 @@ test('AC-MIR-9 镜像空表 ⇒ 回退飞书（安全网，不是开关）', asy
   assert.equal(calls.list, 1);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+test('AC-MIR-10 listByFilter 本地筛选：等值 + 日期区间（0 次飞书）', async () => {
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  store.upsert('salesEntry', { record_id: 'e1', fields: { 销售单号: 'XSD-1', 录单日: Date.now() } });
+  store.upsert('salesEntry', { record_id: 'e2', fields: { 销售单号: 'XSD-2', 录单日: Date.now() - 30 * 86400000 } });
+  const { client, calls } = fakeClient();
+  const gw = gatewayOf(store, client);
+  const byNo = await gw.listByFilter('salesEntry', 'CurrentValue.[销售单号]="XSD-1"');
+  assert.equal(byNo.length, 1);
+  assert.equal(byNo[0].fields['销售单号'], 'XSD-1');
+  const byRange = await gw.listByFilter('salesEntry', 'AND(CurrentValue.[录单日]>=TODAY()-2,CurrentValue.[录单日]<TODAY()+1)');
+  assert.equal(byRange.length, 1, '只有今天那条在区间内');
+  assert.equal(calls.list, 0, '本地筛选不调飞书');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('AC-MIR-11 不认识的公式 ⇒ 回退飞书一次（结果正确）', async () => {
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  store.upsert('salesEntry', { record_id: 'e1', fields: { 销售单号: 'XSD-1' } });
+  const { client, calls } = fakeClient();
+  const gw = gatewayOf(store, client);
+  const rows = await gw.listByFilter('salesEntry', 'SEARCH(CurrentValue.[备注],"x")');
+  assert.equal(calls.list, 1, '解析不了就回退飞书');
+  assert.equal(rows.length, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
