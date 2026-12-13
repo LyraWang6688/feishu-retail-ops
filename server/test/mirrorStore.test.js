@@ -26,7 +26,7 @@ test('AC-MIR-1 镜像存储：upsert / get / getBatch / listAll / remove / count
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('AC-MIR-2 只存登记字段：多余列丢弃，关联字段原样保留', () => {
+test('AC-MIR-2 原始 fields 原样保存（含关联字段与未登记列）', () => {
   const dir = tempDir();
   const store = createMirrorStore({ dir, flushDelayMs: 0 });
   store.load();
@@ -38,7 +38,7 @@ test('AC-MIR-2 只存登记字段：多余列丢弃，关联字段原样保留',
   assert.equal(row.fields.orderNo, 'XSD-1');
   assert.equal(row.fields.remark, '备注');
   assert.deepEqual(row.fields.salesDetails, [{ record_ids: ['d1'] }]);
-  assert.equal('不该存' in row.fields, false);
+  assert.equal(row.fields['不该存'], 'x', '原样保存，不做裁剪');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

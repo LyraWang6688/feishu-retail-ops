@@ -276,7 +276,7 @@
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
 | `mirror.flush.failed` | 1 | src/services/mirror/mirrorStore.js |
-| `mirror.load.failed` | 1 | src/services/mirror/mirrorStore.js |
+| `mirror.load.failed` | 2 | src/services/mirror/index.js<br>src/services/mirror/mirrorStore.js |
 
 ## page_read
 
