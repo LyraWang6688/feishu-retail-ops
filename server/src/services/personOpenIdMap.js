@@ -35,9 +35,23 @@ const remember = (loginOpenId, staffOpenId) => {
   persist();
   return true;
 };
+/**
+ * 只有「当前写表应用 = 数据应用」时才翻译。
+ * 切回生产应用后，生产应用自己的 open_id 原样使用（再翻成数据应用 id 会 UserFieldConvFail）。
+ */
+const currentAppSource = () => {
+  try {
+    // eslint-disable-next-line global-require
+    return require('./feishuAppRouter').getSharedAppRouter().currentSource();
+  } catch (_) {
+    return 'data'; // 拿不到路由器（单测 / 早期启动）⇒ 保持现状（数据应用优先）
+  }
+};
+
 const resolve = (openId) => {
   const id = String(openId || '').trim();
   if (!id) return id;
+  if (currentAppSource() !== 'data') return id;
   return load()[id] || id;
 };
 module.exports = { remember, resolve, FILE };
