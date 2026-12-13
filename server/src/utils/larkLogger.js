@@ -88,7 +88,14 @@ const toDetail = (args) => args
   .map(describe);
 
 const larkLogger = {
-  error: (...args) => logError('lark.sdk.error', { detail: toDetail(args) }),
+  error: (...args) => {
+    logError('lark.sdk.error', { detail: toDetail(args) });
+    // 2026-12-13：HTTP 429 / 99991403 是 SDK 抛出的异常 ⇒ 在这里喂给应用路由器自动切换。
+    try {
+      // eslint-disable-next-line global-require
+      require('../services/feishuQuotaSignal').noteQuotaError(args);
+    } catch (_) { /* 切换失败不影响日志 */ }
+  },
   warn: (...args) => logWarn('lark.sdk.warn', { detail: toDetail(args) }),
   info: (...args) => logInfo('lark.sdk.info', { detail: toDetail(args) }),
   debug: () => {},
