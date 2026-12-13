@@ -51,16 +51,16 @@ const createNotificationService = ({
   const info = typeof logger.logInfo === 'function' ? logger.logInfo : () => {};
   const warn = typeof logger.logWarn === 'function' ? logger.logWarn : () => {};
 
-  const inboxAdd = (level, text) => {
+  const inboxAdd = (level, text, ctx = {}) => {
     try {
       // eslint-disable-next-line global-require
       const { getSharedWorkbenchNotificationService } = require('./workbenchNotificationService');
       getSharedWorkbenchNotificationService().add({
         level,
-        title: String(data.title || NOTIFICATION_EVENTS[event]?.title || event),
+        title: String(ctx.data?.title || NOTIFICATION_EVENTS[ctx.event]?.title || ctx.event),
         text: String(text || ''),
-        toOpenId: String(options.actorOpenId || data.actorOpenId || '').trim(),
-        toName: String(options.actorName || data.actorName || '').trim(),
+        toOpenId: String(ctx.options?.actorOpenId || ctx.data?.actorOpenId || '').trim(),
+        toName: String(ctx.options?.actorName || ctx.data?.actorName || '').trim(),
       });
     } catch (_) { /* 站内通知写失败不影响群发送 */ }
   };
@@ -97,7 +97,7 @@ const createNotificationService = ({
           event, target: target.target, receive_id_type: target.receiveIdType,
           message_id: sent.messageId, format: 'text',
         });
-        inboxAdd('info', data.text != null ? String(data.text) : (Array.isArray(data.lines) ? data.lines.join('\n') : ''));
+        inboxAdd('info', data.text != null ? String(data.text) : (Array.isArray(data.lines) ? data.lines.join('\n') : ''), { event, data, options });
         return { ok: true, event, target: target.target, format: 'text', ...sent };
       }
       const card = data.card && typeof data.card === 'object'
@@ -110,14 +110,14 @@ const createNotificationService = ({
         event, target: target.target, receive_id_type: target.receiveIdType,
         card_id: sent.cardId, message_id: sent.messageId, format: 'card',
       });
-      inboxAdd('info', String(data.summary || data.text || ''));
+      inboxAdd('info', String(data.summary || data.text || ''), { event, data, options });
       return { ok: true, event, target: target.target, format: 'card', ...sent };
     } catch (error) {
       warn('notification.failed', {
         event, target: target.target, receive_id_type: target.receiveIdType,
         error: String(error?.message || error).slice(0, 300),
       });
-      inboxAdd('error', String(error?.message || error));
+      inboxAdd('error', String(error?.message || error), { event, data, options });
       return { ok: false, event, reason: 'send_failed', error: String(error?.message || error) };
     }
   };

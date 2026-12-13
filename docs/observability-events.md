@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **616** 个事件。按前缀分组：
+共 **615** 个事件。按前缀分组：
 
 ## accessory
 
@@ -583,13 +583,12 @@
 | `scan.sale.background_done` | 1 | src/config/scanWrite.js |
 | `scan.sale.background_failed` | 3 | src/config/alerts.js<br>src/config/scanWrite.js |
 | `scan.sale.background_queued` | 1 | src/config/scanWrite.js |
-| `scan.sale.delist_confirm.shown` | 1 | src/routes/scanPage/handlers/salesSubmit.js |
 | `scan.sale.delist_selection` | 1 | src/services/scanWrite/saleAsyncSubmit.js |
 | `scan.sale.draft_cleared` | 1 | src/config/scanWrite.js |
 | `scan.sale.interrupted_cleared` | 1 | src/config/scanWrite.js |
 | `scan.sale.interrupted_detected` | 2 | src/config/scanWrite.js<br>src/services/scanSessionService.js |
 | `scan.sale.line_added` | 1 | src/config/scanWrite.js |
-| `scan.sale.order_no.allocate_failed` | 3 | src/config/alerts.js<br>src/routes/scanPage/handlers/salesSubmit.js |
+| `scan.sale.order_no.allocate_failed` | 2 | src/config/alerts.js |
 | `scan.sale.partial_failed` | 1 | src/config/scanWrite.js |
 | `scan.sale.payment` | 1 | src/config/timing.js |
 | `scan.sale.payment_methods_unreadable` | 2 | src/config/voucherPayment.js<br>src/routes/scanPage/setup.js |
