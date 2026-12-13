@@ -1,0 +1,84 @@
+'use strict';
+
+/**
+ * 飞书应用路由器（2026-12-13）：Bitable/云盘读写可在「数据应用」与「生产应用」之间切换。
+ *
+ * 规则：
+ *   · 默认优先数据应用（如果配了 FEISHU_DATA_APP_*），否则生产应用；
+ *   · 观察到某个应用额度用尽（99991403）⇒ 切到另一个（冷却 5 分钟，防抖动）；
+ *   · 切换后发一条群通知（尽力而为：优先生产应用发送；失败只记 warn）。
+ *   · 只服务 gateway 的 Bitable/云盘；登录、群消息、事件订阅仍走生产应用。
+ */
+const lark = require('@larksuiteoapi/node-sdk');
+const { getLarkAgentCredentials, getDataAppCredentials } = require('../config/larkAgent');
+const { NOTIFICATION_TARGETS } = require('../config/notifications');
+const { FEISHU_APP_SWITCH } = require('../config/feishuAppSwitch');
+const { larkLogger } = require('../utils/larkLogger');
+const { logInfo, logWarn } = require('../utils/logger');
+
+const SOURCE_LABEL = (source) => FEISHU_APP_SWITCH.labels[source] || source;
+
+const createAppRouter = (options = {}) => {
+  const agent = options.agent || getLarkAgentCredentials();
+  const data = options.data || getDataAppCredentials();
+  const hasData = data && data.source === 'data_app';
+  const sources = { agent };
+  if (hasData) sources.data = data;
+  const now = options.now || Date.now;
+  const cooldownMs = Number(options.cooldownMs) > 0 ? Number(options.cooldownMs) : 5 * 60 * 1000;
+  const clients = new Map();
+  const makeClient = options.clientFactory || ((creds) => new lark.Client({ appId: creds.appId, appSecret: creds.appSecret, logger: larkLogger }));
+  const clientOf = (source) => {
+    if (!clients.has(source)) clients.set(source, makeClient(sources[source]));
+    return clients.get(source);
+  };
+  let current = hasData ? 'data' : 'agent';
+  let lastSwitchAt = -Infinity; // 从未切换过（不能用 0：注入时钟从 0/1000 开始时会被冷却误判）
+  const notify = options.notify || (async ({ from, to, reason }) => {
+    const chatId = String(process.env.NOTIFY_GROUP_CHAT_ID || process.env.PURCHASE_CHAT_ID || '').trim();
+    if (!chatId) return false;
+    // 用生产应用发（它是群成员；数据应用可能不在群里）。发不出去只 warn。
+    const agentClient = clientOf('agent');
+    const text = (FEISHU_APP_SWITCH.title + '\n' + FEISHU_APP_SWITCH.message)
+      .replace('{from}', SOURCE_LABEL(from)).replace('{to}', SOURCE_LABEL(to)).replace('{reason}', reason);
+    const res = await agentClient.im.message.create({
+      params: { receive_id_type: NOTIFICATION_TARGETS.group.receiveIdType },
+      data: { receive_id: chatId, msg_type: 'text', content: JSON.stringify({ text }) },
+    });
+    if (res && res.code !== 0) throw new Error('notify failed ' + res.code);
+    return true;
+  });
+
+  const getClient = () => clientOf(current);
+  const currentSource = () => current;
+
+  const switchTo = (target, reason) => {
+    if (!sources[target] || target === current) return false;
+    const from = current;
+    current = target;
+    lastSwitchAt = now();
+    logInfo('feishu.app.switched', { from, to: target, reason });
+    Promise.resolve()
+      .then(() => notify({ from, to: target, reason }))
+      .catch((error) => logWarn('feishu.app.switch_notify_failed', { error: String(error?.message || error).slice(0, 200) }));
+    return true;
+  };
+
+  /** 观察到额度用尽：切到另一个应用（冷却期内不重复切）。 */
+  const noteQuotaExceeded = (reason = FEISHU_APP_SWITCH.reasonQuota) => {
+    if (now() - lastSwitchAt < cooldownMs) return false;
+    const target = current === 'data' ? 'agent' : 'data';
+    return switchTo(target, reason);
+  };
+
+  return { getClient, currentSource, switchTo, noteQuotaExceeded, sources: Object.keys(sources) };
+};
+
+let shared = null;
+const getSharedAppRouter = () => {
+  if (!shared) shared = createAppRouter();
+  return shared;
+};
+const resetSharedAppRouter = () => { shared = null; };
+
+module.exports = { createAppRouter, getSharedAppRouter, resetSharedAppRouter };

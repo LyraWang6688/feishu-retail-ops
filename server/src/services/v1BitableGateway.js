@@ -26,19 +26,19 @@ const { listAllRecords, listByFilterRecords, getBatchRecords } = require('./v1Ga
 const { runScheduledWrite, assertResponseSuccess } = require('./v1Gateway/writePath');
 const { mirrorListAll, mirrorGet, mirrorGetBatch, mirrorListByFilter } = require('./v1Gateway/mirrorRead');
 const { mirrorWriteThrough, mirrorRemove } = require('./mirror/writeThrough');
+const { getSharedAppRouter } = require('./feishuAppRouter');
 
 class V1BitableGateway {
   constructor(options = {}) {
     this.schema = options.schema || V1_BITABLE_SCHEMA;
-    if (options.client) this.client = options.client;
-    else {
-      // 2026-12-13：Bitable 读写优先用「数据应用」凭证（跨租户额度），没配则用机器人应用。
-      const { appId, appSecret } = getDataAppCredentials();
-      this.client = new lark.Client({ appId, appSecret, logger: larkLogger });
-    }
-    // ⭐ 2026-11-10：云盘（Drive）读写单独一层（`services/driveApi.js`）——
-    //   网关只负责"点表"，云盘文件下载/上传不塞进本文件（单文件 ≤800 行棘轮）。
-    this.drive = options.drive || createDriveApi(this.client);
+    // 2026-12-13：Bitable 读写可在「数据应用」与「生产应用」之间自动切换（额度用尽时）。
+    //   · 用例注入 client ⇒ 固定用注入的；
+    //   · 否则经 router 取当前应用的 client（默认数据应用，失败自动切生产应用）。
+    if (options.client) this._fixedClient = options.client;
+    else this.appRouter = options.appRouter || getSharedAppRouter();
+    this._fixedDrive = options.drive || null;
+    this._drive = null;
+    this._driveSource = null;
     this.fieldCache = new Map();
     // ⭐ 2026-10-26（慢请求定位）：`validateTable` 原来**每次都 refresh 字段**（一次 submit 会调
     //   5~10 次 field.list，飞书慢时单次 5~15s ⇒ 几十秒白等）。字段结构在运行期不会变；
@@ -71,6 +71,26 @@ class V1BitableGateway {
       scheduler: this.writeScheduler, tableKey, operation, work, options,
     });
   }
+  /** 当前应用的 SDK client（注入的固定 client 优先）。 */
+  get client() {
+    return this._fixedClient || this.appRouter.getClient();
+  }
+
+  /** 云盘 API：跟随当前应用重建（切换应用后不能继续用旧 client）。 */
+  get drive() {
+    if (this._fixedDrive) return this._fixedDrive;
+    if (this._fixedClient) {
+      if (!this._drive) this._drive = createDriveApi(this._fixedClient);
+      return this._drive;
+    }
+    const source = this.appRouter.currentSource();
+    if (!this._drive || this._driveSource !== source) {
+      this._drive = createDriveApi(this.client);
+      this._driveSource = source;
+    }
+    return this._drive;
+  }
+
   table(tableKey) {
     return this.schema.tables?.[tableKey] || getV1Table(tableKey);
   }
@@ -779,6 +799,10 @@ class V1BitableGateway {
   }
 
   assertSuccess(response, operation) {
+    // 额度用尽 ⇒ 交给 router 自动切到另一个应用（冷却防抖），本次调用照旧报错。
+    if (response && response.code === 99991403) {
+      try { (this.appRouter || getSharedAppRouter()).noteQuotaExceeded(); } catch (_) { /* 切换失败不影响报错 */ }
+    }
     return assertResponseSuccess(response, operation);
   }
 }
