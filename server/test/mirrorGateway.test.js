@@ -121,3 +121,20 @@ test('AC-MIR-11 不认识的公式 ⇒ 回退飞书一次（结果正确）', as
   assert.equal(rows.length, 1);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+test('AC-MIR-18 同步组件 mirrorBypass：镜像为空也直读飞书（不被严格模式拦）', async () => {
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  const { client, calls } = fakeClient();
+  const gw = new V1BitableGateway({ client, mirror: store, mirrorBypass: true, writeScheduler: null });
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const rows = await gw.listAll('product');
+    assert.equal(rows.length, 1);
+    assert.equal(calls.list, 1, '同步必须直读飞书');
+  } finally {
+    process.env.NODE_ENV = previous;
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});

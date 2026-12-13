@@ -54,6 +54,8 @@ class V1BitableGateway {
     // 本地镜像（读优先）。`options.mirror` 可注入（用例）；不传 = 懒加载进程级单例。
     // 该表镜像没数据时自动回退读飞书（安全网，不是开关）。
     this.mirror = Object.prototype.hasOwnProperty.call(options, 'mirror') ? options.mirror : undefined;
+    // `mirrorBypass: true` = 同步组件专用：绕过镜像直读飞书（不会被严格模式拦）。
+    this.mirrorBypass = options.mirrorBypass === true;
   }
 
   /**

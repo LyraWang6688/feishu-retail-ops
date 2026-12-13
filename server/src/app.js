@@ -325,7 +325,7 @@ if (require.main === module) {
     // 本地镜像（2026-12-13）：额度恢复后自动建全量；之后每日校对。失败只 warn、不挡启动。
     setTimeout(() => {
       const { startMirrorSyncScheduler } = require('./services/mirror/scheduler');
-      startMirrorSyncScheduler({ readGateway: new V1BitableGateway({ mirror: null }) });
+      startMirrorSyncScheduler({ readGateway: new V1BitableGateway({ mirrorBypass: true }) });
     }, 2000).unref?.();
   });
 
