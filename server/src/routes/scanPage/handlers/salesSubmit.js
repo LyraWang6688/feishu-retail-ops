@@ -402,8 +402,21 @@ return sendPaymentStep(res, req, {
           //   （`orderNo` 不传 ⇒ `sendPaymentStep` 那一段 `orderNo ? …` 天然不渲染 ✓ 文案/字段一个没改）
         });
         // eslint-disable-next-line no-unreachable
+        // 2026-12-13：人员字段必须用「读花名册的那个应用」的 open_id ——
+        //   登录 open_id 与数据应用读到的 open_id 不是同一个名空间，直接写会 UserFieldConvFail。
+        let actorOpenId = openId;
+        try {
+          const { getSessionUser } = require('../../feishuWebAuth');
+          const { resolveActor } = require('../../../services/authorizationService');
+          const { V1BitableGateway } = require('../../../services/v1BitableGateway');
+          const actor = await resolveActor({
+            gateway: new V1BitableGateway(), openId, name: getSessionUser(req)?.name,
+          });
+          if (actor?.openId) actorOpenId = actor.openId;
+        } catch (_) { /* 兜底用登录 open_id */ }
         const result = await writeService.submitSale({
           openId,
+          operatorOpenId: actorOpenId,
           requestId,
           submitKey: body[fields.submitKey],
           payments,

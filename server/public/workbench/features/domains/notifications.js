@@ -65,7 +65,9 @@ export const createWorkbenchNotificationsModule = () => {
       superAdmin = body.superAdmin === true;
       unread = Number(body.unread) || 0;
       items = (body.items || []).map((item) => ({ ...item, read: Array.isArray(item.readBy) && item.readBy.length > 0 }));
-      status = items.some((item) => item.level === 'error' && /额度/.test(item.title)) ? 'exhausted' : 'ok';
+      // 只有最近 15 分钟内的额度故障才显示红色状态（旧通知不清空时会一直红）。
+      const recent = Date.now() - 15 * 60 * 1000;
+      status = items.some((item) => item.level === 'error' && /额度/.test(item.title) && Number(item.ts) >= recent) ? 'exhausted' : 'ok';
     } catch (_) {
       items = [];
       unread = 0;
