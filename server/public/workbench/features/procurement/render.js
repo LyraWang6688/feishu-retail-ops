@@ -115,7 +115,7 @@ export const replenishGroupHtml = (group, draft, store, config, options = {}) =>
   </div>
   ${stockStatusHtml(group, config)}
   ${group.stockMode === 'custom-only' && !options.modify ? `<p class="pr-hint">${escapeHtml(config.texts.stockCustomOnlyHint)}</p>` : ''}
-  <div class="pr-size-grid">${rows.map((row) => replenishRowHtml(group, row, draft, store, config)).join('')}${customs.map((size) => customSizeRowHtml(group, size, draft, store, config)).join('')}</div>
+  <div class="pr-size-grid">${rows.map((row) => replenishRowHtml(group, row, draft, store, config)).join('')}${customs.filter((size) => !rowsBySize.has(String(size))).map((size) => customSizeRowHtml(group, size, draft, store, config)).join('')}</div>
   <button type="button" class="btn pr-add-size" data-pr-add-size data-record="${escapeHtml(group.productRecordId)}">${escapeHtml(config.texts.addCustomSize)}</button>
 </section>`;
 };

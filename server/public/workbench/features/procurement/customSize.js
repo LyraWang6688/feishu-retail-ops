@@ -1,5 +1,5 @@
 /** 补货自定义尺码：纯校验 + 聚焦，不持有状态、不改草稿。 */
-const sizesOfGroup = (group) => {
+export const sizesOfGroup = (group) => {
   if (Array.isArray(group?.standardSizes)) return group.standardSizes.map(String);
   if (Array.isArray(group?.sizes)) return group.sizes.map((row) => String(row?.size ?? row));
   return [...(group?.sizes?.normal || []), ...(group?.sizes?.special || [])].map(String);
@@ -86,4 +86,18 @@ export const customRowsError = ({ group, draft, recordId, rows, store }) => {
     seen.add(size);
   }
   return '';
+};
+
+
+/** 2026-12-13：标准尺码不塞进 customSizes（否则和标准行重复渲染，删自定义还会误删标准行数量）。 */
+export const addCustomSizesRespectingStandard = ({ draft, meta, rows, standardSizes, store }) => {
+  let next = store.addCustomSizes(draft, meta, rows);
+  const productRecordId = String(meta?.productRecordId || '');
+  const standard = new Set((standardSizes || []).map(String));
+  const current = next.customSizes?.[productRecordId] || [];
+  const kept = current.filter((size) => !standard.has(String(size)));
+  if (kept.length !== current.length) {
+    next = { ...next, customSizes: { ...(next.customSizes || {}), [productRecordId]: kept } };
+  }
+  return next;
 };
