@@ -7,7 +7,7 @@ const lark = require('@larksuiteoapi/node-sdk');
 const { V1BitableGateway } = require('../src/services/v1BitableGateway');
 const { InventoryService } = require('../src/services/inventoryService');
 const { SizeReferenceService } = require('../src/services/sizeReferenceService');
-const { getLarkAgentCredentials } = require('../src/config/larkAgent');
+const { getLarkAgentCredentials, getDataAppCredentials } = require('../src/config/larkAgent');
 const { getV1SchemaScope, getV1SizeLinkTables, getV1IdempotencyKeyTables } = require('../src/config/v1SchemaScopes');
 const { validateIdempotencyKeyFields } = require('../src/infrastructure/idempotencyKey');
 
@@ -36,7 +36,8 @@ if (require.main === module) {
   }
   // The SDK's default error logger can print request config, including the
   // app secret. Schema checks only surface sanitized error messages below.
-  const { appId, appSecret } = getLarkAgentCredentials();
+  // 2026-12-13：闸门也走「数据应用」凭证（与 gateway 一致）；没配则回退机器人应用。
+  const { appId, appSecret } = getDataAppCredentials();
   const logger = { error() {}, warn() {}, info() {}, debug() {}, trace() {} };
   const gateway = new V1BitableGateway({ client: new lark.Client({ appId, appSecret, logger }) });
   validateV1SchemaScope({ gateway, scope: process.argv[2] || 'sales' })
