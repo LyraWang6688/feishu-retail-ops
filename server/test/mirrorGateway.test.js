@@ -44,7 +44,7 @@ test('AC-MIR-6 镜像有数据：listAll/get 读本地，0 次飞书', async () 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('AC-MIR-7 镜像缺这条记录 ⇒ 回退飞书读单条（不返回空）', async () => {
+test('AC-MIR-7 镜像就绪但缺这条 ⇒ 返回 null（视为已删除，不回退飞书）', async () => {
   const dir = tempDir();
   const store = createMirrorStore({ dir, flushDelayMs: 0 });
   store.load();
@@ -52,12 +52,12 @@ test('AC-MIR-7 镜像缺这条记录 ⇒ 回退飞书读单条（不返回空）
   const { client, calls } = fakeClient();
   const gw = gatewayOf(store, client);
   const row = await gw.get('product', 'p9');
-  assert.equal(row.fields['货号'], 'Z');
-  assert.equal(calls.get, 1, '缺的这条要回退飞书');
+  assert.equal(row, null);
+  assert.equal(calls.get, 0, '镜像就绪后不再回退飞书');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('AC-MIR-8 getBatch：全部命中走本地；缺一条回退整批', async () => {
+test('AC-MIR-8 getBatch：只返回镜像里实际存在的（缺的视为已删除，不回退）', async () => {
   const dir = tempDir();
   const store = createMirrorStore({ dir, flushDelayMs: 0 });
   store.load();
@@ -67,21 +67,29 @@ test('AC-MIR-8 getBatch：全部命中走本地；缺一条回退整批', async 
   const hit = await gw.getBatch('product', ['p1']);
   assert.equal(hit.length, 1);
   assert.equal(calls.batchGet, 0);
-  const miss = await gw.getBatch('product', ['p1', 'p9']);
-  assert.equal(calls.batchGet, 1, '有缺的必须整批回退，不返回半截');
-  assert.equal(miss.length, 1);
+  const partial = await gw.getBatch('product', ['p1', 'p9']);
+  assert.equal(partial.length, 1);
+  assert.equal(calls.batchGet, 0, '镜像就绪后不再回退飞书');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('AC-MIR-9 镜像空表 ⇒ 回退飞书（安全网，不是开关）', async () => {
+test('AC-MIR-9 生产：镜像表未就绪 ⇒ 明确报错（不回退飞书）；非镜像表照旧走飞书', async () => {
   const dir = tempDir();
   const store = createMirrorStore({ dir, flushDelayMs: 0 });
   store.load();
   const { client, calls } = fakeClient();
   const gw = gatewayOf(store, client);
-  const rows = await gw.listAll('color');
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    await assert.rejects(() => gw.listAll('color'), /本地镜像未就绪/);
+    assert.equal(calls.list, 0, '未就绪不许回退飞书');
+  } finally {
+    process.env.NODE_ENV = previous;
+  }
+  const rows = await gw.listAll('category');
   assert.equal(rows.length, 1);
-  assert.equal(calls.list, 1);
+  assert.equal(calls.list, 1, '非镜像表照旧走飞书');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 test('AC-MIR-10 listByFilter 本地筛选：等值 + 日期区间（0 次飞书）', async () => {

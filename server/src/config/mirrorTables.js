@@ -99,6 +99,11 @@ const MIRROR_TABLES = Object.freeze({
 
 const MIRROR_TABLE_KEYS = Object.freeze(Object.keys(MIRROR_TABLES));
 
+// 用户可见文案（新增硬编码中文守卫要求进配置）。
+const MIRROR_TEXTS = Object.freeze({
+  notReady: '本地镜像未就绪（{table}）：{reason}，请稍后重试',
+});
+
 const mirrorTableOf = (tableKey) => MIRROR_TABLES[String(tableKey || '')] || null;
 
-module.exports = { MIRROR_TABLES, MIRROR_TABLE_KEYS, mirrorTableOf };
+module.exports = { MIRROR_TABLES, MIRROR_TABLE_KEYS, MIRROR_TEXTS, mirrorTableOf };

@@ -16,11 +16,11 @@ const physicalFieldsOf = (gateway, tableKey, semanticValues) => {
 };
 
 const mirrorWriteThrough = (gateway, tableKey, recordId, semanticValues) => {
-  const mirror = resolveMirror(gateway, tableKey);
-  if (!mirror) return false;
   const id = String(recordId || '').trim();
   if (!id) return false;
   try {
+    const mirror = resolveMirror(gateway, tableKey);
+    if (!mirror) return false;
     const existing = mirror.get(tableKey, id);
     const fields = { ...(existing?.fields || {}), ...physicalFieldsOf(gateway, tableKey, semanticValues) };
     mirror.upsert(tableKey, { record_id: id, fields });
@@ -31,9 +31,9 @@ const mirrorWriteThrough = (gateway, tableKey, recordId, semanticValues) => {
 };
 
 const mirrorRemove = (gateway, tableKey, recordId) => {
-  const mirror = resolveMirror(gateway, tableKey);
-  if (!mirror) return false;
   try {
+    const mirror = resolveMirror(gateway, tableKey);
+    if (!mirror) return false;
     return mirror.remove(tableKey, recordId);
   } catch (_) {
     return false;
