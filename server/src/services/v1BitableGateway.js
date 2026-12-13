@@ -12,7 +12,6 @@ const { createBatchWriteTelemetry } = require('../utils/batchWriteTelemetry');
 const { getFeishuWriteScheduler } = require('./feishuWriteScheduler');
 const { readWithRetry } = require('./gatewayReadRetry');
 // ⭐ 2026-11-10：云盘（Drive）读写（下载附件 / 上传到云盘文件夹 / 列目录 / 删同名旧文件）。
-const { createDriveApi } = require('./driveApi');
 /** 飞书 `records/batch_get` 实测 record_ids 上限 **100**（超了必须分片）；写接口仍按 500 分片。 */
 // 批量读写**每次的条数**：500。依据（curl 官方文档核过，2026-10-12）：
 //   · batch_create：「单次调用最多新增 1,000 条记录」（错误码 1254104 RecordAddOnceExceedLimit）；
@@ -26,19 +25,18 @@ const { listAllRecords, listByFilterRecords, getBatchRecords } = require('./v1Ga
 const { runScheduledWrite, assertResponseSuccess } = require('./v1Gateway/writePath');
 const { mirrorListAll, mirrorGet, mirrorGetBatch, mirrorListByFilter } = require('./v1Gateway/mirrorRead');
 const { mirrorWriteThrough, mirrorRemove } = require('./mirror/writeThrough');
+const { getSharedAppRouter } = require('./feishuAppRouter');
+const { appClientAccessors } = require('./v1Gateway/appClients');
 
 class V1BitableGateway {
   constructor(options = {}) {
     this.schema = options.schema || V1_BITABLE_SCHEMA;
-    if (options.client) this.client = options.client;
-    else {
-      // 2026-12-13：Bitable 读写优先用「数据应用」凭证（跨租户额度），没配则用机器人应用。
-      const { appId, appSecret } = getDataAppCredentials();
-      this.client = new lark.Client({ appId, appSecret, logger: larkLogger });
-    }
-    // ⭐ 2026-11-10：云盘（Drive）读写单独一层（`services/driveApi.js`）——
-    //   网关只负责"点表"，云盘文件下载/上传不塞进本文件（单文件 ≤800 行棘轮）。
-    this.drive = options.drive || createDriveApi(this.client);
+    // 2026-12-13：用例注入 client ⇒ 固定用；否则经 router 取当前应用（默认数据应用，失败自动切）。
+    if (options.client) this._fixedClient = options.client;
+    else this.appRouter = options.appRouter || getSharedAppRouter();
+    this._fixedDrive = options.drive || null;
+    this._drive = null;
+    this._driveSource = null;
     this.fieldCache = new Map();
     // ⭐ 2026-10-26（慢请求定位）：`validateTable` 原来**每次都 refresh 字段**（一次 submit 会调
     //   5~10 次 field.list，飞书慢时单次 5~15s ⇒ 几十秒白等）。字段结构在运行期不会变；
@@ -779,9 +777,14 @@ class V1BitableGateway {
   }
 
   assertSuccess(response, operation) {
+    if (response && response.code === 99991403) {
+      try { (this.appRouter || getSharedAppRouter()).noteQuotaExceeded(); } catch (_) { /* 切换失败照旧报错 */ }
+    }
     return assertResponseSuccess(response, operation);
   }
 }
+
+Object.defineProperties(V1BitableGateway.prototype, appClientAccessors);
 
 // ⭐ 2026-11-14（#48）：cell 工具已拆到 `services/v1Gateway/cells.js`；这里继续 re-export，
 //   保证二十多处 `require('v1BitableGateway').textValue` 的调用方**零改动**。
