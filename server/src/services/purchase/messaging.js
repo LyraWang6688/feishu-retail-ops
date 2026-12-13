@@ -121,6 +121,18 @@ const messaging = {
       logInfo('purchase.group_notice.sent', {
         chat_id: target.chatId, reply_to_message_id: replyToMessageId, ...correlation,
       });
+      // 2026-12-13：群消息同时镜像进工作台通知（普通用户按人、超级管理员看全部）。
+      if (process.env.NODE_ENV !== 'test') try {
+        const { getSharedWorkbenchNotificationService } = require('../workbenchNotificationService');
+        const { NOTIFICATION_EVENTS, NOTIFICATION_TEXTS } = require('../../config/notifications');
+        getSharedWorkbenchNotificationService().add({
+          level: 'info',
+          title: NOTIFICATION_EVENTS.purchase_request_created?.title || NOTIFICATION_TEXTS.purchaseFallbackTitle,
+          text: String(content || ''),
+          toOpenId: String(options.actorOpenId || '').trim(),
+          toName: String(options.actorName || '').trim(),
+        });
+      } catch (_) { /* 站内通知写失败不影响群发送 */ }
       return true;
     } catch (error) {
       logWarn('purchase.group_notice.failed', { chat_id: target.chatId, error: error.message, ...correlation });
