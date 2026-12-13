@@ -324,6 +324,8 @@ const documentImages = {
             target: { receiveIdType: 'chat_id', receiveId: target.chatId },
             replyToMessageId: threadRootMessageId,
             inThread: textInThread,
+            // 2026-12-13：站内通知按操作人归属（超管仍可见全部）。
+            actorOpenId: operatorOpenId,
           });
           if (!sent.ok) throw new Error(sent.error || sent.reason || '通知发送失败');
           textResult = { messageId: sent.messageId, threadId: sent.threadId || '' };
