@@ -332,6 +332,11 @@ if (require.main === module) {
       warmConfigCaches({ gateway: new V1BitableGateway() })
         .catch((error) => logInfo('config_cache.warm.skipped', { error: error.message }));
     }, 1000).unref?.();
+    // 本地镜像（2026-12-13）：额度恢复后自动建全量；之后每日校对。失败只 warn、不挡启动。
+    setTimeout(() => {
+      const { startMirrorSyncScheduler } = require('./services/mirror/scheduler');
+      startMirrorSyncScheduler({ readGateway: new V1BitableGateway({ mirror: null }) });
+    }, 2000).unref?.();
   });
 
   // #50（2026-11-14）：SIGTERM/SIGINT 优雅退出 + 未处理异常兜底。

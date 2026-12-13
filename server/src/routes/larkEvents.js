@@ -16,6 +16,10 @@ const { createAttendanceCardActionService } = require('../services/attendanceCar
 const { ATTENDANCE_CARD_TEXTS } = require('../config/workbenchStaff');
 const { invalidateProductSearchSnapshot } = require('../services/productSearchSnapshot');
 const { createCustomerFundsSyncService } = require('../services/customerFundsSyncService');
+const { MIRROR_TABLE_KEYS } = require('../config/mirrorTables');
+const { V1BitableGateway } = require('../services/v1BitableGateway');
+const { createMirrorSync } = require('../services/mirror/sync');
+const { getMirror } = require('../services/mirror');
 
 // 事件入口的「最后一次收到事件」心跳（记录器见 infrastructure/larkEventHeartbeat）：
 // · 最外层 `recordEvent()`            —— 任何到达的请求（含飞书 URL 验证 challenge）；
@@ -52,6 +56,24 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
     if (!gateway) throw new Error('考勤卡片回调缺少 gateway');
     attendanceCardAction = createAttendanceCardActionService({ gateway, notifications: options.notifications });
     return attendanceCardAction;
+  };
+  // 本地镜像：记录变更 → 回读一条写本地（只处理已同步的表）。按事件懒构造。
+  let mirrorSync = options.mirrorSync || null;
+  const mirrorSyncOf = () => {
+    if (mirrorSync) return mirrorSync;
+    try {
+      const mirror = getMirror();
+      if (!mirror) return null;
+      mirrorSync = createMirrorSync({
+        mirror,
+        readGateway: options.mirrorReadGateway || new V1BitableGateway({ mirror: null }),
+      });
+      return mirrorSync;
+    } catch (error) {
+      // 比如用例环境没有凭证 / 镜像目录不可写：只记 warn，绝不影响既有事件链。
+      logWarn('mirror.sync.not_wired', { error: String(error?.message || error).slice(0, 200) });
+      return null;
+    }
   };
   // S交易明细 → 客户资金往来：按事件懒构造，避免只 require 路由的用例被迫建网关。
   let customerFundsSync = options.customerFundsSync || null;
@@ -296,6 +318,21 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
         });
       } else {
         logWarn('workbench.customer_funds.sync.not_wired', { table_id: tableId, action_count: actionList.length });
+      }
+    }
+
+    // ── 本地镜像（2026-12-13）：记录变更 → 回读一条写本地 ─────────────
+    //   只处理镜像里**已有数据**的表（mirror_empty 直接跳过，避免半张表）。
+    const mirrorTableIds = new Set(MIRROR_TABLE_KEYS
+      .map((key) => V1_BITABLE_SCHEMA.tables[key]?.tableId).filter(Boolean));
+    if (mirrorTableIds.has(tableId)) {
+      const sync = mirrorSyncOf();
+      if (sync) {
+        setImmediate(() => {
+          sync.applyTableChanges(tableId, actionList).catch((error) => {
+            logWarn('mirror.sync.failed', { table_id: tableId, error: error.message });
+          });
+        });
       }
     }
 
