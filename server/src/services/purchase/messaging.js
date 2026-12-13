@@ -112,15 +112,6 @@ const messaging = {
       return false;
     }
     const replyToMessageId = String(options?.replyToMessageId || '').trim();
-    try {
-      await this.sendText(target.chatId, content, 'chat_id', {
-        replyToMessageId: replyToMessageId || undefined,
-        // 有回复对象 = 挂在那一批的话题下 → 必须进话题，否则又是一条并列的引用回复。
-        inThread: Boolean(replyToMessageId),
-      });
-      logInfo('purchase.group_notice.sent', {
-        chat_id: target.chatId, reply_to_message_id: replyToMessageId, ...correlation,
-      });
       // 2026-12-13：群消息同时镜像进工作台通知（普通用户按人、超级管理员看全部）。
       if (process.env.NODE_ENV !== 'test') try {
         const { getSharedWorkbenchNotificationService } = require('../workbenchNotificationService');
@@ -133,6 +124,16 @@ const messaging = {
           toName: String(options.actorName || '').trim(),
         });
       } catch (_) { /* 站内通知写失败不影响群发送 */ }
+    try {
+      await this.sendText(target.chatId, content, 'chat_id', {
+        replyToMessageId: replyToMessageId || undefined,
+        // 有回复对象 = 挂在那一批的话题下 → 必须进话题，否则又是一条并列的引用回复。
+        inThread: Boolean(replyToMessageId),
+      });
+      logInfo('purchase.group_notice.sent', {
+        chat_id: target.chatId, reply_to_message_id: replyToMessageId, ...correlation,
+      });
+      // 2026-12-13：群消息同时镜像进工作台通知（普通用户按人、超级管理员看全部）。
       return true;
     } catch (error) {
       logWarn('purchase.group_notice.failed', { chat_id: target.chatId, error: error.message, ...correlation });

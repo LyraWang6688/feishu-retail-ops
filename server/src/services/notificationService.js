@@ -117,6 +117,8 @@ const createNotificationService = ({
         event, target: target.target, receive_id_type: target.receiveIdType,
         error: String(error?.message || error).slice(0, 300),
       });
+      // 2026-12-13：群发失败也要让业务事件进站内通知（用业务内容，不写 429 文案）。
+      inboxAdd('warning', String(data.text != null ? data.text : (Array.isArray(data.lines) ? data.lines.join('\n') : (data.summary || ''))), { event, data, options });
       return { ok: false, event, reason: 'send_failed', error: String(error?.message || error) };
     }
   };
