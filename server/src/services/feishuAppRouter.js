@@ -15,6 +15,7 @@ const { NOTIFICATION_TARGETS } = require('../config/notifications');
 const { FEISHU_APP_SWITCH } = require('../config/feishuAppSwitch');
 const { WORKBENCH_NOTIFICATIONS } = require('../config/workbenchNotifications');
 const { larkLogger } = require('../utils/larkLogger');
+const { isQuotaError } = require('./feishuQuotaSignal');
 const { logInfo, logWarn } = require('../utils/logger');
 
 const SOURCE_LABEL = (source) => FEISHU_APP_SWITCH.labels[source] || source;
@@ -41,9 +42,22 @@ const createAppRouter = (options = {}) => {
   const now = options.now || Date.now;
   const cooldownMs = Number(options.cooldownMs) > 0 ? Number(options.cooldownMs) : 5 * 60 * 1000;
   const clients = new Map();
-  const makeClient = options.clientFactory || ((creds) => new lark.Client({ appId: creds.appId, appSecret: creds.appSecret, logger: larkLogger }));
+  const sourceLogger = (source) => ({
+    error: (...args) => {
+      larkLogger.error(...args);
+      // 只有「这个应用自己」报额度用尽才算数；别的应用（如 IM 卡片）的 429 不许切 Bitable。
+      if (isQuotaError(args)) noteQuotaExceeded(undefined, source);
+    },
+    warn: (...args) => larkLogger.warn(...args),
+    info: (...args) => larkLogger.info(...args),
+    debug: () => {},
+    trace: () => {},
+  });
+  const makeClient = options.clientFactory || ((creds, source) => new lark.Client({
+    appId: creds.appId, appSecret: creds.appSecret, logger: sourceLogger(source),
+  }));
   const clientOf = (source) => {
-    if (!clients.has(source)) clients.set(source, makeClient(sources[source]));
+    if (!clients.has(source)) clients.set(source, makeClient(sources[source], source));
     return clients.get(source);
   };
   let current = hasData ? 'data' : 'agent';
@@ -102,11 +116,12 @@ const createAppRouter = (options = {}) => {
   };
 
   /** 观察到额度用尽：切到另一个应用（冷却期内不重复切）。 */
-  const noteQuotaExceeded = (reason = FEISHU_APP_SWITCH.reasonQuota) => {
+  const noteQuotaExceeded = (reason = FEISHU_APP_SWITCH.reasonQuota, source = current) => {
     const month = shanghaiMonthOf(now());
     if (exhaustedMonth && month <= exhaustedMonth) return false;
+    if (source !== current) return false;
     const at = now();
-    quotaFailedAt[current] = at;
+    quotaFailedAt[source] = at;
     const other = current === 'data' ? 'agent' : 'data';
     // 另一个应用最近 30 分钟也报过额度用尽 ⇒ 两边都空：停止切换，直接提示。
     if (sources[other] && quotaFailedAt[other] && at - quotaFailedAt[other] < 30 * 60 * 1000) {
