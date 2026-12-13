@@ -10,7 +10,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { MIRROR_TABLE_KEYS, mirrorTableOf } = require('../../config/mirrorTables');
+const { MIRROR_TABLE_KEYS } = require('../../config/mirrorTables');
 const { logWarn, logInfo } = require('../../utils/logger');
 
 const FILE_VERSION = 1;
@@ -107,8 +107,9 @@ const createMirrorStore = (options = {}) => {
     if (!map) return false;
     const id = String(record?.record_id || record?.recordId || '').trim();
     if (!id) return false;
-    const allowed = (mirrorTableOf(tableKey)?.fields) || [];
-    map.set(id, { fields: pickFields(record.fields, allowed), updated_at: now() });
+    // 存飞书原始 fields（键是**物理列名**）。不裁剪：读服务按原形状取值，
+    //   镜像登记的字段清单用于文档/筛选类型，不参与存储裁剪（避免语义键↔列名映射出错）。
+    map.set(id, { fields: record.fields && typeof record.fields === 'object' ? { ...record.fields } : {}, updated_at: now() });
     dirty.add(tableKey);
     scheduleFlush();
     return true;

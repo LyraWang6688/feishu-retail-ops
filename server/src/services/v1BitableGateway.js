@@ -24,6 +24,7 @@ const BATCH_GET_CHUNK_SIZE = 500;
 const { compact, recordIdOf, textValue, personText, linkedRecordIds, singleLinked } = require('./v1Gateway/cells');
 const { listAllRecords, listByFilterRecords, getBatchRecords } = require('./v1Gateway/readRecords');
 const { runScheduledWrite, assertResponseSuccess } = require('./v1Gateway/writePath');
+const { mirrorListAll, mirrorGet, mirrorGetBatch } = require('./v1Gateway/mirrorRead');
 
 class V1BitableGateway {
   constructor(options = {}) {
@@ -48,7 +49,11 @@ class V1BitableGateway {
     this.writeScheduler = Object.prototype.hasOwnProperty.call(options, 'writeScheduler')
       ? options.writeScheduler
       : getFeishuWriteScheduler();
+    // 本地镜像（读优先）。`options.mirror` 可注入（用例）；不传 = 懒加载进程级单例。
+    // 该表镜像没数据时自动回退读飞书（安全网，不是开关）。
+    this.mirror = Object.prototype.hasOwnProperty.call(options, 'mirror') ? options.mirror : undefined;
   }
+
   /**
    * ⭐ 2026-11-08（issue #879）：**写飞书的唯一通道** —— 所有写请求经全局调度器。
    *
@@ -419,6 +424,9 @@ class V1BitableGateway {
     }
   }
   async get(tableKey, recordId, options = {}) {
+    // 本地镜像优先（有数据才用；没有就回退飞书）。
+    const mirrored = mirrorGet(this, tableKey, recordId);
+    if (mirrored) return mirrored;
     const table = this.tableWithId(tableKey);
     return readWithRetry(`get:${tableKey}:${recordId}`, async () => {
       const response = await this.client.bitable.appTableRecord.get({
@@ -515,6 +523,9 @@ class V1BitableGateway {
     const wanted = (Array.isArray(ids) ? ids : [])
       .map((id) => String(id || '').trim()).filter(Boolean);
     if (!wanted.length) return [];
+    // 本地镜像优先：全部命中才返回；缺任何一条都回退飞书整批读（绝不返回半截）。
+    const mirrored = mirrorGetBatch(this, tableKey, wanted);
+    if (mirrored) return mirrored;
     const correlation = correlationFields(options.correlation);
     return readWithRetry(`get_batch:${tableKey}`, () => getBatchRecords({
       client: this.client,
@@ -649,6 +660,9 @@ class V1BitableGateway {
    *    一页 500 条，562 条 = 2 次请求，为它引并发只会让"哪一页丢了"更难查。
    */
   async listAll(tableKey, options = {}) {
+    // 本地镜像优先（有数据才用；没有就回退飞书）。
+    const mirrored = mirrorListAll(this, tableKey, options);
+    if (mirrored) return mirrored;
     const table = this.tableWithId(tableKey);
     const fieldNames = Array.isArray(options.fieldNames)
       ? options.fieldNames.map((name) => String(name).trim()).filter(Boolean)
