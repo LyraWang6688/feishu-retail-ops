@@ -251,29 +251,36 @@ class AfterSalesExchangeService {
     }
     await save({ status: 'original_marked', original_marked_at: new Date().toISOString() });
 
-    // ② 新明细：同单号连续排号；已存在就复用（断点重试 / 重放都不建第二行）
-    const read = await stateFor({
-      gateway: this.gateway, tableKey: 'salesDetail',
-      entryIds: [prepared.salesEntryRecordId], idField: detailFields.detailId,
-    });
-    const detailId = nextId({ state: read.state, orderNo: prepared.orderNo, kind: 'detail' });
-    const existing = (read.rows || []).find((row) =>
-      textValue(row.fields?.[detailFields.detailId]).trim() === detailId) || null;
-    let newDetailRecordId = existing?.record_id || '';
+    // ② 新明细：**重试幂等** —— 先复用任务记录里已建的那条；没有才排号新建。
+    //   ⚠️ 不能每次重试都"算下一个号"：上次已建的是 -02，这次算出来是 -03，
+    //      照着 -03 去找当然找不到 ⇒ 又建一条（2026-12-13 真实事故：3 条重复）。
+    const savedNew = progress?.new_detail || {};
+    let newDetailRecordId = String(savedNew.record_id || '').trim();
+    let detailId = String(savedNew.detail_id || '').trim();
     if (!newDetailRecordId) {
-      const created = await this.gateway.create('salesDetail', {
-        salesEntry: relation(prepared.salesEntryRecordId),
-        ...(detailId ? { detailId } : {}),
-        product: relation(prepared.newProductRecordId),
-        size: relation(prepared.newSizeRecordId),
-        actualAmount: prepared.newAmount,
-        soldAt: this.now(),
-        // ⭐ 2026-12-03：换货的新鞋是当场交出去的 ⇒ 交付日 = 换货时刻（与销售日同刻）。
-        deliveredAt: this.now(),
-        tradeType: relation(prepared.exchangeBehaviorRecordId),
-        fulfillmentStatus: EX.newLine.fulfillmentStatus,
-      }, { correlation: options.correlation });
-      newDetailRecordId = created.recordId;
+      const read = await stateFor({
+        gateway: this.gateway, tableKey: 'salesDetail',
+        entryIds: [prepared.salesEntryRecordId], idField: detailFields.detailId,
+      });
+      detailId = nextId({ state: read.state, orderNo: prepared.orderNo, kind: 'detail' });
+      const existing = (read.rows || []).find((row) =>
+        textValue(row.fields?.[detailFields.detailId]).trim() === detailId) || null;
+      newDetailRecordId = existing?.record_id || '';
+      if (!newDetailRecordId) {
+        const created = await this.gateway.create('salesDetail', {
+          salesEntry: relation(prepared.salesEntryRecordId),
+          ...(detailId ? { detailId } : {}),
+          product: relation(prepared.newProductRecordId),
+          size: relation(prepared.newSizeRecordId),
+          actualAmount: prepared.newAmount,
+          soldAt: this.now(),
+          // ⭐ 2026-12-03：换货的新鞋是当场交出去的 ⇒ 交付日 = 换货时刻（与销售日同刻）。
+          deliveredAt: this.now(),
+          tradeType: relation(prepared.exchangeBehaviorRecordId),
+          fulfillmentStatus: EX.newLine.fulfillmentStatus,
+        }, { correlation: options.correlation });
+        newDetailRecordId = created.recordId;
+      }
     }
     await save({
       status: 'new_detail_created',

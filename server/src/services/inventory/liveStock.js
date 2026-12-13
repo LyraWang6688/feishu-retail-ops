@@ -108,11 +108,15 @@ async function readLiveInventoryForProduct(productRecordId) {
   const table = this.gateway.table('liveInventory');
   const field = table.fields?.recordId;
   const wanted = String(productRecordId || '').trim();
-  if (!field || typeof this.gateway.listByFilter !== 'function' || !/^[A-Za-z0-9]+$/.test(wanted)) {
-    return this.gateway.listAll('liveInventory', { retry: CRITICAL_READ_RETRY });
+  // 2026-12-13：库存判断**直读飞书**（镜像可能滞后 ⇒ 误判"没货"）。
+  const listAll = (this.gateway.listAllFresh || this.gateway.listAll).bind(this.gateway);
+  const listByFilter = (this.gateway.listByFilterFresh || this.gateway.listByFilter)
+    && (this.gateway.listByFilterFresh || this.gateway.listByFilter).bind(this.gateway);
+  if (!field || typeof listByFilter !== 'function' || !/^[A-Za-z0-9]+$/.test(wanted)) {
+    return listAll('liveInventory', { retry: CRITICAL_READ_RETRY });
   }
   try {
-    const rows = await this.gateway.listByFilter('liveInventory', `CurrentValue.[${field}]="${wanted}"`, { retry: CRITICAL_READ_RETRY });
+    const rows = await listByFilter('liveInventory', `CurrentValue.[${field}]="${wanted}"`, { retry: CRITICAL_READ_RETRY });
     return Array.isArray(rows) ? rows : [];
   } catch (error) {
     return this.gateway.listAll('liveInventory', { retry: CRITICAL_READ_RETRY });
