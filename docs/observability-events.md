@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **605** 个事件。按前缀分组：
+共 **607** 个事件。按前缀分组：
 
 ## accessory
 
@@ -270,6 +270,13 @@
 | --- | --- | --- |
 | `log.event.unregistered.cache_hit` | 1 | src/utils/logger.js |
 | `log.event.unregistered.cache_miss` | 1 | src/utils/logger.js |
+
+## mirror
+
+| 事件 | 次数 | 文件 |
+| --- | --- | --- |
+| `mirror.flush.failed` | 1 | src/services/mirror/mirrorStore.js |
+| `mirror.load.failed` | 1 | src/services/mirror/mirrorStore.js |
 
 ## page_read
 

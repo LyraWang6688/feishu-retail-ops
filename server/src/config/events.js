@@ -176,6 +176,8 @@ const EVENTS = Object.freeze([
   'lark.sdk.warn',
   'log.event.unregistered.cache_hit',
   'log.event.unregistered.cache_miss',
+  'mirror.flush.failed',
+  'mirror.load.failed',
   'page_read.retry',
   'perf.request.completed',
   'person_stamp.label_print.failed',
