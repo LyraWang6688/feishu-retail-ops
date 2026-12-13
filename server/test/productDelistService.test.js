@@ -103,14 +103,14 @@ test('PD4 没有样例图：默认要求确认，确认后写下架标记', asyn
   assert.equal(h.calls.deletedProducts.length, 0);
 });
 
-test('PD5 归档失败 ⇒ 不写下架标记', async () => {
+test('PD5 归档失败 ⇒ 下架照常生效（best effort，2026-12-13）', async () => {
   const h = makeHarness({
     sourceFiles: [{ token: 'src_1', name: 'A1_黑色_男.jpg', type: 'file' }],
     moveError: new Error('move failed'),
   });
   const result = await h.service.deleteDelistedProduct({ recordId: 'prod_1' });
-  assert.equal(result.ok, false);
-  assert.equal(result.reason, 'archive_failed');
-  assert.equal(h.calls.updatedProducts.length, 0);
+  assert.equal(result.ok, true);
+  assert.equal(result.archive.failed, true);
+  assert.equal(h.calls.updatedProducts.length, 1, '下架标记要写');
   assert.equal(h.calls.deletedProducts.length, 0);
 });
