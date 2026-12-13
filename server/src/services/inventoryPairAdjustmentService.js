@@ -22,7 +22,6 @@ const { writeManualLedger } = require('./inventory/manualLedger');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { personPatch } = require('./personFieldService');
 const { textValue } = require('./v1BitableGateway');
-const { invalidateLiveInventorySnapshot } = require('./liveInventorySnapshot');
 const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
 const { createKeyedLock } = require('../utils/keyedLock');
 
@@ -218,7 +217,6 @@ class InventoryPairAdjustmentService {
     if (ledgerChanges.length) {
       await writeManualLedger({ inventory: this.inventory, changes: ledgerChanges, operatorOpenId, correlation });
     }
-    if (operations.length) invalidateLiveInventorySnapshot('state_label_adjust');
     logInfo('inventory.adjustment.pairs.state_applied', {
       request_id: requestId,
       product_record_id: productRecordId,

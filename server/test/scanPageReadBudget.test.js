@@ -78,24 +78,3 @@ test('确定性筛选错误（InvalidFilter）：仍回退整表，结果不变'
   );
 });
 
-test('快照刷新在途：最多等 waitMs，等到就用快照（不再发过滤读）', async () => {
-  const gateway = gatewayOf();
-  let waited = 0;
-  const snapshot = {
-    get: () => ({ ready: false, reason: 'not_ready', records: null, ageMs: null }),
-    waitReady: async ({ timeoutMs }) => {
-      waited = timeoutMs;
-      return { ready: true, reason: '', records: INVENTORY, ageMs: 0 };
-    },
-  };
-  const scan = createScanPageService(gateway, { config: configWith(), snapshot });
-  const view = await scan.lookup({ number: NUMBER, requestId: 'r_wait' });
-  assert.equal(view.found, true);
-  assert.equal(view.total, 1);
-  assert.equal(waited, 2000);
-  assert.equal(
-    gateway.calls.filter((c) => c.kind === 'listByFilter' && c.tableKey === 'liveInventory').length,
-    0,
-    '等到快照后不许再发一次过滤读',
-  );
-});

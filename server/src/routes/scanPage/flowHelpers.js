@@ -11,7 +11,7 @@
 const { postContextQuery } = require('../../services/scanFlowService');
 
 const createFlowHelpers = ({
-  DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods, config, fillWriteText, invalidateLiveInventorySnapshot, logError, logInfo, logWarn, markRealmUsed, openIdOf, postActionFor, realmOfAction, respondWriteFailure, router, writeConfig, writeService,
+  DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods, config, fillWriteText, logError, logInfo, logWarn, markRealmUsed, openIdOf, postActionFor, realmOfAction, respondWriteFailure, router, writeConfig, writeService,
 }) => {
     // 🔴 2026-12-07：扫码采购退货的「多货品提交」（`submitMultiItemOrder`，含按供应商拆批 /
     //   卖完下架 / 后台那一跑）随整条扫码退货链退场删除 —— 它唯一的调用方是已删除的
@@ -106,22 +106,11 @@ const createFlowHelpers = ({
       });
     };
 
-    const invalidateInventorySnapshot = (requestId, reason) => {
-      try {
-        invalidateLiveInventorySnapshot(reason);
-      } catch (error) {
-        // 失效失败**不许**把已经写成功的业务打成 500（那才是最坏的）：记一条 warn 就够了。
-        logWarn(config.events.failed, {
-          request_id: requestId, reason: 'snapshot_invalidate_failed', error: error.message,
-        });
-      }
-    };
-
   // 2026-11-26（业务负责人选 B）：「扫完自动清上一单草稿」整块退场 ——
   //   clearDraftForScanIfNeeded 与它的 keepDraft 配置一起删除（所有入口本来就是"保留"，
   //   今天行为零变化；以后要恢复需重新实现）。
 
-  return { buildWriteContext, loadPendingBatches, invalidateInventorySnapshot };
+  return { buildWriteContext, loadPendingBatches };
 };
 
 module.exports = { createFlowHelpers };

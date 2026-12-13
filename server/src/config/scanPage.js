@@ -416,22 +416,6 @@ const PRODUCT_RECORD_CACHE = Object.freeze({
  *    也不给她看一份"我们不确定还是不是最新"的库存。
  * ⚠️ 三个旋钮全部可配（开关 / 间隔 / 上限 / 过期阈值）—— 线上出问题一键退回。
  */
-const SNAPSHOT = Object.freeze({
-  // 总开关（**显式布尔**）。关掉 = 回到"每次扫码都去飞书读"，行为与提速后逐字一致。
-  enabled: readFlag(process.env, 'SCAN_PAGE_SNAPSHOT_ENABLED', true),
-  // 后台每一拍把整表拉进内存（她说 30 秒；可调）。
-  refreshIntervalMs: readInt(process.env, 'SCAN_PAGE_SNAPSHOT_REFRESH_MS', 30000, { min: 1000, max: 600000 }),
-  // 超过这个年龄就不再吃快照（回退真读）。默认 3 拍：连着两次刷新失败还能顶一下，
-  // 再久就宁可慢也不要旧数据。
-  maxAgeMs: readInt(process.env, 'SCAN_PAGE_SNAPSHOT_MAX_AGE_MS', 90000, { min: 1000, max: 3600000 }),
-  // 整表上限：超了**不作快照**（回退老路径 + 记 warn）——绝不截断出一张错的库存表。
-  maxRecords: readInt(process.env, 'SCAN_PAGE_SNAPSHOT_MAX_RECORDS', 20000, { min: 1, max: 500000 }),
-  // 失效之后立刻重拉一次（下一次扫码尽量还能吃到快照）；关掉就只有 30 秒那一拍。
-  refreshOnInvalidate: readFlag(process.env, 'SCAN_PAGE_SNAPSHOT_REFRESH_ON_INVALIDATE', true),
-  // ⭐ 2026-12-04：重置在途时最多等多久（毫秒）。等到了就用新快照，
-  //   不再并发发一次“按编号过滤读”。0 = 不等（旧行为）。
-  waitMs: readInt(process.env, 'SCAN_PAGE_SNAPSHOT_WAIT_MS', 2000, { min: 0, max: 10000 }),
-});
 
 /**
  * ⭐⭐ 2026-10-09（业务负责人定）：**尺码段进配置**，缺码判定不再每次读「尺码管理」。
@@ -774,7 +758,6 @@ const SCAN_PAGE = Object.freeze({
   reads: READS,
   cache: CACHE,
   productRecordCache: PRODUCT_RECORD_CACHE,
-  snapshot: SNAPSHOT,
   // ⭐ 2026-10-09 新增两块（都由她在 2026-10-09 拍板）：
   sizeSegments: SIZE_SEGMENTS,
   // ⭐ 2026-10-12：页面构建标识（渲染层写进写表单的隐藏字段；日志用它判断"旧页面"）
@@ -850,7 +833,6 @@ module.exports = {
   LIMITS,
   READS,
   CACHE,
-  SNAPSHOT,
   EVENTS,
   SCAN_NEXT,
   fillText,

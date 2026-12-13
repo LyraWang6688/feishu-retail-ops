@@ -11,7 +11,6 @@ const { normalizeSize } = require('../sizeReferenceService');
 const { logInfo } = require('../../utils/logger');
 const { stockShortage } = require('../../config/inventoryTexts');
 const { correlationFields } = require('../../utils/correlationFields');
-const { invalidateLiveInventorySnapshot } = require('../liveInventorySnapshot');
 const { requireMovement, MOVEMENT_PURCHASE_DECREASE, LIVE_STATES } = require('./movements');
 const {
   operationSourceIdOf,
@@ -338,7 +337,6 @@ async function applyPurchaseReturnBatch(items = [], options = {}) {
         results[plan.index] = result;
       }
       // 库存**已经写进飞书** ⇒ 当场作废扫码页那份内存快照（与两条既有通路同一条纪律）。
-      if (plans.length) invalidateLiveInventorySnapshot('inventory_changed');
       return results;
     });
   }

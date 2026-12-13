@@ -59,7 +59,6 @@ const { renderScanSkeleton, renderScanPage, renderScanMessagePage, renderMinimal
 //    以及 `?from=` → 领域 id（认不出来回落缺省，不报错、不白屏）。
 const { sellableSizeTexts, resolveRealm, DEFAULT_REALM } = require('../../views/scanPageRealm');
 // ⭐ 写操作之后**立刻作废**「实时库存」内存快照（她：库存必须准确，不是等 30 秒）。
-const { invalidateLiveInventorySnapshot } = require('../../services/liveInventorySnapshot');
 // ⭐⭐ 2026-10-16 task-62（货/钱分离）：开关（**显式布尔 · 缺省 false** ✓ 调用时读 ⇒ 改了当场认 ✓）
 const { requireWorkbenchAccess } = require('../workbench');
 // ⚠️ 会话读取/解码与回跳校验**复用 feishuWebAuth 里那一份**（`getSessionUser` =
@@ -138,7 +137,7 @@ const { createScanPageSetup } = require('./setup');
 const { createScanPageHelpers } = require('./helpers');
 
 const createScanPageRouter = (options = {}) => {
-  const deps = { COOKIE_NAME, DEFAULT_REALM, FUNNEL, REALM_SCAN, SCAN_AUTH_REDIRECT, SCAN_PAGE, SCAN_WRITE, SalesFollowupService, TICKET, V1BitableGateway, asList, buildLoginStartUrl, buildPaymentRows, createLarkJsapiService, createLegacySessionProbe, createPageContext, createPageTokenMiddleware, createPaymentMethodsService, createSalesAsyncRuntime, createScanPageRouter, createScanPageService, createScanWriteService, createVoucherPaymentService, encodeSession, express, feishuAuthEnabled, fillWriteText, getSessionUser, handleAddLineOf, handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit, handleSubmitOrderOf, handleUiTap, installScanPageRoutes, invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logWarn, markRealmUsedOf, markTapCode, mountedPathOf, pageSessionKey, pageSessionKeyOfRequest, parseNumberSegments, parsePaymentRows, pathWithoutTicket, realmEntryParams, realmOfActionOf, redeemSessionTicket, renderFlowOf, renderMinimalPage, renderSalePaymentStepPage, renderScanMessagePage, renderScanPage, renderScanSkeleton, requireWorkbenchAccess, resolveMultiItemOrderConfig, resolveRealm, resolveScanNext, roleOf, sellableSizeTexts, sendHtml, setTraceFields, sizesForCategory, uiTapResultMiddleware, withPageSession };
+  const deps = { COOKIE_NAME, DEFAULT_REALM, FUNNEL, REALM_SCAN, SCAN_AUTH_REDIRECT, SCAN_PAGE, SCAN_WRITE, SalesFollowupService, TICKET, V1BitableGateway, asList, buildLoginStartUrl, buildPaymentRows, createLarkJsapiService, createLegacySessionProbe, createPageContext, createPageTokenMiddleware, createPaymentMethodsService, createSalesAsyncRuntime, createScanPageRouter, createScanPageService, createScanWriteService, createVoucherPaymentService, encodeSession, express, feishuAuthEnabled, fillWriteText, getSessionUser, handleAddLineOf, handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit, handleSubmitOrderOf, handleUiTap, installScanPageRoutes, isDataNotReady, logError, logInfo, logWarn, markRealmUsedOf, markTapCode, mountedPathOf, pageSessionKey, pageSessionKeyOfRequest, parseNumberSegments, parsePaymentRows, pathWithoutTicket, realmEntryParams, realmOfActionOf, redeemSessionTicket, renderFlowOf, renderMinimalPage, renderSalePaymentStepPage, renderScanMessagePage, renderScanPage, renderScanSkeleton, requireWorkbenchAccess, resolveMultiItemOrderConfig, resolveRealm, resolveScanNext, roleOf, sellableSizeTexts, sendHtml, setTraceFields, sizesForCategory, uiTapResultMiddleware, withPageSession };
   const setupCtx = createScanPageSetup({ options, deps });
   const { salesAsync, SUBMIT_TOAST, addBackPath, badNumberPage, candidatePaymentMethods, config, configuredPaymentMethods, gateway, larkJsapi, logFunnelPage, logRendered, multiItemOrderConfig, notFoundPage, paymentMethodsService, realmScanActive, realmScanConfig, realmScanPageConfig, renderContext, renderMessage, renderScan, resolveLarkJsapi, respondFailure, respondSettlementBlock, respondWriteFailure, responses, salesRuntime, sendHuman, sendPaymentStep, service, step2WriteOf, unknownActionFailure, voucherPayments, withoutRealmQuery, writeConfig, writeService } = setupCtx;
 
@@ -238,7 +237,7 @@ const createScanPageRouter = (options = {}) => {
     buildPaymentRows, candidatePaymentMethods, config, fillWriteText, gateway, handleAddLineOf,
     handleClearDraftOf, handlePaymentPayOf, handlePendingExchangeSubmit,
     handleSubmitOrderOf, handleUiTap,
-    invalidateLiveInventorySnapshot, isDataNotReady, logError, logInfo, logRendered, logWarn,
+    isDataNotReady, logError, logInfo, logRendered, logWarn,
     lookupInputOf, markRealmUsed, markTapCode,
     notFoundPage, openIdOf, options, pageSessionKey, parsePaymentRows,
     postActionFor,

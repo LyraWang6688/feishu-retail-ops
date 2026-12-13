@@ -38,7 +38,6 @@ const { createScanReadPolicy } = require('./scanReadPolicy');
 const { createScanProductReadService } = require('./scanProductReadService');
 const { isDelistedRecord, filterActiveProductsFor } = require('./productLifecycle');
 const { createScanPageCache } = require('./scanPageCache');
-const { createLiveInventorySnapshot } = require('./liveInventorySnapshot');
 const { SCAN_PAGE, fillText } = require('../config/scanPage');
 const { SCAN_READ_RETRY } = require('../config/scanReadRetry');
 const { SCAN_DELISTED } = require('../config/scanPageDelisted');
@@ -213,32 +212,6 @@ const { equalsFormula } = require('./bitableFilterFormula');
  *   🔴 **不新建实例**（新建 = 两份缓存 / 双份读表 / 互相作废 ✗）；TTL、写库即作废、
  *      货品信息不再单独维护 productSnapshot（统一走 configTableCache）。
  */
-const liveInventorySnapshots = [];
-
-/**
- * 启动时**预热**「实时库存」快照：用**已经建好的那个实例**刷新一次
- *（`refresh({reason:'warm'})` ✓ 不重复起定时器 ✓）。
- * ⚠️ **失败只记一条 warn 后照常返回**（用**既有**事件名 `scan.snapshot.refresh_failed` ✓
- *    不新造事件名 ✗）—— 预热是锦上添花，**绝不许把服务启动搞挂** ✗。
- * @returns {Promise<number>} 预热成功的实例数（0 = 还没有实例/都失败）
- */
-const warmLiveInventorySnapshot = async ({ reason = 'warm', snapshots } = {}) => {
-  // ⚠️ `snapshots` 只是为了**可测**（用例注入假快照 ⇒ 能真红 ✓）；缺省 = 本进程登记的那个
-  //    真实例表 ⇒ 生产路径**不会**被这个参数改变 ✓（也绝不新建第二个实例 ✗）
-  const targets = Array.isArray(snapshots) ? snapshots : liveInventorySnapshots;
-  let warmed = 0;
-  for (const instance of targets) {
-    if (!instance || typeof instance.refresh !== 'function') continue;
-    try {
-      await instance.refresh({ reason });
-      warmed += 1;
-    } catch (error) {
-      logWarn(SCAN_PAGE.events.snapshotFailed, { reason, phase: 'warm', error: error.message });
-    }
-  }
-  return warmed;
-};
-
 const createScanPageService = (rawGateway, options = {}) => {
   if (!rawGateway) throw new Error('ScanPageService requires gateway');
 
@@ -342,17 +315,6 @@ const createScanPageService = (rawGateway, options = {}) => {
    *    ② 定时器是**进程级**资源，不该由"构造一个 service"这种动作偷偷拉起。
    *    没启动的快照永远 `not_ready` ⇒ 调用方**自动回退**到老路径（行为与今天完全一样）。
    */
-  const snapshot = options.snapshot === false
-    ? null
-    : (options.snapshot || createLiveInventorySnapshot({
-      gateway,
-      config: config.snapshot,
-      limits,
-      now: options.now,
-    }));
-  if (snapshot) liveInventorySnapshots.push(snapshot);
-  if (snapshot && options.startSnapshot === true) snapshot.start();
-
   // ⭐ 2026-11-09：货品信息不再单独维护 productSnapshot；读取统一走 configTableCache
   //   （getConfigRows / record_changed 失效 / lastGood）。
 
@@ -651,43 +613,17 @@ const createScanPageService = (rawGateway, options = {}) => {
    * ⚠️ 未就绪 / 过期时**记一条 `scan.snapshot.miss`**（带 `reason`）—— 不静默；
    *    她那边按这个词就能回答"这次为什么又慢了"。
    */
+  /**
+   * 「实时库存」这一款的行 —— **只走按编号过滤读**（读镜像；镜像未就绪由网关报错）。
+   * 2026-12-13（业务负责人）：30 秒整表快照已删除，不再有第二套读法。
+   */
   const readInventoryRecords = async ({ productId, number, requestId }) => {
-    let waitMs = -1;
-    if (snapshot) {
-      let current = snapshot.get();
-      // ⭐ 2026-12-04：写库存后快照会被 drop + 全量重拉；下一扫撞在窗口里时，
-      //   先等这一趟（最多 config.snapshot.waitMs，默认 2 秒），不再并发发一次过滤读。
-      const waitBudget = Number(config.snapshot?.waitMs);
-      if (!current.ready && typeof snapshot.waitReady === 'function' && waitBudget > 0) {
-        const waitStartedAt = startStage();
-        current = await snapshot.waitReady({ timeoutMs: waitBudget });
-        waitMs = elapsed(waitStartedAt);
-      }
-      if (current.ready) {
-        return {
-          rows: current.records.filter((record) => belongsToProduct(record, { productId })),
-          snapshotHit: true,
-          fallback: '',
-          waitMs,
-          // ⭐ 如实记来源：快照命中 ⇒ `snapshot`（**一次飞书都没打**）
-          source: 'snapshot',
-        };
-      }
-      logInfo(config.events.snapshotMiss, {
-        request_id: requestId,
-        number,
-        reason: current.reason,
-        wait_ms: waitMs,
-        age_ms: current.ageMs === null || current.ageMs === undefined ? -1 : current.ageMs,
-      });
-    }
     const read = await readInventoryRows({ productId, number, requestId });
     return {
       rows: read.rows,
       snapshotHit: false,
       fallback: read.fallback,
-      waitMs,
-      // ⭐ 如实记来源：`fallback` 非空 = **整表读**，否则 = **按编号过滤读**
+      waitMs: -1,
       source: read.fallback ? 'whole_table' : 'filtered',
     };
   };
@@ -1193,12 +1129,11 @@ const createScanPageService = (rawGateway, options = {}) => {
     return view;
   };
 
-  return { lookup, logTiming, cache, snapshot };
+  return { lookup, logTiming, cache };
 };
 
 module.exports = {
   // ⭐ 2026-10-14：启动预热（`app.js` 启动处调一次；见上面的函数头）
-  warmLiveInventorySnapshot,
   createScanPageService,
   // ⭐⭐ 2026-10-12：**"这个类别该有哪些尺码"的唯一来源**（纯配置，零读表）——
   //    `enterableScopeOf`（现行缺码基准）与验收页的"未报货尺码"候选**共用这一份**，不另发明一套。

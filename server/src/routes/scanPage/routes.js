@@ -11,7 +11,7 @@ const { installScanPageErrorRoutes } = require('./errors');
 const installScanPageRoutes = ({ router, ctx }) => {
   const {
     DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods,
-    config, fillWriteText, invalidateLiveInventorySnapshot, logError, logInfo,
+    config, fillWriteText, logError, logInfo,
     logRendered, logWarn, markRealmUsed, openIdOf,
     postActionFor, realmOfAction, renderMinimalPage,
     respondWriteFailure, scanTargetOf, sendHtml, sessionIdOf,
@@ -22,7 +22,7 @@ const installScanPageRoutes = ({ router, ctx }) => {
     buildWriteContext, loadPendingBatches, invalidateInventorySnapshot: invalidateFlowSnapshot,
   } = require('./flowHelpers').createFlowHelpers({
     DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods,
-    config, fillWriteText, invalidateLiveInventorySnapshot, logError, logInfo,
+    config, fillWriteText, logError, logInfo,
     logRendered, logWarn, markRealmUsed,
     openIdOf: sessionIdOf, postActionFor, realmOfAction,
     renderMinimalPage, respondWriteFailure, router,
