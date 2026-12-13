@@ -12,7 +12,6 @@ const { createBatchWriteTelemetry } = require('../utils/batchWriteTelemetry');
 const { getFeishuWriteScheduler } = require('./feishuWriteScheduler');
 const { readWithRetry } = require('./gatewayReadRetry');
 // ⭐ 2026-11-10：云盘（Drive）读写（下载附件 / 上传到云盘文件夹 / 列目录 / 删同名旧文件）。
-const { createDriveApi } = require('./driveApi');
 /** 飞书 `records/batch_get` 实测 record_ids 上限 **100**（超了必须分片）；写接口仍按 500 分片。 */
 // 批量读写**每次的条数**：500。依据（curl 官方文档核过，2026-10-12）：
 //   · batch_create：「单次调用最多新增 1,000 条记录」（错误码 1254104 RecordAddOnceExceedLimit）；
@@ -27,13 +26,12 @@ const { runScheduledWrite, assertResponseSuccess } = require('./v1Gateway/writeP
 const { mirrorListAll, mirrorGet, mirrorGetBatch, mirrorListByFilter } = require('./v1Gateway/mirrorRead');
 const { mirrorWriteThrough, mirrorRemove } = require('./mirror/writeThrough');
 const { getSharedAppRouter } = require('./feishuAppRouter');
+const { appClientAccessors } = require('./v1Gateway/appClients');
 
 class V1BitableGateway {
   constructor(options = {}) {
     this.schema = options.schema || V1_BITABLE_SCHEMA;
-    // 2026-12-13：Bitable 读写可在「数据应用」与「生产应用」之间自动切换（额度用尽时）。
-    //   · 用例注入 client ⇒ 固定用注入的；
-    //   · 否则经 router 取当前应用的 client（默认数据应用，失败自动切生产应用）。
+    // 2026-12-13：用例注入 client ⇒ 固定用；否则经 router 取当前应用（默认数据应用，失败自动切）。
     if (options.client) this._fixedClient = options.client;
     else this.appRouter = options.appRouter || getSharedAppRouter();
     this._fixedDrive = options.drive || null;
@@ -71,26 +69,6 @@ class V1BitableGateway {
       scheduler: this.writeScheduler, tableKey, operation, work, options,
     });
   }
-  /** 当前应用的 SDK client（注入的固定 client 优先）。 */
-  get client() {
-    return this._fixedClient || this.appRouter.getClient();
-  }
-
-  /** 云盘 API：跟随当前应用重建（切换应用后不能继续用旧 client）。 */
-  get drive() {
-    if (this._fixedDrive) return this._fixedDrive;
-    if (this._fixedClient) {
-      if (!this._drive) this._drive = createDriveApi(this._fixedClient);
-      return this._drive;
-    }
-    const source = this.appRouter.currentSource();
-    if (!this._drive || this._driveSource !== source) {
-      this._drive = createDriveApi(this.client);
-      this._driveSource = source;
-    }
-    return this._drive;
-  }
-
   table(tableKey) {
     return this.schema.tables?.[tableKey] || getV1Table(tableKey);
   }
@@ -799,13 +777,14 @@ class V1BitableGateway {
   }
 
   assertSuccess(response, operation) {
-    // 额度用尽 ⇒ 交给 router 自动切到另一个应用（冷却防抖），本次调用照旧报错。
     if (response && response.code === 99991403) {
-      try { (this.appRouter || getSharedAppRouter()).noteQuotaExceeded(); } catch (_) { /* 切换失败不影响报错 */ }
+      try { (this.appRouter || getSharedAppRouter()).noteQuotaExceeded(); } catch (_) { /* 切换失败照旧报错 */ }
     }
     return assertResponseSuccess(response, operation);
   }
 }
+
+Object.defineProperties(V1BitableGateway.prototype, appClientAccessors);
 
 // ⭐ 2026-11-14（#48）：cell 工具已拆到 `services/v1Gateway/cells.js`；这里继续 re-export，
 //   保证二十多处 `require('v1BitableGateway').textValue` 的调用方**零改动**。
