@@ -432,8 +432,6 @@ const EVENTS = Object.freeze([
   'scan.snapshot.miss',
   'scan.snapshot.refresh_failed',
   'scan.snapshot.refreshed',
-  'scan.snapshot.warm.done',
-  'scan.snapshot.warm.skipped',
   'scan.state.unexpected',
   'scan.write.action_inferred',
   'scan.write.disabled',

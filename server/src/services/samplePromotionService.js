@@ -13,7 +13,6 @@
 const { ADJUSTMENT_BEHAVIORS } = require('./inventory/movements');
 const { SAMPLE_PROMOTION } = require('../config/samplePromotion');
 const { writeManualLedger } = require('./inventory/manualLedger');
-const { invalidateLiveInventorySnapshot } = require('./liveInventorySnapshot');
 const { textValue } = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { personPatch } = require('./personFieldService');
@@ -81,7 +80,6 @@ const createSamplePromotionService = ({ inventory, logger = { logInfo, logWarn }
       operatorOpenId,
       correlation,
     });
-    invalidateLiveInventorySnapshot('sample_promotion');
     logger.logInfo('inventory.sample.promoted', {
       product_record_id: product, size: wanted, record_id: target.record.record_id,
       from_state: target.state || '', sales_detail_record_id: salesDetailRecordId, request_id: requestId,

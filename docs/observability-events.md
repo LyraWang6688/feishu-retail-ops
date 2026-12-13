@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **613** 个事件。按前缀分组：
+共 **611** 个事件。按前缀分组：
 
 ## accessory
 
@@ -606,8 +606,6 @@
 | `scan.snapshot.miss` | 1 | src/config/scanPage.js |
 | `scan.snapshot.refresh_failed` | 1 | src/config/scanPage.js |
 | `scan.snapshot.refreshed` | 1 | src/config/scanPage.js |
-| `scan.snapshot.warm.done` | 1 | src/app.js |
-| `scan.snapshot.warm.skipped` | 1 | src/app.js |
 | `scan.state.unexpected` | 1 | src/config/scanPage.js |
 | `scan.write.action_inferred` | 1 | src/routes/scanPage/actionRoutes.js |
 | `scan.write.disabled` | 1 | src/config/scanWrite.js |

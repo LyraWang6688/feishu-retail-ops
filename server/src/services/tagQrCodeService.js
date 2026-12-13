@@ -26,7 +26,6 @@ const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { TAG_QR_CODE } = require('../config/tagQrCode');
 const { logInfo, logWarn, logError } = require('../utils/logger');
 // ⭐ 2026-10-09：扫码页「货品信息」内存快照的跨模块失效（写标签二维码 = 改了货品）。
-const { invalidateLiveInventorySnapshot } = require('./liveInventorySnapshot');
 // ⭐ 2026-11-13：飞书瞬时错误（1254607 / 504 / 429 / 网络）的通用小退避重试——
 //   项目里已有这一份（`config/pushRetry` 的 `withTransientRetry`），**不另写重试器**。
 const { withTransientRetry } = require('../config/pushRetry');
@@ -186,7 +185,6 @@ const createTagQrCodeService = ({
           },
         );
         // 改了货品 ⇒ 作废扫码页「货品信息」内存快照（只作废货品那一份）。
-        invalidateLiveInventorySnapshot('product_tag_qr_written', { tableKey: 'product' });
       } catch (error) {
         logError('product.tag_qr.failed', {
           record_id: recordId, reason, step: 'write_back', file_token: fileToken, error: error.message,

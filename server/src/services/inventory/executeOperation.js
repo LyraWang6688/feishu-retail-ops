@@ -10,7 +10,6 @@ const { personPatch } = require('../personFieldService');
 const { createOnceByKey, OPERATION_ITEM_KEY_FIELD } = require('../../infrastructure/idempotencyKey');
 const { logInfo, logWarn } = require('../../utils/logger');
 const { correlationFields } = require('../../utils/correlationFields');
-const { invalidateLiveInventorySnapshot } = require('../liveInventorySnapshot');
 const { requireMovement } = require('./movements');
 const {
   operationItemKey,
@@ -197,7 +196,6 @@ async function executeOperation(operation) {
     //   ⚠️ 2026-10-13：`applyPurchaseBatch`（验收提速的批量口）是**第二处**，它同样在写成功后作废
     //      （见那边结尾的那一行）—— 所以"全仓唯一"这句已经不再成立，不要照旧相信它。
     //   ⚠️ 连告警/日志都写完了才作废：作废本身只清内存 + fire-and-forget 重拉，永不抛。
-    invalidateLiveInventorySnapshot('inventory_changed');
     return result;
   }
 

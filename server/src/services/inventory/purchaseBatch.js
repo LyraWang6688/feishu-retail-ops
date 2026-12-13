@@ -11,7 +11,6 @@ const { normalizeSize } = require('../sizeReferenceService');
 const { OPERATION_ITEM_KEY_FIELD } = require('../../infrastructure/idempotencyKey');
 const { logInfo } = require('../../utils/logger');
 const { correlationFields } = require('../../utils/correlationFields');
-const { invalidateLiveInventorySnapshot } = require('../liveInventorySnapshot');
 const { requireMovement, MOVEMENT_PURCHASE_INCREASE, LIVE_STATES } = require('./movements');
 const { seasonForNewRows } = require('./seasonInheritance');
 const {
@@ -295,7 +294,6 @@ async function applyPurchaseBatch(items = [], options = {}) {
         results.push(result);
       }
       // 库存**已经写进飞书** ⇒ 当场作废扫码页那份内存快照（与逐条路径同一条纪律）。
-      invalidateLiveInventorySnapshot('inventory_changed');
       if (timing) {
         timing.inventory_ms = Date.now() - timingStartedAt;
         timing.inventory_items = prepared.length;

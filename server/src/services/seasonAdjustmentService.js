@@ -18,7 +18,6 @@ const { personPatch } = require('./personFieldService');
 const { relation } = require('./v1ReferenceResolver');
 const { textValue } = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
-const { invalidateLiveInventorySnapshot } = require('./liveInventorySnapshot');
 const { logInfo } = require('../utils/logger');
 const { SEASON_ADJUSTMENT } = require('../config/seasonAdjustment');
 
@@ -180,7 +179,6 @@ const createSeasonAdjustmentService = ({ inventory, store, config = SEASON_ADJUS
       await mark(operationId, { items: operation.items });
     }
     await mark(operationId, { items: operation.items, status: 'completed', completed_at: new Date(now()).toISOString() });
-    invalidateLiveInventorySnapshot('season_scan_adjust');
     logInfo('inventory.season.scan.applied', { request_id: operation.request_id, updated: operation.items.length, operator_open_id: operation.operator_open_id || undefined });
     return { ok: true, operation: { ...operation, items: operation.items }, updated: operation.items.length };
   };
