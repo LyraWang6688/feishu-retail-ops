@@ -31,6 +31,8 @@ class MirrorNotReadyError extends Error {
  * · **非镜像表**：返回 null ⇒ 调用方照旧直读飞书。
  */
 const resolveMirror = (gateway, tableKey) => {
+  // 同步组件（全量/事件回读）用 `mirrorBypass` 显式绕过镜像、直读飞书。
+  if (gateway.mirrorBypass === true) return null;
   if (!MIRRORED.has(tableKey)) return null;
   if (gateway.mirror === null) {
     if (isStrictReady()) throw new MirrorNotReadyError(tableKey, 'mirror_disabled');

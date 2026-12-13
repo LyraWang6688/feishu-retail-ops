@@ -66,7 +66,7 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
       if (!mirror) return null;
       mirrorSync = createMirrorSync({
         mirror,
-        readGateway: options.mirrorReadGateway || new V1BitableGateway({ mirror: null }),
+        readGateway: options.mirrorReadGateway || new V1BitableGateway({ mirrorBypass: true }),
       });
       return mirrorSync;
     } catch (error) {
