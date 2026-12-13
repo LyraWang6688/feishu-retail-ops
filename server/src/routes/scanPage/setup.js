@@ -25,12 +25,14 @@ const createScanPageSetup = ({ options, deps }) => {
   const writeConfig = options.writeConfig === undefined ? SCAN_WRITE : options.writeConfig;
   const gateway = options.gateway || new V1BitableGateway();
   // ⚠️ 只读那一半的 service：`options.service` 供用例注入一个假的（既有用例就是这么做的，注入后不建内存快照）。
+  // 2026-12-13（业务负责人）：**停用 30 秒整表快照**。
+  //   原因：读已改走本地镜像（gateway 优先读镜像）；镜像没数据时自动回退飞书过滤读。
+  //   30 秒定时整表拉是配额大头（每天 1.5~2.3 万次），停掉后不再空转。
+  //   用例仍可显式传 `options.snapshot` 注入假快照。
   const service = options.service || createScanPageService(gateway, {
     config,
-    snapshot: options.snapshot,
-    // ⭐ 生产接线（`app.js` 挂这个 router）默认**开着**后台快照；
-    //    用例可以传 `startSnapshot: false`（不然会多出一次整表读 + 一个进程级定时器）。
-    startSnapshot: options.startSnapshot !== false,
+    snapshot: options.snapshot !== undefined ? options.snapshot : false,
+    startSnapshot: options.startSnapshot === true,
   });
   // 渲染器也留一个注入点：**只为验证"渲染抛错也必须回人话页"**（见用例 AC-W5）。
   const renderScan = options.render?.scan || renderScanPage;
