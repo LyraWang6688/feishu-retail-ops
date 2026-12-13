@@ -11,6 +11,7 @@
  */
 const { person } = require('./v1ReferenceResolver');
 const { blockedOpenIds, personFieldPolicy } = require('../config/personFields');
+const { resolve: resolvePersonOpenId } = require('./personOpenIdMap');
 
 const normalizeOpenId = (value) => {
   if (typeof value === 'string') return value.trim();
@@ -31,9 +32,9 @@ const existingIds = (value) => {
 const appendPerson = (existing, operatorOpenId) => {
   const id = normalizeOpenId(operatorOpenId);
   const ids = existingIds(existing);
-  if (!id) return ids.map((value) => ({ id: value }));
+  if (!id) return ids.map((value) => ({ id: resolvePersonOpenId(value) }));
   if (!ids.includes(id)) ids.push(id);
-  return ids.map((value) => ({ id: value }));
+  return ids.map((value) => ({ id: resolvePersonOpenId(value) }));
 };
 
 const isPersonOpenId = (operatorOpenId) => /^ou_[A-Za-z0-9]+$/i.test(normalizeOpenId(operatorOpenId));
