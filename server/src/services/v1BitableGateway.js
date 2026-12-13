@@ -25,6 +25,7 @@ const { compact, recordIdOf, textValue, personText, linkedRecordIds, singleLinke
 const { listAllRecords, listByFilterRecords, getBatchRecords } = require('./v1Gateway/readRecords');
 const { runScheduledWrite, assertResponseSuccess } = require('./v1Gateway/writePath');
 const { mirrorListAll, mirrorGet, mirrorGetBatch, mirrorListByFilter } = require('./v1Gateway/mirrorRead');
+const { mirrorWriteThrough, mirrorRemove } = require('./mirror/writeThrough');
 
 class V1BitableGateway {
   constructor(options = {}) {
@@ -242,6 +243,8 @@ class V1BitableGateway {
         duration_ms: Date.now() - startedAt,
         ...correlation,
       });
+      // 写后回写镜像（表已有镜像数据才生效；不再回读飞书）。
+      mirrorWriteThrough(this, tableKey, recordId, semanticValues);
       return { recordId, record: response.data?.record };
     } catch (error) {
       logError('bitable.record.create_failed', {
@@ -410,6 +413,8 @@ class V1BitableGateway {
         duration_ms: Date.now() - startedAt,
         ...correlation,
       });
+      // 写后回写镜像（同上）。
+      mirrorWriteThrough(this, tableKey, recordId, semanticValues);
       return response.data?.record || { record_id: recordId };
     } catch (error) {
       logError('bitable.record.update_failed', {
@@ -549,6 +554,7 @@ class V1BitableGateway {
       this.assertSuccess(result, `删除“${table.tableName}”记录`);
       return result;
     }, { correlation });
+    mirrorRemove(this, tableKey, recordId);
     return true;
   }
 
@@ -636,6 +642,7 @@ class V1BitableGateway {
           throw mismatch;
         }
         deleted.push(...chunk.map((recordId) => ({ recordId, deleted: true })));
+        for (const recordId of chunk) mirrorRemove(this, tableKey, recordId);
         attempt.success(chunk.length);
       } catch (error) {
         attempt.failure(error);

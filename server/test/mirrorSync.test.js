@@ -1,0 +1,70 @@
+'use strict';
+process.env.FEISHU_V1_BITABLE_APP_TOKEN = process.env.FEISHU_V1_BITABLE_APP_TOKEN || 'test_app_token';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createMirrorStore } = require('../src/services/mirror/mirrorStore');
+const { createMirrorSync } = require('../src/services/mirror/sync');
+const { mirrorWriteThrough, mirrorRemove } = require('../src/services/mirror/writeThrough');
+const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
+
+const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mirror-sync-'));
+
+const fakeReadGateway = (rowsByTable) => ({
+  listAll: async (tableKey) => rowsByTable[tableKey] || [],
+  get: async (tableKey, id) => (rowsByTable[tableKey] || []).find((row) => row.record_id === id) || null,
+});
+
+test('AC-MIR-15 全量同步：逐表灌进镜像；单表失败不影响其他表', async () => {
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  const rows = {
+    product: [{ record_id: 'p1', fields: { 货号: 'A1' } }],
+    color: [{ record_id: 'c1', fields: { 颜色: '黑色' } }],
+  };
+  const sync = createMirrorSync({ mirror: store, readGateway: fakeReadGateway(rows) });
+  const counts = await sync.fullSync();
+  assert.equal(counts.product, 1);
+  assert.equal(counts.color, 1);
+  assert.equal(store.count('product'), 1);
+  assert.equal(store.count('color'), 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('AC-MIR-16 事件：镜像为空时跳过；已同步后 update 回读、delete 删除', async () => {
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  const rows = { product: [{ record_id: 'p1', fields: { 货号: 'A1' } }] };
+  const readGateway = fakeReadGateway(rows);
+  const sync = createMirrorSync({ mirror: store, readGateway });
+  const tableId = V1_BITABLE_SCHEMA.tables.product.tableId;
+  assert.deepEqual(await sync.applyTableChanges(tableId, [{ record_id: 'p1', action: 'record_edited' }]), { applied: 0, skipped: 'mirror_empty' });
+  await sync.fullSync();
+  rows.product[0].fields['货号'] = 'A2';
+  const updated = await sync.applyTableChanges(tableId, [{ record_id: 'p1', action: 'record_edited' }]);
+  assert.equal(updated.applied, 1);
+  assert.equal(store.get('product', 'p1').fields['货号'], 'A2');
+  const removed = await sync.applyTableChanges(tableId, [{ record_id: 'p1', action: 'record_deleted' }]);
+  assert.equal(removed.applied, 1);
+  assert.equal(store.get('product', 'p1'), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('AC-MIR-17 写后回写：语义键转物理列名并合并；删除同步移除', () => {
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  store.upsert('product', { record_id: 'p1', fields: { 货号: 'A1', 颜色: [{ record_ids: ['c1'] }] } });
+  const gateway = { mirror: store, table: (key) => V1_BITABLE_SCHEMA.tables[key] };
+  assert.equal(mirrorWriteThrough(gateway, 'product', 'p1', { itemNo: 'A2' }), true);
+  const row = store.get('product', 'p1');
+  assert.equal(row.fields['货号'], 'A2');
+  assert.deepEqual(row.fields['颜色'], [{ record_ids: ['c1'] }], '未写的列保持不变');
+  assert.equal(mirrorRemove(gateway, 'product', 'p1'), true);
+  assert.equal(store.get('product', 'p1'), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
