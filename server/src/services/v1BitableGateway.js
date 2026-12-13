@@ -318,9 +318,12 @@ class V1BitableGateway {
           mismatch.bitableReturnedCount = records.length;
           throw mismatch;
         }
-        created.push(...records.map((record) => ({
-          recordId: record?.record_id || '', record,
-        })));
+        created.push(...records.map((record, index) => {
+          const recordId = record?.record_id || '';
+          // 2026-12-13：批量建单也回写镜像（否则紧接着的库存扣减读镜像会「明细不属于此订单」）。
+          if (recordId) mirrorWriteThrough(this, tableKey, recordId, chunk[index]);
+          return { recordId, record };
+        }));
         attempt.success(records.length);
       } catch (error) {
         attempt.failure(error);
@@ -381,9 +384,11 @@ class V1BitableGateway {
           mismatch.bitableReturnedCount = records.length;
           throw mismatch;
         }
-        updated.push(...records.map((record) => ({
-          recordId: record?.record_id || '', record,
-        })));
+        updated.push(...records.map((record, index) => {
+          const recordId = record?.record_id || '';
+          if (recordId) mirrorWriteThrough(this, tableKey, recordId, chunk[index]?.values || {});
+          return { recordId, record };
+        }));
         attempt.success(records.length);
       } catch (error) {
         attempt.failure(error);

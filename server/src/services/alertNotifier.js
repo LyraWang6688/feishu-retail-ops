@@ -10,6 +10,20 @@
 const { OBSERVABILITY_ALERTS } = require('../config/alerts');
 const { logWarn, logInfo } = require('../utils/logger');
 const { createDefaultNotificationService } = require('./notificationService');
+const { NOTIFICATION_EVENTS, NOTIFICATION_TEXTS } = require('../config/notifications');
+
+const addInbox = (alert) => {
+  try {
+    // eslint-disable-next-line global-require
+    const { getSharedWorkbenchNotificationService } = require('./workbenchNotificationService');
+    getSharedWorkbenchNotificationService().add({
+      level: 'error',
+      title: NOTIFICATION_EVENTS.observability_alert?.title || NOTIFICATION_TEXTS.alertFallbackTitle,
+      text: String(alert?.text || alert?.rule || '').slice(0, 1000),
+      toOpenId: '',
+    });
+  } catch (_) { /* 通知箱失败不影响告警 */ }
+};
 
 const createAlertNotifier = ({
   config = OBSERVABILITY_ALERTS,
@@ -20,6 +34,7 @@ const createAlertNotifier = ({
   const warn = typeof logger.logWarn === 'function' ? logger.logWarn : () => {};
   const info = typeof logger.logInfo === 'function' ? logger.logInfo : () => {};
   return async (alert) => {
+    addInbox(alert);
     const result = await service.send('observability_alert', {
       lines: [String(alert?.text || '')],
       title: config?.prefix ? undefined : undefined,

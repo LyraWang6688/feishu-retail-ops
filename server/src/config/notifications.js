@@ -78,6 +78,9 @@ const NOTIFICATION_EVENTS = Object.freeze({
 const NOTIFICATION_TEXTS = Object.freeze({
   defaultTitle: '通知',
   purchaseFallbackTitle: '采购通知',
+  asyncJobFallbackTitle: '异步写入失败',
+  alertFallbackTitle: '观测告警',
+  inboxOrderPrefix: '单号 {no}；',
   cardUnsupported: '飞书客户端不支持 CardKit 创建卡片',
   cardCreateFailed: '创建卡片实体',
   cardMissingId: '创建卡片实体未返回 card_id',
