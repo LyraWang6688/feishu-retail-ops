@@ -2,6 +2,13 @@
 
 /** gateway 的 client / drive 访问器：跟随应用路由器切换（额度用尽自动换应用）。 */
 const { createDriveApi } = require('../driveApi');
+const { freshReadAccessors } = require('./freshRead');
+
+/** 一次性把 client/drive/关键读访问器挂到 gateway 原型（gateway 文件只留一行）。 */
+const installGatewayAccessors = (GatewayClass) => {
+  Object.defineProperties(GatewayClass.prototype, appClientAccessors);
+  Object.defineProperties(GatewayClass.prototype, freshReadAccessors);
+};
 
 const appClientAccessors = Object.freeze({
   client: Object.freeze({
@@ -28,4 +35,4 @@ const appClientAccessors = Object.freeze({
   }),
 });
 
-module.exports = { appClientAccessors };
+module.exports = { appClientAccessors, installGatewayAccessors };

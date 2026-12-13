@@ -19,14 +19,13 @@ const { readWithRetry } = require('./gatewayReadRetry');
 //   ⇒ 官方上限 1000，我们取 **500**：与既有 `getBatch` 同一把尺子、且给"内容变更较大"的
 //     1254002（Fail）留出余量（官方排查建议就是"单次减少数据量"）。
 const BATCH_GET_CHUNK_SIZE = 500;
-
 const { compact, recordIdOf, textValue, personText, linkedRecordIds, singleLinked } = require('./v1Gateway/cells');
 const { listAllRecords, listByFilterRecords, getBatchRecords } = require('./v1Gateway/readRecords');
 const { runScheduledWrite, assertResponseSuccess } = require('./v1Gateway/writePath');
 const { mirrorListAll, mirrorGet, mirrorGetBatch, mirrorListByFilter } = require('./v1Gateway/mirrorRead');
 const { mirrorWriteThrough, mirrorRemove } = require('./mirror/writeThrough');
 const { getSharedAppRouter } = require('./feishuAppRouter');
-const { appClientAccessors } = require('./v1Gateway/appClients');
+const { installGatewayAccessors } = require('./v1Gateway/appClients');
 
 class V1BitableGateway {
   constructor(options = {}) {
@@ -789,10 +788,7 @@ class V1BitableGateway {
   }
 }
 
-Object.defineProperties(V1BitableGateway.prototype, appClientAccessors);
-
-// ⭐ 2026-11-14（#48）：cell 工具已拆到 `services/v1Gateway/cells.js`；这里继续 re-export，
-//   保证二十多处 `require('v1BitableGateway').textValue` 的调用方**零改动**。
+installGatewayAccessors(V1BitableGateway);
 module.exports = {
   V1BitableGateway,
   compact,

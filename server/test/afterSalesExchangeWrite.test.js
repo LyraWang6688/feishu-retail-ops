@@ -34,7 +34,7 @@ const makeService = (overrides = {}) => {
     dir: fs.mkdtempSync(path.join(os.tmpdir(), 'as-exchange-')),
     now: () => NOW,
     paymentMethods: h.paymentMethods,
-    inventory: {
+    inventory: overrides.inventory || {
       applyChange: async (input, options) => {
         inventoryCalls.push({ input, options });
         return [{ behaviorCode: input.kind, state: input.state, quantity: input.quantity }];
@@ -286,4 +286,22 @@ test('AC-EX6 换到只有样品的尺码：要求选另一个尺码补样品，�
   assert.equal(promoted[0].productRecordId, 'product_old');
   assert.equal(promoted[0].size, 42);
   assert.equal(promoted[0].salesDetailRecordId, 'new_salesDetail_1');
+});
+
+test('AC-EX9 失败重试不重复建换货明细（同一 requestId 断点续做）', async () => {
+  let fail = true;
+  const h = makeService({
+    inventory: {
+      applyChange: async () => {
+        if (fail) throw new Error('boom');
+        return [{ behaviorCode: 'STOCK_SALE_INCREASE', state: '门盒', quantity: 1 }];
+      },
+    },
+  });
+  const payload = basePayload();
+  await assert.rejects(() => h.service.execute(payload));
+  assert.equal(h.state.details.length, 2, '第一次失败前已建 1 条新明细');
+  fail = false;
+  await h.service.execute(payload);
+  assert.equal(h.state.details.length, 2, '重试必须复用，不得再建第二条');
 });
