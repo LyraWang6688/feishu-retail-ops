@@ -279,6 +279,9 @@ test('A4 schema 同步「创建时间」→「报货日」；到货日由验收�
       // ⭐ 2026-12-05：供应总览只读「采购主表.报货日」作为到货日缺失时的兜底；
       //   **入参里没有 createdAt:**，也不写这一列。
       'src/services/supplyOverviewService.js',
+      // ⭐ 2026-12-13：本地镜像的**只读字段登记**（`config/mirrorTables.js`）。
+      //   它只声明“镜像要读哪些列”，入参里没有 `createdAt:`，一个字节都不写这些自动时间列。
+      'src/config/mirrorTables.js',
     ];
     if (/\bcreatedAt\b/.test(codeOnly)
       && !CREATED_AT_READONLY_FILES.includes(rel.replaceAll('\\', '/'))) {
