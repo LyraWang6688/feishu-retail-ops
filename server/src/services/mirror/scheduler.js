@@ -15,9 +15,23 @@ const startMirrorSyncScheduler = (options = {}) => {
   if (!mirror) return null;
   if (!options.readGateway) throw new Error('startMirrorSyncScheduler 需要 readGateway（镜像关闭的网关）');
   const sync = createMirrorSync({ mirror, readGateway: options.readGateway });
-  const run = () => sync.fullSync().catch((error) => {
-    logWarn('mirror.full_sync.failed', { error: String(error?.message || error).slice(0, 200) });
-  });
+  const retryMs = Number(options.retryMs) > 0 ? Number(options.retryMs) : 30 * 60 * 1000;
+  let retryTimer = null;
+  const scheduleRetry = () => {
+    if (retryTimer) return;
+    retryTimer = setTimeout(() => { retryTimer = null; run(); }, retryMs);
+    retryTimer.unref?.();
+  };
+  const run = async () => {
+    try {
+      const counts = await sync.fullSync();
+      // 有表失败（额度用尽等）⇒ 30 分钟后再试，额度恢复后能自己建好，不用等人重启。
+      if (Object.values(counts).some((value) => value < 0)) scheduleRetry();
+    } catch (error) {
+      logWarn('mirror.full_sync.failed', { error: String(error?.message || error).slice(0, 200) });
+      scheduleRetry();
+    }
+  };
   const empty = mirror.tables.every((tableKey) => mirror.count(tableKey) === 0);
   if (options.startupDelayMs !== 0) {
     const startup = setTimeout(run, Number(options.startupDelayMs) || 60 * 1000);
