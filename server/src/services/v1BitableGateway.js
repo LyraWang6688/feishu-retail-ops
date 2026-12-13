@@ -2,7 +2,7 @@ const lark = require('@larksuiteoapi/node-sdk');
 const fs = require('node:fs');
 const path = require('node:path');
 const { V1_BITABLE_SCHEMA, getV1Table } = require('../config/v1BitableSchema');
-const { getLarkAgentCredentials } = require('../config/larkAgent');
+const { getLarkAgentCredentials, getDataAppCredentials } = require('../config/larkAgent');
 const { larkLogger } = require('../utils/larkLogger');
 const { logError, logInfo, logWarn } = require('../utils/logger');
 const { correlationFields } = require('../utils/correlationFields');
@@ -32,7 +32,8 @@ class V1BitableGateway {
     this.schema = options.schema || V1_BITABLE_SCHEMA;
     if (options.client) this.client = options.client;
     else {
-      const { appId, appSecret } = getLarkAgentCredentials();
+      // 2026-12-13：Bitable 读写优先用「数据应用」凭证（跨租户额度），没配则用机器人应用。
+      const { appId, appSecret } = getDataAppCredentials();
       this.client = new lark.Client({ appId, appSecret, logger: larkLogger });
     }
     // ⭐ 2026-11-10：云盘（Drive）读写单独一层（`services/driveApi.js`）——
