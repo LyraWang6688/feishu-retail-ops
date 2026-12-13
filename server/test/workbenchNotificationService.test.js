@@ -43,3 +43,14 @@ test('AC-WN-3 超过上限淘汰最旧', () => {
   assert.deepEqual(service.listFor({ openId: 'u' }).map((x) => x.title), ['3', '2']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+test('AC-WN-4 按姓名归属（登录 open_id 与写入时名空间不同也能看到）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wn-'));
+  const file = path.join(dir, 'n.json');
+  const service = createWorkbenchNotificationService({ file });
+  service.add({ title: 'mine', text: '', toOpenId: 'ou_other_space', toName: '赵瑞玲' });
+  service.add({ title: 'other', text: '', toOpenId: 'ou_x', toName: '王奥' });
+  assert.deepEqual(service.listFor({ openId: 'ou_login_space', name: '赵瑞玲' }).map((x) => x.title), ['mine']);
+  assert.equal(service.markRead({ openId: 'ou_login_space', name: '赵瑞玲', all: true }), 1);
+  assert.equal(service.unreadCount({ openId: 'ou_login_space', name: '赵瑞玲' }), 0);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
