@@ -40,10 +40,10 @@ test('货品页：货品资料第一页；配置审计已删除，货品信息�
   assert.deepEqual(personnel.cards.map((card) => card.action), ['staff-attendance', 'salary-settlement']);
 });
 
-test('配置页：「消息通知」占位子 tab 在最右边（2026-11-09）', async () => {
+test('配置页：「消息通知」子 tab 在最右边（2026-12-13 已接站内通知）', async () => {
   const pages = await loadPages();
   const last = pages[pages.length - 1];
   assert.equal(last.id, 'product-notifications');
   assert.equal(last.label, '消息通知');
-  assert.equal(last.kind, 'placeholder', '先占位，后续接统一通知归集');
+  assert.equal(last.kind, 'notifications', '占位已替换成站内通知页');
 });

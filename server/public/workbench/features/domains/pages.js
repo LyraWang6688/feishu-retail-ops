@@ -76,6 +76,9 @@ export const linksPageHtml = (page) => `
  * 「将来放…」那句长说明也删掉（她的原话：「这些文字解释就不用了」）。
  * 仍然给她一个**彩色小标签**（一眼看出这是没建好的页面，不是加载失败）。
  */
+export const notificationsPageHtml = () => `
+      <div class="domain-page" data-page-kind="notifications"></div>`;
+
 export const placeholderPageHtml = (page) => `
       <div class="domain-page" data-page-kind="placeholder">
         <div class="placeholder-card" data-placeholder="${escapeHtml(page.id || '')}">

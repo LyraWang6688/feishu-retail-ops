@@ -51,6 +51,18 @@ const createNotificationService = ({
   const info = typeof logger.logInfo === 'function' ? logger.logInfo : () => {};
   const warn = typeof logger.logWarn === 'function' ? logger.logWarn : () => {};
 
+  const inboxAdd = (level, text) => {
+    try {
+      // eslint-disable-next-line global-require
+      const { getSharedWorkbenchNotificationService } = require('./workbenchNotificationService');
+      getSharedWorkbenchNotificationService().add({
+        level,
+        title: String(data.title || NOTIFICATION_EVENTS[event]?.title || event),
+        text: String(text || ''),
+        toOpenId: String(options.actorOpenId || data.actorOpenId || '').trim(),
+      });
+    } catch (_) { /* 站内通知写失败不影响群发送 */ }
+  };
   const send = async (event, data = {}, options = {}) => {
     const resolved = resolve(event);
     // 显式 target 只允许覆盖**收件人**（事件本身没有开关：2026-11-11 业务负责人
@@ -84,6 +96,7 @@ const createNotificationService = ({
           event, target: target.target, receive_id_type: target.receiveIdType,
           message_id: sent.messageId, format: 'text',
         });
+        inboxAdd('info', data.text != null ? String(data.text) : (Array.isArray(data.lines) ? data.lines.join('\n') : ''));
         return { ok: true, event, target: target.target, format: 'text', ...sent };
       }
       const card = data.card && typeof data.card === 'object'
@@ -96,12 +109,14 @@ const createNotificationService = ({
         event, target: target.target, receive_id_type: target.receiveIdType,
         card_id: sent.cardId, message_id: sent.messageId, format: 'card',
       });
+      inboxAdd('info', String(data.summary || data.text || ''));
       return { ok: true, event, target: target.target, format: 'card', ...sent };
     } catch (error) {
       warn('notification.failed', {
         event, target: target.target, receive_id_type: target.receiveIdType,
         error: String(error?.message || error).slice(0, 300),
       });
+      inboxAdd('error', String(error?.message || error));
       return { ok: false, event, reason: 'send_failed', error: String(error?.message || error) };
     }
   };

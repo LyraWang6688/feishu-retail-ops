@@ -1,6 +1,6 @@
 import { escapeHtml } from '../../core/formatters.js';
 import { buildDirectJumpUrl, directJumpEnabled } from './directJump.js';
-import { actionCardsPageHtml, linksPageHtml, placeholderPageHtml } from './pages.js';
+import { actionCardsPageHtml, linksPageHtml, notificationsPageHtml, placeholderPageHtml } from './pages.js';
 
 /**
  * 领域 tab 的**纯渲染**（不碰 DOM、不发请求）—— 单独一个文件是为了能被测试直接跑：
@@ -63,6 +63,7 @@ export function domainPageHtml(page, options = {}) {
   if (directJumpUrlForPage(page, options)) return '';
   if (page.kind === 'links') return linksPageHtml(page);
   if (page.kind === 'action-cards') return actionCardsPageHtml(page);
+  if (page.kind === 'notifications') return notificationsPageHtml(page);
   if (page.kind === 'placeholder') return placeholderPageHtml(page);
   return '';
 }

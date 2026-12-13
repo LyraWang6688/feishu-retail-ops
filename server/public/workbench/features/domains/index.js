@@ -8,6 +8,7 @@ import { bindDomainAction } from './dataConfigAction.js';
 import { createProductProfileModule } from './productProfile.js';
 import { createLabelPrintHubModule } from '../labels/hub.js';
 import { createAnalysisHubModule } from '../analysis/hub.js';
+import { createWorkbenchNotificationsModule } from './notifications.js';
 
 /**
  * ⭐⭐ 工作台**领域 tab** 的骨架（业务负责人 2026-10-09 定的最终结构）。
@@ -88,6 +89,7 @@ export function createDomainModule(domainId) {
     if (page.kind === 'analysis-hub') return void createAnalysisHubModule(page).mount(host);
     if (page.kind === 'inventory-adjustment') return void createInventoryAdjustmentModule({ initialProductId: state.initialProductId, returnTo: state.returnTo }).mount(host);
     if (page.kind === 'product-profile') return void createProductProfileModule().mount(host);
+    if (page.kind === 'notifications') return void createWorkbenchNotificationsModule().mount(host);
     if (page.kind === 'label-print') {
       let module = state.labelPrintModules.get(page.id);
       if (!module) {
