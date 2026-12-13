@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **611** 个事件。按前缀分组：
+共 **613** 个事件。按前缀分组：
 
 ## accessory
 
@@ -116,6 +116,8 @@
 
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
+| `feishu.app.switch_notify_failed` | 1 | src/services/feishuAppRouter.js |
+| `feishu.app.switched` | 1 | src/services/feishuAppRouter.js |
 | `feishu.read.retry` | 1 | src/services/gatewayReadRetry.js |
 | `feishu.write.applied` | 1 | src/services/feishuWriteScheduler.js |
 | `feishu.write.failed` | 1 | src/services/feishuWriteScheduler.js |
