@@ -431,7 +431,7 @@ class V1BitableGateway {
   async get(tableKey, recordId, options = {}) {
     // 本地镜像优先（有数据才用；没有就回退飞书）。
     const mirrored = mirrorGet(this, tableKey, recordId);
-    if (mirrored) return mirrored;
+    if (mirrored !== undefined) return mirrored;
     const table = this.tableWithId(tableKey);
     return readWithRetry(`get:${tableKey}:${recordId}`, async () => {
       const response = await this.client.bitable.appTableRecord.get({
@@ -530,7 +530,7 @@ class V1BitableGateway {
     if (!wanted.length) return [];
     // 本地镜像优先：全部命中才返回；缺任何一条都回退飞书整批读（绝不返回半截）。
     const mirrored = mirrorGetBatch(this, tableKey, wanted);
-    if (mirrored) return mirrored;
+    if (mirrored !== undefined) return mirrored;
     const correlation = correlationFields(options.correlation);
     return readWithRetry(`get_batch:${tableKey}`, () => getBatchRecords({
       client: this.client,
