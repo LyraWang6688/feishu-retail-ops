@@ -282,3 +282,23 @@ test('dayStart / dayIso：上海时区 00:00 与跨 UTC 日期都正确', () => 
   // 上海 10-28 07:00 = UTC 10-27 23:00 ⇒ 上海日期仍是 10-28
   assert.equal(dayIso(SH('2026-10-28T07:00:00'), 480), '2026-10-28');
 });
+
+test('AC-P24z 在途：只看供应主表「发生行为=报货」批次下的采购明细，按尺码汇总（与未到货并存）', () => {
+  const result = buildReplenishView({
+    records: [],
+    pendingRecords: [pendingRow({ size: 40, quantity: 3, arrived: 1 })],
+    inTransitRecords: [
+      pendingRow({ size: 39, quantity: 2, arrived: 0 }),
+      pendingRow({ size: 40, quantity: 4, arrived: '' }),
+    ],
+    products: dtoMap([productDto()]), fields: F, purchaseFields: P, config, now: NOW,
+    tradeTypeCodeOf: tradeCode,
+  });
+  const group = result.groups[0];
+  assert.deepEqual(group.sizes.map((row) => [row.size, row.inTransit, row.notArrived]), [
+    [39, 2, 0],
+    [40, 4, 2],
+  ]);
+  assert.equal(group.inTransitTotal, 6);
+  assert.equal(result.stats.notArrived, 2, '旧的未到货口径不受影响');
+});

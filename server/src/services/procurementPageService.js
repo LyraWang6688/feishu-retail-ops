@@ -147,6 +147,14 @@ const createProcurementPageService = (options = {}) => {
         return behaviorIds.some((behaviorId) => behaviorIndex.get(behaviorId) === PURCHASE_BEHAVIORS.return);
       });
     });
+    const inTransitRecords = (pendingRows || []).filter((row) => {
+      const batchIds = linkedRecordIds(row?.fields?.[pendingFieldNames.batchNo]);
+      return batchIds.some((id) => {
+        const batch = batchById.get(id);
+        const behaviorIds = linkedRecordIds(batch?.fields?.[batchFields.behavior]);
+        return behaviorIds.some((behaviorId) => behaviorIndex.get(behaviorId) === PURCHASE_BEHAVIORS.order);
+      });
+    });
     const productIds = [
       ...(records || []).flatMap((record) => linkedRecordIds(record?.fields?.[fields.product])),
       ...(pendingRecords || []).flatMap((record) => linkedRecordIds(record?.fields?.[pendingFieldNames.product])),
@@ -159,7 +167,7 @@ const createProcurementPageService = (options = {}) => {
       supplierName: supplierNames.get(String(dto?.supplierRecordId || '')) || dto?.supplierName || '',
     }]));
     const view = buildReplenishView({
-      records, pendingRecords, products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
+      records, pendingRecords, inTransitRecords, products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
       config, now: now(), tradeTypeCodeOf: (cell) => tradeTypeCodeOf(cell, behaviorIndex),
     });
     // ⭐ 2026-11-28：采购页「今日销售」tab = 同一套卡片逻辑，销售窗口收窄到今天（上海时区）。
