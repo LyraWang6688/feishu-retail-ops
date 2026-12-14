@@ -199,9 +199,6 @@ const documentImages = {
     // ⚠️ 语义与改前逐字一致：**只有 `undefined` 才用缺省**（显式传空串 ⇒ 名字里就是空的 ✓ 不放宽）。
     const fileNameSuffix = options.fileNameSuffix === undefined
       ? DEFAULT_DOCUMENT_FILE_SUFFIX : options.fileNameSuffix;
-    // 发到群里的每条消息的 message_id / thread_id：记进本地映射，
-    // 供「话题里的消息 / 引用那条消息 → 是哪一批」反查。
-    const groupMessages = [];
     // 这一批在群里发的**第 1 条消息**（图）的 message_id = 话题根。
     // 它之后的每条消息都回复它（见下），于是整批只占一个话题。
     // 修改批次时由调用方传入**原批次的话题根** ⇒ 新图/文字仍回复到同一个话题。
@@ -338,10 +335,6 @@ const documentImages = {
             { replyToMessageId: threadRootMessageId, inThread: textInThread },
           );
         }
-        groupMessages.push(
-          { messageId: imageResult.messageId, threadId: imageResult.threadId },
-          { messageId: textResult.messageId, threadId: textResult.threadId },
-        );
         // 业务负责人要据此测试：发出去那一刻就把「哪个群 / 哪一批 / 哪条消息 / 哪个话题」记全。
         logInfo('purchase.request.image.group_sent', {
           task_id: taskId, chat_id: target.chatId,
@@ -401,31 +394,6 @@ const documentImages = {
         logWarn('purchase.request.image.attachment_write_failed', { task_id: taskId, supplier: label, error: error.message });
       }
       sent.push(label);
-    }
-
-    // 「这条消息 / 这条话题 ↔ 是哪一批」的映射：**发完就记**，失败只告警。
-    // 记不上只影响 C 的定位（她会被告知"认不出"），绝不能让采购单已经发出去之后
-    // 再把任务判成失败。
-    for (const { messageId, threadId } of groupMessages.filter((item) => item.messageId)) {
-      try {
-        await this.batchLocator.rememberGroupMessage({
-          batchNo,
-          messageId,
-          threadId,
-          chatId: target.chatId,
-          suppliers: sent,
-          requestIds: posting.request_ids || [],
-          detailCount: items.length,
-          // 采购申请单 / 采购退货单共用这一条"出图 → 发群 → 记映射"的路，
-          // 所以映射里必须带上类型：话题里的到货核对只认采购申请单那一类。
-          kind: options.kind || ARRIVAL_BATCH_KINDS.PURCHASE_REQUEST,
-        });
-      } catch (error) {
-        logWarn('purchase.request.image.batch_mapping_failed', {
-          task_id: taskId, message_id: messageId, chat_id: target.chatId,
-          batch_no: batchNo, error: error.message,
-        });
-      }
     }
 
     // 2026-12-14（业务负责人）：同一批次只保留一条工作台通知；首次建、修改单更新。
