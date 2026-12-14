@@ -368,6 +368,7 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
             number: row.product_number || '',
             size: row.size ?? '',
             quantity: row.quantity ?? 0,
+            ...(Number(row.product_cost) > 0 ? { cost: Number(row.product_cost) } : {}),
             product_record_id: row.product_record_id || '',
             ...(row.product_delisted === true ? { delisted: true, delisted_label: row.product_delisted_label || '' } : {}),
           };
