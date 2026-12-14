@@ -72,8 +72,6 @@ const SUBTITLE_FIELDS = [
   { key: 'date', label: '日期：' },
   { key: 'totalPairs', label: '合计：', format: (totalPairs) => `${totalPairs} 双`, hideWhenEmpty: true },
 ];
-// 退货单额外一行合计金额；采购申请单不追加（showAmounts=false）。
-const AMOUNT_SUBTITLE_FIELD = { key: 'totalAmount', label: '合计金额：', hideWhenEmpty: true };
 // 字段之间的分隔符：全角空格 ×2（与 2026-10-06 那一版逐字节相同）。
 const SUBTITLE_SEPARATOR = '　　';
 // 副标题字号、以及"单个字段最长画多宽"（超了截断加「…」）——与改前同款，
@@ -119,13 +117,14 @@ const detailRowHeight = (lineCount) => {
 // 按字符数限制会让 12 个汉字的颜色轻松捅进第二列（真机渲染验证时踩到过）。
 const CELL_PADDING = 16;
 // ⭐ 2026-11-27：退货单专用三列（颜色 / 尺码×数量 / 金额）——**采购申请单仍用下面两列**，
-//   只有退货出图传 showAmounts:true 才换这一份。金额按 record ID（货号+颜色）落在颜色行。
+//   只有退货出图传 returnLayout:true 才换这一份（2026-12-14 起：无金额列，保留退货原因）。
+// 2026-12-14（业务负责人）：「金额就不出现在退货单上了，其他的不变」
+//   ⇒ 退货单去掉「金额」列；「退货原因」保留；省出的 120 宽给「尺码×数量」。
 const RETURN_COLUMNS = [
   // 2026-12-07（业务负责人）：退货单第一列表头与采购单统一叫「货号」——
   //   这一列里放的仍是颜色，货号在上面的分组行（她确认：「就按照这个」）。
   { key: 'color', label: '货号', width: 140, align: 'start' },
-  { key: 'sizeQuantity', label: SIZE_QUANTITY_LABEL, width: 340, align: 'start', wrap: true },
-  { key: 'amount', label: '金额', width: 120, align: 'end' },
+  { key: 'sizeQuantity', label: SIZE_QUANTITY_LABEL, width: 460, align: 'start', wrap: true },
   // 2026-12-05：每个退货货品的退货原因；一色一行，原因跟着这一行。
   { key: 'return_reason', label: '退货原因', width: 220, align: 'start', wrap: true },
 ].map((column) => ({ ...column, maxWidth: column.width - CELL_PADDING * 2 }));
@@ -192,7 +191,6 @@ module.exports = {
   // 列与配色
   COLUMNS,
   RETURN_COLUMNS,
-  AMOUNT_SUBTITLE_FIELD,
   COLORS,
   // 🔴 底部「合计」那一套（SHOW_TOTAL / TOTAL_LABEL / FOOTER_*）**已于 2026-10-07 删除**，
   //    不要再导出、也不要再加回来 —— 口径与回滚方式见本文件里「底部『合计』行（已删）」一节。

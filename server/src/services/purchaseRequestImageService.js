@@ -63,7 +63,6 @@ const {
   RETURN_COLUMNS,
   COLORS,
   SUBTITLE_FIELDS,
-  AMOUNT_SUBTITLE_FIELD,
   SUBTITLE_SEPARATOR,
   SUBTITLE_FONT_SIZE,
   SUBTITLE_FIELD_MAX_WIDTH,
@@ -205,46 +204,22 @@ const formatQuantity = (value) => {
  * 明细 → 可读的行。货号优先用「货号」字段，缺失时退回「编号」（货号+颜色），
  * 保证图上永远有东西能认出是哪双鞋。
  */
-const formatAmountCents = (cents) => {
-  if (!Number.isInteger(cents) || cents < 0) return '';
-  const amount = cents / 100;
-  return '¥' + (Number.isInteger(amount)
-    ? amount.toLocaleString('en-US')
-    : amount.toFixed(2));
-};
-
-const normalizeItems = (items, { showAmounts = false } = {}) => (Array.isArray(items) ? items : [])
+const normalizeItems = (items) => (Array.isArray(items) ? items : [])
   .map((item) => ({
     item_no: String(item?.item_no || item?.itemNo || item?.product_number || item?.productNumber || '').trim(),
     color: String(item?.color || '').trim(),
     size: formatSize(item?.size),
     quantity: formatQuantity(item?.quantity),
-    // 2026-11-27：只在退货单启用金额；按 record ID（货号+颜色）取值。
-    ...(showAmounts ? {
-      product_record_id: String(item?.product_record_id || item?.record_id || '').trim(),
-      amount_cents: Number.isInteger(item?.amount_cents) ? item.amount_cents : null,
-      amount: formatAmountCents(item?.amount_cents),
-      // 2026-12-05：退货单每行展示这一货品的退货原因（原文，空串就不画字）。
-      return_reason: String(item?.return_reason || item?.returnReason || '').trim(),
-    } : {}),
+    // 2026-12-14：退货单不再显示金额；退货原因保留（原文，空串就不画字）。
+    return_reason: String(item?.return_reason || item?.returnReason || '').trim(),
   }))
   .filter((item) => item.item_no || item.size);
 
 const summarize = (items) => {
   const list = Array.isArray(items) ? items : [];
-  const amountByRecord = new Map();
-  list.forEach((item) => {
-    if (!Number.isInteger(item?.amount_cents) || item.amount_cents < 0) return;
-    const key = String(item?.product_record_id || item?.item_no || item?.size || '').trim();
-    if (key) amountByRecord.set(key, item.amount_cents);
-  });
-  const totalAmountCents = [...amountByRecord.values()].reduce((sum, cents) => sum + cents, 0);
   return {
     rowCount: list.length,
     totalPairs: list.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
-    // 采购申请单没有金额字段 ⇒ 不新增这个键（既有形状逐字不变）。
-    ...(list.some((item) => Object.prototype.hasOwnProperty.call(item || {}, 'amount_cents'))
-      ? { totalAmountCents } : {}),
   };
 };
 
@@ -366,12 +341,9 @@ const mergeSizesByColor = (rows) => {
     const sizeQuantities = ordered.map((row) => formatSizeQuantity(row.size, row.quantity));
     return {
       color,
-      // 2026-11-27：同一颜色（record ID）多尺码共用一个金额；不按行相加。
-      ...(ordered.some((row) => Object.prototype.hasOwnProperty.call(row, 'amount'))
-        ? { amount: ordered.map((row) => row.amount).find(Boolean) || '' } : {}),
-      // 2026-12-05：同一货品多尺码共用同一个原因。
-      ...(ordered.some((row) => Object.prototype.hasOwnProperty.call(row, 'return_reason'))
-        ? { return_reason: ordered.map((row) => row.return_reason).find(Boolean) || '' } : {}),
+      // 2026-12-05：同一货品多尺码共用同一个原因（空串不写键）。
+      ...(ordered.map((row) => row.return_reason).find((value) => String(value || '').trim())
+        ? { return_reason: ordered.map((row) => row.return_reason).find((value) => String(value || '').trim()) } : {}),
       sizeQuantity: sizeQuantities.join(SIZE_QUANTITY_SEPARATOR),
       sizeQuantities,
     };
@@ -467,13 +439,12 @@ const formatDate = (value) => {
  *      它仍由调用方传进来（留痕/排查用），但**图上一个字都不画**。
  */
 const subtitleValuesOf = ({
-  supplierName = '', generatedAt = new Date(), totalPairs = 0, totalAmountCents = 0,
-  includeAmount = false,
+  supplierName = '', generatedAt = new Date(), totalPairs = 0,
 } = {}) => ({
   supplier: String(supplierName || '').trim(),
   date: formatDate(generatedAt),
   totalPairs: Number(totalPairs) > 0 ? String(totalPairs) : '',
-  ...(includeAmount ? { totalAmount: formatAmountCents(totalAmountCents) } : {}),
+
 });
 
 /**
@@ -498,10 +469,10 @@ const buildSubtitle = (values = {}, fields = SUBTITLE_FIELDS) => fields
  * 因此排版规则（标题、尺码×数量的写法、列宽/截断）都能在没有网络、没有 sharp 的情况下单测。
  */
 const buildPurchaseRequestSvg = ({ supplierName, batchNo = '', items = [], generatedAt = new Date(),
-  title = TITLE, showAmounts = false } = {}) => {
-  // 2026-11-27：只有退货单启用金额三列；采购申请单继续用原来的两列。
-  const columns = showAmounts ? RETURN_COLUMNS : COLUMNS;
-  const rows = normalizeItems(items, { showAmounts });
+  title = TITLE, returnLayout = false } = {}) => {
+  // 2026-12-14：退货单去掉金额列（列配置见 config/purchaseRequestImageLayout.js）。
+  const columns = returnLayout ? RETURN_COLUMNS : COLUMNS;
+  const rows = normalizeItems(items);
   // 三层排版：① 按货号分组 → ② 组内把**同颜色**并成图上的一行（`colorRows`）
   //          → ③ 把每行按格子折成一行行文本、并算出行高（`layoutRows`）。
   // ⚠️ 后两层分开放：②决定"哪些明细同属一行"，③决定"这一行画几条 text、占多高"。
@@ -523,7 +494,7 @@ const buildPurchaseRequestSvg = ({ supplierName, batchNo = '', items = [], gener
   //    就可以了」），所以 `rowCount`（= 明细行数）**图上、群文字都不出现**了 ——
   //    它仍由 `summarize` 提供（并有用例钉着这个形状），只是**没有生产读取点**；
   //    本次**不动它**（删它属于渲染器契约的改动，不在这次"只改文案"的范围里）。
-  const { totalPairs, totalAmountCents } = summarize(rows);
+  const { totalPairs } = summarize(rows);
   // 表高 = 列头 + Σ（分组行 + 该组**折行后**的明细段高）。空明细时仍然留一行正文的高度，
   // 给「本批次没有明细」那句话站脚。
   const bodyHeight = rows.length === 0
@@ -546,9 +517,9 @@ const buildPurchaseRequestSvg = ({ supplierName, batchNo = '', items = [], gener
   // 「没维护供应商的货品，也应该能正常出单」）。以前这里写「供应商：未填写」，
   // 看着像一条警告、像这张单有问题；留空才是"正常出单"的样子。
   // 2026-10-07 起这段由 `SUBTITLE_FIELDS` 的 `hideWhenEmpty` 表达，**不是**在本文件里写 if。
-  const subtitleFields = showAmounts ? [...SUBTITLE_FIELDS, AMOUNT_SUBTITLE_FIELD] : SUBTITLE_FIELDS;
+  const subtitleFields = SUBTITLE_FIELDS;
   const subtitle = buildSubtitle(
-    subtitleValuesOf({ supplierName, generatedAt, totalPairs, totalAmountCents, includeAmount: showAmounts }), subtitleFields,
+    subtitleValuesOf({ supplierName, generatedAt, totalPairs }), subtitleFields,
   );
   parts.push(`<text x="${WIDTH / 2}" y="${SUBTITLE_BASELINE}" font-family="${FONT_FAMILY}" font-size="${SUBTITLE_FONT_SIZE}" ` +
     `fill="${COLORS.muted}" text-anchor="middle">${escapeXml(subtitle)}</text>`);

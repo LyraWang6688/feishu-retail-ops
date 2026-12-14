@@ -568,8 +568,8 @@ const createPurchaseReturnService = (options = {}) => {
         }, {
           title: config.imageTitle, fileNameSuffix: config.fileNameSuffix,
           notificationEvent: 'purchase_return_created',
-          // 2026-11-27：退货单启用颜色行金额 + 合计金额；采购申请单不传。
-          showAmounts: true,
+          // 2026-12-14：退货单版式（含退货原因列、无金额列）；采购申请单不传。
+          returnLayout: true,
         });
       } catch (error) {
         logWarn(events.returnImageFailed, {
