@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -162,4 +163,11 @@ test('AC-SQ20 售后明细 tab：明细卡 / 两行汇总 / 读失败三种分�
   assert.match(fallback, /换货/);
   const unavailable = afterSalesHtml({ summary: summary({ after_sales: { unavailable: true, returns: { orders: 0, items: 0 }, exchanges: { orders: 0, items: 0 } }, after_sales_rows: [] }) });
   assert.match(unavailable, /sq-after-unavailable/);
+});
+
+test('预定拿走卡片：单号与商品信息固定两行（不随宽度随机换行）', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'public/workbench/features/sales-query/sales-query.css'), 'utf8');
+  const rule = css.match(/\.sq-preorder-main \{([^}]*)\}/);
+  assert.ok(rule, '必须有 .sq-preorder-main');
+  assert.match(rule[1], /flex-direction:\s*column/, '单号第一行、商品信息第二行');
 });
