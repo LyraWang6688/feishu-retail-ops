@@ -20,7 +20,15 @@ const createConfigReader = (options = {}) => {
   const inflight = new Map();
 
   const rawGateway = () => {
-    if (gateway) return gateway;
+    if (gateway) {
+      if (/V1BitableGateway/.test(gateway.constructor?.name || '')) {
+        return new gateway.constructor({
+          schema: gateway.schema, client: gateway._fixedClient, appRouter: gateway.appRouter,
+          writeScheduler: null, mirrorBypass: true,
+        });
+      }
+      return gateway;
+    }
     // eslint-disable-next-line global-require
     const { V1BitableGateway } = require('../v1BitableGateway');
     return new V1BitableGateway({ mirrorBypass: true });
@@ -97,15 +105,10 @@ const readerFor = (gateway, options = {}) => {
     return defaultReader;
   }
   const isReal = /V1BitableGateway/.test(gateway.constructor?.name || '');
-  if (isReal && gateway.mirrorBypass !== true) {
-    if (!defaultReader) defaultReader = createConfigReader({ now: options.now || (() => Date.now()) });
-    return defaultReader;
-  }
   let reader = readers.get(gateway);
   if (!reader) {
     reader = createConfigReader({
-      gateway: isReal ? gateway : gateway,
-      getMirror: isReal ? undefined : () => null,
+      gateway, getMirror: isReal ? undefined : () => null,
       now: options.now || (() => Date.now()),
     });
     readers.set(gateway, reader);
