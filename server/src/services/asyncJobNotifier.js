@@ -107,11 +107,15 @@ const createAsyncJobNotifier = ({
     // ② 去重：同一 job 只发一次（发送成功才写 notified_at ⇒ 这里见到非空就跳过）
     if (job.notified_at) return { sent: false, reason: 'already_notified' };
     // 2026-12-14：旧失败不再重发（重启/部署时 retryPending 不轰炸历史任务）。
-    if (config.notify?.sameDayOnly !== false) {
-      const finished = Date.parse(String(job.finished_at || job.created_at || ''));
-      const dayOf = (value) => new Date(value + SHANGHAI_OFFSET_MINUTES * 60 * 1000).toISOString().slice(0, 10);
-      if (Number.isFinite(finished) && dayOf(finished) !== dayOf(now().getTime())) {
-        return { sent: false, reason: 'stale_day' };
+    const finished = Date.parse(String(job.finished_at || job.created_at || ''));
+    if (Number.isFinite(finished)) {
+      if (config.notify?.sameDayOnly !== false) {
+        const dayOf = (value) => new Date(value + SHANGHAI_OFFSET_MINUTES * 60 * 1000).toISOString().slice(0, 10);
+        if (dayOf(finished) !== dayOf(now().getTime())) return { sent: false, reason: 'stale_day' };
+      }
+      const maxAgeMs = Number(config.notify?.maxAgeMinutes || 0) * 60 * 1000;
+      if (maxAgeMs > 0 && now().getTime() - finished > maxAgeMs) {
+        return { sent: false, reason: 'stale_age' };
       }
     }
     if (config.notify?.enabled !== true) {

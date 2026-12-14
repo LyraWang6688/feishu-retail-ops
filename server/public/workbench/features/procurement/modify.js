@@ -111,7 +111,7 @@ export const createModifyController = ({ host, config, api, getStore, getDraft, 
   const supplierAllowed = (supplierId) => !batch || String(supplierId || '') === String(batch.supplier_record_id || '');
   const active = () => batch;
 
-  return { start, restore, submit, supplierAllowed, active };
+  return { start, restore, submit, supplierAllowed, active, clear };
 };
 
 const textOf = (template, values) => String(template || '').replace(/\{(\w+)\}/g, (match, key) => (

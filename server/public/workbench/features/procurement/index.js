@@ -141,7 +141,7 @@ export function mountProcurementPage(host) {
       await saveDraftFromClick({ autoSave, host, config, toast: (message) => submitCtl.toast(host, message) }); return;
     }
     if (event.target.closest('[data-pr-clear]')) {
-      await clearDraftFromClick({ autoSave, api: remote, store, draft, config, setDraft, paint, refreshNumbers, modifyActive: () => modifyCtl.active() }); return;
+      await clearDraftFromClick({ autoSave, api: remote, store, draft, config, setDraft, paint, refreshNumbers, modifyActive: () => modifyCtl.active(), onClearModify: () => modifyCtl.clear() }); return;
     }
     if (event.target.closest('[data-pr-submit]')) {
       await submitDraftFromClick({

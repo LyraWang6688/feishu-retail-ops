@@ -416,3 +416,13 @@ test('AC-J-STALE 旧失败不再重发（只通知当天）', async () => {
   assert.equal(today.sent, true);
   assert.equal(h.sent.length, 1);
 });
+test('AC-J-STALE-AGE 同一天但超过 60 分钟的失败不再补发', async () => {
+  const h = makeService();
+  const old = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+  const result = await h.notifier.notify({
+    job_id: 'job_old_today', type: ASYNC_JOB_TYPES.PURCHASE_REPLENISH, status: 'failed',
+    last_error: '两小时前失败', finished_at: old,
+  });
+  assert.deepEqual(result, { sent: false, reason: 'stale_age' });
+  assert.equal(h.sent.length, 0);
+});
