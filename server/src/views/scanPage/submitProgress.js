@@ -65,6 +65,14 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
     var buttons = document.querySelectorAll('button[type="submit"]');
     for (var i = 0; i < buttons.length; i += 1) buttons[i].disabled = disabled;
   }
+  function reportBlocked(reason) {
+    try {
+      var base = window.location.pathname.split('/').slice(0, 2).join('/');
+      var url = base + '/ui-tap?target=' + encodeURIComponent('submit:blocked_' + reason)
+        + '&page=scan&tap_id=block-' + Date.now() + '&since_ms=0';
+      if (navigator.sendBeacon) navigator.sendBeacon(url);
+    } catch (error) { /* diagnostic only */ }
+  }
   function show(label) {
     var node = overlayOf();
     textNode(node).textContent = label || '';
@@ -94,7 +102,7 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
   }
   document.addEventListener('submit', function (event) {
     // 2026-12-14: a stuck earlier attempt must not swallow every later tap silently.
-    if (busy) { event.preventDefault(); show(SUBMIT_FAILURE_TEXT); return; }
+    if (busy) { event.preventDefault(); reportBlocked('busy'); show(SUBMIT_FAILURE_TEXT); return; }
     var form = progressFormOf(event);
     if (!form) return;
     if (!window.fetch || !window.FormData) return;
@@ -106,6 +114,7 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
       body = new FormData(form);
       if (submitter && submitter.name) body.append(submitter.name, submitter.value || '');
     } catch (error) {
+      reportBlocked('form');
       hide();
       show(SUBMIT_FAILURE_TEXT);
       return;
@@ -122,8 +131,9 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
     }).then(function (response) {
       if (timer) clearTimeout(timer);
       return deliver(response);
-    }).catch(function () {
+    }).catch(function (error) {
       // 2026-10-27: do NOT resubmit automatically; avoid two POSTs from one click.
+      reportBlocked(error && error.name === 'AbortError' ? 'timeout' : 'network');
       if (timer) clearTimeout(timer);
       hide();
       show(SUBMIT_FAILURE_TEXT);
