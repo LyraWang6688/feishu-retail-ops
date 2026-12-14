@@ -9,7 +9,7 @@
  *
  * 只读：本模块不写飞书。
  */
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { textValue } = require('./v1BitableGateway');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { logWarn } = require('../utils/logger');
@@ -29,11 +29,11 @@ const createGiftAccessoryService = ({ gateway, table: tableOverride } = {}) => {
   const list = async () => {
     if (!enabled) return [];
     try {
-      const records = await getConfigRows({
+      const records = await readConfigTable({
         gateway,
         tableKey: 'giftAccessory',
         loader: async () => {
-          const all = await getConfigRows({ gateway, tableKey: 'accessory' });
+          const all = await readConfigTable({ gateway, tableKey: 'accessory' });
           return (all || []).filter((record) => record?.fields?.[table.fields.isGift] === true);
         },
       });
@@ -52,7 +52,7 @@ const createGiftAccessoryService = ({ gateway, table: tableOverride } = {}) => {
 
   const listAll = async () => {
     try {
-      const records = await getConfigRows({ gateway, tableKey: 'accessory' });
+      const records = await readConfigTable({ gateway, tableKey: 'accessory' });
       return (records || []).map((record) => ({
         record_id: record.record_id,
         name: textValue(record.fields?.[table.fields.name]).trim(),

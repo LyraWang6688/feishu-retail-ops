@@ -4,7 +4,8 @@ const {
   PRODUCT_FEATURE_DIMENSIONS, PRODUCT_FEATURE_TAG_FIELD, PRODUCT_FEATURE_USAGE_FIELD,
   PRODUCT_FEATURE_MAX_TAG_LENGTH,
 } = require('../config/productFeatures');
-const { getConfigRows, invalidateConfigTable } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
+const { invalidateConfigTable } = require('./configTableCache');
 const {
   listRecordsInTable, createRecordInTable, updateRecordInTable, deleteRecordInTable,
 } = require('./bitableTableAccess');
@@ -20,7 +21,7 @@ const usageOf = (record) => {
 
 const listDimension = async (gateway, dimension) => {
   // 走统一配置表缓存：record_changed 即时失效 + TTL 兜底 + lastGood（2026-11-14 #49）
-  const records = await getConfigRows({
+  const records = await readConfigTable({
     gateway,
     tableKey: dimension.cacheKey,
     loader: () => listRecordsInTable(gateway, dimension.tableId),

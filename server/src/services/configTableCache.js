@@ -83,8 +83,8 @@ const loadEntry = async (entry, loader, now, ttl, { allowLastGood = true } = {})
  *   fields ⇒ 精简字段读取与完整读取分开缓存（同一 key 不能混用，避免 #990 污染）。
  * @returns {Promise<Array>} 行数组；从未成功读过且读失败 ⇒ 抛错
  */
-const getConfigRows = async ({ gateway, tableKey, loader, freshness = 'cache', fields, now = () => Date.now() } = {}) => {
-  if (!gateway || !tableKey) throw new Error('getConfigRows requires gateway + tableKey');
+const readConfigTable = async ({ gateway, tableKey, loader, freshness = 'cache', fields, now = () => Date.now() } = {}) => {
+  if (!gateway || !tableKey) throw new Error('readConfigTable requires gateway + tableKey');
   const fieldsKey = fieldsKeyOf(fields);
   const key = keyOf(gateway, tableKey, fieldsKey);
   const ttl = configTableTtlMs(tableKey);
@@ -108,7 +108,7 @@ const getConfigRows = async ({ gateway, tableKey, loader, freshness = 'cache', f
  * 只看快照、**不触发任何读**：TTL 内且已有 rows ⇒ 返回；否则 null。
  *
  * 给"冷的时候绝不整表读、但有热快照就顺手用"的调用方（扫码页按记录 ID 取货品）。
- * 与 getConfigRows 的差别只有一条：**绝不 load、绝不回退 lastGood** —— 过期就是 null。
+ * 与 readConfigTable 的差别只有一条：**绝不 load、绝不回退 lastGood** —— 过期就是 null。
  */
 const peekConfigRows = ({ gateway, tableKey, fields, now = () => Date.now() } = {}) => {
   if (!gateway || !tableKey) throw new Error('peekConfigRows requires gateway + tableKey');
@@ -141,7 +141,7 @@ const resetConfigTableCache = () => entries.clear();
 module.exports = {
   DEFAULT_TTL_MS,
   CONFIG_TABLE_KEYS,
-  getConfigRows,
+  readConfigTable,
   peekConfigRows,
   invalidateConfigTable,
   resetConfigTableCache

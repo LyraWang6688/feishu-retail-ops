@@ -3,7 +3,7 @@ const { SALES_STATUS_VALUE_DOMAINS, SALES_STATUS_WRITE_VALUES } = require('../co
 const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { createSizeReferenceAccess } = require('./sizeReferenceService');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { getPageReadPolicy } = require('./pageReadPolicy');
 const { isDelistedRecord } = require('./productLifecycle');
 const { containsFormula, dateRangeFormula } = require('./bitableFilterFormula');
@@ -95,7 +95,7 @@ const listAllWithRetry = async (gateway, tableKey, requestId, options = {}) => p
  * 「实时库存」读统一走配置表快照（5 分钟 TTL，record_changed/写操作失效）。
  * 库存状态页、品类清单、盘点调整共用同一份，不再每次整表读飞书。
  */
-const readLiveInventory = (gateway, requestId) => getConfigRows({
+const readLiveInventory = (gateway, requestId) => readConfigTable({
   gateway,
   tableKey: 'liveInventory',
   loader: () => listAllWithRetry(gateway, 'liveInventory', requestId),
@@ -141,7 +141,7 @@ const createWorkbenchService = (gateway, options = {}) => {
   // 「换季调整（按品类批量）」的品类清单：走统一配置表缓存（品类管理），
   // 不再整表读 1335 行实时库存。
   const listInventoryCategories = async ({ requestId, limit = WORKBENCH_CATEGORY_LIMIT } = {}) => {
-    const records = await getConfigRows({
+    const records = await readConfigTable({
       gateway, tableKey: 'category',
       loader: () => listAllWithRetry(gateway, 'category', requestId),
     });
@@ -186,7 +186,7 @@ const createWorkbenchService = (gateway, options = {}) => {
       records = await listAllWithRetry(gateway, 'inventoryLedger', requestId, { fieldNames });
     }
     const wantedProductRecordId = String(productRecordId || '').trim();
-    const productRows = await getConfigRows({ gateway, tableKey: 'product' });
+    const productRows = await readConfigTable({ gateway, tableKey: 'product' });
     const delistedIds = new Set((productRows || []).filter((record) => isDelistedRecord(record))
       .map((record) => record.record_id));
     const rows = records.map((record) => {
@@ -279,7 +279,7 @@ const createWorkbenchService = (gateway, options = {}) => {
       }
     }
     if (!Array.isArray(records)) {
-      records = await getConfigRows({
+      records = await readConfigTable({
         gateway, tableKey: 'liveInventory',
         loader: () => listAllWithRetry(gateway, 'liveInventory', requestId),
       });
@@ -294,9 +294,9 @@ const createWorkbenchService = (gateway, options = {}) => {
       return { rows, duplicate_stock_keys: [] };
     }
     const [inventory, products] = await Promise.all([
-      getConfigRows({ gateway, tableKey: 'liveInventory',
+      readConfigTable({ gateway, tableKey: 'liveInventory',
         loader: () => listAllWithRetry(gateway, 'liveInventory', requestId) }),
-      getConfigRows({ gateway, tableKey: 'product',
+      readConfigTable({ gateway, tableKey: 'product',
         loader: () => listAllWithRetry(gateway, 'product', requestId) }),
     ]);
     const rows = await inventoryRowsOf(inventory, indexByRecordId(products), { keyword, size });

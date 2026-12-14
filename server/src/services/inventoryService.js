@@ -23,7 +23,7 @@
 const path = require('node:path');
 const { JsonTaskStore } = require('../infrastructure/jsonTaskStore');
 const { textValue } = require('./v1BitableGateway');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { SizeReferenceService, normalizeSize } = require('./sizeReferenceService');
 const { OPERATION_ITEM_KEY_FIELD, validateIdempotencyKeyFields } = require('../infrastructure/idempotencyKey');
 const { correlationFields } = require('../utils/correlationFields');
@@ -115,7 +115,7 @@ class InventoryService {
     const movement = requireMovement(kind);
     const fields = this.gateway.table('behavior').fields;
     // 按「行为编码」匹配：编码是稳定标识，飞书里改中文名不影响代码。
-    const behaviors = await getConfigRows({ gateway: this.gateway, tableKey: 'behavior', freshness: 'fresh' });
+    const behaviors = await readConfigTable({ gateway: this.gateway, tableKey: 'behavior', freshness: 'fresh' });
     const matches = behaviors.filter((record) =>
       textValue(record.fields?.[fields.code]).trim() === kind);
     if (matches.length !== 1) {
@@ -135,7 +135,7 @@ class InventoryService {
 
   async resolveSamplePromotionBehavior() {
     const fields = this.gateway.table('behavior').fields;
-    const behaviors = await getConfigRows({ gateway: this.gateway, tableKey: 'behavior', freshness: 'fresh' });
+    const behaviors = await readConfigTable({ gateway: this.gateway, tableKey: 'behavior', freshness: 'fresh' });
     const matches = behaviors.filter((record) =>
       textValue(record.fields?.[fields.code]).trim() === BEHAVIOR_SAMPLE_PROMOTION);
     if (matches.length !== 1) {

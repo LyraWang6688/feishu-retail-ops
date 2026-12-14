@@ -12,7 +12,8 @@
  */
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { person } = require('./v1ReferenceResolver');
-const { getConfigRows, invalidateConfigTable } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
+const { invalidateConfigTable } = require('./configTableCache');
 
 const userError = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
@@ -46,7 +47,7 @@ const mapAccessory = (record) => {
 };
 
 const listAccessories = async (gateway) => {
-  const records = await getConfigRows({ gateway, tableKey: 'accessory' });
+  const records = await readConfigTable({ gateway, tableKey: 'accessory' });
   return (Array.isArray(records) ? records : [])
     .map(mapAccessory)
     .filter((item) => item.recordId && item.name)

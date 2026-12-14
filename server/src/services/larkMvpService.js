@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const lark = require('@larksuiteoapi/node-sdk');
 const { larkLogger } = require('../utils/larkLogger');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 // 🔴 2026-10-16：「与 AI 分析有关的都停掉」⇒ `require('./doubaoService')`（文字解析层）已删。
 //    它是本类**唯一**的模型接线（`this.recognizer`），而 recognizer 的两个去处
 //    （`purchaseWebhooks` / `arrivalConversation`）**都不再有人读它**。
@@ -671,7 +671,7 @@ class LarkMvpService {
     const table = this.gateway.table?.('product');
     if (!table?.tableId || !table.fields?.completeness) return null;
     const readStartedAt = Date.now();
-    const records = await getConfigRows({ gateway: this.gateway, tableKey: 'product' });
+    const records = await readConfigTable({ gateway: this.gateway, tableKey: 'product' });
     const byId = new Map();
     // 同时按「货号」建索引：同一个货号会有多个颜色（每个颜色一条货品记录）。
     // 卖货时要把**这个货号下所有颜色**里资料不全的都提示出来——同款不同色通常
@@ -773,7 +773,7 @@ class LarkMvpService {
     const table = this.gateway.table?.('groupBuyVoucher');
     if (!table?.tableId) return [];
     try {
-      const records = await getConfigRows({ gateway: this.gateway, tableKey: 'groupBuyVoucher' });
+      const records = await readConfigTable({ gateway: this.gateway, tableKey: 'groupBuyVoucher' });
       return records
         .map((record) => ({
           record_id: record.record_id,

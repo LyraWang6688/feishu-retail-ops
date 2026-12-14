@@ -60,7 +60,7 @@ const { SCAN_WRITE } = require('../../config/scanWrite');
 const { createScanSessionService } = require('../scanSessionService');
 // ⭐ 2026-10-29：收款方式统一走 configTableCache（事件失效 + TTL + lastGood），
 //   不再保留本文件自己的短 TTL 缓存。
-const { getConfigRows } = require('../configTableCache');
+const { readConfigTable } = require('../mirror/configRead');
 // ⭐ 2026-10-18（第 4 步提速 · 文件大小门禁）：只读引用缓存 / 交付那一步 / 一次收口接线
 //   都搬到 `services/sales/*`（本文件是存量超限件，基线只许变小）—— 纯搬家，逻辑未改 ✓
 const { createReadOnlyReferenceCache } = require('../sales/referenceReadCache');
@@ -242,7 +242,7 @@ const createScanWriteService = (options = {}) => {
     if (typeof options.listPaymentMethods === 'function') return options.listPaymentMethods();
     try {
       // 与资金页候选共用同一份快照：飞书 record_changed 会 invalidate，下一次读取重读。
-      const records = await getConfigRows({ gateway, tableKey: 'paymentMethod' });
+      const records = await readConfigTable({ gateway, tableKey: 'paymentMethod' });
       const field = fieldOf('paymentMethod', 'name');
       return [...new Set((records || [])
         .map((record) => textValue(record?.fields?.[field]).trim())
@@ -266,7 +266,7 @@ const createScanWriteService = (options = {}) => {
     if (!number) return null;
     const numberField = fieldOf('product', 'number');
     if (!numberField) return null;
-    const records = await getConfigRows({ gateway, tableKey: 'product' });
+    const records = await readConfigTable({ gateway, tableKey: 'product' });
     return records.find((record) => !isDelistedRecord(record)
       && textValue(record?.fields?.[numberField]).trim() === String(number).trim()) || null;
   };

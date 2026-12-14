@@ -10,10 +10,10 @@
  * 边界：
  *   · 只在启动后后台跑，不阻塞 listen；
  *   · 失败只记 warn，服务照常；
- *   · 用 `getConfigRows` 同一个缓存入口，不另造缓存；
+ *   · 用 `readConfigTable` 同一个缓存入口，不另造缓存；
  *   · `giftAccessory` 是虚拟缓存（只存赠品=true），由资金页自己按需加载，启动不预热。
  */
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { CONFIG_TABLE_KEYS } = require('../config/configTables');
 const { logInfo, logWarn } = require('../utils/logger');
 
@@ -27,7 +27,7 @@ const warmConfigCaches = async ({ gateway, tables = WARM_TABLES } = {}) => {
   const results = [];
   for (const tableKey of tables) {
     try {
-      const rows = await getConfigRows({
+      const rows = await readConfigTable({
         gateway,
         tableKey,
         loader: () => gateway.listAll(tableKey),

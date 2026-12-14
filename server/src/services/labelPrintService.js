@@ -56,7 +56,7 @@
  *   · 「货品信息.编号 / 单价」（+ 品牌那列，仅当 `BRAND.from = 'table'`）—— 按编号补齐价格与品牌。
  */
 const QRCode = require('qrcode');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { isDelistedRecord, filterActiveProductsFor } = require('./productLifecycle');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { STOCK_DELIST } = require('../config/stockDelist');
@@ -402,7 +402,7 @@ const createLabelPrintService = (gateway, options = {}) => {
    */
   const loadLabelListTables = async () => {
     const records = await listAllWithRetry('liveInventory');
-    const productRecords = await getConfigRows({ gateway, tableKey: 'product',
+    const productRecords = await readConfigTable({ gateway, tableKey: 'product',
       loader: () => listAllWithRetry('product') });
     return {
       value: { records, productRecords },

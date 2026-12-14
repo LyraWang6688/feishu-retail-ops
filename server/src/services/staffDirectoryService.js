@@ -7,7 +7,7 @@
  * 「角色」是到「角色管理」的关联字段，**一个人可以挂多个角色**（2026-11-27）。
  * 角色名优先按 role record_id 映射「角色管理」表，映射不到再用关联 cell 的文本兜底。
  */
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { linkedRecordIds, textValue } = require('./v1BitableGateway');
 
 const ROLE_NAME_SEPARATORS = /[,，、;；\s]+/;
@@ -36,7 +36,7 @@ class StaffDirectoryService {
   async roleNamesById() {
     try {
       const fields = this.gateway.table('staffRole').fields;
-      const rows = await getConfigRows({ gateway: this.gateway, tableKey: 'staffRole' });
+      const rows = await readConfigTable({ gateway: this.gateway, tableKey: 'staffRole' });
       return new Map((rows || []).map((row) => [row.record_id, plainText(row.fields?.[fields.name])]));
     } catch (error) {
       return new Map();
@@ -46,7 +46,7 @@ class StaffDirectoryService {
   async listStaff() {
     const fields = this.gateway.table('staff').fields;
     const [rows, namesById] = await Promise.all([
-      getConfigRows({ gateway: this.gateway, tableKey: 'staff' }),
+      readConfigTable({ gateway: this.gateway, tableKey: 'staff' }),
       this.roleNamesById(),
     ]);
     return (rows || []).map((row) => {

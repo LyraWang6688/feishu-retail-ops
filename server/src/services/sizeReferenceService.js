@@ -1,6 +1,7 @@
 const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
-const { getConfigRows, invalidateConfigTable } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
+const { invalidateConfigTable } = require('./configTableCache');
 
 const normalizeSize = (value) => {
   const raw = typeof value === 'string' ? value.trim() : value;
@@ -49,7 +50,7 @@ class SizeReferenceService {
     const byNumber = new Map();
     const byRecordId = new Map();
     // 唯一快照归 configTableCache 管（TTL + 事件失效 + lastGood 告警）。
-    const records = await getConfigRows({
+    const records = await readConfigTable({
       gateway: this.gateway, tableKey: 'sizeManagement',
       now: this.now,
     });

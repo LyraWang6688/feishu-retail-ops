@@ -4,7 +4,8 @@
  * 扫码页「按 record_id 取货品」（2026-12-04）。
  * 从 scanPageService 拆出：那里是存量超限件，且这段有独立口径（单条缓存 / 失败降级）。
  */
-const { getConfigRows, peekConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
+const { peekConfigRows } = require('./configTableCache');
 const { isDelistedRecord } = require('./productLifecycle');
 const { createScanProductRecordCache } = require('./scanProductRecordCache');
 const { peekProductSearchSnapshot } = require('./productSearchSnapshot');
@@ -105,7 +106,7 @@ const createScanProductReadService = ({
         // 只有配置/凭证没准备才退回整表；记录不存在/权限/字段错误不退回。
         if (!isReadConfigError(error)) return { record: null, delisted: false };
         try {
-          const products = await getConfigRows({ gateway, tableKey: 'product' });
+          const products = await readConfigTable({ gateway, tableKey: 'product' });
           const record = (products || []).find((item) => item?.record_id === recordId) || null;
           if (timing) timing.product_source = 'config_table_fallback';
           if (record && isDelistedRecord(record)) return { record: null, delisted: true };
@@ -118,7 +119,7 @@ const createScanProductReadService = ({
     }
 
     // 兼容没有单条读能力的老/假网关：仍走整表快照（行为与改动前一致）。
-    const products = await getConfigRows({ gateway, tableKey: 'product' });
+    const products = await readConfigTable({ gateway, tableKey: 'product' });
     const record = (products || []).find((item) => item?.record_id === recordId) || null;
     if (timing) timing.product_source = 'config_table';
     if (record && isDelistedRecord(record)) return { record: null, delisted: true };

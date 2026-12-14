@@ -1,7 +1,7 @@
 'use strict';
 
 /** 券结算规则：读「团购券管理.结算周期」+「支付方式管理.团购券管理」并解析天数。 */
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 
 const textOf = (value) => {
@@ -42,7 +42,7 @@ const createSettlementRuleLoader = ({ gateway, logger }) => async () => {
   const daysByVoucherId = new Map();
   const skuByVoucherId = new Map();
   try {
-    const vouchers = await getConfigRows({
+    const vouchers = await readConfigTable({
       gateway, tableKey: 'groupBuyVoucher', loader: () => gateway.listAll('groupBuyVoucher'),
     });
     for (const voucher of vouchers) {
@@ -57,7 +57,7 @@ const createSettlementRuleLoader = ({ gateway, logger }) => async () => {
   }
   const voucherIdByMethod = new Map();
   try {
-    const methods = await getConfigRows({
+    const methods = await readConfigTable({
       gateway, tableKey: 'paymentMethod', loader: () => gateway.listAll('paymentMethod'),
     });
     for (const method of methods) {

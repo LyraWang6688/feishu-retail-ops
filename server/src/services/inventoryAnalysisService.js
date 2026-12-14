@@ -15,7 +15,7 @@ const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { INVENTORY_ANALYSIS } = require('../config/inventoryAnalysis');
 const { textValue } = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { dateRangeFormula } = require('./bitableFilterFormula');
 const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
 const { logWarn } = require('../utils/logger');
@@ -56,18 +56,18 @@ const createInventoryAnalysisService = ({ gateway, now = () => new Date() } = {}
     const loader = () => gateway.listAll('liveInventory', { retry: CRITICAL_READ_RETRY });
     try {
       // 「实时」口径：查询时强制重读快照；成功后同时刷新共享缓存。
-      return await getConfigRows({ gateway, tableKey: 'liveInventory', loader, freshness: 'fresh' });
+      return await readConfigTable({ gateway, tableKey: 'liveInventory', loader, freshness: 'fresh' });
     } catch (error) {
       // 关键读重试后仍失败 ⇒ 退回最后一次成功快照（有旧数据比整页报错好），但要留告警。
       logWarn('workbench.inventory.overview_snapshot_fallback', {
         error: String((error && error.message) || error).slice(0, 200),
       });
-      return getConfigRows({ gateway, tableKey: 'liveInventory', loader });
+      return readConfigTable({ gateway, tableKey: 'liveInventory', loader });
     }
   };
 
   const readBehaviorMap = async () => {
-    const rows = await getConfigRows({
+    const rows = await readConfigTable({
       gateway,
       tableKey: 'behavior',
       loader: () => gateway.listAll('behavior', { retry: CRITICAL_READ_RETRY }),
@@ -89,12 +89,12 @@ const createInventoryAnalysisService = ({ gateway, now = () => new Date() } = {}
   // （product.类别 是单选、product.供应商 是关联到「供应商管理」），与采购查询同一套写法。
   const readProductIndex = async () => {
     const [products, suppliers] = await Promise.all([
-      getConfigRows({
+      readConfigTable({
         gateway,
         tableKey: 'product',
         loader: () => gateway.listAll('product', { retry: CRITICAL_READ_RETRY }),
       }),
-      getConfigRows({
+      readConfigTable({
         gateway,
         tableKey: 'supplier',
         loader: () => gateway.listAll('supplier', { retry: CRITICAL_READ_RETRY }),

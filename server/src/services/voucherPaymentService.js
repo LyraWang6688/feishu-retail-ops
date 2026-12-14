@@ -20,7 +20,7 @@
  * 🔴 **读不到**（券目录 / 收款方式表）⇒ 同样**大声 warn + 拦住**（"读不到"与"没有券"是两件事 ✗）。
  */
 
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { logWarn } = require('../utils/logger');
 const {
   resolveVoucherPaymentConfig, VOUCHER_METHOD_UNMAPPED_EVENT, VOUCHER_CATALOG_UNREADABLE_EVENT,
@@ -57,7 +57,7 @@ const createVoucherPaymentService = ({ gateway, paymentMethods, config, log } = 
       return { ok: false, vouchers: [], reason: 'voucher_fields_unconfigured' };
     }
     try {
-      const records = await getConfigRows({ gateway, tableKey: settings.voucherTableKey });
+      const records = await readConfigTable({ gateway, tableKey: settings.voucherTableKey });
       const vouchers = (records || []).map((record) => {
         const row = record?.fields || {};
         return {

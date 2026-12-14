@@ -21,7 +21,7 @@ const { isOrderIncomplete } = require('./v1WorkbenchService');
 const { ORDER_FIELD_KEYS, ORDER_SUPPORT_FIELD_KEYS, readWorkbenchOrdersConfig } = require('../config/workbenchOrders');
 const { createWorkbenchOrdersCache } = require('./workbenchOrdersCache');
 const { logWarn } = require('../utils/logger');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 // ⭐⭐ 2026-10-15（她逐字「**需要加上**」）：订单列表的"读表瞬时错误自动重试"——
 //   次数/退避走这份配置（配置先行 ✓）；**瞬时判据复用 `config/pushRetry` 那一份**（不抄第二份 ✗）。
 const {
@@ -183,14 +183,14 @@ class SalesFollowupService {
       //   "没有这条限制"（refundable 被当成 true），券关联也变空。
       //   ⇒ 配置表一律**整表读完整字段**（这张表只有个位数行，省不了多少）；
       //     订单列表只需要名称时，在下面对 `methods` 做映射即可（不传 `fieldNames`）。
-      getConfigRows({
+      readConfigTable({
         gateway: this.gateway,
         tableKey: 'paymentMethod',
         loader: () => this.listAllWithRetry('paymentMethod'),
       }),
       this.listAllWithRetry('paymentRecord', fieldOptions('paymentRecord')),
       // 配置表：精简字段走**独立的字段集快照**（与完整字段分开，避免 #990 污染）。
-      getConfigRows({
+      readConfigTable({
         gateway: this.gateway, tableKey: 'product',
         fields: fieldOptions('product').fieldNames,
         loader: () => this.listAllWithRetry('product', fieldOptions('product')),

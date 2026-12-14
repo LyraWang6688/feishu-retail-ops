@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * 2026-12-14：配置表读取统一到本地镜像（替代 configTableCache / getConfigRows）。
+ * 2026-12-14：配置表读取统一到本地镜像（替代 configTableCache / readConfigTable）。
  * 镜像层按 TTL 懒刷新；fresh 强制刷新；同一张表 single-flight；普通读失败保留旧镜像，
  * fresh 失败必须抛错（不拿旧配置写库）。
  */
@@ -13,7 +13,9 @@ const createConfigReader = (options = {}) => {
   const gateway = options.gateway || null;
   const now = options.now || (() => Date.now());
   const ttlOf = options.ttlOf || configTableTtlMs;
+  const loader = options.loader || null;
   const lastAt = new Map();
+  const localRows = new Map();
   const inflight = new Map();
 
   const rawGateway = () => {
@@ -27,13 +29,14 @@ const createConfigReader = (options = {}) => {
     const key = String(tableKey || '').trim();
     if (inflight.has(key)) return inflight.get(key);
     const run = (async () => {
-      const rows = await rawGateway().listAll(key);
+      const rows = loader ? await loader() : await rawGateway().listAll(key);
       const mirror = getMirrorStore();
       if (mirror) {
         mirror.upsertMany(key, rows || []);
         mirror.flush();
       }
       lastAt.set(key, now());
+      localRows.set(key, rows || []);
       return rows || [];
     })();
     inflight.set(key, run);
@@ -49,6 +52,10 @@ const createConfigReader = (options = {}) => {
     const at = now();
     const ttl = Number(ttlOf(key)) || 0;
     const expired = !lastAt.has(key) || ttl <= 0 || at - Number(lastAt.get(key)) >= ttl;
+    if (!mirror) {
+      if (fresh || expired) return refreshTable(key);
+      return localRows.get(key) || [];
+    }
     if (fresh || expired) {
       try {
         return await refreshTable(key);
@@ -67,4 +74,41 @@ const createConfigReader = (options = {}) => {
   return { readTable, refreshTable, markStale };
 };
 
-module.exports = { createConfigReader };
+const readers = new WeakMap();
+let defaultReader = null;
+
+const readerFor = (gateway, options = {}) => {
+  if (!gateway) {
+    if (!defaultReader) defaultReader = createConfigReader({ now: options.now || (() => Date.now()) });
+    return defaultReader;
+  }
+  const isReal = /V1BitableGateway/.test(gateway.constructor?.name || '');
+  if (isReal && gateway.mirrorBypass !== true) {
+    if (!defaultReader) defaultReader = createConfigReader({ now: options.now || (() => Date.now()) });
+    return defaultReader;
+  }
+  let reader = readers.get(gateway);
+  if (!reader) {
+    reader = createConfigReader({
+      gateway: isReal ? gateway : gateway,
+      getMirror: isReal ? undefined : () => null,
+      loader: options.loader || null,
+      now: options.now || (() => Date.now()),
+    });
+    readers.set(gateway, reader);
+  }
+  return reader;
+};
+
+/** 原 readConfigTable 的统一入口（名字改为配置表直读镜像）。 */
+const readConfigTable = async ({ gateway, tableKey, freshness = 'cache', fields, loader, now } = {}) => {
+  try {
+    const reader = readerFor(gateway, { loader, now });
+    return await reader.readTable(tableKey, { fresh: freshness === 'fresh', fields });
+  } catch (error) {
+    if (process.env.DEBUG_READCFG) console.error('READCFG_ERR', tableKey, error.message);
+    throw error;
+  }
+};
+
+module.exports = { createConfigReader, readConfigTable };
