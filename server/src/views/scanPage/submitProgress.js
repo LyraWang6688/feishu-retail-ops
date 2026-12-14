@@ -93,21 +93,29 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
     });
   }
   document.addEventListener('submit', function (event) {
-    if (busy) { event.preventDefault(); return; }
+    // 2026-12-14: a stuck earlier attempt must not swallow every later tap silently.
+    if (busy) { event.preventDefault(); show(SUBMIT_FAILURE_TEXT); return; }
     var form = progressFormOf(event);
     if (!form) return;
     if (!window.fetch || !window.FormData) return;
     event.preventDefault();
     var submitter = event.submitter || null;
     show((submitter && submitter.getAttribute('data-submit-feedback')) || '');
-    var body = new FormData(form);
-    if (submitter && submitter.name) body.append(submitter.name, submitter.value || '');
+    var body;
+    try {
+      body = new FormData(form);
+      if (submitter && submitter.name) body.append(submitter.name, submitter.value || '');
+    } catch (error) {
+      hide();
+      show(SUBMIT_FAILURE_TEXT);
+      return;
+    }
     // ⚠️ Do NOT read the clobbered action property: two submit buttons are named
     //    "action" (native name=value), so it becomes a RadioNodeList and the POST goes
     //    to /r/[object RadioNodeList] (unknown_action). Read the attribute instead.
     var action = form.getAttribute('action') || window.location.href;
     var controller = window.AbortController ? new window.AbortController() : null;
-    var timer = controller ? setTimeout(function () { controller.abort(); }, 120000) : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 45000) : null;
     fetch(action, {
       method: 'POST', body: body, credentials: 'same-origin',
       signal: controller ? controller.signal : undefined,
