@@ -116,8 +116,14 @@ const readerFor = (gateway, options = {}) => {
 /** 原 readConfigTable 的统一入口（名字改为配置表直读镜像）。 */
 const readConfigTable = async ({ gateway, tableKey, freshness = 'cache', fields, loader, now } = {}) => {
   try {
-    const reader = readerFor(gateway, { loader, now });
-    return await reader.readTable(tableKey, { fresh: freshness === 'fresh', fields, loader });
+    if (loader) {
+      if (!loaderReaders.has(gateway)) loaderReaders.set(gateway, new Map());
+      const byTable = loaderReaders.get(gateway);
+      if (!byTable.has(tableKey)) byTable.set(tableKey, createConfigReader({ gateway, getMirror: () => null, loader, now: now || (() => Date.now()) }));
+      return await byTable.get(tableKey).readTable(tableKey, { fresh: freshness === 'fresh', fields });
+    }
+    const reader = readerFor(gateway, { now });
+    return await reader.readTable(tableKey, { fresh: freshness === 'fresh', fields });
   } catch (error) {
     if (process.env.DEBUG_READCFG) console.error('READCFG_ERR', tableKey, error.message);
     throw error;
