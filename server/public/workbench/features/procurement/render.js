@@ -72,6 +72,13 @@ const stockStatusHtml = (group, config) => {
   return value ? `<p class="pr-stock-status">${escapeHtml(fill(config.card.stockStatusTemplate, { value }))}</p>` : '';
 };
 
+const inTransitHtml = (group, config) => {
+  const rows = (group.sizes || []).filter((row) => Number(row.inTransit) > 0).sort((a, b) => Number(a.size) - Number(b.size));
+  if (!rows.length) return '';
+  const value = rows.map((row) => fill(config.card.inTransitItem, { size: row.size, count: row.inTransit })).join(' · ');
+  return `<p class="pr-stock-status pr-in-transit">${escapeHtml(fill(config.card.inTransitTemplate, { value }))}</p>`;
+};
+
 const replenishRowHtml = (group, row, draft, store, config) => {
   const quantity = store.quantityOf(draft, group.productRecordId, row.size);
   // 业务负责人 2026-10-29 两次批注：
@@ -113,7 +120,7 @@ export const replenishGroupHtml = (group, draft, store, config, options = {}) =>
     <div class="pr-group-title-wrap"><h2 class="pr-group-name">${escapeHtml(titleOf(group, config))}${group.manual ? ` <small class="pr-tag pr-tag-manual">${escapeHtml(config.texts.manualAdded)}</small>` : ''}</h2>${productActionsHtml(group, config)}</div>
     <div class="pr-group-total" data-pr-group-total="${escapeHtml(group.productRecordId)}">${totalTemplateHtml(config.card.replenishTotal, 0)}</div>
   </div>
-  ${stockStatusHtml(group, config)}
+  ${stockStatusHtml(group, config)}${inTransitHtml(group, config)}
   ${group.stockMode === 'custom-only' && !options.modify ? `<p class="pr-hint">${escapeHtml(config.texts.stockCustomOnlyHint)}</p>` : ''}
   <div class="pr-size-grid">${rows.map((row) => replenishRowHtml(group, row, draft, store, config)).join('')}${customs.filter((size) => !rowsBySize.has(String(size))).map((size) => customSizeRowHtml(group, size, draft, store, config)).join('')}</div>
   <button type="button" class="btn pr-add-size" data-pr-add-size data-record="${escapeHtml(group.productRecordId)}">${escapeHtml(config.texts.addCustomSize)}</button>
@@ -144,14 +151,14 @@ export const newGroupHtml = (group, draft, store, config) => {
     <div class="pr-group-total" data-pr-group-total="${escapeHtml(group.productRecordId)}">${totalTemplateHtml(group.categoryMissing ? '' : config.card.newNormalTotal, 0)}</div>
   </div>`;
   if (group.categoryMissing) {
-    return `<section class="pr-group${picked ? ' is-picked' : ''}" data-pr-group="${escapeHtml(group.productRecordId)}">${head}${stockStatusHtml(group, config)}
+    return `<section class="pr-group${picked ? ' is-picked' : ''}" data-pr-group="${escapeHtml(group.productRecordId)}">${head}${stockStatusHtml(group, config)}${inTransitHtml(group, config)}
       <p class="pr-hint">${escapeHtml(config.texts.categoryMissing)}</p></section>`;
   }
   const normal = (group.sizes?.normal || []).map((size) => newRowHtml(group, size, draft, store, config)).join('');
   const special = (group.sizes?.special || []).map((size) => newRowHtml(group, size, draft, store, config)).join('');
   const specialBlock = special ? `<details class="pr-special"><summary>${escapeHtml(fill(config.card.specialSummary, { count: group.sizes.special.length }))}</summary>
     <div class="pr-size-grid">${special}</div></details>` : '';
-  return `<section class="pr-group${picked ? ' is-picked' : ''}" data-pr-group="${escapeHtml(group.productRecordId)}">${head}${stockStatusHtml(group, config)}
+  return `<section class="pr-group${picked ? ' is-picked' : ''}" data-pr-group="${escapeHtml(group.productRecordId)}">${head}${stockStatusHtml(group, config)}${inTransitHtml(group, config)}
     <div class="pr-size-grid">${normal}</div>${specialBlock}</section>`;
 };
 

@@ -129,7 +129,7 @@ const normalizePendingRow = (record, fields = {}) => {
 };
 
 const buildReplenishView = ({
-  records, pendingRecords = [], products, fields, productFields = fields,
+  records, pendingRecords = [], inTransitRecords = [], products, fields, productFields = fields,
   purchaseFields = {}, config, tradeTypeCodeOf, now,
 }) => {
   const range = replenishWindow(now, config);
@@ -158,7 +158,7 @@ const buildReplenishView = ({
     group.hasSales = true;
     group.standardSizes.add(row.size);
     if (row.stock === 0) {
-      const entry = group.sizes.get(row.size) || { size: row.size, spotSold: 0, prepaidSold: 0, notArrived: 0 };
+      const entry = group.sizes.get(row.size) || { size: row.size, spotSold: 0, prepaidSold: 0, notArrived: 0, inTransit: 0 };
       if (code === roles.spot) entry.spotSold += 1; else entry.prepaidSold += 1;
       group.sizes.set(row.size, entry);
     }
@@ -173,11 +173,27 @@ const buildReplenishView = ({
     const group = groupsByKey.get(row.productRecordId) || {
       key: row.productRecordId, sizes: new Map(), standardSizes: new Set(), hasSales: false,
     };
-    const entry = group.sizes.get(row.size) || { size: row.size, spotSold: 0, prepaidSold: 0, notArrived: 0 };
+    const entry = group.sizes.get(row.size) || { size: row.size, spotSold: 0, prepaidSold: 0, notArrived: 0, inTransit: 0 };
     entry.notArrived += row.notArrived;
     group.sizes.set(row.size, entry);
     group.standardSizes.add(row.size);
     groupsByKey.set(row.productRecordId, group);
+  }
+  // 2026-12-14：在途 = 供应主表「发生行为=报货」批次下的采购明细数量（只看批次未入库）。
+  for (const record of inTransitRecords || []) {
+    const f = record?.fields || {};
+    const productIds = linkedRecordIds(f[purchaseFields.product]);
+    const productRecordId = productIds[0] || '';
+    const size = numberOf(f[purchaseFields.size]);
+    const requested = numberOf(f[purchaseFields.quantity]);
+    if (!productRecordId || !Number.isInteger(size) || requested === null || requested <= 0) continue;
+    if (delistedProduct(productRecordId)) continue;
+    const group = groupsByKey.get(productRecordId) || { key: productRecordId, sizes: new Map(), standardSizes: new Set(), hasSales: false };
+    const entry = group.sizes.get(size) || { size, spotSold: 0, prepaidSold: 0, notArrived: 0, inTransit: 0 };
+    entry.inTransit = (entry.inTransit || 0) + requested;
+    group.sizes.set(size, entry);
+    group.standardSizes.add(size);
+    groupsByKey.set(productRecordId, group);
   }
   // products 的 value 是**已归一化**的 DTO（`procurementProductEnricher` 的产物）——
   // 不在本纯函数里直接读飞书 batch 形状（那样会把 `[object Object]` 带进页面/载荷）。
@@ -206,8 +222,9 @@ const buildReplenishView = ({
     const prepaidTotal = sizes.reduce((sum, entry) => sum + entry.prepaidSold, 0);
     const spotTotal = sizes.reduce((sum, entry) => sum + entry.spotSold, 0);
     const notArrivedTotal = sizes.reduce((sum, entry) => sum + (entry.notArrived || 0), 0);
+    const inTransitTotal = sizes.reduce((sum, entry) => sum + (entry.inTransit || 0), 0);
     const stockMode = sizes.length ? (config.stockPresentation?.zero || 'standard') : (config.stockPresentation?.noZeroProduct || 'custom-only');
-    return { ...product, sizes, standardSizes, stockMode, prepaidTotal, spotTotal, notArrivedTotal };
+    return { ...product, sizes, standardSizes, stockMode, prepaidTotal, spotTotal, notArrivedTotal, inTransitTotal };
   });
   const sortConfig = config.sort.replenishGroup;
   groups.sort((a, b) => {
