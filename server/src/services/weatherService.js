@@ -64,7 +64,7 @@ const createWeatherService = ({ gateway, fetchImpl = fetch, config = WEATHER, no
       return Number.isFinite(Number(value)) ? dayOf(Number(value)) : '';
     }).filter(Boolean));
     const pending = rows.filter((row) => !seen.has(row.date));
-    const fields = gateway.table('weather').fields;
+    const fields = config.fields;
     if (pending.length) {
       await gateway.createBatch('weather', pending.map((row) => ({
         [fields.date]: epochOfDate(row.date),
