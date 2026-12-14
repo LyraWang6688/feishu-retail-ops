@@ -357,7 +357,25 @@ const documentImages = {
         logError('purchase.request.image.send_failed', {
           task_id: taskId, supplier: label, chat_id: target.chatId, error: error.message,
         });
-        // 图没发出去就不写附件：保持"先发图、再写回"的顺序，留下人工补发的余地。
+        // 2026-12-14（业务负责人）：群发失败（额度 429）时**仍把图写回「单据」**，
+        //   否则生产应用额度为 0 期间所有采购单都没有附件。群消息留着以后补发。
+        try {
+          const written = await this.writeSupplierImageAttachment({
+            taskId, supplierName: label, png,
+            batchNo: posting.batch_no || draft.batch_no || '',
+            fileNameSuffix,
+            correlation,
+          });
+          if (written?.written) {
+            logInfo('purchase.request.image.attachment_written', {
+              task_id: taskId, ...written, ...correlation, send_failed: true,
+            });
+          }
+        } catch (attachError) {
+          logWarn('purchase.request.image.attachment_write_failed', {
+            task_id: taskId, supplier: label, error: attachError.message,
+          });
+        }
         continue;
       }
       try {

@@ -445,8 +445,8 @@
 | `purchase.pending.behavior_unavailable` | 1 | src/services/purchasePendingBatchService.js |
 | `purchase.request.created` | 1 | src/services/purchaseWebhookService.js |
 | `purchase.request.image.attachment_exists` | 2 | src/services/purchase/documentImages.js |
-| `purchase.request.image.attachment_write_failed` | 1 | src/services/purchase/documentImages.js |
-| `purchase.request.image.attachment_written` | 1 | src/services/purchase/documentImages.js |
+| `purchase.request.image.attachment_write_failed` | 2 | src/services/purchase/documentImages.js |
+| `purchase.request.image.attachment_written` | 2 | src/services/purchase/documentImages.js |
 | `purchase.request.image.batch_mapping_failed` | 1 | src/services/purchase/documentImages.js |
 | `purchase.request.image.delivery_failed` | 1 | src/services/purchase/documentImages.js |
 | `purchase.request.image.delivery_persist_failed` | 1 | src/services/purchase/documentImages.js |
