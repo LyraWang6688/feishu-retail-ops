@@ -84,3 +84,14 @@ test('AC-WN-6 图片超过保留期自动删；通知文字保留', () => {
   assert.equal(fs.existsSync(service.imageDirOf(item.id)), true);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('同一批次通知可追加验收单图（保留采购单图）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wn-'));
+  const service = createWorkbenchNotificationService({ file: path.join(dir, 'n.json') });
+  const item = service.upsertBatchImages({ batchNo: 'B1', images: [{ name: 'A-采购单.png', buffer: Buffer.from('p') }], title: '采购申请', toOpenId: 'u1' });
+  const after = service.appendBatchImage({ batchNo: 'B1', name: 'A-验收单.png', buffer: Buffer.from('a'), note: '已验收' });
+  assert.equal(after.id, item.id);
+  assert.deepEqual(after.images.map((i) => i.name), ['A-采购单.png', 'A-验收单.png']);
+  assert.equal(after.updateNote, '已验收');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

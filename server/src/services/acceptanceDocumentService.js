@@ -63,6 +63,21 @@ const createAcceptanceDocumentService = ({
     } catch (error) {
       attachmentError = String(error?.message || error).slice(0, 300);
     }
+    // 2026-12-14：验收单也写进该批次的工作台通知（追加，保留原采购单图）。
+    if ((written?.written || written?.skipped) && process.env.NODE_ENV !== 'test') {
+      try {
+        // eslint-disable-next-line global-require
+        const { getSharedWorkbenchNotificationService } = require('../workbenchNotificationService');
+        // eslint-disable-next-line global-require
+        const { WORKBENCH_NOTIFICATIONS } = require('../config/workbenchNotifications');
+        getSharedWorkbenchNotificationService().appendBatchImage({
+          batchNo: wantedNo,
+          name: String(written?.file_name || (supplierName + '-' + config.fileNameSuffix + '.png')),
+          buffer: png,
+          note: WORKBENCH_NOTIFICATIONS.imageTitles.acceptedNote,
+        });
+      } catch (_) { /* 通知追加失败不影响验收单写入 */ }
+    }
     if (attachmentError) {
       logWarn('purchase.acceptance_document.attachment_failed', {
         batch_no: wantedNo, reason: attachmentError, task_id: taskId,
