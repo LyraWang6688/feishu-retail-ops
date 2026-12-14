@@ -6,7 +6,7 @@
  * 解决三件事：
  *   1. 飞书 record_changed 要失效哪些表 —— 不再把 key 数组写死在 `routes/larkEvents.js`；
  *   2. 每张配置表的 TTL —— 不再由各调用方自己传；
- *   3. `configTableCache` 的默认 TTL 也从这里取，避免各表漂移。
+ *   3. `本地镜像配置读` 的默认 TTL 也从这里取，避免各表漂移。
  *
  * 新增配置表：只改这里（+ schema），路由/缓存自动认识。
  *
@@ -38,7 +38,7 @@ const CONFIG_TABLES = Object.freeze({
   staffRole: Object.freeze({ ttlMs: CONFIG_TTL_MS, label: '角色管理' }),
   // 不是独立 Base 表：只缓存「其他配品」里 赠品=true 的候选（资金页赠品下拉）。
   giftAccessory: Object.freeze({ ttlMs: CONFIG_TTL_MS, label: '其他配品（赠品候选）' }),
-  // 「产品特点配置」三个标签字典表（2026-11-14 登记；走 configTableCache 的 TTL/lastGood/失效）。
+  // 「产品特点配置」三个标签字典表（2026-11-14 登记；走 本地镜像配置读 的 TTL/lastGood/失效）。
   productAudience: Object.freeze({ ttlMs: CONFIG_TTL_MS, label: '主推人群标签' }),
   productSellingPoint: Object.freeze({ ttlMs: CONFIG_TTL_MS, label: '核心卖点标签' }),
   productScene: Object.freeze({ ttlMs: CONFIG_TTL_MS, label: '主推场景标签' }),

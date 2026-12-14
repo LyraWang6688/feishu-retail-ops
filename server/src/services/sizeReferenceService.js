@@ -22,7 +22,7 @@ class SizeReferenceService {
   }
 
   clearCache() {
-    // TTL / 快照只归 configTableCache 管；这里只作废它，不再维护第二份 cache。
+    // TTL / 快照只归 本地镜像配置读 管；这里只作废它，不再维护第二份 cache。
     invalidateConfigTable('sizeManagement');
   }
 
@@ -49,7 +49,7 @@ class SizeReferenceService {
     const field = this.gateway.table('sizeManagement').fields.size;
     const byNumber = new Map();
     const byRecordId = new Map();
-    // 唯一快照归 configTableCache 管（TTL + 事件失效 + lastGood 告警）。
+    // 唯一快照归 本地镜像配置读 管（TTL + 事件失效 + lastGood 告警）。
     const records = await readConfigTable({
       gateway: this.gateway, tableKey: 'sizeManagement',
       now: this.now,

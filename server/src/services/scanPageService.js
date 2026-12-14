@@ -210,7 +210,7 @@ const { equalsFormula } = require('./bitableFilterFormula');
  *   快照实例是在**扫码服务被创建时**才建的 ⇒ **服务重启后到第一次扫码之间它是冷的** ✗。
  *   这里登记"本进程建过的**实时库存**快照"，供启动时**预热**（见 `warmLiveInventorySnapshot`）。
  *   🔴 **不新建实例**（新建 = 两份缓存 / 双份读表 / 互相作废 ✗）；TTL、写库即作废、
- *      货品信息不再单独维护 productSnapshot（统一走 configTableCache）。
+ *      货品信息不再单独维护 productSnapshot（统一走 本地镜像配置读）。
  */
 const createScanPageService = (rawGateway, options = {}) => {
   if (!rawGateway) throw new Error('ScanPageService requires gateway');
@@ -315,7 +315,7 @@ const createScanPageService = (rawGateway, options = {}) => {
    *    ② 定时器是**进程级**资源，不该由"构造一个 service"这种动作偷偷拉起。
    *    没启动的快照永远 `not_ready` ⇒ 调用方**自动回退**到老路径（行为与今天完全一样）。
    */
-  // ⭐ 2026-11-09：货品信息不再单独维护 productSnapshot；读取统一走 configTableCache
+  // ⭐ 2026-11-09：货品信息不再单独维护 productSnapshot；读取统一走 本地镜像配置读
   //   （readConfigTable / record_changed 失效 / lastGood）。
 
   /** 时钟：与 TTL 缓存共用（用例可以注入一个假时钟，两个窗口一起被推进）。 */
@@ -429,7 +429,7 @@ const createScanPageService = (rawGateway, options = {}) => {
 
 
   const readAllCapped = async (tableKey, cap, requestId) => {
-    // 配置表统一走 configTableCache（TTL / record_changed 失效 / lastGood）；非配置表回退 gateway.listAll。
+    // 配置表统一走 本地镜像配置读（TTL / record_changed 失效 / lastGood）；非配置表回退 gateway.listAll。
     const records = await readConfigTable({ gateway, tableKey });
     if (cap > 0 && records.length > cap) {
       logWarn(config.events.limitExceeded, {
