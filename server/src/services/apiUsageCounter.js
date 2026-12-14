@@ -7,10 +7,11 @@ const DEFAULT_DIR = path.join(__dirname, '../../data/api_usage');
 const READ_METHODS = new Set(['list', 'get', 'search']);
 const WRITE_METHODS = new Set(['create', 'update', 'delete', 'batchCreate', 'batchUpdate', 'batchDelete']);
 
+// 固定按上海时间（+8）分天，避免服务器 UTC 把 0 点后的调用算到前一天。
 const dayOf = (ts) => {
-  const d = new Date(ts);
+  const d = new Date(Number(ts) + 8 * 3600 * 1000);
   const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 };
 
 const createApiUsageCounter = ({ dir = DEFAULT_DIR, now = () => Date.now() } = {}) => {
