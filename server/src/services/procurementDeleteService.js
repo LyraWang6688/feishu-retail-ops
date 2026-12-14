@@ -114,8 +114,14 @@ const createProcurementDeleteService = ({
     if (!batch) return { ok: false, code: 'batch_not_found', message: texts.alreadyDeleted, alreadyDeleted: true };
     const reporter = String(openId || '').trim();
     if (guards.requireReporter !== false) {
-      const reporters = personIdsOf(batch.fields?.[batchFields().reportedBy]);
-      if (!reporter || !reporters.includes(reporter)) return reject('not_owner', texts.notOwner);
+      // 2026-12-14：按人判断统一走人员字段配置（跨应用 open_id 名空间）。
+      // eslint-disable-next-line global-require
+      const { personFieldMatches } = require('./personFieldService');
+      const allowed = personFieldMatches({
+        tableKey: 'purchaseOrderBatch', fieldKey: 'reportedBy',
+        value: batch.fields?.[batchFields().reportedBy], operatorOpenId: reporter,
+      });
+      if (!allowed) return reject('not_owner', texts.notOwner);
     }
     if (guards.requireOrderBehavior !== false) {
       const orderBehavior = await references.resolveBehavior(PURCHASE_BEHAVIORS.order);

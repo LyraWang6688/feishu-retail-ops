@@ -14,6 +14,7 @@
 const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
 const { purchaseKindOf } = require('../config/purchaseKinds');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
+const { personFieldMatches } = require('./personFieldService');
 const { textValue, linkedRecordIds } = require('./v1BitableGateway');
 const { dayStart } = require('./procurementPageData');
 
@@ -106,7 +107,6 @@ const createProcurementSubmittedService = ({
     const todayStart = dayStart(now(), 480);
     const todayEnd = todayStart + 24 * 60 * 60 * 1000;
     const shoeLabel = purchaseKindOf('shoe')?.label || '';
-    const { personFieldMatches } = require('./personFieldService');
     const rows = (batches || [])
       // 2026-12-14：按人判断统一走人员字段配置（open_id 跨应用名空间，不再直接 includes）。
       .filter((batch) => personFieldMatches({
@@ -140,7 +140,11 @@ const createProcurementSubmittedService = ({
     if (!batch || !open) return null;
     const codes = await behaviorCodeById();
     const summary = summaryOf(batch, codes);
-    if (!summary.batch_no || !summary.is_order || !summary.is_reporter.includes(open)) return null;
+    const allowed = personFieldMatches({
+      tableKey: 'purchaseOrderBatch', fieldKey: 'reportedBy',
+      value: batch.fields?.[batchFields().reportedBy], operatorOpenId: open,
+    });
+    if (!summary.batch_no || !summary.is_order || !allowed) return null;
 
     const rows = await purchaseQuery.listPurchaseRequestsForBatch({ batchNo: summary.batch_no });
     const orderRows = (rows || []).filter((row) => row.behavior_code === PURCHASE_BEHAVIORS.order);
