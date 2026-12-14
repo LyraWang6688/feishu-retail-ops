@@ -6,7 +6,7 @@ const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 const { PROCUREMENT_PAGE } = require('../src/config/procurementPage');
 const { documentFileNameOf } = require('../src/services/supplierSplitService');
 
-test('修改交付：删掉旧我方单据、复用原话题根、发送更新文案', async () => {
+test('修改交付：删掉旧我方单据、不再依赖群话题根、发送更新文案', async () => {
   const fileName = documentFileNameOf('供应商A', PROCUREMENT_PAGE.modify.documentFileNameSuffix);
   const calls = { updates: [], deliveries: [] };
   const gateway = { update: async (table, id, values) => calls.updates.push({ table, id, values }) };
@@ -36,7 +36,7 @@ test('修改交付：删掉旧我方单据、复用原话题根、发送更新�
   });
   assert.equal(result.sent[0], '供应商A');
   assert.deepEqual(calls.updates[0], { table: 'purchaseOrderBatch', id: 'b1', values: { document: [{ file_token: 'other' }] } });
-  assert.equal(calls.deliveries[0].options.threadRootMessageId, 'msg-root');
+  assert.equal(calls.deliveries[0].options.threadRootMessageId, undefined, '群消息已删除：不再复用原话题根');
   assert.equal(calls.deliveries[0].options.noticeText, '采购单已更新');
   assert.equal(calls.deliveries[0].task.draft.items[0].quantity, 2);
 });

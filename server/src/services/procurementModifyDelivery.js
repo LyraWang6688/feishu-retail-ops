@@ -5,7 +5,7 @@
  * 只复用既有 PurchaseWebhookService.deliverSupplierImages，不另写一套发群/附件逻辑。
  */
 const createProcurementModifyDelivery = ({ gateway, schema, config, purchaseWebhooks, orderBatches, batchLocator, now = () => Date.now() }) => {
-  if (!gateway || !purchaseWebhooks || !orderBatches || !batchLocator) {
+  if (!gateway || !purchaseWebhooks || !orderBatches) {
     throw new Error('procurementModifyDelivery 缺少依赖');
   }
   const docField = schema?.tables?.purchaseOrderBatch?.fields?.document;
@@ -29,10 +29,6 @@ const createProcurementModifyDelivery = ({ gateway, schema, config, purchaseWebh
       .filter((item) => item.file_token);
     if (cell.length) await gateway.update('purchaseOrderBatch', batchRecordId || batch.record_id, { document: remaining });
 
-    const messages = await batchLocator.findByBatchNo(batchNo);
-    const root = (messages || []).find((row) => row?.message_id);
-    if (!root?.message_id) throw new Error('原采购批次没有群话题映射，不能另开话题');
-
     const task = {
       draft: {
         batch_no: batchNo,
@@ -54,7 +50,6 @@ const createProcurementModifyDelivery = ({ gateway, schema, config, purchaseWebh
       task,
       posting,
       {
-        threadRootMessageId: root.message_id,
         noticeText: modifyConfig.noticeText,
         fileNameSuffix: modifyConfig.documentFileNameSuffix,
       },

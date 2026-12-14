@@ -11,7 +11,6 @@
  */
 const lark = require('@larksuiteoapi/node-sdk');
 const { getLarkAgentCredentials, getDataAppCredentials } = require('../config/larkAgent');
-const { NOTIFICATION_TARGETS } = require('../config/notifications');
 const { FEISHU_APP_SWITCH } = require('../config/feishuAppSwitch');
 const { WORKBENCH_NOTIFICATIONS } = require('../config/workbenchNotifications');
 const { larkLogger } = require('../utils/larkLogger');
@@ -78,21 +77,6 @@ const createAppRouter = (options = {}) => {
       getSharedWorkbenchNotificationService().add({ level, title, text, toOpenId: '' });
     } catch (_) { /* 通知箱写失败不影响主流程 */ }
   };
-  const notify = options.notify || (async ({ from, to, reason }) => {
-    const chatId = String(process.env.NOTIFY_GROUP_CHAT_ID || process.env.PURCHASE_CHAT_ID || '').trim();
-    if (!chatId) return false;
-    // 用生产应用发（它是群成员；数据应用可能不在群里）。发不出去只 warn。
-    const agentClient = clientOf('agent');
-    const text = (FEISHU_APP_SWITCH.title + '\n' + FEISHU_APP_SWITCH.message)
-      .replace('{from}', SOURCE_LABEL(from)).replace('{to}', SOURCE_LABEL(to)).replace('{reason}', reason);
-    const res = await agentClient.im.message.create({
-      params: { receive_id_type: NOTIFICATION_TARGETS.group.receiveIdType },
-      data: { receive_id: chatId, msg_type: 'text', content: JSON.stringify({ text }) },
-    });
-    if (res && res.code !== 0) throw new Error('notify failed ' + res.code);
-    return true;
-  });
-
   const getClient = () => {
     if (exhaustedMonth) {
       const month = shanghaiMonthOf(now());
@@ -116,9 +100,6 @@ const createAppRouter = (options = {}) => {
     logInfo('feishu.app.switched', { from, to: target, reason });
     notifyInbox('warning', FEISHU_APP_SWITCH.title, FEISHU_APP_SWITCH.message
       .replace('{from}', SOURCE_LABEL(from)).replace('{to}', SOURCE_LABEL(target)).replace('{reason}', reason));
-    Promise.resolve()
-      .then(() => notify({ from, to: target, reason }))
-      .catch((error) => logWarn('feishu.app.switch_notify_failed', { error: String(error?.message || error).slice(0, 200) }));
     return true;
   };
 
