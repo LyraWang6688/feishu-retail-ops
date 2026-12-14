@@ -308,6 +308,7 @@ const EVENTS = Object.freeze([
   'purchase.request.image.delivery_persist_failed',
   'purchase.request.image.group_sent',
   'purchase.request.image.no_batch_no',
+  'purchase.request.image.notification_failed',
   'purchase.request.image.operator_missing',
   'purchase.request.image.prepare_failed',
   'purchase.request.image.prepared',

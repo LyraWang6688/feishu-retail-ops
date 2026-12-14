@@ -10,4 +10,5 @@ export const WORKBENCH_NOTIFICATION_TEXTS = Object.freeze({
   statusExhausted: '飞书接口额度已用尽，暂时无法读写',
   superAdmin: '超级管理员 · 可查看全部通知',
   mine: '我的通知',
+  newMessageToast: '有新的消息生成，请查收！',
 });

@@ -54,3 +54,33 @@ test('AC-WN-4 按姓名归属（登录 open_id 与写入时名空间不同也能
   assert.equal(service.unreadCount({ openId: 'ou_login_space', name: '赵瑞玲' }), 0);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('AC-WN-5 同一批次只有一条通知：修改单换图并标注，不新增', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wn-'));
+  const service = createWorkbenchNotificationService({ file: path.join(dir, 'n.json') });
+  const png = Buffer.from('png');
+  const first = service.upsertBatchImages({ batchNo: 'B1', images: [{ name: 'A-采购单.png', buffer: png }], title: '采购申请', toOpenId: 'u1' });
+  const second = service.upsertBatchImages({ batchNo: 'B1', images: [{ name: 'A-采购单.png', buffer: png }], title: '采购修改', note: '已修改', toOpenId: 'u1' });
+  assert.equal(first.id, second.id);
+  const rows = service.listFor({ openId: 'u1' });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].title, '采购修改');
+  assert.equal(rows[0].updateNote, '已修改');
+  assert.equal(rows[0].images.length, 1);
+  assert.ok(fs.existsSync(path.join(service.imageDirOf(rows[0].id), rows[0].images[0].file)));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('AC-WN-6 图片超过保留期自动删；通知文字保留', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wn-'));
+  let clock = Date.now();
+  const service = createWorkbenchNotificationService({ file: path.join(dir, 'n.json'), now: () => clock, imageRetentionDays: 1 });
+  const item = service.upsertBatchImages({ batchNo: 'B1', images: [{ name: 'A.png', buffer: Buffer.from('png') }], title: '采购申请', toOpenId: 'u1' });
+  assert.equal(service.listFor({ openId: 'u1' })[0].images.length, 1);
+  clock += 2 * 24 * 60 * 60 * 1000;
+  const rows = service.listFor({ openId: 'u1' });
+  assert.equal(rows.length, 1, '通知文字保留');
+  assert.equal(rows[0].images.length, 0, '图片过期删除');
+  assert.equal(fs.existsSync(service.imageDirOf(item.id)), true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

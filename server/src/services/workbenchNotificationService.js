@@ -21,6 +21,26 @@ const createWorkbenchNotificationService = (options = {}) => {
   const now = options.now || Date.now;
   const max = options.maxEntries || WORKBENCH_NOTIFICATIONS.maxEntries;
   const file = options.file || FILE;
+  const imagesDir = options.imagesDir || path.join(path.dirname(file), 'notification_images');
+  const retentionMs = (Number(options.imageRetentionDays) > 0 ? Number(options.imageRetentionDays) : WORKBENCH_NOTIFICATIONS.imageRetentionDays) * 24 * 60 * 60 * 1000;
+  const safeImageName = (name) => String(name || 'image.png').replace(/[^\w.\u4e00-\u9fa5-]+/g, '_').slice(-120) || 'image.png';
+  const imageDirOf = (itemId) => path.join(imagesDir, String(itemId));
+  const removeImagesOf = (item) => {
+    try { fs.rmSync(imageDirOf(item.id), { recursive: true, force: true }); } catch (_) { /* ignore */ }
+  };
+  const writeImages = (item, list) => {
+    const dir = imageDirOf(item.id);
+    fs.mkdirSync(dir, { recursive: true });
+    const stored = [];
+    for (const [index, image] of (Array.isArray(list) ? list : []).entries()) {
+      if (!image || !Buffer.isBuffer(image.buffer)) continue;
+      const name = safeImageName(image.name || ('image-' + (index + 1) + '.png'));
+      const file = String(index + 1) + '-' + name;
+      fs.writeFileSync(path.join(dir, file), image.buffer);
+      stored.push({ name, file, addedAt: now() });
+    }
+    return stored;
+  };
   const load = options.load || (() => {
     try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return empty(); }
   });
@@ -41,16 +61,79 @@ const createWorkbenchNotificationService = (options = {}) => {
       text: String(entry.text || '').slice(0, 2000),
       toOpenId: String(entry.toOpenId || '').trim(),
       toName: String(entry.toName || '').trim(),
+      batchNo: String(entry.batchNo || '').trim(),
+      images: Array(),
+      updatedAt: null,
+      updateNote: '',
       readBy: [],
     };
+    if (Array.isArray(entry.images) && entry.images.length) item.images = writeImages(item, entry.images);
     state.items.push(item);
     state.nextId = (state.nextId || 1) + 1;
-    while (state.items.length > max) state.items.shift();
+    while (state.items.length > max) {
+      const dropped = state.items.shift();
+      if (dropped) removeImagesOf(dropped);
+    }
     save(state);
     return item;
   };
 
+  const purgeExpiredImages = () => {
+    const state = load() || empty();
+    const cutoff = now() - retentionMs;
+    let changed = false;
+    for (const item of state.items) {
+      const kept = (item.images || []).filter((image) => Number(image.addedAt) >= cutoff);
+      if (kept.length !== (item.images || []).length) {
+        for (const image of (item.images || [])) {
+          if (!kept.includes(image)) { try { fs.rmSync(path.join(imageDirOf(item.id), image.file), { force: true }); } catch (_) { /* ignore */ } }
+        }
+        item.images = kept;
+        changed = true;
+      }
+    }
+    if (changed) save(state);
+  };
+  /** 同一批次只保留一条通知：有则换图 + 更新文案，无则新建。 */
+  const upsertBatchImages = ({ batchNo = '', images = [], title = '', text = '', note = '', level = 'info', toOpenId = '', toName = '' } = {}) => {
+    const key = String(batchNo || '').trim();
+    if (!key) return null;
+    const state = load() || empty();
+    let item = [...state.items].reverse().find((row) => String(row.batchNo || '') === key);
+    if (!item) {
+      item = {
+        id: state.nextId || 1,
+        ts: now(),
+        level: WORKBENCH_NOTIFICATIONS.levels[level] ? level : 'info',
+        title: String(title || '').slice(0, 120),
+        text: String(text || '').slice(0, 2000),
+        toOpenId: String(toOpenId || '').trim(),
+        toName: String(toName || '').trim(),
+        batchNo: key,
+        images: Array(),
+        updatedAt: null,
+        updateNote: '',
+        readBy: [],
+      };
+      state.nextId = item.id + 1;
+      state.items.push(item);
+      while (state.items.length > max) {
+        const dropped = state.items.shift();
+        if (dropped) removeImagesOf(dropped);
+      }
+    } else {
+      if (title) item.title = String(title).slice(0, 120);
+      if (text) item.text = String(text).slice(0, 2000);
+      item.level = WORKBENCH_NOTIFICATIONS.levels[level] ? level : item.level;
+    }
+    item.updatedAt = now();
+    item.updateNote = String(note || '').slice(0, 60);
+    item.images = writeImages(item, images);
+    save(state);
+    return item;
+  };
   const listFor = ({ openId = '', name = '', isSuperAdmin = false, limit = 50 } = {}) => {
+    purgeExpiredImages();
     const state = load() || empty();
     const me = String(openId || '').trim();
     const myName = String(name || '').trim();
@@ -80,7 +163,7 @@ const createWorkbenchNotificationService = (options = {}) => {
   const unreadCount = ({ openId = '', name = '', isSuperAdmin = false } = {}) => listFor({ openId, name, isSuperAdmin, limit: max })
     .filter((item) => !item.readBy.includes(String(openId || name || '').trim())).length;
 
-  return { add, listFor, markRead, unreadCount, file };
+  return { add, listFor, markRead, unreadCount, upsertBatchImages, purgeExpiredImages, imageDirOf, file };
 };
 
 let shared = null;

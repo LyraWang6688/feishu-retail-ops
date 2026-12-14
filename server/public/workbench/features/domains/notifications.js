@@ -3,8 +3,53 @@ import { WORKBENCH_NOTIFICATION_TEXTS as T } from '../../config/notifications.js
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const timeText = (ts) => new Date(Number(ts) || Date.now()).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
+const shortTime = (ts) => new Date(Number(ts) || Date.now()).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false, hour: '2-digit', minute: '2-digit' });
 
 const LEVEL_COLOR = { info: '#3b82f6', warning: '#f59e0b', error: '#ef4444' };
+
+/** 飞书 JSAPI：下载图片到临时文件，再存系统相册（网页应用支持）。没有兜底。 */
+const loadJssdk = (url) => new Promise((resolve, reject) => {
+  if (window.h5sdk) return resolve();
+  if (!url) return reject(new Error('当前环境不支持保存到相册'));
+  const script = document.createElement('script');
+  script.src = url;
+  script.onload = () => resolve();
+  script.onerror = () => reject(new Error('当前环境不支持保存到相册'));
+  document.head.append(script);
+  return undefined;
+});
+const withTimeout = (promise, ms) => Promise.race([
+  promise,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('保存超时，请重试')), ms)),
+]);
+const saveImageToAlbum = async (url) => {
+  const absolute = new URL(url, window.location.origin).href;
+  const pageUrl = window.location.href.split('#')[0];
+  const response = await fetch('/api/workbench/lark/jsapi-signature?url=' + encodeURIComponent(pageUrl), { credentials: 'same-origin' });
+  const signature = await response.json();
+  if (!response.ok || !signature?.appId) throw new Error('当前环境不支持保存到相册');
+  await withTimeout(loadJssdk(signature.jssdkUrl || ''), 8000);
+  await new Promise((resolve, reject) => {
+    window.h5sdk.config({
+      appId: signature.appId,
+      timestamp: signature.timestamp,
+      nonceStr: signature.nonceStr,
+      signature: signature.signature,
+      jsApiList: ['downloadFile', 'saveImageToPhotosAlbum'],
+    });
+    window.h5sdk.ready(() => resolve());
+    window.h5sdk.error((error) => reject(new Error(error?.errMsg || '当前环境不支持保存到相册')));
+    setTimeout(() => reject(new Error('当前环境不支持保存到相册')), 8000);
+  });
+  const downloaded = await new Promise((resolve, reject) => {
+    window.tt.downloadFile({ url: absolute, success: resolve, fail: reject });
+  });
+  const filePath = downloaded.tempFilePath || downloaded.filePath;
+  if (!filePath) throw new Error('图片下载失败');
+  await new Promise((resolve, reject) => {
+    window.tt.saveImageToPhotosAlbum({ filePath, success: resolve, fail: reject });
+  });
+};
 
 export const createWorkbenchNotificationsModule = () => {
   let host = null;
@@ -30,9 +75,15 @@ export const createWorkbenchNotificationsModule = () => {
             <div class="wn-body">
               <div class="wn-title">${esc(item.title)}</div>
               <div class="wn-text">${esc(item.text)}</div>
-              <div class="wn-time">${esc(timeText(item.ts))}</div>
+              ${(item.images || []).length ? `<div class="wn-images">${(item.images || []).map((image, index) => `
+                <div class="wn-image">
+                  <img src="${esc(image.url)}" alt="${esc(image.name)}" loading="lazy">
+                  <button class="btn small" type="button" data-wn-save="${index}" data-wn-id="${esc(item.id)}">保存到相册</button>
+                </div>`).join('')}</div>` : ''}
+              <div class="wn-time">${esc(timeText(item.ts))}${item.updatedAt ? ' · ' + esc(item.updateNote || '已更新') + ' ' + esc(shortTime(item.updatedAt)) : ''}</div>
             </div>
           </div>`).join('') : `<div class="wn-empty">${esc(T.empty)}</div>`}</div>
+        <p class="wn-save-msg" data-wn-save-msg hidden></p>
       </div>
       <style>
         .wn-page{max-width:820px;margin:0 auto;padding:8px 0}
@@ -47,8 +98,29 @@ export const createWorkbenchNotificationsModule = () => {
         .wn-title{font-weight:600;font-size:14px;color:#111}
         .wn-text{font-size:13px;color:#555;margin-top:2px;white-space:pre-wrap}
         .wn-time{font-size:12px;color:#999;margin-top:4px}
+        .wn-images{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+        .wn-image{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+        .wn-image img{width:120px;max-height:160px;object-fit:contain;border:1px solid #eee;border-radius:8px;background:#fff}
+        .wn-save-msg{font-size:12px;color:#999;margin:6px 0 0}
         .wn-empty{padding:28px;text-align:center;color:#999}
       </style>`;
+    host.querySelectorAll('[data-wn-save]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const item = items.find((row) => String(row.id) === String(button.dataset.wnId));
+        const image = item?.images?.[Number(button.dataset.wnSave)];
+        const message = host.querySelector('[data-wn-save-msg]');
+        if (!image?.url) return;
+        button.disabled = true;
+        try {
+          await saveImageToAlbum(image.url);
+          if (message) { message.hidden = false; message.textContent = '已保存到相册'; }
+        } catch (error) {
+          if (message) { message.hidden = false; message.textContent = error?.message || '保存失败'; }
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
     host.querySelector('[data-wn-read-all]')?.addEventListener('click', async () => {
       try {
         await fetch('/api/workbench/notifications/read', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ all: true }) });
@@ -65,7 +137,6 @@ export const createWorkbenchNotificationsModule = () => {
       superAdmin = body.superAdmin === true;
       unread = Number(body.unread) || 0;
       items = (body.items || []).map((item) => ({ ...item, read: Array.isArray(item.readBy) && item.readBy.length > 0 }));
-      // 只有最近 15 分钟内的额度故障才显示红色状态（旧通知不清空时会一直红）。
       const recent = Date.now() - 15 * 60 * 1000;
       status = items.some((item) => item.level === 'error' && /额度/.test(item.title) && Number(item.ts) >= recent) ? 'exhausted' : 'ok';
     } catch (_) {
