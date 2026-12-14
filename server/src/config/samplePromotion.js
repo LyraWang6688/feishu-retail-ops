@@ -7,6 +7,14 @@
  */
 const SAMPLE_PROMOTION = Object.freeze({
   field: 'sample_promotion_size',
+  candidates: Object.freeze({
+    scope: 'group',
+    groupParam: 'group',
+    includeCurrent: true,
+    dedupe: false,
+    valueFormat: 'product:size',
+    groupBy: 'itemNo',
+  }),
   texts: Object.freeze({
     modalTitle: '这一双是样品',
     modalBody: '卖掉后这一款没有样品了。剩下的尺码里，哪个做样品？',
