@@ -92,7 +92,10 @@ class SalesCorrectionService {
     if (!order?.editable) return false;
     if (this.isAdmin(actor)) return true;
     const openId = String(actor.openId || actor.open_id || '').trim();
-    return Boolean(openId) && (order.sender_open_ids || []).includes(openId);
+    const { personFieldMatches } = require('./personFieldService');
+    return Boolean(openId) && personFieldMatches({
+      tableKey: 'salesEntry', fieldKey: 'sender', value: order.sender_open_ids, operatorOpenId: openId,
+    });
   }
 
   /** 配品写入件（懒建）：复用 salesOrderService 那条路的同一个 service。 */

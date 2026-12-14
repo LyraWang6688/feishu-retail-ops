@@ -32,3 +32,17 @@ test('AC-PMAP-2 切到生产应用时不翻译（原样用生产 open_id）', ()
     resetSharedAppRouter();
   }
 });
+test('AC-PMAP-3 canonical：同一人的 data/agent id 都能还原', () => {
+  const { canonicalOf, idsOf } = require('../src/services/personOpenIdMap');
+  assert.equal(canonicalOf('ou_staff_ns'), 'ou_staff_ns');
+  assert.equal(canonicalOf('ou_login_ns'), 'ou_staff_ns');
+  assert.deepEqual([...idsOf('ou_login_ns')].sort(), ['ou_login_ns', 'ou_staff_ns']);
+});
+
+test('AC-PMATCH 统一人员判定：跨应用 id 都能命中，未登记字段不猜', () => {
+  const { personFieldMatches } = require('../src/services/personFieldService');
+  assert.equal(personFieldMatches({ tableKey: 'purchaseOrderBatch', fieldKey: 'reportedBy', value: [{ id: 'ou_staff_ns' }], operatorOpenId: 'ou_login_ns' }), true);
+  assert.equal(personFieldMatches({ tableKey: 'purchaseOrderBatch', fieldKey: 'reportedBy', value: [{ id: 'ou_login_ns' }], operatorOpenId: 'ou_staff_ns' }), true);
+  assert.equal(personFieldMatches({ tableKey: 'purchaseOrderBatch', fieldKey: 'reportedBy', value: [{ id: 'ou_other' }], operatorOpenId: 'ou_login_ns' }), false);
+  assert.equal(personFieldMatches({ tableKey: 'unknown', fieldKey: 'x', value: [{ id: 'ou_login_ns' }], operatorOpenId: 'ou_login_ns' }), false);
+});
