@@ -24,14 +24,12 @@ const formatAcceptedAt = (value) => {
 
 const createAcceptanceDocumentService = ({
   purchaseWebhooks,
-  batchLocator,
   supplyDocumentSync,
   render = renderAcceptanceDocumentPng,
   now = () => new Date(),
   config = LAYOUT,
 } = {}) => {
   if (!purchaseWebhooks) throw new Error('acceptanceDocumentService requires purchaseWebhooks');
-  if (!batchLocator) throw new Error('acceptanceDocumentService requires batchLocator');
 
   const deliver = async ({
     batchNo = '', batchRecordId = '', taskId = '', task = null, supplierName = '', operatorOpenId = '', correlation = {},

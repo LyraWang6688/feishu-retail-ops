@@ -4,7 +4,7 @@
  * 修改批次后的“重新出整批采购单 + 发回原话题”。
  * 只复用既有 PurchaseWebhookService.deliverSupplierImages，不另写一套发群/附件逻辑。
  */
-const createProcurementModifyDelivery = ({ gateway, schema, config, purchaseWebhooks, orderBatches, batchLocator, now = () => Date.now() }) => {
+const createProcurementModifyDelivery = ({ gateway, schema, config, purchaseWebhooks, orderBatches, now = () => Date.now() }) => {
   if (!gateway || !purchaseWebhooks || !orderBatches) {
     throw new Error('procurementModifyDelivery 缺少依赖');
   }
