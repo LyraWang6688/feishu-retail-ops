@@ -7,7 +7,7 @@ import { createDraftStore } from './store.js';
 import { shellHtml, errorHtml, emptyHtml } from './render.js';
 import { createReplenishPanel } from './replenish.js';
 import { createNewProductsPanel } from './newProducts.js';
-import { createSubmitController } from './submit.js';
+import { createSubmitController, costMapOf } from './submit.js';
 import { createRefresher } from './refresh.js';
 import { addCustomSizesRespectingStandard, customSizeErrorMessage, customRowsError, sizesOfGroup } from './customSize.js';
 import { restoreProcurementDraft, startProcurementDraftAutoSave, createDraftMarker } from './draftController.js';
@@ -26,14 +26,14 @@ export function mountProcurementPage(host) {
   if (!host) return undefined;
   host.innerHTML = shellHtml(config);
   const remote = createApi(config); const panels = { replenish: createReplenishPanel(config), new: createNewProductsPanel(config) };
-  const state = { tab: 'suggested', bodies: {}, manualGroups: [], errors: {}, loadedAt: {}, supplierId: '', todayOnly: false, submitted: [], submittedTotal: 0, submittedExpanded: new Set(), submittedDetailLoading: new Set(), submittedListLoading: false };
+  const state = { tab: 'suggested', bodies: {}, manualGroups: [], errors: {}, loadedAt: {}, supplierId: '', todayOnly: false, submitted: [], submittedTotal: 0, submittedExpanded: new Set(), submittedDetailLoading: new Set(), submittedListLoading: false, costById: new Map() };
   let store = null; let draft = null; let autoSave = null; let manual = null;
-  const submitCtl = createSubmitController({ config, api: remote, getStore: () => store }); const modal = createCustomSizeModal({ host, config });
+  const submitCtl = createSubmitController({ config, api: remote, getStore: () => store, getCost: (id) => state.costById.get(String(id)) || 0 }); const modal = createCustomSizeModal({ host, config });
   let submittedCtl = null; const panelEl = (tab) => host.querySelector('[data-pr-panel="' + tab + '"]'); const rangeHost = host.querySelector('[data-pr-range-host]'); const rangeRow = host.querySelector('[data-pr-range-row]'); const queryRow = host.querySelector('.pr-query-row'); const setDraft = (next) => { draft = next; submitCtl.renderBottom(host, draft, { canClear: !modifyCtl?.active?.() }); };
   const markDirty = createDraftMarker({ getStore: () => store, getAutoSave: () => autoSave });
   const currentFilterIds = () => new Set([...DATA_TABS.flatMap((tab) => (state.bodies[tab]?.groups || []).map((group) => String(group.productRecordId))), ...(manual?.ids() || [])]);
   const mergedBody = () => buildSuggestedBody({ replenishBody: state.bodies.replenish, newBody: state.bodies.new, config }); const displayBody = () => displayBodyOf({ todayOnly: state.todayOnly, replenishBody: state.bodies.replenish, mergedBody });
-  const paint = () => {
+  const paint = () => { state.costById = costMapOf([...(state.bodies.replenish?.groups || []), ...(state.bodies.new?.groups || []), ...(state.manualGroups || [])]);
     const element = panelEl(state.tab); if (!element) return;
     if (state.tab === 'pending') {
       const view = submittedCtl ? submittedCtl.view() : { expanded: state.submittedExpanded, detailLoading: state.submittedDetailLoading, hasMore: false };

@@ -16,7 +16,7 @@ export const setSubmitButtonState = (root, { disabled = false, text = '' } = {})
   if (text) button.textContent = text;
 };
 
-export const createSubmitController = ({ config, api, getStore }) => {
+export const createSubmitController = ({ config, api, getStore, getCost = () => 0 }) => {
   let busy = false;
   let toastTimer = null;
 
@@ -35,7 +35,17 @@ export const createSubmitController = ({ config, api, getStore }) => {
     const breakdown = root.querySelector('[data-pr-breakdown]');
     if (total) total.textContent = `${totals.total} ${config.units.pair}`;
     if (breakdown) {
-      breakdown.textContent = fill(config.units.pickedBreakdown, {
+      // 2026-12-14：底部显示预估金额 = Σ(勾选数量 × 货品成本)，随勾选实时更新。
+      let estimated = 0;
+      for (const product of Object.values(draft?.products || {})) {
+        const unitCost = Number(getCost(product?.productRecordId)) || 0;
+        for (const quantity of Object.values(product?.entries || {})) {
+          const count = Number(quantity);
+          if (Number.isFinite(count) && count > 0) estimated += count * unitCost;
+        }
+      }
+      breakdown.textContent = fill(config.units.estimatedCost || config.units.pickedBreakdown, {
+        amount: '¥' + estimated.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
         replenish: totals.replenish, newProducts: totals.newProducts,
       });
     }
@@ -92,3 +102,9 @@ export const createSubmitController = ({ config, api, getStore }) => {
 
   return { renderBottom, submit, toast };
 };
+
+
+/** 采购货品成本映射（预估金额用）：recordId → 成本。 */
+export const costMapOf = (groups = []) => new Map((groups || []).map((group) => (
+  [String(group?.productRecordId || ''), Number(group?.cost) || 0]
+)));

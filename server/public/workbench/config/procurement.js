@@ -153,6 +153,7 @@ export const PROCUREMENT_UI = Object.freeze({
     pair: '双',
     pickedLabel: '已选采购',
     pickedBreakdown: '补货 {replenish} · 上新 {newProducts}',
+    estimatedCost: '预估金额：{amount}',
   }),
   a11y: Object.freeze({ qtyLabel: '{size}码采购数量' }),
   defaults: Object.freeze({ normalQuantity: 0, specialQuantity: 0, maxQuantity: 99 }),

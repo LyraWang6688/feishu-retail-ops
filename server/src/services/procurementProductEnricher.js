@@ -84,6 +84,8 @@ const createProductEnricher = ({ gateway, schema, logger = { logWarn } } = {}) =
       colorRecordId: colorIds[0] || '',
       supplierRecordId: linkedRecordIds(fields[mapping.supplier])[0] || '',
       category: batchTextOf(fields[mapping.category]).trim().toUpperCase(),
+      // 2026-12-14：采购预估金额用「货品信息.成本」× 勾选数量。
+      cost: Number(batchTextOf(fields[mapping.cost])) || Number(fields[mapping.cost]) || 0,
       createdAt: Number(batchTextOf(fields[mapping.createdAt])) || null,
       // 只读公式列：实时库存状态（门盒/样品），按货品 record_id 直接取。
       realtimeStockStatus: batchTextOf(fields[productReadOnlyFields().realtimeStockStatus?.name]).trim(),

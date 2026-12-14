@@ -189,6 +189,7 @@ const buildReplenishView = ({
       itemNo: textOf(dto.itemNo),
       color: textOf(dto.color),
       category: textOf(dto.category),
+      cost: Number(dto.cost) || 0,
       supplierRecordId: dto.supplierRecordId || '',
       supplierName: dto.supplierName || '',
       realtimeStockStatus: textOf(dto.realtimeStockStatus),
