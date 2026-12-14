@@ -120,6 +120,7 @@ const messaging = {
           level: 'info',
           title: NOTIFICATION_EVENTS.purchase_request_created?.title || NOTIFICATION_TEXTS.purchaseFallbackTitle,
           text: String(content || ''),
+          batchNo: String(options.batchNo || correlation.batch_no || '').trim(),
           toOpenId: String(options.actorOpenId || '').trim(),
           toName: String(options.actorName || '').trim(),
         });

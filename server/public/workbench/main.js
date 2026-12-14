@@ -5,6 +5,7 @@ import { TAP_TELEMETRY, FLUENCY_TELEMETRY } from './config/telemetry.js';
 import { createFluencyTracker, installFluencyObservers } from './shared/ui-fluency.js';
 import { createDomainModule } from './features/domains/index.js';
 import { maybeShowAttendancePrompt } from './features/domains/attendancePrompt.js';
+import { startNotificationWatcher } from './features/shared/notificationWatcher.js';
 
 /**
  * ⭐⭐ 2026-10-14 晚（埋点 P0 ⑤「工作台接同一套上报」）：
@@ -245,6 +246,7 @@ async function start() {
     // 角色权限在首次挂载前就位：卡片按 permission 过滤，避免先显示后消失。
     window.__WORKBENCH_ACTOR = await loadWorkbenchActor();
     activateModule(initialModule, { deepLink });
+    startNotificationWatcher();
     // 9 点后的考勤弹窗：不阻塞首屏；失败静默（弹窗模块自己兜住）。
     void maybeShowAttendancePrompt();
   } catch (error) {

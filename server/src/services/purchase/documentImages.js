@@ -192,6 +192,8 @@ const documentImages = {
     //   ⚠️ 顺序上它是**先发图、后写附件**（下面的既有顺序）：所以"附件里有这张图"就等价于
     //      "这一张已经发出去过了" ✓（图没发成功的那一组**不写附件** ⇒ 重试照旧会补发 ✓）。
     const alreadyReported = [];
+    // 2026-12-14：通知箱要带单据图 —— 每渲染出一张就留一份（发送失败也要留）。
+    const notificationImages = [];
     // 「这一组的报货单叫什么文件名」的**唯一一处解析** —— 下面的前置判据与
     // `writeSupplierImageAttachment` 必须**同一个名字**，否则"已经出过"永远判不出来 ✗。
     // ⚠️ 语义与改前逐字一致：**只有 `undefined` 才用缺省**（显式传空串 ⇒ 名字里就是空的 ✓ 不放宽）。
@@ -265,6 +267,7 @@ const documentImages = {
           title: options.title,
           returnLayout: options.returnLayout === true,
         });
+        if (Buffer.isBuffer(png)) notificationImages.push({ name: fileName, buffer: png });
         // ⚠️ 一条开话题、后面的回复它（业务负责人 2026-10-06 拍板）：
         // 以前图一条、文字一条都是**顶层消息**，飞书里顶层消息各成一个话题，
         // 一次提交就变成 4 条消息 / 4 个话题（生产实测）。
@@ -422,6 +425,26 @@ const documentImages = {
           task_id: taskId, message_id: messageId, chat_id: target.chatId,
           batch_no: batchNo, error: error.message,
         });
+      }
+    }
+
+    // 2026-12-14（业务负责人）：同一批次只保留一条工作台通知；首次建、修改单更新。
+    if (batchNo && notificationImages.length && process.env.NODE_ENV !== 'test') {
+      try {
+        // eslint-disable-next-line global-require
+        const { getSharedWorkbenchNotificationService } = require('../workbenchNotificationService');
+        const modifying = String(taskId || '').startsWith('procurement_modify');
+        const returning = options.returnLayout === true;
+        const { WORKBENCH_NOTIFICATIONS: WN } = require('../../config/workbenchNotifications');
+        getSharedWorkbenchNotificationService().upsertBatchImages({
+          batchNo,
+          images: notificationImages,
+          title: modifying ? WN.imageTitles.modify : (returning ? WN.imageTitles.purchaseReturn : WN.imageTitles.purchase),
+          note: modifying ? WN.imageTitles.modifiedNote : '',
+          toOpenId: String(operatorOpenId || ''),
+        });
+      } catch (error) {
+        logWarn('purchase.request.image.notification_failed', { task_id: taskId, batch_no: batchNo, error: error.message });
       }
     }
 
