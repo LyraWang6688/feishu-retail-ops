@@ -5,14 +5,12 @@ const assert = require('node:assert/strict');
 const { createAppRouter } = require('../src/services/feishuAppRouter');
 const { V1BitableGateway } = require('../src/services/v1BitableGateway');
 
-test('AC-APPR-1 默认数据应用；额度用尽自动切生产应用并通知；冷却期内不重复切', async () => {
+test('AC-APPR-1 默认数据应用；额度用尽自动切生产应用；冷却期内不重复切', async () => {
   let now = 1000;
-  const notes = [];
   const router = createAppRouter({
     agent: { appId: 'agent', appSecret: 'a', source: 'lark_agent' },
     data: { appId: 'data', appSecret: 'd', source: 'data_app' },
     clientFactory: (creds) => ({ tag: creds.appId }),
-    notify: async (info) => { notes.push(info); },
     now: () => now,
   });
   assert.equal(router.currentSource(), 'data');
@@ -20,9 +18,6 @@ test('AC-APPR-1 默认数据应用；额度用尽自动切生产应用并通知�
   assert.equal(router.noteQuotaExceeded(), true);
   assert.equal(router.currentSource(), 'agent');
   assert.equal(router.getClient().tag, 'agent');
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(notes.length, 1);
-  assert.deepEqual({ from: notes[0].from, to: notes[0].to }, { from: 'data', to: 'agent' });
   assert.equal(router.noteQuotaExceeded(), false, '冷却期内不再切');
   now += 5 * 60 * 1000;
   assert.equal(router.switchTo('data', 'manual'), true);
