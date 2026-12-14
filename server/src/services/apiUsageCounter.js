@@ -54,10 +54,12 @@ const wrapped = new WeakSet();
 const wrapMethod = (obj, name, kind) => {
   const original = obj && obj[name];
   if (typeof original !== 'function') return;
-  obj[name] = function counted(...args) {
-    counter.bump(kind);
-    return original.apply(this, args);
-  };
+  try {
+    obj[name] = function counted(...args) {
+      counter.bump(kind);
+      return original.apply(this, args);
+    };
+  } catch (_) { /* 只读对象：不计数也不能影响业务 */ }
 };
 const instrumentClient = (client) => {
   if (!client || typeof client !== 'object' || wrapped.has(client)) return client;
