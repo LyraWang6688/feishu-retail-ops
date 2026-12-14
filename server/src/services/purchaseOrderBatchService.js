@@ -70,6 +70,23 @@ const attachmentNames = (value) => (Array.isArray(value) ? value : [])
   .map((item) => String(item?.name || ''))
   .filter(Boolean);
 
+/** 2026-12-14：验收后实时库存变了 ⇒ 销售明细的「库存数量」公式列要重新读回镜像（否则交付页显示库存不足）。 */
+const refreshSalesDetailStockMirror = async (gateway) => {
+  if (process.env.NODE_ENV !== 'production') return;
+  try {
+    // eslint-disable-next-line global-require
+    const { V1BitableGateway } = require('./v1BitableGateway');
+    // eslint-disable-next-line global-require
+    const { getMirror } = require('./mirror');
+    const fresh = new V1BitableGateway({ mirrorBypass: true });
+    const rows = await fresh.listAll('salesDetail');
+    const mirror = getMirror();
+    if (mirror) { mirror.upsertMany('salesDetail', rows || []); mirror.flush(); }
+  } catch (error) {
+    logWarn('purchase.arrival.sales_stock_refresh_failed', { error: error.message });
+  }
+};
+
 class PurchaseOrderBatchService {
   constructor({ gateway } = {}) {
     if (!gateway) throw new Error('PurchaseOrderBatchService 需要 gateway');
@@ -253,6 +270,7 @@ class PurchaseOrderBatchService {
       batch_no: batchNo, record_id: record.record_id, behavior_record_id: behaviorId,
       arrival_date: arrivedAt, arrival_date_ms: arrivedAtMs,
     });
+    await refreshSalesDetailStockMirror(this.gateway);
     return {
       updated: true, record_id: record.record_id, batch_no: batchNo,
       behavior_record_id: behaviorId, arrival_date: arrivedAt, arrival_date_ms: arrivedAtMs,
