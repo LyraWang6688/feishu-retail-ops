@@ -250,6 +250,8 @@ const buildAsyncJobsConfig = (env = process.env) => {
       dedupeHours: readInt(env, 'ASYNC_JOB_NOTIFY_DEDUPE_HOURS', 24 * 7, { min: 1, max: 24 * 90 }),
       // 2026-12-14：只通知**当天**的失败。否则每次重启/部署都会把前一天的旧失败重新轰炸一遍。
       sameDayOnly: readFlag(env, 'ASYNC_JOB_NOTIFY_SAME_DAY_ONLY', true),
+      // 2026-12-14：失败超过 N 分钟不再补发（重启/部署不重复轰炸已处理完的旧失败）。
+      maxAgeMinutes: readInt(env, 'ASYNC_JOB_NOTIFY_MAX_AGE_MINUTES', 60, { min: 1, max: 24 * 60 }),
     }),
     // 页面轮询（#947 原方案）已由"发运营群"取代；这里保留只读轮询参数给排查脚本/未来页面用。
     poll: Object.freeze({

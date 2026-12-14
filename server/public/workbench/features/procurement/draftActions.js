@@ -9,10 +9,13 @@ export const saveDraftFromClick = async ({ autoSave, host, config, toast }) => {
 };
 
 export const clearDraftFromClick = async ({
-  autoSave, api, store, draft, config, setDraft, paint, refreshNumbers, modifyActive, confirm = window.confirm,
+  autoSave, api, store, draft, config, setDraft, paint, refreshNumbers, modifyActive, onClearModify, confirm = window.confirm,
 }) => {
-  if (modifyActive() || computeTotals(draft).total <= 0) return;
+  const modifying = Boolean(modifyActive && modifyActive());
+  if (!modifying && computeTotals(draft).total <= 0) return;
   if (!confirm(config.texts.clearDraftConfirm)) return;
+  // 2026-12-14：修改态也允许「清空」——清空同时退出修改，否则她没有任何出口。
+  if (modifying && typeof onClearModify === 'function') onClearModify();
   autoSave?.cancel();
   await autoSave?.whenIdle();
   await api.deleteDraft().catch(() => undefined);
