@@ -72,6 +72,10 @@ ${UI_TAP_SHARED_SOURCE}
       // Use event.submitter; never assume the first button. Before disabling it, keep its
       // name/value as a hidden field so the server still sees which action was tapped.
       var form = event.target;
+      // 2026-12-14: native submits are left untouched (no hidden action, no disable):
+      //   appending a hidden action on top of the clicked submit button produces
+      //   action=add_line,add_line and the server rejects it as unknown_action.
+      if (!event.defaultPrevented) return;
       var submitter = event.submitter || form.querySelector('button[type="submit"]');
       var button = submitter;
       if (!button || button.disabled) return;
@@ -115,9 +119,7 @@ ${UI_TAP_SHARED_SOURCE}
       }
       // 2026-12-07: the scan-page purchase-return form is gone -- its quantity guard was deleted
       //   together with it (no form carries data-return-* any more).
-      // 2026-12-14: only disable when the submit was already intercepted (fetch path);
-      //   disabling the submitter on native submits cancels them in some webviews.
-      if (!event.defaultPrevented) return;
+      // 2026-12-14: intercepted submit (fetch path) -> disable + elapsed feedback.
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
       button.textContent = label || button.textContent;
@@ -422,4 +424,3 @@ const salesDraftScriptHtml = () => `<script data-view="sales-draft">
 </script>`;
 module.exports.giftRowsScriptHtml = giftRowsScriptHtml;
 module.exports.salesDraftScriptHtml = salesDraftScriptHtml;
-
