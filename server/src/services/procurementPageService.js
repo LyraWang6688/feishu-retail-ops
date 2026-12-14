@@ -177,7 +177,7 @@ const createProcurementPageService = (options = {}) => {
       window: { ...config.window, replenishDays: 1 },
     };
     const todayView = buildReplenishView({
-      records, pendingRecords: [], products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
+      records, pendingRecords: [], inTransitRecords, products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
       config: todayConfig, now: now(), tradeTypeCodeOf: (cell) => tradeTypeCodeOf(cell, behaviorIndex),
     });
     // ⭐ 只有**真的认不出贸易类型**的行才记 `trade_type_unknown`。
