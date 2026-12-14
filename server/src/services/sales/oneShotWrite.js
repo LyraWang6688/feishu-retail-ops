@@ -78,6 +78,12 @@ const finalizeSalesEntryOnce = async (gateway, input = {}, options = {}) => {
   const correlation = mergeCorrelation(options.correlation, { sales_entry_record_id: salesEntryRecordId });
   // 🔴 **不吞错**：这是"成功判据"本身 —— 写不上就抛，调用方会如实回失败页。
   await gateway.update('salesEntry', salesEntryRecordId, values, { correlation });
+  // 2026-12-14：公式列（总金额等）由飞书计算，镜像写后回写拿不到公式值 ⇒ fresh 回读刷新。
+  try {
+    // eslint-disable-next-line global-require
+    const { mirrorRefreshRecord } = require('../mirror/writeThrough');
+    await mirrorRefreshRecord(gateway, 'salesEntry', salesEntryRecordId);
+  } catch (_) { /* 刷新失败不影响收口 */ }
   // ⚠️ 事件名沿用既有的两条（不新增事件 ⇒ 事件目录不用重新生成）：
   //    · `sales.entry.total_amount.written`：总金额这一格真的写了（旧位置就在 `_confirm` 里）；
   //    · `v1.sale.posted`：这一单的"落表完成"那一下（与旧链路同一个事件名/字段形状）。

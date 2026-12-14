@@ -59,4 +59,32 @@ const mirrorRemove = (gateway, tableKey, recordId) => {
   }
 };
 
-module.exports = { mirrorWriteThrough, mirrorRemove, physicalFieldsOf };
+/**
+ * 写后**回读刷新**（公式字段只能靠飞书算）：fresh 读一条，再 upsert 进镜像。
+ * 用于销售收口后刷新主表「总金额」等公式列。
+ */
+const mirrorRefreshRecord = async (gateway, tableKey, recordId) => {
+  const id = String(recordId || '').trim();
+  if (!id) return false;
+  // 测试环境跳过（替身的 client 行为不可控，避免真网络）。
+  if (process.env.NODE_ENV !== 'production') return false;
+  try {
+    const mirror = mirrorOf(gateway, tableKey);
+    if (!mirror) return false;
+    const table = gateway.table(tableKey);
+    if (!table?.tableId || !gateway.client?.bitable?.appTableRecord?.get) return false;
+    // 直接用同一 client 读一条（不另建 gateway，避免测试替身打真网络）。
+    const response = await gateway.client.bitable.appTableRecord.get({
+      path: { app_token: gateway.schema.appToken, table_id: table.tableId },
+      params: { record_id: id },
+    });
+    const row = response?.data?.record;
+    if (!row?.record_id) return false;
+    mirror.upsert(tableKey, row);
+    return true;
+  } catch (_) {
+    return false;
+  }
+};
+
+module.exports = { mirrorWriteThrough, mirrorRemove, mirrorRefreshRecord, physicalFieldsOf };
