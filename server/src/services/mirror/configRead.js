@@ -14,7 +14,7 @@ const createConfigReader = (options = {}) => {
   const gateway = options.gateway || null;
   const now = options.now || (() => Date.now());
   const ttlOf = options.ttlOf || configTableTtlMs;
-  const loader = options.loader || null;
+  let loader = options.loader || null;
   const lastAt = new Map();
   const localRows = new Map();
   const inflight = new Map();
@@ -26,11 +26,12 @@ const createConfigReader = (options = {}) => {
     return new V1BitableGateway({ mirrorBypass: true });
   };
 
-  const refreshTable = async (tableKey) => {
+  const refreshTable = async (tableKey, loaderOverride) => {
+    const useLoader = loaderOverride || loader;
     const key = String(tableKey || '').trim();
     if (inflight.has(key)) return inflight.get(key);
     const run = (async () => {
-      const rows = loader ? await loader() : await rawGateway().listAll(key);
+      const rows = useLoader ? await useLoader() : await rawGateway().listAll(key);
       const mirror = getMirrorStore();
       if (mirror) {
         mirror.upsertMany(key, rows || []);
@@ -56,7 +57,7 @@ const createConfigReader = (options = {}) => {
     return mirror ? (mirror.listAll(key) || []) : (localRows.get(key) || []);
   };
 
-  const readTable = async (tableKey, { fresh = false } = {}) => {
+  const readTable = async (tableKey, { fresh = false, loader: callLoader } = {}) => {
     const key = String(tableKey || '').trim();
     const mirror = getMirrorStore();
     const count = mirror ? mirror.count(key) : 0;
@@ -69,7 +70,7 @@ const createConfigReader = (options = {}) => {
     }
     if (fresh || expired) {
       try {
-        return await refreshTable(key);
+        return await refreshTable(key, callLoader);
       } catch (error) {
         if (fresh) throw error;
         if (mirror && count > 0) {
@@ -82,10 +83,12 @@ const createConfigReader = (options = {}) => {
     return mirror.listAll(key) || [];
   };
 
-  return { readTable, refreshTable, markStale, peekTable };
+  const setLoader = (fn) => { loader = typeof fn === 'function' ? fn : null; };
+  return { readTable, refreshTable, markStale, peekTable, setLoader };
 };
 
 let readers = new WeakMap();
+let loaderReaders = new WeakMap();
 let defaultReader = null;
 
 const readerFor = (gateway, options = {}) => {
@@ -103,7 +106,6 @@ const readerFor = (gateway, options = {}) => {
     reader = createConfigReader({
       gateway: isReal ? gateway : gateway,
       getMirror: isReal ? undefined : () => null,
-      loader: options.loader || null,
       now: options.now || (() => Date.now()),
     });
     readers.set(gateway, reader);
@@ -115,7 +117,7 @@ const readerFor = (gateway, options = {}) => {
 const readConfigTable = async ({ gateway, tableKey, freshness = 'cache', fields, loader, now } = {}) => {
   try {
     const reader = readerFor(gateway, { loader, now });
-    return await reader.readTable(tableKey, { fresh: freshness === 'fresh', fields });
+    return await reader.readTable(tableKey, { fresh: freshness === 'fresh', fields, loader });
   } catch (error) {
     if (process.env.DEBUG_READCFG) console.error('READCFG_ERR', tableKey, error.message);
     throw error;
@@ -123,6 +125,6 @@ const readConfigTable = async ({ gateway, tableKey, freshness = 'cache', fields,
 };
 
 const peekConfigTable = (tableKey, options = {}) => readerFor(options.gateway || null, options).peekTable(tableKey);
-const resetConfigReadState = () => { readers = new WeakMap(); defaultReader = null; };
+const resetConfigReadState = () => { readers = new WeakMap(); loaderReaders = new WeakMap(); defaultReader = null; staleKeys.clear(); };
 
 module.exports = { createConfigReader, readConfigTable, peekConfigTable, resetConfigReadState };
