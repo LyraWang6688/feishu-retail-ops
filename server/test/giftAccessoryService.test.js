@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createGiftAccessoryService } = require('../src/services/giftAccessoryService');
-const { resetConfigTableCache, invalidateConfigTable } = require('../src/services/configTableCache');
+const { resetConfigReads: resetConfigTableCache, markStale: invalidateConfigTable } = require('../src/services/mirror');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 
 const salesField = V1_BITABLE_SCHEMA.tables.accessory.readOnlyFields.salesQuantity.name;

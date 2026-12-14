@@ -32,7 +32,7 @@ const { SalesFollowupService } = require('../src/services/salesFollowupService')
 const { createWorkbenchOrdersCache } = require('../src/services/workbenchOrdersCache');
 const { ORDER_FIELD_KEYS, DEFAULT_ORDERS_CACHE_MS, readWorkbenchOrdersConfig } = require('../src/config/workbenchOrders');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
-const { resetConfigTableCache } = require('../src/services/configTableCache');
+const { resetConfigReads: resetConfigTableCache } = require('../src/services/mirror');
 
 const SERVER = path.join(__dirname, '..');
 const readSrc = (relative) => fs.readFileSync(path.join(SERVER, relative), 'utf8');

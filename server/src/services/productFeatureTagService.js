@@ -5,7 +5,7 @@ const {
   PRODUCT_FEATURE_MAX_TAG_LENGTH,
 } = require('../config/productFeatures');
 const { readConfigTable } = require('./mirror/configRead');
-const { invalidateConfigTable } = require('./configTableCache');
+const { markStale: invalidateConfigTable } = require('./mirror');
 const {
   listRecordsInTable, createRecordInTable, updateRecordInTable, deleteRecordInTable,
 } = require('./bitableTableAccess');

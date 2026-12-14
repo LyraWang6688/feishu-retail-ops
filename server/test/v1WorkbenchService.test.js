@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createWorkbenchService } = require('../src/services/v1WorkbenchService');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
-const { resetConfigTableCache } = require('../src/services/configTableCache');
+const { resetConfigReads: resetConfigTableCache } = require('../src/services/mirror');
 
 // 2026-11-08：自建销售查询已退场，本文件只保留实时库存读模型用例。
 const SIZES = [36, 37, 38].map((size) => ({ record_id: `size_${size}`, fields: { 尺码: size } }));

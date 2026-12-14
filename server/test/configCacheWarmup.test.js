@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { warmConfigCaches, WARM_TABLES } = require('../src/services/configCacheWarmup');
-const { resetConfigTableCache } = require('../src/services/configTableCache');
+const { resetConfigReads: resetConfigTableCache } = require('../src/services/mirror');
 
 const gatewayOf = (calls) => ({
   listAll: async (key) => { calls.push(key); return [{ record_id: 'r1', fields: { name: 'x' } }]; },

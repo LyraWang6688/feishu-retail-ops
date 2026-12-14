@@ -19,7 +19,7 @@ const { DRIVE_SYNC } = require('../config/driveSync');
 const { PRODUCT_LIFECYCLE } = require('../config/productLifecycle');
 const { isDelistedRecord } = require('./productLifecycle');
 const { createDriveFileSyncService } = require('./driveFileSyncService');
-const { invalidateConfigTable } = require('./configTableCache');
+const { markStale: invalidateConfigTable } = require('./mirror');
 const { invalidateProductSearchSnapshot } = require('./productSearchSnapshot');
 const { logInfo, logWarn } = require('../utils/logger');
 

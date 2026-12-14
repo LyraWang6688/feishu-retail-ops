@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 process.env.FEISHU_V1_BITABLE_APP_TOKEN = process.env.FEISHU_V1_BITABLE_APP_TOKEN || 'app_test';
 
 const { createScanPageService } = require('../src/services/scanPageService');
-const { invalidateConfigTable } = require('../src/services/configTableCache');
+const { markStale: invalidateConfigTable } = require('../src/services/mirror');
 const { SCAN_PAGE } = require('../src/config/scanPage');
 
 const sizeRow = { record_id: 'size_40', fields: { 尺码: 40, 类别: ['男'] } };

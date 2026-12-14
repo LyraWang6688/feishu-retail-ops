@@ -13,7 +13,7 @@
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { person } = require('./v1ReferenceResolver');
 const { readConfigTable } = require('./mirror/configRead');
-const { invalidateConfigTable } = require('./configTableCache');
+const { markStale: invalidateConfigTable } = require('./mirror');
 
 const userError = (message) => Object.assign(new Error(message), { statusCode: 400 });
 

@@ -1,7 +1,7 @@
 const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { readConfigTable } = require('./mirror/configRead');
-const { invalidateConfigTable } = require('./configTableCache');
+const { markStale: invalidateConfigTable } = require('./mirror');
 
 const normalizeSize = (value) => {
   const raw = typeof value === 'string' ? value.trim() : value;

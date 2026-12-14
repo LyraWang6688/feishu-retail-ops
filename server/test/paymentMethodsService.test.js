@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { createPaymentMethodsService } = require('../src/services/paymentMethodsService');
-const { invalidateConfigTable } = require('../src/services/configTableCache');
+const { markStale: invalidateConfigTable } = require('../src/services/mirror');
 const { CONFIG_TABLES } = require('../src/config/configTables');
 
 const gatewayOf = (values, calls = { n: 0 }) => ({

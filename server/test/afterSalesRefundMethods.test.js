@@ -20,7 +20,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { createPaymentMethodsService } = require('../src/services/paymentMethodsService');
-const { invalidateConfigTable } = require('../src/services/configTableCache');
+const { markStale: invalidateConfigTable } = require('../src/services/mirror');
 const { AfterSalesReturnService } = require('../src/services/afterSalesReturnService');
 const { JsonTaskStore } = require('../src/infrastructure/jsonTaskStore');
 

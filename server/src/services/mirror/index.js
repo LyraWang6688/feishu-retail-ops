@@ -11,7 +11,7 @@ const path = require('node:path');
 const { createMirrorStore } = require('./mirrorStore');
 const { MIRROR_TABLE_KEYS } = require('../../config/mirrorTables');
 const { logWarn } = require('../../utils/logger');
-const { createConfigReader } = require('./configRead');
+const { createConfigReader, peekConfigTable, resetConfigReadState, readConfigTable } = require('./configRead');
 
 let shared = null;
 let configReader = null;
@@ -49,4 +49,7 @@ module.exports = {
   readTable: (tableKey, options) => reader().readTable(tableKey, options),
   refreshTable: (tableKey) => reader().refreshTable(tableKey),
   markStale: (tableKey) => reader().markStale(tableKey),
+  peekTable: (tableKey, options) => peekConfigTable(tableKey, options),
+  resetConfigReads: () => resetConfigReadState(),
+  readConfigTable,
 };

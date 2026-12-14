@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 const { createInventoryAnalysisService } = require('../src/services/inventoryAnalysisService');
-const { resetConfigTableCache } = require('../src/services/configTableCache');
+const { resetConfigReads: resetConfigTableCache } = require('../src/services/mirror');
 
 const LIVE = V1_BITABLE_SCHEMA.tables.liveInventory.fields;
 const LEDGER = V1_BITABLE_SCHEMA.tables.inventoryLedger.fields;

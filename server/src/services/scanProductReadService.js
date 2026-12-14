@@ -5,7 +5,7 @@
  * 从 scanPageService 拆出：那里是存量超限件，且这段有独立口径（单条缓存 / 失败降级）。
  */
 const { readConfigTable } = require('./mirror/configRead');
-const { peekConfigRows } = require('./configTableCache');
+const { peekTable: peekConfigRows } = require('./mirror');
 const { isDelistedRecord } = require('./productLifecycle');
 const { createScanProductRecordCache } = require('./scanProductRecordCache');
 const { peekProductSearchSnapshot } = require('./productSearchSnapshot');

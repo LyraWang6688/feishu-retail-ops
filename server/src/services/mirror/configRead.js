@@ -7,6 +7,7 @@
  */
 const { configTableTtlMs } = require('../../config/configTables');
 const { logWarn } = require('../../utils/logger');
+const staleKeys = new Set();
 
 const createConfigReader = (options = {}) => {
   const getMirrorStore = options.getMirror || (() => require('./index').getMirror());
@@ -36,6 +37,7 @@ const createConfigReader = (options = {}) => {
         mirror.flush();
       }
       lastAt.set(key, now());
+      staleKeys.delete(key);
       localRows.set(key, rows || []);
       return rows || [];
     })();
@@ -43,7 +45,16 @@ const createConfigReader = (options = {}) => {
     try { return await run; } finally { inflight.delete(key); }
   };
 
-  const markStale = (tableKey) => { lastAt.delete(String(tableKey || '')); };
+  const markStale = (tableKey) => { const key = String(tableKey || ''); lastAt.delete(key); staleKeys.add(key); };
+
+  const peekTable = (tableKey) => {
+    const key = String(tableKey || '').trim();
+    if (staleKeys.has(key) || !lastAt.has(key)) return null;
+    const ttl = Number(ttlOf(key)) || 0;
+    if (ttl <= 0 || now() - Number(lastAt.get(key)) >= ttl) return null;
+    const mirror = getMirrorStore();
+    return mirror ? (mirror.listAll(key) || []) : (localRows.get(key) || []);
+  };
 
   const readTable = async (tableKey, { fresh = false } = {}) => {
     const key = String(tableKey || '').trim();
@@ -51,7 +62,7 @@ const createConfigReader = (options = {}) => {
     const count = mirror ? mirror.count(key) : 0;
     const at = now();
     const ttl = Number(ttlOf(key)) || 0;
-    const expired = !lastAt.has(key) || ttl <= 0 || at - Number(lastAt.get(key)) >= ttl;
+    const expired = staleKeys.has(key) || !lastAt.has(key) || ttl <= 0 || at - Number(lastAt.get(key)) >= ttl;
     if (!mirror) {
       if (fresh || expired) return refreshTable(key);
       return localRows.get(key) || [];
@@ -71,10 +82,10 @@ const createConfigReader = (options = {}) => {
     return mirror.listAll(key) || [];
   };
 
-  return { readTable, refreshTable, markStale };
+  return { readTable, refreshTable, markStale, peekTable };
 };
 
-const readers = new WeakMap();
+let readers = new WeakMap();
 let defaultReader = null;
 
 const readerFor = (gateway, options = {}) => {
@@ -111,4 +122,7 @@ const readConfigTable = async ({ gateway, tableKey, freshness = 'cache', fields,
   }
 };
 
-module.exports = { createConfigReader, readConfigTable };
+const peekConfigTable = (tableKey, options = {}) => readerFor(options.gateway || null, options).peekTable(tableKey);
+const resetConfigReadState = () => { readers = new WeakMap(); defaultReader = null; };
+
+module.exports = { createConfigReader, readConfigTable, peekConfigTable, resetConfigReadState };
