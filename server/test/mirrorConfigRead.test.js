@@ -71,3 +71,18 @@ test('镜像配置读：普通读刷新失败保留旧镜像不抛错；并发�
   assert.deepEqual(a, b);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('镜像未登记的表（如 staff）也要缓存：第二次读不重读飞书、也不返回空', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mir-cfg2-'));
+  const mirror = createMirrorStore({ dir, tables: ['product'], flushDelayMs: 0 });
+  mirror.load();
+  let calls = 0;
+  const gateway = { async listAll() { calls += 1; return [{ record_id: 's1', fields: { 姓名: '王颖' } }]; } };
+  const reader = createConfigReader({ getMirror: () => mirror, gateway, ttlOf: () => 100 });
+  const first = await reader.readTable('staff');
+  const second = await reader.readTable('staff');
+  assert.equal(calls, 1, '同一 reader 内第二次命中本地快照');
+  assert.deepEqual(second, first);
+  assert.equal(second.length, 1, '不能返回空数组');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
