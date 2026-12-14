@@ -38,14 +38,20 @@ const createProcurementModifyService = ({
   const detailAllocator = detailIds || createPurchaseDetailIdAllocator({ gateway });
   const queue = sharedQueue || new KeyedSerialQueue();
 
-  const modifyOnce = async ({ openId, batchNo, submitKey, items = [] } = {}) => {
+  const modifyOnce = async ({ openId, actorOpenId = '', batchNo, submitKey, items = [] } = {}) => {
     const wantedBatch = String(batchNo || '').trim();
     if (!wantedBatch) return reject('batch_missing', texts.batchMissing);
     const batch = await orderBatches.findByBatchNo(wantedBatch);
     if (!batch) return reject('batch_missing', texts.batchNotFound);
     const batchFields = (schema || V1_BITABLE_SCHEMA).tables?.purchaseOrderBatch?.fields || {};
     const reporters = personIdsOf(batch.fields?.[batchFields.reportedBy]);
-    if (!String(openId || '').trim() || !reporters.includes(String(openId))) {
+    const candidates = new Set([String(openId || '').trim(), String(actorOpenId || '').trim()].filter(Boolean));
+    try {
+      // eslint-disable-next-line global-require
+      const mapped = require('./personOpenIdMap').resolve(String(openId || '').trim());
+      if (mapped) candidates.add(mapped);
+    } catch (_) { /* 映射不可用就只比原值 */ }
+    if (!candidates.size || !reporters.some((id) => candidates.has(String(id)))) {
       return reject('not_modifiable', texts.notModifiable);
     }
     const currentRows = (await purchaseQuery.listPurchaseRequestsForBatch({ batchNo: wantedBatch }))

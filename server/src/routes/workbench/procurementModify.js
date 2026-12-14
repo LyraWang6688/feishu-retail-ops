@@ -37,6 +37,9 @@ const registerProcurementModifyRoute = ({
         },
         run: async () => resolveModify().modify({
           openId: req.workbenchUser?.open_id,
+          // 2026-12-14：报货人字段里存的是「写表应用」的 open_id（数据应用名空间），
+          //   而登录 open_id 来自生产应用；用 actor（花名册 id）一起比对。
+          actorOpenId: req.workbenchActor?.openId || '',
           batchNo: req.body?.batchNo,
           submitKey: req.body?.submitKey,
           items: req.body?.items,
