@@ -6,7 +6,7 @@ const hasDraftItems = (draft) => Object.values(draft?.products || {}).some((prod
   Object.values(product.entries || {}).some((quantity) => Number(quantity) > 0)
 ));
 
-export const createModifyController = ({ host, config, api, getStore, getDraft, setDraft, toast, onDone }) => {
+export const createModifyController = ({ host, config, api, getStore, getDraft, setDraft, toast, onDone, getAutoSave }) => {
   let batch = null;
   let busy = false;
 
@@ -80,6 +80,14 @@ export const createModifyController = ({ host, config, api, getStore, getDraft, 
     setSubmitButtonState(host, { disabled: true, text: config.texts.modifySubmitting });
     try {
       const response = await api.modify({ batchNo: batch.batch_no, submitKey: draft.submitKey, items });
+      // 2026-12-14：提交成功后**清掉服务端草稿**，否则刷新/重开页面会把“正在修改”
+      //   和旧数量一起恢复出来（她看到提交完了还显示正在修改）。
+      const saver = getAutoSave?.();
+      try {
+        saver?.cancel?.();
+        if (saver?.whenIdle) await saver.whenIdle();
+        await api.deleteDraft?.();
+      } catch (_) { /* 草稿清理失败不阻塞提交结果 */ }
       const store = getStore();
       store.clear();
       store.rotateSubmitKey(store.ensure());
