@@ -68,3 +68,12 @@ test('AC-MIR-17 写后回写：语义键转物理列名并合并；删除同步�
   assert.equal(store.get('product', 'p1'), null);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+test('AC-MIR-16 写后回写不受 mirrorBypass 影响（fresh 读并发也不丢镜像）', () => {
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  store.upsert('product', { record_id: 'p1', fields: { 货号: 'A1' } });
+  const gateway = { mirror: store, mirrorBypass: true, table: (key) => V1_BITABLE_SCHEMA.tables[key] };
+  assert.equal(mirrorWriteThrough(gateway, 'product', 'p1', { itemNo: 'A2' }), true);
+  assert.equal(store.get('product', 'p1').fields['货号'], 'A2');
+});
