@@ -615,39 +615,11 @@ test('A2 同时确认同一个到货：库存只加一次（confirmationQueue �
 //   A：拿不到经办人 open_id / ③ 行为读不到 / ⑤ 说明与勾选对不上（2 条）。
 
 
-test('B：发送器的 inThread 契约 —— 只有显式 true 才带 reply_in_thread；顶层 create 一个字段都不多', async () => {
+test('B：群消息发送已删除 —— sendText / sendImage 不再调任何群接口', async () => {
   const { service, sent } = makeSenderService();
-
-  // ① 回复 + inThread:true → 进话题（图与文字落在同一个话题靠的就是这个字段）。
-  await service.sendText('oc_test_purchase_group', '进话题', 'chat_id', { replyToMessageId: 'om_root', inThread: true });
-  assert.equal(sent[0].path.message_id, 'om_root');
-  assert.equal(sent[0].data.reply_in_thread, true);
-
-  // ② 回复但**不传** inThread → payload 与改动前**逐字节相同**（一个字段都不多）。
-  //    默认值必须是"不带"：不改动默认行为，才不会误伤别的调用点。
-  await service.sendText('oc_test_purchase_group', '只回复', 'chat_id', { replyToMessageId: 'om_root' });
-  assert.deepEqual(Object.keys(sent[1].data).sort(), ['content', 'msg_type']);
-  assert.equal(sent[1].data.reply_in_thread, undefined, '不传 inThread 就不许带这个字段');
-
-  // ③ 顶层 create（没有回复对象）→ 与改动前逐字节相同：`inThread` 对它没有意义。
-  await service.sendText('oc_test_purchase_group', '顶层', 'chat_id', { inThread: true });
-  assert.equal(sent[2].params.receive_id_type, 'chat_id');
-  assert.deepEqual(Object.keys(sent[2].data).sort(), ['content', 'msg_type', 'receive_id'],
-    '顶层消息的 data 与改动前完全一样（inThread 不该泄漏到 create 上）');
-
-  // ④ 图片同理：回复可以进话题，顶层 create 一个字段都不多。
+  await service.sendText('oc_test_purchase_group', '不应发群', 'chat_id', { replyToMessageId: 'om_root', inThread: true });
   await service.sendImage('oc_test_purchase_group', Buffer.from('png'), 'chat_id', { replyToMessageId: 'om_root', inThread: true });
-  assert.equal(sent[3].data.reply_in_thread, true);
-  await service.sendImage('oc_test_purchase_group', Buffer.from('png'), 'chat_id', {});
-  assert.deepEqual(Object.keys(sent[4].data).sort(), ['content', 'msg_type', 'receive_id']);
-
-  // ⑤ 群提示：有回复对象 → 进那个话题；没有 → 顶层，一个字段都不多。
-  await service.sendPurchaseGroupNotice('差额提示', { replyToMessageId: 'om_root' });
-  assert.equal(sent[5].path.message_id, 'om_root');
-  assert.equal(sent[5].data.reply_in_thread, true);
-  await service.sendPurchaseGroupNotice('队列提示');
-  assert.equal(sent[6].params.receive_id_type, 'chat_id');
-  assert.equal(sent[6].data.reply_in_thread, undefined);
+  assert.equal(sent.length, 0, 'sendText/sendImage 已改为 no-op，不再调用飞书群消息接口');
 });
 
 // ⛔ C 组（定位回归：thread_id / message_id / 话题 id 反查回批次）也**已删除**：

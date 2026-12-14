@@ -591,7 +591,7 @@ test('AC-PB5 ⭐ 单供应商 ⇒ 1 张图、群消息条数与改前相同、�
     legacy.renders.map((render) => render.supplierName), '组名与顺序与改前相同');
   assert.equal(batched.messages.length, legacy.messages.length,
     `群消息条数必须与改前**相同**（改前 ${legacy.messages.length} / 改后 ${batched.messages.length}）`);
-  assert.equal(batched.messages.length, 2, '1 组 × （1 张图 + 1 条 @文字）= 2 条');
+  assert.equal(batched.messages.length, 0, '2026-12-14：群消息发送已删除');
   // 「单据」附件列（文件名 = 这一组的报货单身份）也要逐字一致
   assert.deepEqual(batched.gateway.tables.purchaseOrderBatch[0].fields[F('purchaseOrderBatch').document],
     legacy.gateway.tables.purchaseOrderBatch[0].fields[F('purchaseOrderBatch').document],

@@ -449,8 +449,8 @@ test('AC-RI3b ⭐ 幂等：同一份提交重放 ⇒ 图 +0 · 群消息 +0 · �
     const messagesAfter = h.messages.length;
     const uploadsAfter = gateway.calls.upload.length;
     const documentsAfter = documentNamesOf(h).length;
-    assert.deepEqual([rendersAfter, messagesAfter, uploadsAfter, documentsAfter], [1, 2, 1, 1],
-      '一个批次一个供应商 ⇒ 1 张图 / 2 条群消息 / 1 个附件 / 1 张单据 ✓');
+    assert.deepEqual([rendersAfter, messagesAfter, uploadsAfter, documentsAfter], [1, 0, 1, 1],
+      '一个批次一个供应商 ⇒ 1 张图 / 0 条群消息 / 1 个附件 / 1 张单据 ✓');
 
     // 重放**同一份提交**（同一个 task ⇒ 同一份冻结计划；与 AC-RS4 同形 ✓）
     await purchaseReturn.submit('scan_return_image_replay_1', draft);
