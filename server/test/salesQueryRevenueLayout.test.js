@@ -38,10 +38,12 @@ test('AC-REV-3 极窄屏（<360px）：按内容宽度排 + 允许横向滚动',
   assert.match(media[1], /justify-content:space-between/);
 });
 
-test('AC-REV-4 两个页面都引用共用公式类（不许各写一套）', () => {
+test('AC-REV-4 销售分析改两层（净额主数字 + 小字等式），库存分析继续用共用公式类', () => {
   const read = (rel) => fs.readFileSync(path.join(__dirname, '..', 'public/workbench', rel), 'utf8');
-  assert.match(read('features/sales-query/index.js'), /formula-row formula-amounts/, '销售分析要用共用类');
-  assert.match(read('features/inventory/overview.js'), /formula-row formula-amounts/, '库存分析要用共用类');
-  // 负数在库存分析里用蓝色（销售分析没有负数场景）。
+  const sales = read('features/sales-query/index.js');
+  assert.match(sales, /sq-revenue-net-value/, '净额要有独立主数字');
+  assert.match(sales, /sq-revenue-equation/, '等式放第二行小字');
+  assert.doesNotMatch(sales, /formula-row formula-amounts/, '销售分析不再用三等分公式列');
+  assert.match(read('features/inventory/overview.js'), /formula-row formula-amounts/, '库存分析继续用共用类');
   assert.match(BASE, /\.formula-amounts b\.is-negative \{[^}]*var\(--primary\)/);
 });

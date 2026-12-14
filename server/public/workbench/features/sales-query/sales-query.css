@@ -20,27 +20,20 @@
 .sq-revenue, .sq-card, .sq-volume-card { border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface-soft); padding:12px; }
 .sq-revenue { display:flex; flex-direction:column; justify-content:center; }
 .sq-revenue span { color:var(--text-secondary); font-size:var(--font-size-xs); }
-.sq-revenue b { font-size:24px; line-height:1.2; font-variant-numeric:tabular-nums; }
 .sq-revenue small { color:var(--text-secondary); font-size:var(--font-size-xs); line-height:1.4; }
-.sq-revenue-formula { display:flex; flex-direction:column; gap:2px; margin:2px 0 4px; max-width:100%; overflow-x:auto; }
-/* 2026-12-10：公式行的排版统一走 base.css 的 .formula-*（销售分析与库存分析共用）。 */
-.sq-revenue-formula { display:flex; flex-direction:column; gap:2px; margin:2px 0 4px; max-width:100%; overflow-x:auto; }
+/* 2026-12-14（业务负责人）：营业净额改两层 —— 净额主数字 + 小字等式；
+   不再用三等分公式列，金额再长也不会互相挤压。 */
+.sq-revenue-net { display:flex; flex-direction:column; gap:2px; margin:2px 0 4px; min-width:0; }
+.sq-revenue-net-label { color:var(--text-secondary); font-size:var(--font-size-xs); }
+.sq-revenue-net-value { font-size:clamp(22px, 6vw, 30px); line-height:1.15; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.sq-revenue-equation { color:var(--text-secondary); font-size:var(--font-size-xs); line-height:1.4; overflow-wrap:anywhere; }
 /* 2026-12-10（业务负责人）：交易方式支持横向滚动 —— 和销售明细卡同一套 scroll-hint 机制。
    长方式名不换行、不省略号 ⇒ 整行变宽、左右滑看全；金额列固定 96px，不再溢出卡片。 */
-.sq-methods-scroll { width:100%; min-width:0; max-width:100%; }
-.sq-methods-viewport { width:100%; min-width:0; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; }
-.sq-methods-rows { width:max-content; min-width:100%; }
-.sq-bar-row { display:grid; grid-template-columns:max-content minmax(160px,1fr) 96px; gap:8px; align-items:center; margin:9px 0; font-size:var(--font-size-sm); }
-.sq-bar-row > span { white-space:nowrap; }
-.sq-bar { height:8px; border-radius:999px; background:var(--primary-soft); overflow:hidden; }
-.sq-bar i { display:block; height:100%; border-radius:999px; background:var(--primary); }
-.sq-bar-row b, .sq-pending-row b { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.sq-bar-row b small, .sq-pending-row b small { color:var(--text-muted); font-size:var(--font-size-xs); font-weight:500; margin-left:3px; }
-.sq-pending-row b { font-weight:500; }
-/* 2026-12-10：待结算行也放进横滑容器 —— 名称不换行，金额/说明靠右。 */
-.sq-pending-row { display:grid; grid-template-columns:max-content auto auto; gap:4px 8px; align-items:baseline; margin:9px 0 0; color:var(--text-muted); font-size:var(--font-size-sm); }
-.sq-pending-row > span { white-space:nowrap; }
-.sq-pending-row em { font-style:normal; font-size:var(--font-size-xs); white-space:nowrap; }
+/* 2026-12-14（业务负责人）：交易方式改表格；方式名左对齐、金额/笔数右对齐。 */
+.sq-methods-table th:first-child, .sq-methods-table td:first-child { text-align:left; }
+.sq-methods-table th:nth-child(2), .sq-methods-table td:nth-child(2),
+.sq-methods-table th:nth-child(3), .sq-methods-table td:nth-child(3) { text-align:right; white-space:nowrap; }
+.sq-methods-table td:first-child { overflow-wrap:anywhere; }
 .sq-volume-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:var(--space-3); }
 .sq-volume-card span { display:block; color:var(--text-secondary); font-size:var(--font-size-xs); }
 .sq-volume-card b { font-size:20px; line-height:1.3; font-variant-numeric:tabular-nums; }
@@ -143,7 +136,6 @@
 @media (max-width:620px) {
   .sq-top { grid-template-columns:1fr; }
   .sq-tab { font-size:var(--font-size-xs); padding:var(--space-2) 2px; }
-  .sq-bar-row { grid-template-columns:max-content minmax(120px,1fr) 88px; font-size:var(--font-size-xs); }
   .sq-detail-table { font-size:var(--font-size-xs); }
   .sq-detail-table td { padding:8px 6px; }
   .sq-btn { padding:0 12px; }
