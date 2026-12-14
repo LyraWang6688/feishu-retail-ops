@@ -106,9 +106,17 @@ const createProcurementSubmittedService = ({
     const todayStart = dayStart(now(), 480);
     const todayEnd = todayStart + 24 * 60 * 60 * 1000;
     const shoeLabel = purchaseKindOf('shoe')?.label || '';
+    const { personFieldMatches } = require('./personFieldService');
     const rows = (batches || [])
+      // 2026-12-14：按人判断统一走人员字段配置（open_id 跨应用名空间，不再直接 includes）。
+      .filter((batch) => personFieldMatches({
+        tableKey: 'purchaseOrderBatch',
+        fieldKey: 'reportedBy',
+        value: batch.fields?.[batchFields().reportedBy],
+        operatorOpenId: open,
+      }))
       .map((batch) => summaryOf(batch, codes))
-      .filter((row) => row.batch_no && row.is_order && row.is_reporter.includes(open))
+      .filter((row) => row.batch_no && row.is_order)
       // 2026-12-10：按「采购类型 = 鞋类」过滤（配置化，不写死中文）——配品批次不再混进鞋类预览区。
       .filter((row) => !shoeLabel || row.purchase_type === shoeLabel)
       .map(({ is_order, is_reporter, purchase_type, ...row }) => ({
