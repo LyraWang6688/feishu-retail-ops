@@ -82,6 +82,8 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
     if (!form || String(form.tagName || '').toUpperCase() !== 'FORM') return null;
     var submitter = event.submitter || null;
     if (submitter) return submitter.getAttribute('data-progress-submit') === '1' ? form : null;
+    // 2026-12-14: no submitter (old webview) -> let the browser submit natively;
+    //   native submission keeps the tapped button action (submit_order / add_line).
     return form.getAttribute('data-view') === 'payment-pay' ? form : null;
   }
   function deliver(response) {
@@ -104,10 +106,17 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
     //    "action" (native name=value), so it becomes a RadioNodeList and the POST goes
     //    to /r/[object RadioNodeList] (unknown_action). Read the attribute instead.
     var action = form.getAttribute('action') || window.location.href;
+    var controller = window.AbortController ? new window.AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 120000) : null;
     fetch(action, {
-      method: 'POST', body: body, credentials: 'same-origin'
-    }).then(deliver).catch(function () {
+      method: 'POST', body: body, credentials: 'same-origin',
+      signal: controller ? controller.signal : undefined,
+    }).then(function (response) {
+      if (timer) clearTimeout(timer);
+      return deliver(response);
+    }).catch(function () {
       // 2026-10-27: do NOT resubmit automatically; avoid two POSTs from one click.
+      if (timer) clearTimeout(timer);
       hide();
       show(SUBMIT_FAILURE_TEXT);
     });

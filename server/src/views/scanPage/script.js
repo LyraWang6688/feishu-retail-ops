@@ -115,6 +115,9 @@ ${UI_TAP_SHARED_SOURCE}
       }
       // 2026-12-07: the scan-page purchase-return form is gone -- its quantity guard was deleted
       //   together with it (no form carries data-return-* any more).
+      // 2026-12-14: only disable when the submit was already intercepted (fetch path);
+      //   disabling the submitter on native submits cancels them in some webviews.
+      if (!event.defaultPrevented) return;
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
       button.textContent = label || button.textContent;
@@ -419,5 +422,4 @@ const salesDraftScriptHtml = () => `<script data-view="sales-draft">
 </script>`;
 module.exports.giftRowsScriptHtml = giftRowsScriptHtml;
 module.exports.salesDraftScriptHtml = salesDraftScriptHtml;
-
 
