@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **615** 个事件。按前缀分组：
+共 **619** 个事件。按前缀分组：
 
 ## accessory
 
@@ -697,6 +697,15 @@
 | `voucher.settlement.tick` | 1 | src/app.js |
 | `voucher.settlement.tick_failed` | 1 | src/app.js |
 | `voucher.settlement.vouchers_unreadable` | 1 | src/services/voucherSettlementRules.js |
+
+## weather
+
+| 事件 | 次数 | 文件 |
+| --- | --- | --- |
+| `weather.sync.done` | 1 | src/services/weatherService.js |
+| `weather.sync.start_failed` | 1 | src/app.js |
+| `weather.sync.started` | 1 | src/app.js |
+| `weather.sync.tick_failed` | 1 | src/app.js |
 
 ## workbench
 

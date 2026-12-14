@@ -43,6 +43,8 @@ const FIXTURE_ENV = {
   FEISHU_V1_ACCESSORY_TABLE_ID: 'tbl_fixture_accessory',
   // 2026-12-09：「赠品管理」——同样没有硬编码兜底（漏配 = 写赠品时静默少数据）。
   FEISHU_V1_GIFT_RECORD_TABLE_ID: 'tbl_fixture_gift_record',
+  // 2026-12-14：天气记录（同样无硬编码兜底）。
+  FEISHU_V1_WEATHER_TABLE_ID: 'tbl_fixture_weather',
 };
 
 test('app.js 必须在 require 任何业务模块之前把 .env 灌进 process.env', () => {
