@@ -108,7 +108,7 @@ const readerFor = (gateway, options = {}) => {
   let reader = readers.get(gateway);
   if (!reader) {
     reader = createConfigReader({
-      gateway, getMirror: isReal ? undefined : () => null,
+      gateway, getMirror: isReal && process.env.NODE_ENV === 'production' ? undefined : () => null,
       now: options.now || (() => Date.now()),
     });
     readers.set(gateway, reader);
