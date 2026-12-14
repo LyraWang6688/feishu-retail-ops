@@ -112,6 +112,7 @@ export function mountSalesConfirmPage(container) {
       html += '<div class="sales-confirm-card-wrap" data-order-id="' + escapeHtml(order.record_id) + '">'
         + salesOrderCardHtml(order, {
           showColor: true,
+          strikeDelisted: true,
           summaryHtml: summaryHtml(order),
           actionDetailId: first ? first.record_id : '',
           actionHtml: action,

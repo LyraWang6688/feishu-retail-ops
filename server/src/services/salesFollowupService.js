@@ -250,6 +250,8 @@ class SalesFollowupService {
                     requires_size: kind ? kind.requiresSize : true,
                     size: sizeEntry.size,
                     size_record_id: sizeEntry.recordId || '',
+                    // 2026-12-14：货品已下架 ⇒ 确认单/查询卡上打删除线。
+                    delisted: linkedProduct?.fields?.[productFields.delisted] === true,
                     quantity: 1,
                     delivered_quantity: textValue(detail.fields?.[detailFields.fulfillmentStatus]) === '已交付' ? 1 : 0,
                     fulfillment_status: textValue(detail.fields?.[detailFields.fulfillmentStatus]) || '未交付',
