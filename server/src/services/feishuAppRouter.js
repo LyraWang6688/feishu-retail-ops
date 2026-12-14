@@ -46,7 +46,14 @@ const createAppRouter = (options = {}) => {
     error: (...args) => {
       larkLogger.error(...args);
       // 只有「这个应用自己」报额度用尽才算数；别的应用（如 IM 卡片）的 429 不许切 Bitable。
-      if (isQuotaError(args)) noteQuotaExceeded(undefined, source);
+      if (isQuotaError(args)) {
+        logWarn('feishu.app.quota_error', {
+          source,
+          app_id: String(sources[source]?.appId || ''),
+          app_source: String(sources[source]?.source || ''),
+        });
+        noteQuotaExceeded(undefined, source);
+      }
     },
     warn: (...args) => larkLogger.warn(...args),
     info: (...args) => larkLogger.info(...args),

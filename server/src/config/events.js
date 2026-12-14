@@ -67,6 +67,7 @@ const EVENTS = Object.freeze([
   'douyin.voucher_catalog.write_failed',
   'douyin.voucher_catalog.written',
   'feishu.app.both_exhausted',
+  'feishu.app.quota_error',
   'feishu.app.recovered',
   'feishu.app.switch_notify_failed',
   'feishu.app.switched',
