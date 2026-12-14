@@ -6,7 +6,7 @@ import { WORKBENCH_NOTIFICATION_TEXTS as T } from '../../config/notifications.js
 const applyDot = (element, unread) => {
   if (!element) return;
   let dot = element.querySelector('.wn-red-dot');
-  if (!unread) return;
+  if (!unread) { dot?.remove(); return; }
   if (!dot) {
     dot = document.createElement('span');
     dot.className = 'wn-red-dot';
@@ -40,6 +40,9 @@ export const startNotificationWatcher = (options = {}) => {
   };
   void poll();
   const timer = setInterval(poll, intervalMs);
-  if (typeof window !== 'undefined') window.addEventListener('workbench:view-change', poll);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('workbench:view-change', poll);
+    window.addEventListener('workbench:notifications-changed', poll);
+  }
   return { poll, stop: () => { stopped = true; clearInterval(timer); } };
 };

@@ -125,6 +125,7 @@ export const createWorkbenchNotificationsModule = () => {
       try {
         await fetch('/api/workbench/notifications/read', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ all: true }) });
         await load();
+        window.dispatchEvent(new Event('workbench:notifications-changed'));
       } catch (_) { /* 失败保持原样，下一次刷新再试 */ }
     });
   };
