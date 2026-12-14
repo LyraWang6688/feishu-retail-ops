@@ -18,12 +18,6 @@ const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const reject = (code, message) => ({ ok: false, code, message });
 const productIdsOf = (items) => [...new Set(items.map((item) => item.productRecordId).filter(Boolean))];
 
-/** 人员字段的生产形状是 [{ id, name, ... }]；不要只认关联字段的 record_ids。 */
-const personIdsOf = (value) => {
-  if (Array.isArray(value)) return value.flatMap(personIdsOf);
-  if (!value || typeof value !== 'object') return [];
-  return typeof value.id === 'string' && value.id ? [value.id] : [];
-};
 
 const createProcurementModifyService = ({
   gateway, schema, config, purchaseQuery, orderBatches, sizeReferences,
@@ -38,20 +32,18 @@ const createProcurementModifyService = ({
   const detailAllocator = detailIds || createPurchaseDetailIdAllocator({ gateway });
   const queue = sharedQueue || new KeyedSerialQueue();
 
-  const modifyOnce = async ({ openId, actorOpenId = '', batchNo, submitKey, items = [] } = {}) => {
+  const modifyOnce = async ({ openId, batchNo, submitKey, items = [] } = {}) => {
     const wantedBatch = String(batchNo || '').trim();
     if (!wantedBatch) return reject('batch_missing', texts.batchMissing);
     const batch = await orderBatches.findByBatchNo(wantedBatch);
     if (!batch) return reject('batch_missing', texts.batchNotFound);
     const batchFields = (schema || V1_BITABLE_SCHEMA).tables?.purchaseOrderBatch?.fields || {};
-    const reporters = personIdsOf(batch.fields?.[batchFields.reportedBy]);
-    const candidates = new Set([String(openId || '').trim(), String(actorOpenId || '').trim()].filter(Boolean));
-    try {
-      // eslint-disable-next-line global-require
-      const mapped = require('./personOpenIdMap').resolve(String(openId || '').trim());
-      if (mapped) candidates.add(mapped);
-    } catch (_) { /* 映射不可用就只比原值 */ }
-    if (!candidates.size || !reporters.some((id) => candidates.has(String(id)))) {
+    // 2026-12-14：按人判断统一走人员字段配置 + 跨应用映射（不再自己拼 id 集合）。
+    const { personFieldMatches } = require('./personFieldService');
+    const reporterField = batchFields.reportedBy;
+    if (!personFieldMatches({
+      tableKey: 'purchaseOrderBatch', fieldKey: 'reportedBy', value: batch.fields?.[reporterField], operatorOpenId: openId,
+    })) {
       return reject('not_modifiable', texts.notModifiable);
     }
     const currentRows = (await purchaseQuery.listPurchaseRequestsForBatch({ batchNo: wantedBatch }))
