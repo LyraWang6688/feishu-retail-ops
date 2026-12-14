@@ -4,6 +4,11 @@ const express = require('express');
 const { getProcurementDraftService } = require('../../services/procurementDraftRuntime');
 const { logInfo, logWarn } = require('../../utils/logger');
 
+// 2026-12-14：刚清空草稿后的 2 秒内，忽略任何迟到的保存（点"清空"时 webview 的
+//   确认弹窗可能把同一次点按穿透到"保存草稿"，导致刚删的草稿立刻又被写回）。
+const recentDeletes = new Map();
+const SUPPRESS_MS = 2000;
+
 const createWorkbenchProcurementDraftRoutes = ({ options = {} } = {}) => {
   const router = express.Router();
   const service = () => options.procurementDraft || getProcurementDraftService();
@@ -29,8 +34,16 @@ const createWorkbenchProcurementDraftRoutes = ({ options = {} } = {}) => {
     const startedAt = Date.now();
     const snapshot = req.body?.snapshot && typeof req.body.snapshot === 'object' ? req.body.snapshot : {};
     const source = String(req.body?.source || '').trim() === 'auto' ? 'auto' : 'manual';
+    const openId = openIdOf(req);
+    const deletedAt = recentDeletes.get(openId) || 0;
+    if (Date.now() - deletedAt < SUPPRESS_MS) {
+      logInfo('workbench.procurement_draft.save_suppressed', {
+        request_id: req.requestId, source, reason: 'just_cleared',
+      });
+      return res.json({ success: true, draft: null, suppressed: true });
+    }
     try {
-      const result = await service().save({ openId: openIdOf(req), snapshot });
+      const result = await service().save({ openId, snapshot });
       if (!result.ok) {
         if (result.code === 'draft_version_mismatch') {
           logWarn('workbench.procurement_draft.version_rejected', {
@@ -56,7 +69,9 @@ const createWorkbenchProcurementDraftRoutes = ({ options = {} } = {}) => {
 
   router.delete('/procurement/draft', async (req, res) => {
     try {
-      await service().remove({ openId: openIdOf(req) });
+      const openId = openIdOf(req);
+      await service().remove({ openId });
+      recentDeletes.set(openId, Date.now());
       return res.json({ success: true });
     } catch (error) {
       logWarn('workbench.procurement_draft.remove_failed', { request_id: req.requestId, error: String(error?.message || error).slice(0, 200) });
