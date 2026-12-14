@@ -62,7 +62,8 @@ const createConfigReader = (options = {}) => {
     const ttl = Number(ttlOf(key)) || 0;
     if (ttl <= 0 || now() - Number(lastAt.get(key)) >= ttl) return null;
     const mirror = getMirrorStore();
-    return mirror ? (mirror.listAll(key) || []) : (localRows.get(key) || []);
+    if (mirror && mirror.count(key) > 0) return mirror.listAll(key) || [];
+    return localRows.get(key) || [];
   };
 
   const readTable = async (tableKey, { fresh = false, loader: callLoader } = {}) => {
@@ -72,7 +73,9 @@ const createConfigReader = (options = {}) => {
     const at = now();
     const ttl = Number(ttlOf(key)) || 0;
     const expired = staleKeys.has(key) || !lastAt.has(key) || ttl <= 0 || at - Number(lastAt.get(key)) >= ttl;
-    if (!mirror) {
+    if (!mirror || count === 0) {
+      // 镜像里没有这张表（如 staff 未登记镜像表）⇒ 用 reader 自己的本地快照缓存，
+      //   不能每次都重读飞书，也不能返回空数组（生产会导致「没有工作台权限」）。
       if (fresh || expired) return refreshTable(key);
       return localRows.get(key) || [];
     }
