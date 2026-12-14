@@ -9,8 +9,18 @@ const mirrorOf = (gateway, tableKey) => {
   // ⚠️ 不主动 getMirror()：测试/同步替身没有镜像，主动加载会把真实镜像灌进来，
   //    污染后续读（2026-12-14 实测：退货批量用例出现“已有库存流水不一致”）。
   const mirror = gateway.mirror;
-  if (!mirror || typeof mirror.get !== 'function') return null;
-  try { return mirror.count(tableKey) > 0 ? mirror : null; } catch (_) { return null; }
+  if (mirror && typeof mirror.get === 'function') {
+    try { return mirror.count(tableKey) > 0 ? mirror : null; } catch (_) { return null; }
+  }
+  // 生产：worker 的 gateway 可能还没读过表（mirror 未加载）⇒ 主动取已加载/加载镜像；
+  //   否则批量建单的回写会再次被跳过（0004 复发）。测试环境不主动加载（避免污染替身）。
+  if (process.env.NODE_ENV === 'production') {
+    // eslint-disable-next-line global-require
+    const loaded = require('../mirror').getMirror();
+    if (!loaded || typeof loaded.get !== 'function') return null;
+    try { return loaded.count(tableKey) > 0 ? loaded : null; } catch (_) { return null; }
+  }
+  return null;
 };
 
 const physicalFieldsOf = (gateway, tableKey, semanticValues) => {

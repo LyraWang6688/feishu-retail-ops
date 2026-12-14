@@ -118,7 +118,10 @@ const createNotificationService = ({
         error: String(error?.message || error).slice(0, 300),
       });
       // 2026-12-13：群发失败也要让业务事件进站内通知（用业务内容，不写 429 文案）。
-      inboxAdd('warning', String(data.text != null ? data.text : (Array.isArray(data.lines) ? data.lines.join('\n') : (data.summary || ''))), { event, data, options });
+      // 2026-12-14：async_job_failed 由 asyncJobNotifier 自己写一条；这里再写会重复（橙+红）。
+      if (event !== 'async_job_failed') {
+        inboxAdd('warning', String(data.text != null ? data.text : (Array.isArray(data.lines) ? data.lines.join('\n') : (data.summary || ''))), { event, data, options });
+      }
       return { ok: false, event, reason: 'send_failed', error: String(error?.message || error) };
     }
   };
