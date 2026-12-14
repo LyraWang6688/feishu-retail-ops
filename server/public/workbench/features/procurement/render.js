@@ -73,7 +73,7 @@ const stockStatusHtml = (group, config) => {
 };
 
 const inTransitHtml = (group, config) => {
-  const rows = (group.sizes || []).filter((row) => Number(row.inTransit) > 0).sort((a, b) => Number(a.size) - Number(b.size));
+  const rows = (Array.isArray(group.sizes) ? group.sizes : []).filter((row) => Number(row.inTransit) > 0).sort((a, b) => Number(a.size) - Number(b.size));
   if (!rows.length) return '';
   const value = rows.map((row) => fill(config.card.inTransitItem, { size: row.size, count: row.inTransit })).join(' · ');
   return `<p class="pr-stock-status pr-in-transit">${escapeHtml(fill(config.card.inTransitTemplate, { value }))}</p>`;
