@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **621** 个事件。按前缀分组：
+共 **622** 个事件。按前缀分组：
 
 ## accessory
 
@@ -411,6 +411,7 @@
 | `purchase.arrival.reconcile.workbench_plan_failed` | 1 | src/services/purchaseArrivalConversationService.js |
 | `purchase.arrival.reconcile.workbench_rows_unavailable` | 1 | src/services/purchaseArrivalConversationService.js |
 | `purchase.arrival.reconcile.zero_actual_skipped` | 1 | src/services/purchaseArrivalConversationService.js |
+| `purchase.arrival.sales_stock_refresh_failed` | 1 | src/services/purchaseOrderBatchService.js |
 | `purchase.batch_no.collision` | 1 | src/services/purchaseBatchNoGenerator.js |
 | `purchase.batch_no.generated` | 1 | src/services/purchaseBatchNoGenerator.js |
 | `purchase.batch.acceptance.no_record` | 1 | src/services/purchaseOrderBatchService.js |
