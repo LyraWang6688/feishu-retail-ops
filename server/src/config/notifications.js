@@ -27,12 +27,7 @@ const NOTIFICATION_TARGETS = Object.freeze({
     fallbackEnv: 'OBSERVABILITY_ALERTS_OPEN_ID',
     label: '私聊',
   }),
-  group: Object.freeze({
-    receiveIdType: 'chat_id',
-    env: 'NOTIFY_GROUP_CHAT_ID',
-    fallbackEnv: 'PURCHASE_CHAT_ID',
-    label: '群聊',
-  }),
+  inbox: Object.freeze({ receiveIdType: 'inbox', env: '', fallbackEnv: '', label: '工作台通知' }),
 });
 
 /**
@@ -43,7 +38,7 @@ const NOTIFICATION_TARGETS = Object.freeze({
  */
 const NOTIFICATION_EVENTS = Object.freeze({
   async_job_failed: Object.freeze({
-    target: 'group', format: 'card', card: 'async_job_failed', title: '【异步写入失败】',
+    target: 'inbox', format: 'card', card: 'async_job_failed', title: '【异步写入失败】',
   }),
   observability_alert: Object.freeze({
     target: 'private',
@@ -58,18 +53,18 @@ const NOTIFICATION_EVENTS = Object.freeze({
     format: 'card', card: 'attendance_clock_out_reminder', title: '【考勤提醒】',
   }),
   purchase_request_created: Object.freeze({
-    target: 'group', format: 'text', card: 'purchase_request_created', title: '【采购申请】',
+    target: 'inbox', format: 'text', card: 'purchase_request_created', title: '【采购申请】',
   }),
   purchase_return_created: Object.freeze({
-    target: 'group', format: 'text', card: 'purchase_return_created', title: '【采购退货】',
+    target: 'inbox', format: 'text', card: 'purchase_return_created', title: '【采购退货】',
   }),
   voucher_settlement: Object.freeze({
-    target: 'group', format: 'card', card: 'voucher_settlement', title: '【团购券结算】',
+    target: 'inbox', format: 'card', card: 'voucher_settlement', title: '【团购券结算】',
   }),
   // ⭐ 2026-11-09（业务负责人定）：「批量打印」表单自动打印时**失败 / 跳过**的汇总通知
   //   （同一条表单记录汇总成**一条**，发运营群；文本格式，不建卡片）。
   label_print_failed: Object.freeze({
-    target: 'group', format: 'text', card: 'label_print_failed', title: '【标签打印】',
+    target: 'inbox', format: 'text', card: 'label_print_failed', title: '【标签打印】',
   }),
 });
 
@@ -120,6 +115,9 @@ const resolveNotification = (event, env = process.env) => {
   }
   const targetName = definition.target;
   const target = targetOf(targetName);
+  if (targetName === 'inbox') {
+    return { event, enabled: true, target: 'inbox', receiveIdType: 'inbox', receiveId: '', chatId: '', openId: '', sourceEnv: '', reason: 'ok' };
+  }
   if (!target) {
     return { event, enabled: false, target: targetName || '', receiveIdType: '',
       receiveId: '', chatId: '', openId: '', sourceEnv: '', reason: 'unknown_target' };

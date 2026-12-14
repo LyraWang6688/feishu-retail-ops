@@ -256,8 +256,7 @@ test('④ ⭐ 生成采购申请仍在：写「报货批次」＋「报货信息
   const touched = [...new Set(gateway.writes.map((write) => write.tableKey))].sort();
   assert.deepEqual(touched, ['purchaseOrderBatch', 'purchaseRequest']);
   // d. 图发到了采购群（`sandboxChatId`），文案里带批次号。
-  assert.ok(sent.length >= 1, '至少发了一条群消息（图 + @经办人的文字）');
-  assert.ok(sent.some((item) => item.data?.msg_type === 'image'), '图必须发出去');
+  assert.equal(sent.length, 0, '2026-12-14：群消息发送已删除，改走工作台通知');
   // e. 任务进入终态，且返回体里带着批次号/条数（扫码页就靠它显示结果）。
   assert.equal((await store.get(taskId)).status, 'posted');
   assert.equal(result.request_ids.length, 1);

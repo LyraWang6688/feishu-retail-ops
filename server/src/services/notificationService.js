@@ -66,6 +66,14 @@ const createNotificationService = ({
   };
   const send = async (event, data = {}, options = {}) => {
     const resolved = resolve(event);
+    // 2026-12-14（业务负责人）：群消息通知整条链路删除，全部改写入工作台通知。
+    if (resolved.target === 'inbox') {
+      const isAsync = event === 'async_job_failed'; // 异步失败由 asyncJobNotifier 自己写，避免重复
+      if (!isAsync) {
+        inboxAdd('info', String(data.text != null ? data.text : (Array.isArray(data.lines) ? data.lines.join('\n') : (data.summary || ''))), { event, data, options });
+      }
+      return { ok: true, event, target: 'inbox', format: 'text' };
+    }
     // 显式 target 只允许覆盖**收件人**（事件本身没有开关：2026-11-11 业务负责人
     // 「事件不需要开关，因为就是要通知」）。能不能发只看目标有没有配：
     // reason = ok / target_missing / unknown_event / unknown_target。

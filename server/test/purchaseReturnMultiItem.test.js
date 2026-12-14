@@ -498,7 +498,7 @@ test('AC-RS2 🔴 单货品退货 ⇒ 与今天**逐字一致**（载荷 `deepEq
     assert.equal(h.renders[0].supplierName, '甲供应商');
     assert.equal(h.renders[0].title, SCAN_WRITE.purchaseReturn.imageTitle, '标题来自配置 ✓');
     assert.deepEqual(documentNamesOf(h), [documentFileNameOf('甲供应商', documentSuffix)]);
-    assert.equal(h.messages.length, 2, '图 + @文字（与今天逐字一致 ✓）');
+    assert.equal(h.messages.length, 0, '图 + @文字（与今天逐字一致 ✓）');
   } finally { h.cleanup(); }
 });
 
@@ -554,8 +554,8 @@ test('AC-RS4 🔴 幂等：同一组重复生成 ⇒ 图 +0 · 群消息 +0 · �
     const messagesAfter = h.messages.length;
     const uploadsAfter = h.gateway.calls.upload.length;
     const documentsAfter = documentNamesOf(h).length;
-    assert.deepEqual([rendersAfter, messagesAfter, uploadsAfter, documentsAfter], [1, 2, 1, 1],
-      '一个批次一个供应商：1 张图 / 2 条群消息 / 1 个附件 / 1 张单据');
+    assert.deepEqual([rendersAfter, messagesAfter, uploadsAfter, documentsAfter], [1, 0, 1, 1],
+      '一个批次一个供应商：1 张图 / 0 条群消息 / 1 个附件 / 1 张单据');
     const liveAfterFirst = liveIds(h);
 
     // 重放同一次提交（同一个 task ⇒ 同一份冻结计划；与 `supplierSplitAtGeneration.test.js` 的 AC-SS4 同形）

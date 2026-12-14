@@ -9,16 +9,16 @@ const { buildNotificationCard } = require('../src/services/notificationCard');
 const { createNotificationService } = require('../src/services/notificationService');
 
 test('通知目标只有 private/group；事件默认目标正确，且**没有单事件开关**', () => {
-  assert.deepEqual(Object.keys(NOTIFICATION_TARGETS).sort(), ['group', 'private']);
+  assert.deepEqual(Object.keys(NOTIFICATION_TARGETS).sort(), ['inbox', 'private']);
   for (const [name, definition] of Object.entries(NOTIFICATION_EVENTS)) {
     assert.equal(definition.enabled, undefined, `${name} 不许有事件级 enabled 开关`);
     assert.equal(definition.masterEnv, undefined, `${name} 不许有事件级总开关字段`);
   }
-  assert.equal(NOTIFICATION_EVENTS.async_job_failed.target, 'group');
+  assert.equal(NOTIFICATION_EVENTS.async_job_failed.target, 'inbox');
   assert.equal(NOTIFICATION_EVENTS.observability_alert.target, 'private');
   assert.equal(NOTIFICATION_EVENTS.lark_event_heartbeat.target, 'private');
-  assert.equal(NOTIFICATION_EVENTS.purchase_request_created.target, 'group');
-  assert.equal(NOTIFICATION_EVENTS.voucher_settlement.target, 'group');
+  assert.equal(NOTIFICATION_EVENTS.purchase_request_created.target, 'inbox');
+  assert.equal(NOTIFICATION_EVENTS.voucher_settlement.target, 'inbox');
 });
 
 test('resolveNotification：主 env / fallback / 缺失 / 未知事件（**单事件开关已移除**）', () => {
@@ -31,9 +31,9 @@ test('resolveNotification：主 env / fallback / 缺失 / 未知事件（**单�
   };
   const group = resolveNotification('async_job_failed', env);
   assert.equal(group.reason, 'ok', '旧 NOTIFY_<EVENT>_ENABLED=false 不再关掉通知');
-  assert.equal(group.receiveIdType, 'chat_id');
-  assert.equal(group.receiveId, 'oc_group');
-  assert.equal(group.sourceEnv, 'PURCHASE_CHAT_ID');
+  assert.equal(group.target, 'inbox');
+  assert.equal(group.receiveIdType, 'inbox');
+  assert.equal(group.receiveId, '');
 
   // 观测告警不再有「事件默认关」：只要 private 目标配了就是 ok（功能级总开关在 alertMonitor 入口）。
   const privateTarget = resolveNotification('observability_alert', env);
@@ -41,7 +41,7 @@ test('resolveNotification：主 env / fallback / 缺失 / 未知事件（**单�
   assert.equal(privateTarget.target, 'private');
 
   const missing = resolveNotification('async_job_failed', { ...env, PURCHASE_CHAT_ID: '' });
-  assert.equal(missing.reason, 'target_missing');
+  assert.equal(missing.reason, 'ok', '群消息删除后不再依赖群 chat_id');
   assert.equal(missing.enabled, true);
 
   const unknown = resolveNotification('nope', env);

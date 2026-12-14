@@ -337,7 +337,7 @@ test('AC-SS2b 单供应商走真链路 ⇒ 只出 1 张图、主表 1 行、单�
   assert.equal(h.renders[0].items.length, 2, '这一组就是全部 2 行 ✓');
   assert.equal(h.gateway.tables.purchaseOrderBatch.length, 1);
   assert.equal(attachmentNames(h.gateway.tables.purchaseOrderBatch[0].fields[DOCUMENT_FIELD]).length, 1);
-  assert.equal(h.messages.length, 2, '图 + @文字（与今天逐字一致 ✓）');
+  assert.equal(h.messages.length, 0, '群消息已删除');
   assert.equal(result.image_delivery.batch_count, 1);
   assert.equal(result.image_delivery.group_count, 1);
   assert.equal(result.supplier_groups, undefined, '新计划不再冻结 supplier_groups');
@@ -385,7 +385,7 @@ test('AC-SS4 🔴 幂等：单供应商重复生成 ⇒ **只出一次**（重�
   const documentsAfterFirst = attachmentNames(
     h.gateway.tables.purchaseOrderBatch[0].fields[DOCUMENT_FIELD],
   ).length;
-  assert.deepEqual([rendersAfterFirst, messagesAfterFirst, uploadsAfterFirst, documentsAfterFirst], [1, 2, 1, 1]);
+  assert.deepEqual([rendersAfterFirst, messagesAfterFirst, uploadsAfterFirst, documentsAfterFirst], [1, 0, 1, 1]);
 
   // 重放同一次提交（同一个 task ⇒ 同一份计划）
   const again = await h.service.store.get('t_ss4');

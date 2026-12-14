@@ -102,7 +102,24 @@ const messaging = {
    *    只"回复某条消息"在飞书里是**引用回复**，不建话题 —— 那正是她看到"两条消息"的原因。
    */
   async sendPurchaseGroupNotice(content, options = {}) {
-    // 关联键（task_id / batch_no / 记录 id）：只进日志。不传 = 日志形状**逐字不变**。
+    // 2026-12-14（业务负责人）：群消息通知链路删除 —— 只写工作台通知，不再发群。
+    const correlation = correlationFields(options.correlation);
+    try {
+      const { getSharedWorkbenchNotificationService } = require('../workbenchNotificationService');
+      const { NOTIFICATION_EVENTS, NOTIFICATION_TEXTS } = require('../../config/notifications');
+      getSharedWorkbenchNotificationService().add({
+        level: 'info',
+        title: NOTIFICATION_EVENTS.purchase_request_created?.title || NOTIFICATION_TEXTS.purchaseFallbackTitle,
+        text: String(content || ''),
+        batchNo: String(options.batchNo || correlation.batch_no || '').trim(),
+        toOpenId: String(options.actorOpenId || '').trim(),
+        toName: String(options.actorName || '').trim(),
+      });
+    } catch (_) { /* 通知写失败延后：由调用方日志记录 */ }
+    return true;
+  },
+
+  async sendPurchaseGroupNoticeLegacy(content, options = {}) {
     const correlation = correlationFields(options.correlation);
     const target = this.resolvePurchaseGroupTarget({ sandboxChatId: this.sandboxChatId });
     if (!target.chatId) {
@@ -170,6 +187,11 @@ const messaging = {
    * **不新引 SDK、也不换调用方式**。默认 `false` ⇒ 不传时 payload 与改动前**逐字节相同**。
    */
   async sendImage(openId, imageBuffer, receiveIdType = 'open_id', options = {}) {
+    // 2026-12-14：群图片发送链路删除（出图/写单据/写工作台通知由调用方继续）。
+    return { messageId: '', threadId: '' };
+  },
+
+  async sendImageLegacy(openId, imageBuffer, receiveIdType = 'open_id', options = {}) {
     if (!openId) throw new Error('采购记录缺少经办人 open_id，无法发送图片');
     let upload;
     try {
@@ -218,6 +240,8 @@ const messaging = {
    * 不传时 payload 与改动前**逐字节相同**。
    */
   async sendText(openId, content, receiveIdType = 'open_id', options = {}) {
+    // 2026-12-14：群文字通知链路删除（工作台通知由 sendPurchaseGroupNotice 直接写入）。
+    return { messageId: '', threadId: '' };
     if (!openId) throw new Error('采购记录缺少经办人 open_id，无法发送说明');
     const text = JSON.stringify({ text: content });
     const response = options.replyToMessageId
