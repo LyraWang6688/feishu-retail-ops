@@ -551,6 +551,7 @@ const EVENTS = Object.freeze([
   'workbench.procurement_draft.loaded',
   'workbench.procurement_draft.remove_failed',
   'workbench.procurement_draft.save_failed',
+  'workbench.procurement_draft.save_suppressed',
   'workbench.procurement_draft.saved',
   'workbench.procurement_draft.version_rejected',
   'workbench.procurement.delete.failed',
