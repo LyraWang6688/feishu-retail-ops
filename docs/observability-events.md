@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **623** 个事件。按前缀分组：
+共 **619** 个事件。按前缀分组：
 
 ## accessory
 
@@ -113,7 +113,6 @@
 | `feishu.app.both_exhausted` | 1 | src/services/feishuAppRouter.js |
 | `feishu.app.quota_error` | 1 | src/services/feishuAppRouter.js |
 | `feishu.app.recovered` | 1 | src/services/feishuAppRouter.js |
-| `feishu.app.switch_notify_failed` | 1 | src/services/feishuAppRouter.js |
 | `feishu.app.switched` | 1 | src/services/feishuAppRouter.js |
 | `feishu.read.retry` | 1 | src/services/gatewayReadRetry.js |
 | `feishu.write.applied` | 1 | src/services/feishuWriteScheduler.js |
@@ -428,9 +427,6 @@
 | `purchase.batch.order_amount.not_a_number` | 1 | src/services/purchaseOrderBatchService.js |
 | `purchase.batch.order_amount.update_failed` | 1 | src/services/purchaseOrderBatchService.js |
 | `purchase.batch.order_amount.written` | 1 | src/services/purchaseOrderBatchService.js |
-| `purchase.group_notice.failed` | 1 | src/services/purchase/messaging.js |
-| `purchase.group_notice.sent` | 1 | src/services/purchase/messaging.js |
-| `purchase.group_notice.skipped` | 1 | src/services/purchase/messaging.js |
 | `purchase.group.message.marked_deleted` | 1 | src/services/purchaseBatchLocator.js |
 | `purchase.group.message.remembered` | 1 | src/services/purchaseBatchLocator.js |
 | `purchase.group.thread.bind_failed` | 1 | src/services/purchaseBatchLocator.js |
