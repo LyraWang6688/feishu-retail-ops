@@ -69,48 +69,9 @@ const createAcceptanceDocumentService = ({
       });
     }
 
-    // 发到原采购申请话题。找不到映射只告警，不新开话题。
-    let sent = false;
+    // 群消息已删除：验收单只写「我方单据」+ 同步云盘，不再发原群话题。
+    const sent = false;
     let sendError = '';
-    const messages = await batchLocator.findByBatchNo(wantedNo).catch(() => []);
-    const root = (Array.isArray(messages) ? messages : []).find((item) => item?.message_id && item?.chat_id);
-    const current = taskId && purchaseWebhooks.store?.get
-      ? await purchaseWebhooks.store.get(taskId).catch(() => null) : null;
-    if (root && current?.acceptance_document?.sent !== true) {
-      const totals = summarize(rows);
-      const completionText = LAYOUT.labels.completion
-        .replace('{batchNo}', wantedNo)
-        .replace('{expected}', totals.expected)
-        .replace('{actual}', totals.actual)
-        .replace('{extra}', totals.extra);
-      // 验收单也要 @ 具体操作人（与采购单同一条口径）；没有 open_id 时只发正文，不 @所有人。
-      const text = typeof purchaseWebhooks.mentionOperatorText === 'function'
-        ? purchaseWebhooks.mentionOperatorText(operatorOpenId, completionText)
-        : completionText;
-      try {
-        await purchaseWebhooks.sendImage(root.chat_id, png, 'chat_id', {
-          replyToMessageId: root.message_id, inThread: true,
-        });
-        // 图片已经发出 ⇒ 先记 sent，避免重试重复发图；文字失败只告警。
-        sent = true;
-        if (taskId && purchaseWebhooks.store?.update) {
-          await purchaseWebhooks.store.update(taskId, {
-            acceptance_document: { sent: true, at: now().toISOString(), batch_no: wantedNo },
-          }).catch(() => null);
-        }
-        if (typeof purchaseWebhooks.sendText === 'function') {
-          try {
-            await purchaseWebhooks.sendText(root.chat_id, text, 'chat_id', {
-              replyToMessageId: root.message_id, inThread: true,
-            });
-          } catch (error) {
-            sendError = String(error?.message || error).slice(0, 300);
-          }
-        }
-      } catch (error) {
-        sendError = String(error?.message || error).slice(0, 300);
-      }
-    }
 
     let sync = null;
     let syncError = '';

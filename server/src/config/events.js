@@ -301,7 +301,6 @@ const EVENTS = Object.freeze([
   'purchase.request.image.attachment_exists',
   'purchase.request.image.attachment_write_failed',
   'purchase.request.image.attachment_written',
-  'purchase.request.image.batch_mapping_failed',
   'purchase.request.image.delivery_failed',
   'purchase.request.image.delivery_persist_failed',
   'purchase.request.image.group_sent',
