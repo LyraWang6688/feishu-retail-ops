@@ -401,3 +401,18 @@ test('AC-J2b3 结果里嵌套 error.response.data.code=1254607 ⇒ 仍是临时�
   const classified = classifyResultOutcome(outcome, ASYNC_JOBS.retry);
   assert.equal(classified.retryable, true, '1254607 不能被顶层 400 判成永久失败');
 });
+test('AC-J-STALE 旧失败不再重发（只通知当天）', async () => {
+  const h = makeService();
+  const old = await h.notifier.notify({
+    job_id: 'job_old', type: ASYNC_JOB_TYPES.PURCHASE_REPLENISH, status: 'failed',
+    last_error: '旧失败', finished_at: '2026-12-13T08:20:04.000Z',
+  });
+  assert.deepEqual(old, { sent: false, reason: 'stale_day' });
+  assert.equal(h.sent.length, 0);
+  const today = await h.notifier.notify({
+    job_id: 'job_today', type: ASYNC_JOB_TYPES.PURCHASE_REPLENISH, status: 'failed',
+    last_error: '今天失败', finished_at: new Date().toISOString(),
+  });
+  assert.equal(today.sent, true);
+  assert.equal(h.sent.length, 1);
+});

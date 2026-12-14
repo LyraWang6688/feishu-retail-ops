@@ -248,6 +248,8 @@ const buildAsyncJobsConfig = (env = process.env) => {
       // failed / partial_failed 都是需要人看的终态，**都发群通知**（没有额外状态开关）。
       maxErrorLength: readInt(env, 'ASYNC_JOB_NOTIFY_MAX_ERROR_LENGTH', 200, { min: 20, max: 2000 }),
       dedupeHours: readInt(env, 'ASYNC_JOB_NOTIFY_DEDUPE_HOURS', 24 * 7, { min: 1, max: 24 * 90 }),
+      // 2026-12-14：只通知**当天**的失败。否则每次重启/部署都会把前一天的旧失败重新轰炸一遍。
+      sameDayOnly: readFlag(env, 'ASYNC_JOB_NOTIFY_SAME_DAY_ONLY', true),
     }),
     // 页面轮询（#947 原方案）已由"发运营群"取代；这里保留只读轮询参数给排查脚本/未来页面用。
     poll: Object.freeze({
