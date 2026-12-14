@@ -272,6 +272,7 @@ const EVENTS = Object.freeze([
   'purchase.arrival.reconcile.workbench_plan_failed',
   'purchase.arrival.reconcile.workbench_rows_unavailable',
   'purchase.arrival.reconcile.zero_actual_skipped',
+  'purchase.arrival.sales_stock_refresh_failed',
   'purchase.batch_no.collision',
   'purchase.batch_no.generated',
   'purchase.batch.acceptance.no_record',
