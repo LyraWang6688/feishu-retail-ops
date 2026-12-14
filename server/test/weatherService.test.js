@@ -33,10 +33,10 @@ test('天气同步：只写昨天及更早，按日期去重，天气代码/雨�
   const result = await service.sync({ days: 3 });
   assert.deepEqual(result, { fetched: 2, created: 1, skipped: 1 });
   const row = gateway.created[0];
-  assert.equal(row[FIELDS.date], epochOfDate('2026-12-13'));
-  assert.equal(row[FIELDS.weather], '小雪');
-  assert.equal(row[FIELDS.rainSnow], true);
-  assert.equal(row[FIELDS.source], 'open-meteo');
+  assert.equal(row.date, epochOfDate('2026-12-13'));
+  assert.equal(row.weather, '小雪');
+  assert.equal(row.rainSnow, true);
+  assert.equal(row.source, 'open-meteo');
   assert.equal(Object.prototype.hasOwnProperty.call(row, '抓取时间'), false);
 });
 
