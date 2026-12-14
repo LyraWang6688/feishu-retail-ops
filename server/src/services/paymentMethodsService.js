@@ -3,7 +3,7 @@
 /**
  * 收款方式候选：**唯一数据源 = 「收款方式管理」表**（只读 ✓ 不写表 ✗）。
  *
- * 读取统一走 `configTableCache.getConfigRows()`：
+ * 读取统一走 `configTableCache.readConfigTable()`：
  *   · TTL 内复用同一份快照；
  *   · 飞书 record_changed 命中配置表 ⇒ `invalidateConfigTable` 后下一次重读；
  *   · 读失败返回 lastGood；从未成功过才抛。
@@ -12,7 +12,7 @@
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { PAYMENT_METHODS } = require('../config/paymentMethods');
 const { CONFIG_TABLES } = require('../config/configTables');
 
@@ -73,7 +73,7 @@ const createPaymentMethodsService = (gateway, options = {}) => {
 
   const load = async () => {
     try {
-      const rows = await getConfigRows({ gateway, tableKey, now });
+      const rows = await readConfigTable({ gateway, tableKey, now });
       return { ok: true, ...rowsToItems(rows) };
     } catch (error) {
       return { ok: false, items: [], detailed: [], reason: 'payment_methods_unreadable', error: error?.message || 'unknown' };

@@ -19,7 +19,7 @@
 const { textOf } = require('./procurementPageData');
 const { linkedRecordIds } = require('./v1Gateway/cells');
 const { logWarn } = require('../utils/logger');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { resolveProductActions } = require('./scanPageProductActions');
 const { PRODUCT_ACTIONS } = require('../config/scanPageProductActions');
 const { isDelistedRecord } = require('./productLifecycle');
@@ -46,7 +46,7 @@ const createProductEnricher = ({ gateway, schema, logger = { logWarn } } = {}) =
     try {
       let records = [];
       try {
-        const allColors = await getConfigRows({ gateway, tableKey: 'color' });
+        const allColors = await readConfigTable({ gateway, tableKey: 'color' });
         const byId = new Map((allColors || []).map((record) => [String(record.record_id), record]));
         records = unique.map((id) => byId.get(String(id))).filter(Boolean);
       } catch (error) {
@@ -108,7 +108,7 @@ const createProductEnricher = ({ gateway, schema, logger = { logWarn } } = {}) =
       records = await gateway.getBatch('product', ids);
     } else {
       try {
-        const allProducts = await getConfigRows({ gateway, tableKey: 'product' });
+        const allProducts = await readConfigTable({ gateway, tableKey: 'product' });
         const byId = new Map((allProducts || []).map((record) => [String(record.record_id), record]));
         records = ids.map((id) => byId.get(String(id))).filter(Boolean);
       } catch (error) {

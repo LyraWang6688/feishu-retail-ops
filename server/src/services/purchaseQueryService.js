@@ -2,7 +2,7 @@ const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { createSizeReferenceAccess } = require('./sizeReferenceService');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { isDelistedRecord } = require('./productLifecycle');
 const { PRODUCT_LIFECYCLE } = require('../config/productLifecycle');
 const { createPageReadPolicy } = require('./pageReadPolicy');
@@ -75,9 +75,9 @@ const createPurchaseQueryService = (gateway, options = {}) => {
     if (!wanted) return [];
     const [batches, products, behaviors, suppliers] = await Promise.all([
       cachedListAll('purchaseOrderBatch', () => pageRead.read('purchase_query_batch', () => gateway.listAll('purchaseOrderBatch', { retry: false }))),
-      getConfigRows({ gateway, tableKey: 'product' }),
-      getConfigRows({ gateway, tableKey: 'behavior' }),
-      getConfigRows({ gateway, tableKey: 'supplier' }),
+      readConfigTable({ gateway, tableKey: 'product' }),
+      readConfigTable({ gateway, tableKey: 'behavior' }),
+      readConfigTable({ gateway, tableKey: 'supplier' }),
     ]);
     const batch = (batches || []).find((record) => asText('purchaseOrderBatch', record, 'batchNo') === wanted);
     if (!batch) return [];
@@ -128,12 +128,12 @@ const createPurchaseQueryService = (gateway, options = {}) => {
   const listPurchaseRequests = async (filters = {}) => {
     const [requests, products, batches, behaviors, suppliers] = await Promise.all([
       cachedListAll('purchaseRequest', () => pageRead.read('purchase_query_requests', () => gateway.listAll('purchaseRequest', { retry: false }))),
-      getConfigRows({ gateway, tableKey: 'product' }),
+      readConfigTable({ gateway, tableKey: 'product' }),
       cachedListAll('purchaseOrderBatch', () => pageRead.read('purchase_query_batch', () => gateway.listAll('purchaseOrderBatch', { retry: false }))),
       // ⚠️ 第 4 张（行为管理）也要缓存 ⇒ 否则"第二次快"不成立 ✗（4 张里漏 1 张 = 白等 ✗）
-      getConfigRows({ gateway, tableKey: 'behavior' }),
+      readConfigTable({ gateway, tableKey: 'behavior' }),
       // ⭐ 2026-11-09（验收页按供应商分组）：供应商名称取自「供应商管理」（configTableCache ✓）
-      getConfigRows({ gateway, tableKey: 'supplier' }),
+      readConfigTable({ gateway, tableKey: 'supplier' }),
       // 「报货信息」的「采购行为」是关联「行为管理」：采购申请与采购退货写在同一张表里，
       // 查询直接投影 behavior_code / behavior_name；调用方按编码精确筛选。
     ]);

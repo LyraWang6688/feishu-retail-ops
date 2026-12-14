@@ -29,7 +29,7 @@ const {
 } = require('./inventory/movements');
 const { textValue } = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { createPageReadPolicy } = require('./pageReadPolicy');
 const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
 
@@ -153,7 +153,7 @@ const createSupplyOverviewService = ({
 } = {}) => {
   if (!gateway) throw new Error('SupplyOverviewService requires gateway');
   const pageRead = pageReadPolicy || createPageReadPolicy();
-  const configLoader = loadConfig || ((tableKey, fields, loader) => getConfigRows({
+  const configLoader = loadConfig || ((tableKey, fields, loader) => readConfigTable({
     gateway, tableKey, fields, loader,
   }));
   const nowMs = () => {

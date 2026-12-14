@@ -13,7 +13,7 @@
  */
 const { textValue } = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 
 const openCorrectionRows = async ({
   gateway, config, money, salesEntryRecordId, paymentRows = [],
@@ -25,7 +25,7 @@ const openCorrectionRows = async ({
   const [accessorySaleRows, giftRecordRows, accessoryTableRows] = await Promise.all([
     gateway.listAll('accessorySale').catch(() => []),
     gateway.listAll('giftRecord').catch(() => []),
-    getConfigRows({ gateway, tableKey: 'accessory' }).catch(() => []),
+    readConfigTable({ gateway, tableKey: 'accessory' }).catch(() => []),
   ]);
   const nameById = new Map((accessoryTableRows || []).map((row) => [
     row.record_id, textValue(row.fields?.[accessoryTable.fields.name]).trim(),
@@ -153,7 +153,7 @@ const attachRowLists = async ({ gateway, orders = [] } = {}) => {
   const [accessorySaleRows, giftRecordRows, accessoryTableRows] = await Promise.all([
     gateway.listAll('accessorySale').catch(() => []),
     gateway.listAll('giftRecord').catch(() => []),
-    getConfigRows({ gateway, tableKey: 'accessory' }).catch(() => []),
+    readConfigTable({ gateway, tableKey: 'accessory' }).catch(() => []),
   ]);
   const nameById = new Map((accessoryTableRows || []).map((row) => [
     row.record_id, textValue(row.fields?.[accessoryTable.fields.name]).trim(),

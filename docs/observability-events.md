@@ -94,12 +94,6 @@
 | `config_cache.warm.failed` | 1 | src/services/configCacheWarmup.js |
 | `config_cache.warm.skipped` | 1 | src/app.js |
 
-## config_table_cache
-
-| 事件 | 次数 | 文件 |
-| --- | --- | --- |
-| `config_table_cache.last_good_used` | 1 | src/services/configTableCache.js |
-
 ## douyin
 
 | 事件 | 次数 | 文件 |
@@ -279,6 +273,7 @@
 
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
+| `mirror.config.stale_used` | 1 | src/services/mirror/configRead.js |
 | `mirror.fallback` | 1 | src/services/v1Gateway/mirrorRead.js |
 | `mirror.flush.failed` | 1 | src/services/mirror/mirrorStore.js |
 | `mirror.full_sync.completed` | 1 | src/services/mirror/sync.js |

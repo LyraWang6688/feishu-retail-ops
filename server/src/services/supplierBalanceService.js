@@ -10,7 +10,7 @@
 const { textValue } = require('./v1BitableGateway');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { SUPPLIER_BALANCE } = require('../config/supplierBalance');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { createPageReadPolicy } = require('./pageReadPolicy');
 
 const num = (value) => {
@@ -89,11 +89,11 @@ const createSupplierBalanceService = ({
     ].filter(Boolean))];
     const [supplierRows, initRows, txRows] = await Promise.all([
       // 供应商 / 期初余额是配置表：走统一缓存 + 关键读重试。
-      getConfigRows({
+      readConfigTable({
         gateway, tableKey: 'supplier', fields: supplierFieldNames,
         loader: () => pageRead.read('supplier', () => gateway.listAll('supplier', { fieldNames: supplierFieldNames, retry: false })),
       }),
-      getConfigRows({
+      readConfigTable({
         gateway, tableKey: 'supplierBalanceInit', fields: initFieldNames,
         loader: () => pageRead.read('supplier_balance_init', () => gateway.listAll('supplierBalanceInit', { fieldNames: initFieldNames, retry: false })),
       }),

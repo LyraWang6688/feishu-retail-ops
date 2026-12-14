@@ -1,5 +1,5 @@
 const { textValue } = require('./v1BitableGateway');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { isSalesTradeType } = require('../config/salesMovements');
 const { isDelistedRecord, filterActiveProductsFor } = require('./productLifecycle');
 
@@ -101,7 +101,7 @@ class V1ReferenceResolver {
       return { recordId: input.productRecordId, record };
     }
     const table = this.gateway.table('product');
-    const records = await getConfigRows({ gateway: this.gateway, tableKey: 'product' });
+    const records = await readConfigTable({ gateway: this.gateway, tableKey: 'product' });
     const wantedNumber = normalizeText(input.productNumber || input.number);
     const wantedItemNo = normalizeText(input.itemNo);
     const wantedColor = normalizeColor(input.color);
@@ -216,7 +216,7 @@ class V1ReferenceResolver {
 
   async resolveBehavior(code) {
     const table = this.gateway.table('behavior');
-    const records = await getConfigRows({ gateway: this.gateway, tableKey: 'behavior' });
+    const records = await readConfigTable({ gateway: this.gateway, tableKey: 'behavior' });
     const record = records.find((item) => textValue(item.fields?.[table.fields.code]) === code);
     if (!record) throw new Error(`行为管理中找不到已配置行为：${code}`);
     return { recordId: record.record_id, record };
@@ -234,7 +234,7 @@ class V1ReferenceResolver {
       throw new Error(`未声明的销售交易类型：${code || '(空)'}`);
     }
     const table = this.gateway.table('behavior');
-    const records = await getConfigRows({ gateway: this.gateway, tableKey: 'behavior' });
+    const records = await readConfigTable({ gateway: this.gateway, tableKey: 'behavior' });
     const matches = records.filter((record) => textValue(record.fields?.[table.fields.code]) === code);
     if (!matches.length) throw new Error(`行为管理里找不到交易类型：${code}`);
     if (matches.length > 1) throw new Error(`行为管理里交易类型重复：${code}`);
@@ -245,7 +245,7 @@ class V1ReferenceResolver {
     if (!name) return null;
     const table = this.gateway.table('paymentMethod');
     // 与页面/资金页共用同一份配置快照（读失败保留 lastGood；不再每次 listAll）。
-    const records = await getConfigRows({ gateway: this.gateway, tableKey: 'paymentMethod' });
+    const records = await readConfigTable({ gateway: this.gateway, tableKey: 'paymentMethod' });
     const wanted = normalizeText(name);
     const matches = records.filter(
       (record) => normalizeText(textValue(record.fields?.[table.fields.name])) === wanted
@@ -258,7 +258,7 @@ class V1ReferenceResolver {
   async resolveSupplier(name) {
     if (!name) return null;
     const table = this.gateway.table('supplier');
-    const records = await getConfigRows({ gateway: this.gateway, tableKey: 'supplier' });
+    const records = await readConfigTable({ gateway: this.gateway, tableKey: 'supplier' });
     const wanted = normalizeText(name);
     const matches = records.filter(
       (record) => normalizeText(textValue(record.fields?.[table.fields.name])) === wanted

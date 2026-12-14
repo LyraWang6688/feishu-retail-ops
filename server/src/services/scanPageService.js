@@ -33,7 +33,7 @@ const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { createSizeReferenceAccess } = require('./sizeReferenceService');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { createScanReadPolicy } = require('./scanReadPolicy');
 const { createScanProductReadService } = require('./scanProductReadService');
 const { isDelistedRecord, filterActiveProductsFor } = require('./productLifecycle');
@@ -316,7 +316,7 @@ const createScanPageService = (rawGateway, options = {}) => {
    *    没启动的快照永远 `not_ready` ⇒ 调用方**自动回退**到老路径（行为与今天完全一样）。
    */
   // ⭐ 2026-11-09：货品信息不再单独维护 productSnapshot；读取统一走 configTableCache
-  //   （getConfigRows / record_changed 失效 / lastGood）。
+  //   （readConfigTable / record_changed 失效 / lastGood）。
 
   /** 时钟：与 TTL 缓存共用（用例可以注入一个假时钟，两个窗口一起被推进）。 */
   const clock = options.now || Date.now;
@@ -430,7 +430,7 @@ const createScanPageService = (rawGateway, options = {}) => {
 
   const readAllCapped = async (tableKey, cap, requestId) => {
     // 配置表统一走 configTableCache（TTL / record_changed 失效 / lastGood）；非配置表回退 gateway.listAll。
-    const records = await getConfigRows({ gateway, tableKey });
+    const records = await readConfigTable({ gateway, tableKey });
     if (cap > 0 && records.length > cap) {
       logWarn(config.events.limitExceeded, {
         request_id: requestId, table_key: tableKey, records: records.length, limit: cap,

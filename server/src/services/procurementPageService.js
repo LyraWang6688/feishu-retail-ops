@@ -21,7 +21,7 @@ const { isSalesTradeType, tradeTypeCodeFromLabel } = require('../config/salesMov
 const { createProductEnricher } = require('./procurementProductEnricher');
 const { filterActiveProductsFor } = require('./productLifecycle');
 const { logInfo, logWarn } = require('../utils/logger');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { textOf, buildReplenishView } = require('./procurementPageData');
 const { linkedRecordIds } = require('./v1Gateway/cells');
 const { buildNewProductsView } = require('./procurementPageNewProductsData');
@@ -47,7 +47,7 @@ const createProcurementPageService = (options = {}) => {
   const supplierFields = () => (schema.tables?.supplier?.fields) || {};
   const loadSupplierNames = async () => {
     const fields = supplierFields();
-    const rows = await getConfigRows({ gateway, tableKey: 'supplier' });
+    const rows = await readConfigTable({ gateway, tableKey: 'supplier' });
     const map = new Map();
     for (const row of rows || []) {
       const name = textOf(row?.fields?.[fields.name]).trim();
@@ -97,7 +97,7 @@ const createProcurementPageService = (options = {}) => {
   // ── 行为表索引（记录ID → 行为编码）—— 唯一用途：把「销售明细.交易类型」的关联解析成现货/预订 ──
   const loadBehaviorIndex = async () => {
     const fields = (schema.tables?.behavior?.fields) || {};
-    const records = await getConfigRows({ gateway, tableKey: 'behavior' });
+    const records = await readConfigTable({ gateway, tableKey: 'behavior' });
     const index = new Map();
     for (const record of records || []) {
       const code = textOf(record?.fields?.[fields.code]).trim();

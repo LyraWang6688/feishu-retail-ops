@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 
 process.env.FEISHU_V1_BITABLE_APP_TOKEN = process.env.FEISHU_V1_BITABLE_APP_TOKEN || 'app_token_test';
 const { createLarkEventHandlers } = require('../src/routes/larkEvents');
-const { getConfigRows, resetConfigTableCache } = require('../src/services/configTableCache');
+const { readConfigTable, resetConfigReads: resetConfigTableCache } = require('../src/services/mirror');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 
 test('record_changed → 配置表缓存失效，下一次读取重读', async () => {
@@ -20,7 +20,7 @@ test('record_changed → 配置表缓存失效，下一次读取重读', async (
       return [{ record_id: 'rec_pay', fields: { 交易方式: '微信扫码' } }];
     },
   };
-  await getConfigRows({ gateway, tableKey: 'paymentMethod' });
+  await readConfigTable({ gateway, tableKey: 'paymentMethod' });
   assert.equal(reads, 1);
 
   const handlers = createLarkEventHandlers({});
@@ -31,7 +31,7 @@ test('record_changed → 配置表缓存失效，下一次读取重读', async (
   });
   await new Promise((resolve) => setImmediate(resolve));
 
-  await getConfigRows({ gateway, tableKey: 'paymentMethod' });
+  await readConfigTable({ gateway, tableKey: 'paymentMethod' });
   assert.equal(reads, 2, '路由收到 record_changed 后必须失效并重读');
 });
 test('record_changed 货品 ⇒ 扫码页货品单条缓存按 record_id 失效', async () => {

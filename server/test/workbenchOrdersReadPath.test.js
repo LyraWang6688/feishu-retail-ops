@@ -36,7 +36,7 @@ const assert = require('node:assert/strict');
 
 const { SalesFollowupService } = require('../src/services/salesFollowupService');
 const { createPaymentMethodsService } = require('../src/services/paymentMethodsService');
-const { resetConfigTableCache } = require('../src/services/configTableCache');
+const { resetConfigReads: resetConfigTableCache } = require('../src/services/mirror');
 const { createWorkbenchOrdersCache } = require('../src/services/workbenchOrdersCache');
 const { JsonTaskStore } = require('../src/infrastructure/jsonTaskStore');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');

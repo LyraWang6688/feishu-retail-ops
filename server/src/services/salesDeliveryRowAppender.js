@@ -17,7 +17,7 @@
 const path = require('node:path');
 const { textValue } = require('./v1BitableGateway');
 const { JsonTaskStore } = require('../infrastructure/jsonTaskStore');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { createAccessorySaleOrderService, createAccessoryOrderNoCache } = require('./accessorySaleOrderService');
 const { createGiftRecordService } = require('./giftRecordService');
 const { DELIVERY_ROWS } = require('../config/salesDeliveryPage');
@@ -74,7 +74,7 @@ const createSalesDeliveryRowAppender = ({
   const nameOfRows = async (rows) => {
     if (!rows.length) return [];
     const table = gateway.table('accessory');
-    const list = await getConfigRows({ gateway, tableKey: 'accessory' }).catch(() => []);
+    const list = await readConfigTable({ gateway, tableKey: 'accessory' }).catch(() => []);
     const names = new Map((list || []).map((row) => [row.record_id, textValue(row.fields?.[table.fields.name]).trim()]));
     return rows.map((row) => names.get(row.accessoryRecordId) || '');
   };

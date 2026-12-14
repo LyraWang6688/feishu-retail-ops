@@ -25,7 +25,7 @@ const { createAccessorySaleOrderService, createAccessoryOrderNoCache } = require
 const { createGiftRecordService } = require('./giftRecordService');
 const { openCorrectionRows, attachRowLists } = require('./salesCorrectionRows');
 const { syncUnpaidRow } = require('./unpaidRow');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { saleSizeGroups } = require('../views/scanPageRealm');
 const { salesTradeTypeForStock } = require('../config/salesTradeTypePolicy');
 const { SALES_CORRECTION } = require('../config/salesCorrection');
@@ -202,7 +202,7 @@ class SalesCorrectionService {
     const rowsText = rowBook.text;
     const existingAccessoryRows = rowBook.accessoryRows;
     const existingGiftRows = rowBook.giftRows;
-    const behaviorRows = await getConfigRows({ gateway: this.gateway, tableKey: 'behavior' });
+    const behaviorRows = await readConfigTable({ gateway: this.gateway, tableKey: 'behavior' });
     const behaviorFields = this.gateway.table('behavior').fields;
     const codeOfTradeType = (id) => textValue(behaviorRows.find((row) => row.record_id === strictLinkedRecordIds(id)[0])?.fields?.[behaviorFields.code]).trim();
 

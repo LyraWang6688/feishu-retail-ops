@@ -8,7 +8,7 @@
  * 幂等键 = 请求ID；重复调用只回读已有行，不再创建。
  */
 const { textValue } = require('./v1BitableGateway');
-const { getConfigRows } = require('./configTableCache');
+const { readConfigTable } = require('./mirror/configRead');
 const { relation } = require('./v1ReferenceResolver');
 const { personPatch } = require('./personFieldService');
 const { equalsFormula } = require('./bitableFilterFormula');
@@ -51,7 +51,7 @@ class AfterSalesLedgerService {
       return id;
     }
     const code = key === 'exchange' ? AFTER_SALES_LEDGER.codes.exchange : AFTER_SALES_LEDGER.codes.return;
-    const rows = await getConfigRows({ gateway: this.gateway, tableKey: 'behavior' });
+    const rows = await readConfigTable({ gateway: this.gateway, tableKey: 'behavior' });
     const behaviorFields = this.gateway.table('behavior').fields;
     const row = (rows || []).find((item) => String(textValue(item.fields?.[behaviorFields.code])).trim() === code);
     if (!row?.record_id) throw new Error(`售后流水缺少行为记录: ${code}`);

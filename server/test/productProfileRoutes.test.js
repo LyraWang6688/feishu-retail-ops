@@ -7,7 +7,7 @@ const express = require('express');
 process.env.FEISHU_V1_BITABLE_APP_TOKEN = process.env.FEISHU_V1_BITABLE_APP_TOKEN || 'app_test';
 process.env.FEISHU_V1_PRODUCT_VIEW_ID = process.env.FEISHU_V1_PRODUCT_VIEW_ID || 'vew_test';
 const { createWorkbenchProductRoutes } = require('../src/routes/workbench/products');
-const { invalidateConfigTable } = require('../src/services/configTableCache');
+const { markStale: invalidateConfigTable } = require('../src/services/mirror');
 const { resetProductSearchSnapshot } = require('../src/services/productSearchSnapshot');
 
 const listen = (app) => new Promise((resolve) => {

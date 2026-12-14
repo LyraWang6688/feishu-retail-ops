@@ -13,7 +13,7 @@ const express = require('express');
 const { logError } = require('../../utils/logger');
 const { V1BitableGateway, textValue } = require('../../services/v1BitableGateway');
 const { createProductSampleImageCache } = require('../../services/productSampleImageCache');
-const { getConfigRows } = require('../../services/configTableCache');
+const { readConfigTable } = require('../../services/mirror/configRead');
 const { V1_BITABLE_SCHEMA } = require('../../config/v1BitableSchema');
 const { recordUrl } = require('../../utils/feishuLinks');
 const { PRODUCT_PROFILE } = require('../../config/productProfile');
@@ -183,7 +183,7 @@ const createWorkbenchProductRoutes = ({ options = {} } = {}) => {
   router.get('/products/incomplete', async (req, res) => {
     try {
       const q = String(req.query?.q || '').trim().toLowerCase();
-      const rows = await getConfigRows({ gateway: getGateway(), tableKey: 'product' });
+      const rows = await readConfigTable({ gateway: getGateway(), tableKey: 'product' });
       const groups = new Map();
       for (const row of rows) {
         if (isDelistedFields(row?.fields || {})) continue;
@@ -278,7 +278,7 @@ const createWorkbenchProductRoutes = ({ options = {} } = {}) => {
         const items = await searchProductItems(q, req.requestId);
         return res.json({ success: true, query: q, items });
       }
-      const rows = await getConfigRows({ gateway: getGateway(), tableKey: 'product' });
+      const rows = await readConfigTable({ gateway: getGateway(), tableKey: 'product' });
       const all = rows.map(itemOf).filter((item) => item.recordId && item.number);
       const dimensions = [
         {
@@ -312,7 +312,7 @@ const createWorkbenchProductRoutes = ({ options = {} } = {}) => {
   router.get('/products/delisted', async (req, res) => {
     try {
       const q = String(req.query?.q || '').trim().toLowerCase();
-      const rows = await getConfigRows({ gateway: getGateway(), tableKey: 'product' });
+      const rows = await readConfigTable({ gateway: getGateway(), tableKey: 'product' });
       const items = (rows || [])
         .map(itemOf)
         .filter((item) => item.recordId
