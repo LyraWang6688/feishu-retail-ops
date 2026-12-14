@@ -62,6 +62,8 @@ export const SALES_QUERY_PAGE = Object.freeze({
     unpaidLabel: '未收款',
     accessoryIncluded: '其中包括配品销售：',
     methods: '交易方式',
+    methodAmount: '累计金额',
+    methodCount: '累计笔数',
     volumeTitle: '销售数量',
     delivered: '已交付',
     deliveredBy: '已交付',

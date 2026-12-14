@@ -50,25 +50,18 @@ function afterSalesDetailHtml(rows) {
 
 const TABS = Array.isArray(PAGE.texts.tabs) ? PAGE.texts.tabs : [];
 
-function methodsHtml(methods, pendingMethods, revenue) {
-  const max = Math.max(...methods.map((item) => Number(item.amount) || 0), 1);
-  const normal = methods.map((item) => `<div class="sq-bar-row">
-    <span>${escapeHtml(item.method || '未标注方式')}</span>
-    <div class="sq-bar"><i style="width:${Math.max(2, (Number(item.amount) || 0) / max * 100)}%"></i></div>
-    <b>${escapeHtml(amountText(item.amount))} <small>${escapeHtml(`${Number(item.count) || 0} 笔`)}</small></b>
-  </div>`).join('');
-  const pending = (pendingMethods || []).map((item) => `<div class="sq-pending-row">
-    <span>${escapeHtml(item.method || '未标注方式')}</span>
-    <b>${escapeHtml(amountText(item.amount))} <small>${escapeHtml(`${Number(item.count) || 0} 笔`)}</small></b>
-    <em>${escapeHtml(PAGE.texts.pendingExcluded)}</em>
-  </div>`).join('');
-  const rows = normal + pending;
-  if (!rows) return `<p class="sq-empty">${escapeHtml(PAGE.texts.empty)}</p>`;
-  // 2026-12-10（业务负责人）：交易方式也支持横向滚动（和销售明细卡同一套 scroll-hint 机制）。
-  //   长方式名不换行、不省略号 ⇒ 整行变宽，左右滑看全；「待结算」那几行一起放在同一个容器里。
-  return `<div class="sq-methods-scroll scroll-hint-wrap" data-scroll-wrap>
-    <div class="sq-methods-viewport" data-scroll-area><div class="sq-methods-rows">${rows}</div></div>
-  </div>`;
+function methodsHtml(methods) {
+  if (!methods.length) return `<p class="sq-empty">${escapeHtml(PAGE.texts.empty)}</p>`;
+  // 2026-12-14（业务负责人）：交易方式不再用条形图，改成三列表格（方式 / 累计金额 / 累计笔数）。
+  const rows = methods.map((item) => `<tr>
+    <td>${escapeHtml(item.method || '未标注方式')}</td>
+    <td>${escapeHtml(amountText(item.amount))}</td>
+    <td>${Number(item.count) || 0} 笔</td>
+  </tr>`).join('');
+  return `<div class="sq-table-scroll"><table class="sq-table sq-methods-table">
+    <thead><tr><th>${escapeHtml(PAGE.texts.methods)}</th><th>${escapeHtml(PAGE.texts.methodAmount)}</th><th>${escapeHtml(PAGE.texts.methodCount)}</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
 }
 
 function breakdownRows(rows) {
@@ -109,19 +102,16 @@ export function overviewHtml(data) {
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.amountTitle)}</h2></div>
     <div class="sq-top">
       <div class="sq-revenue">
-        <div class="sq-revenue-formula" role="group" aria-label="${escapeHtml(PAGE.texts.netRevenue)} = ${escapeHtml(PAGE.texts.revenue)} − ${escapeHtml(PAGE.texts.refundLabel)}">
-          <div class="formula-row formula-labels">
-            <span>${escapeHtml(PAGE.texts.netRevenue)}</span><em>=</em><span>${escapeHtml(PAGE.texts.revenue)}</span><em>−</em><span>${escapeHtml(PAGE.texts.refundLabel)}</span>
-          </div>
-          <div class="formula-row formula-amounts">
-            <b>${escapeHtml(amountText(netRevenue))}</b><em>=</em><b>${escapeHtml(amountText(revenue))}</b><em>−</em><b>${escapeHtml(amountText(refundAmount))}</b>
-          </div>
+        <div class="sq-revenue-net" role="group" aria-label="${escapeHtml(PAGE.texts.netRevenue)} = ${escapeHtml(PAGE.texts.revenue)} − ${escapeHtml(PAGE.texts.refundLabel)}">
+          <span class="sq-revenue-net-label">${escapeHtml(PAGE.texts.netRevenue)}</span>
+          <b class="sq-revenue-net-value">${escapeHtml(amountText(netRevenue))}</b>
+          <small class="sq-revenue-equation">${escapeHtml(PAGE.texts.revenue)} ${escapeHtml(amountText(revenue))} − ${escapeHtml(PAGE.texts.refundLabel)} ${escapeHtml(amountText(refundAmount))}</small>
         </div>
         <small>${escapeHtml(PAGE.texts.accessoryIncluded)}${escapeHtml(amountText(accessorySales))}</small>
         ${Number(retained.amount || 0) > 0 ? `<small>${escapeHtml(PAGE.texts.retainedLabel)} ${escapeHtml(amountText(retained.amount))}${escapeHtml(PAGE.texts.retainedHint)}</small>` : ''}
         ${excluded.length ? `<small>${escapeHtml(PAGE.texts.excludedLabel)}${escapeHtml(excluded.join(' · '))}</small>` : ''}
       </div>
-      <div class="sq-card"><div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.methods)}</h2></div>${methodsHtml(methods, [], revenue)}</div>
+      <div class="sq-card"><div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.methods)}</h2></div>${methodsHtml(methods)}</div>
     </div>
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.volumeTitle)}</h2></div>
     <div class="sq-volume-cards">

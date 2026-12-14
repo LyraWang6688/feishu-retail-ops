@@ -24,17 +24,17 @@ const summary = (overrides = {}) => ({
   ...overrides,
 });
 
-test('AC-SQ8 销售金额卡：两行等式，三个金额同字号 + 配品/留存/未计入', async () => {
+test('AC-SQ8 销售金额卡：净额主数字 + 第二行小字等式 + 配品/留存/未计入', async () => {
   const { overviewHtml } = await load();
   const html = overviewHtml({ summary: summary() });
-  assert.match(html, /sq-revenue-formula/);
-  assert.match(html, /营业净额<\/span><em>=<\/em><span>营业总额<\/span><em>−<\/em><span>退款/, '第一行标签');
-  assert.match(html, /¥13,030\.7<\/b><em>=<\/em><b>¥13,358\.7<\/b><em>−<\/em><b>¥328/, '第二行三个金额');
+  assert.match(html, /sq-revenue-net-value/, '净额是独立主数字');
+  assert.match(html, /营业净额<\/span>\s*<b class="sq-revenue-net-value">¥13,030\.7<\/b>/, '第一层：净额');
+  assert.match(html, /营业总额 ¥13,358\.7 − 退款 ¥328/, '第二层：小字等式');
   assert.match(html, /其中包括配品销售：¥143\.9/, '配品销售永远显示');
   assert.match(html, /留存款 ¥377（未退，已含在净额里）/, '留存说明');
   assert.match(html, /未计入：未收款 ¥160/, '未收款提示；待结算 0 不出现');
   assert.doesNotMatch(html, /待结算 ¥0/);
-  assert.match(html, /微信扫码/, '交易方式条形图仍在（毛额）');
+  assert.match(html, /微信扫码/, '交易方式表格仍在（毛额）');
 });
 
 test('AC-SQ9 留存/未计入为 0 时隐藏这两行，配品销售仍显示', async () => {
@@ -136,9 +136,10 @@ test('AC-SQ18 交易方式支持横向滚动：长方式名不截断，整行在
       pending_methods: [{ method: '抖音团购券', amount: 50, count: 1 }],
     }),
   });
-  assert.match(html, /sq-methods-scroll/, '交易方式必须在横滑容器里');
-  assert.match(html, /scroll-hint-wrap/, '要复用销售明细那套右侧渐变提示');
-  assert.match(html, /data-scroll-area/, '要有真正的横滑区域');
+  assert.match(html, /sq-methods-table/, '交易方式改成表格');
+  assert.match(html, /累计金额/);
+  assert.match(html, /累计笔数/);
+  assert.doesNotMatch(html, /sq-bar-row/, '条形图已移除');
   assert.match(html, new RegExp(longName), '长方式名不能被截断/省略');
 });
 
