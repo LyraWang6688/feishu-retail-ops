@@ -282,6 +282,23 @@ if (require.main === module) {
     });
   }
 
+  // 2026-12-14：天气记录（Open-Meteo → 「天气记录」表）每日 00:10 后写昨天。
+  try {
+    const { WEATHER } = require('./config/weather');
+    if (String(process.env.WEATHER_SYNC_ENABLED || 'true') !== 'false') {
+      const { createWeatherService } = require('./services/weatherService');
+      const weatherService = createWeatherService({ gateway: new V1BitableGateway() });
+      startShanghaiDailyScheduler({
+        run: () => weatherService.dailyRun(),
+        eventPrefix: 'weather.sync',
+        hour: WEATHER.hour,
+        intervalMs: WEATHER.intervalMs,
+      });
+    }
+  } catch (error) {
+    logWarn('weather.sync.start_failed', { error: String(error?.message || error).slice(0, 200) });
+  }
+
   // ⭐ 2026-11-08（#948）：统一异步任务启动收尾 —— **补发**上一次进程里没发出去的失败通知
   //   （落成 failed 但通知失败/进程退出的）。后台跑、不阻塞启动；异常只 warn（统一层不许把服务搞挂）。
   //   ⚠️ 刻意 require 在 `if (require.main === module)` 内：单测加载 app.js 时**不触发**任何真发送。

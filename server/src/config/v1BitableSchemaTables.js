@@ -137,6 +137,7 @@ const TABLES = {
         updatedAt: Object.freeze({ name: '更新时间', type: 1002, uiType: 'ModifiedTime', writable: false }),
       }),
     },
+    weather: { tableName: '天气记录', tableId: getEnv('FEISHU_V1_WEATHER_TABLE_ID'), fields: { date: '日期', max: '最高温', min: '最低温', mean: '平均温', precip: '降水量', weather: '天气', rainSnow: '是否雨雪', source: '数据来源' } }, // 2026-12-14：Open-Meteo 每日天气（抓取时间＝飞书自动创建时间，代码不写）
     giftRecord: { tableName: '赠品管理', tableId: getEnv('FEISHU_V1_GIFT_RECORD_TABLE_ID'), fields: { gift: '赠品', quantity: '数量', salesEntry: '关联销售' } }, // 2026-12-09：销售赠品逐件落库（赠品=配品记录、数量、关联销售=本单）；「销售日」飞书自动、「价值」公式 ⇒ 代码不写
     productGroup: { tableName: '货品组', tableId: getEnv('FEISHU_V1_PRODUCT_GROUP_TABLE_ID'), fields: { name: '货品组', products: '关联货品', price: '单价', color: '颜色', recordId: '记录ID' } },
     staff: { tableName: '花名册', tableId: getEnv('FEISHU_V1_STAFF_TABLE_ID'), fields: { name: '姓名', role: '角色', active: '在职', attendance: '是否考勤', dailyWage: '日薪' } }, staffRole: { tableName: '角色管理', tableId: getEnv('FEISHU_V1_STAFF_ROLE_TABLE_ID'), fields: { name: '角色', note: '权限说明' } }, attendance: { tableName: '考勤记录', tableId: getEnv('FEISHU_V1_ATTENDANCE_TABLE_ID'), fields: { date: '出勤日', hours: '工时', startAt: '开始时间', endAt: '结束时间', staff: '姓名', staffUser: '考勤人' } },
