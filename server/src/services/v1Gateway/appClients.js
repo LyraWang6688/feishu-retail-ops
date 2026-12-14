@@ -14,7 +14,9 @@ const appClientAccessors = Object.freeze({
   client: Object.freeze({
     configurable: true,
     get() {
-      return this._fixedClient || this.appRouter.getClient();
+      // 2026-12-14：Bitable 调用计数（读/写按天）；镜像命中时不经过 client，天然不计。
+      // eslint-disable-next-line global-require
+      return require('../apiUsageCounter').instrumentClient(this._fixedClient || this.appRouter.getClient());
     },
   }),
   drive: Object.freeze({

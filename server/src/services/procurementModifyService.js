@@ -18,12 +18,6 @@ const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const reject = (code, message) => ({ ok: false, code, message });
 const productIdsOf = (items) => [...new Set(items.map((item) => item.productRecordId).filter(Boolean))];
 
-/** 人员字段的生产形状是 [{ id, name, ... }]；不要只认关联字段的 record_ids。 */
-const personIdsOf = (value) => {
-  if (Array.isArray(value)) return value.flatMap(personIdsOf);
-  if (!value || typeof value !== 'object') return [];
-  return typeof value.id === 'string' && value.id ? [value.id] : [];
-};
 
 const createProcurementModifyService = ({
   gateway, schema, config, purchaseQuery, orderBatches, sizeReferences,
@@ -44,8 +38,12 @@ const createProcurementModifyService = ({
     const batch = await orderBatches.findByBatchNo(wantedBatch);
     if (!batch) return reject('batch_missing', texts.batchNotFound);
     const batchFields = (schema || V1_BITABLE_SCHEMA).tables?.purchaseOrderBatch?.fields || {};
-    const reporters = personIdsOf(batch.fields?.[batchFields.reportedBy]);
-    if (!String(openId || '').trim() || !reporters.includes(String(openId))) {
+    // 2026-12-14：按人判断统一走人员字段配置 + 跨应用映射（不再自己拼 id 集合）。
+    const { personFieldMatches } = require('./personFieldService');
+    const reporterField = batchFields.reportedBy;
+    if (!personFieldMatches({
+      tableKey: 'purchaseOrderBatch', fieldKey: 'reportedBy', value: batch.fields?.[reporterField], operatorOpenId: openId,
+    })) {
       return reject('not_modifiable', texts.notModifiable);
     }
     const currentRows = (await purchaseQuery.listPurchaseRequestsForBatch({ batchNo: wantedBatch }))

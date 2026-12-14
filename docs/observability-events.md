@@ -173,7 +173,7 @@
 | `inventory.sample_candidates.failed` | 2 | src/services/inventory/executeOperation.js<br>src/services/inventory/saleBatch.js |
 | `inventory.sample.promoted` | 1 | src/services/samplePromotionService.js |
 | `inventory.sample.promotion_failed` | 4 | src/services/afterSalesExchangeService.js<br>src/services/salesAsyncWorker.js |
-| `inventory.sample.promotion_skipped` | 2 | src/services/samplePromotionService.js |
+| `inventory.sample.promotion_skipped` | 3 | src/services/salesAsyncWorker.js<br>src/services/samplePromotionService.js |
 | `inventory.season.inherit_failed` | 3 | src/services/inventory/seasonInheritance.js |
 | `inventory.season.scan.applied` | 1 | src/services/seasonAdjustmentService.js |
 

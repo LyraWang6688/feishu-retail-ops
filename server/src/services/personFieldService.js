@@ -11,7 +11,7 @@
  */
 const { person } = require('./v1ReferenceResolver');
 const { blockedOpenIds, personFieldPolicy } = require('../config/personFields');
-const { resolve: resolvePersonOpenId } = require('./personOpenIdMap');
+const { resolve: resolvePersonOpenId, idsOf } = require('./personOpenIdMap');
 
 const normalizeOpenId = (value) => {
   if (typeof value === 'string') return value.trim();
@@ -64,7 +64,24 @@ const personPatch = ({
   return { [fieldKey]: person(id) };
 };
 
+/**
+ * 统一判断：存储的人员值是否包含该操作人（跨应用名空间）。
+ * 未登记字段 / 无操作人 ⇒ false（不猜）。
+ */
+const personFieldMatches = ({ tableKey, fieldKey, value, operatorOpenId } = {}) => {
+  const policy = personFieldPolicy(tableKey, fieldKey);
+  if (!policy) return false;
+  const expected = idsOf(operatorOpenId);
+  if (!expected.size) return false;
+  for (const id of existingIds(value)) {
+    if (expected.has(id)) return true;
+    for (const alias of idsOf(id)) if (expected.has(alias)) return true;
+  }
+  return false;
+};
+
 module.exports = {
+  personFieldMatches,
   normalizeOpenId,
   appendPerson,
   isPersonOpenId,

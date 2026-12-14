@@ -65,6 +65,14 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
     var buttons = document.querySelectorAll('button[type="submit"]');
     for (var i = 0; i < buttons.length; i += 1) buttons[i].disabled = disabled;
   }
+  function reportBlocked(reason) {
+    try {
+      var base = window.location.pathname.split('/').slice(0, 2).join('/');
+      var url = base + '/ui-tap?target=' + encodeURIComponent('submit:blocked_' + reason)
+        + '&page=scan&tap_id=block-' + Date.now() + '&since_ms=0';
+      if (navigator.sendBeacon) navigator.sendBeacon(url);
+    } catch (error) { /* diagnostic only */ }
+  }
   function show(label) {
     var node = overlayOf();
     textNode(node).textContent = label || '';
@@ -82,6 +90,8 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
     if (!form || String(form.tagName || '').toUpperCase() !== 'FORM') return null;
     var submitter = event.submitter || null;
     if (submitter) return submitter.getAttribute('data-progress-submit') === '1' ? form : null;
+    // 2026-12-14: no submitter (old webview) -> let the browser submit natively;
+    //   native submission keeps the tapped button action (submit_order / add_line).
     return form.getAttribute('data-view') === 'payment-pay' ? form : null;
   }
   function deliver(response) {
@@ -91,23 +101,40 @@ var SUBMIT_FAILURE_TEXT = ${JSON.stringify(String(failureText || ''))};
     });
   }
   document.addEventListener('submit', function (event) {
-    if (busy) { event.preventDefault(); return; }
+    // 2026-12-14: a stuck earlier attempt must not swallow every later tap silently.
+    if (busy) { event.preventDefault(); reportBlocked('busy'); show(SUBMIT_FAILURE_TEXT); return; }
     var form = progressFormOf(event);
     if (!form) return;
     if (!window.fetch || !window.FormData) return;
     event.preventDefault();
     var submitter = event.submitter || null;
     show((submitter && submitter.getAttribute('data-submit-feedback')) || '');
-    var body = new FormData(form);
-    if (submitter && submitter.name) body.append(submitter.name, submitter.value || '');
+    var body;
+    try {
+      body = new FormData(form);
+      if (submitter && submitter.name) body.append(submitter.name, submitter.value || '');
+    } catch (error) {
+      reportBlocked('form');
+      hide();
+      show(SUBMIT_FAILURE_TEXT);
+      return;
+    }
     // ⚠️ Do NOT read the clobbered action property: two submit buttons are named
     //    "action" (native name=value), so it becomes a RadioNodeList and the POST goes
     //    to /r/[object RadioNodeList] (unknown_action). Read the attribute instead.
     var action = form.getAttribute('action') || window.location.href;
+    var controller = window.AbortController ? new window.AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 45000) : null;
     fetch(action, {
-      method: 'POST', body: body, credentials: 'same-origin'
-    }).then(deliver).catch(function () {
+      method: 'POST', body: body, credentials: 'same-origin',
+      signal: controller ? controller.signal : undefined,
+    }).then(function (response) {
+      if (timer) clearTimeout(timer);
+      return deliver(response);
+    }).catch(function (error) {
       // 2026-10-27: do NOT resubmit automatically; avoid two POSTs from one click.
+      reportBlocked(error && error.name === 'AbortError' ? 'timeout' : 'network');
+      if (timer) clearTimeout(timer);
       hide();
       show(SUBMIT_FAILURE_TEXT);
     });

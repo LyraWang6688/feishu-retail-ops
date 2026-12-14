@@ -87,7 +87,8 @@ const renderGroupPickerPage = (group, options = {}) => {
     const noStock = Number(member.total) <= 0;
     const href = from === 'after_sales'
       ? GROUP_SCAN_PAGE.afterSalesPage + '?productRecordId=' + encodeURIComponent(member.recordId)
-      : '/r/' + encodeURIComponent(member.recordId) + '?from=' + encodeURIComponent(from);
+      : '/r/' + encodeURIComponent(member.recordId) + '?from=' + encodeURIComponent(from)
+        + (GROUP_SCAN_PAGE.passGroupParam && group?.recordId ? '&group=' + encodeURIComponent(group.recordId) : '');
     const note = noStock ? '<span class="tag">' + esc(t.memberNoStock) + '</span>' : '';
     return '<a class="member-link" href="' + esc(href) + '"><span><strong>' + esc(member.number || member.itemNo || member.recordId) + '</strong>' + (member.color ? '<span class="muted"> · ' + esc(member.color) + '</span>' : '') + '</span><span>' + note + '<span class="muted">' + esc(member.total) + ' ' + esc(t.unit) + '</span></span></a>';
   }).join('');

@@ -183,11 +183,22 @@ const createSalesAsyncWorker = ({
       }
       const replacements = Array.isArray(result?.stock?.sampleReplacements) ? result.stock.sampleReplacements : [];
       for (const item of replacements) {
-        const chosen = String(item?.samplePromotionSize || '').trim();
-        if (!chosen) continue;
+        const chosenRaw = String(item?.samplePromotionSize || '').trim();
+        if (!chosenRaw) continue;
+        // 2026-12-14：必须显式带目标货品（productRecordId:size）；
+        //   不再回退到当前货品 —— 组模式下补的是「尺码所属的那个货品」。
+        const matched = /^([A-Za-z0-9]+):([1-9]\d*)$/.exec(chosenRaw);
+        if (!matched) {
+          logger.logWarn('inventory.sample.promotion_skipped', {
+            reason: 'missing_target_product', value: chosenRaw,
+            sales_detail_record_id: item.salesDetailRecordId, request_id: job.job_id,
+          });
+          continue;
+        }
+        const chosen = matched[2];
         try {
           const out = await samplePromotionOf().promote({
-            productRecordId: item.productRecordId,
+            productRecordId: matched[1],
             size: chosen,
             salesDetailRecordId: item.salesDetailRecordId,
             salesEntryRecordId: item.salesEntryRecordId || '',
@@ -196,7 +207,7 @@ const createSalesAsyncWorker = ({
           });
           if (out && out.ok === false) {
             logger.logWarn('inventory.sample.promotion_failed', {
-              job_id: job.job_id, product_record_id: item.productRecordId, size: chosen,
+              job_id: job.job_id, product_record_id: matched[1], size: chosen,
               sales_detail_record_id: item.salesDetailRecordId, reason: out.code || 'failed',
             });
           }

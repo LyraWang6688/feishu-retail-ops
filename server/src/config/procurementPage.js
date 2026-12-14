@@ -127,7 +127,7 @@ const buildProcurementPageConfig = (env = process.env) => {
       detailLabel: '采购修改明细',
       texts: Object.freeze({
         batchMissing: '缺少报货批次号',
-        notModifiable: '只能修改当前登录人今天提交、且未到货的采购批次',
+        notModifiable: '只能修改本人提交、且未到货的采购批次',
         batchNotFound: '找不到这个采购批次',
         emptyBatch: '至少要保留一件货品',
         supplierMismatch: '修改批次不能加入其他供应商的货品',
