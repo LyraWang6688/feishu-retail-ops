@@ -58,7 +58,7 @@ const {
 const { salesTradeTypeForStock } = require('../../config/salesTradeTypePolicy');
 const { SCAN_WRITE } = require('../../config/scanWrite');
 const { createScanSessionService } = require('../scanSessionService');
-// ⭐ 2026-10-29：收款方式统一走 configTableCache（事件失效 + TTL + lastGood），
+// ⭐ 2026-10-29：收款方式统一走 本地镜像配置读（事件失效 + TTL + lastGood），
 //   不再保留本文件自己的短 TTL 缓存。
 const { readConfigTable } = require('../mirror/configRead');
 // ⭐ 2026-10-18（第 4 步提速 · 文件大小门禁）：只读引用缓存 / 交付那一步 / 一次收口接线
@@ -236,7 +236,7 @@ const createScanWriteService = (options = {}) => {
    *   **不再**来自环境变量清单（`SCAN_SALE_PAYMENT_METHODS` 只留给单测注入 ✓）。
    * 🔴 与 `listAccessories` 的**唯一不同**：读不到 ⇒ **抛**（不吞 ✗）——
    *   她的口径是"**不许静默回落**"：宁可不渲染这一页，也不给她一个**少了几项**的下拉。
-   * 形状照抄 `listAccessories`：`options.listPaymentMethods` 可注入（单测）· 统一 configTableCache · 记 warn ✓
+   * 形状照抄 `listAccessories`：`options.listPaymentMethods` 可注入（单测）· 统一 本地镜像配置读 · 记 warn ✓
    */
   const listPaymentMethods = async () => {
     if (typeof options.listPaymentMethods === 'function') return options.listPaymentMethods();

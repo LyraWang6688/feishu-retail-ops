@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * 2026-12-14：配置表读取统一到本地镜像（替代 configTableCache / readConfigTable）。
+ * 2026-12-14：配置表读取统一到本地镜像（替代 本地镜像配置读 / readConfigTable）。
  * 镜像层按 TTL 懒刷新；fresh 强制刷新；同一张表 single-flight；普通读失败保留旧镜像，
  * fresh 失败必须抛错（不拿旧配置写库）。
  */

@@ -8,7 +8,7 @@ const WORKBENCH_NOTIFICATIONS = Object.freeze({
   // 花名册「角色」里出现这个名字 ⇒ 超级管理员（可看所有人的通知）。
   superAdminRoleName: '超级管理员',
   levels: Object.freeze({ info: '信息', warning: '提醒', error: '故障' }),
-  imageTitles: Object.freeze({ purchase: '采购申请', modify: '采购修改', purchaseReturn: '采购退货', modifiedNote: '已修改' }),
+  imageTitles: Object.freeze({ purchase: '采购申请', modify: '采购修改', purchaseReturn: '采购退货', modifiedNote: '已修改', acceptedNote: '已验收' }),
   texts: Object.freeze({
     title: '消息通知',
     empty: '还没有通知',

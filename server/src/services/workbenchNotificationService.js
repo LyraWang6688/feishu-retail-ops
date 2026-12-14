@@ -132,6 +132,25 @@ const createWorkbenchNotificationService = (options = {}) => {
     save(state);
     return item;
   };
+  /** 给同一批次的通知追加一张图（验收单）：保留原有采购单图片。 */
+  const appendBatchImage = ({ batchNo = '', name = '', buffer = null, note = '' } = {}) => {
+    const key = String(batchNo || '').trim();
+    if (!key || !Buffer.isBuffer(buffer)) return null;
+    const state = load() || empty();
+    const item = [...state.items].reverse().find((row) => String(row.batchNo || '') === key);
+    if (!item) return null;
+    const dir = imageDirOf(item.id);
+    fs.mkdirSync(dir, { recursive: true });
+    const safe = safeImageName(name || 'image.png');
+    const file = String((item.images || []).length + 1) + '-' + safe;
+    fs.writeFileSync(path.join(dir, file), buffer);
+    item.images = [...(item.images || []), { name: safe, file, addedAt: now() }];
+    item.updatedAt = now();
+    item.updateNote = String(note || '').slice(0, 60);
+    save(state);
+    return item;
+  };
+
   const listFor = ({ openId = '', name = '', isSuperAdmin = false, limit = 50 } = {}) => {
     purgeExpiredImages();
     const state = load() || empty();
@@ -163,7 +182,7 @@ const createWorkbenchNotificationService = (options = {}) => {
   const unreadCount = ({ openId = '', name = '', isSuperAdmin = false } = {}) => listFor({ openId, name, isSuperAdmin, limit: max })
     .filter((item) => !item.readBy.includes(String(openId || name || '').trim())).length;
 
-  return { add, listFor, markRead, unreadCount, upsertBatchImages, purgeExpiredImages, imageDirOf, file };
+  return { add, listFor, markRead, unreadCount, upsertBatchImages, appendBatchImage, purgeExpiredImages, imageDirOf, file };
 };
 
 let shared = null;

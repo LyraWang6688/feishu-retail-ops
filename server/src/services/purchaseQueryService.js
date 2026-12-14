@@ -132,7 +132,7 @@ const createPurchaseQueryService = (gateway, options = {}) => {
       cachedListAll('purchaseOrderBatch', () => pageRead.read('purchase_query_batch', () => gateway.listAll('purchaseOrderBatch', { retry: false }))),
       // ⚠️ 第 4 张（行为管理）也要缓存 ⇒ 否则"第二次快"不成立 ✗（4 张里漏 1 张 = 白等 ✗）
       readConfigTable({ gateway, tableKey: 'behavior' }),
-      // ⭐ 2026-11-09（验收页按供应商分组）：供应商名称取自「供应商管理」（configTableCache ✓）
+      // ⭐ 2026-11-09（验收页按供应商分组）：供应商名称取自「供应商管理」（本地镜像配置读 ✓）
       readConfigTable({ gateway, tableKey: 'supplier' }),
       // 「报货信息」的「采购行为」是关联「行为管理」：采购申请与采购退货写在同一张表里，
       // 查询直接投影 behavior_code / behavior_name；调用方按编码精确筛选。

@@ -3,7 +3,7 @@
 /**
  * 收款方式候选：**唯一数据源 = 「收款方式管理」表**（只读 ✓ 不写表 ✗）。
  *
- * 读取统一走 `configTableCache.readConfigTable()`：
+ * 读取统一走 `本地镜像配置读.readConfigTable()`：
  *   · TTL 内复用同一份快照；
  *   · 飞书 record_changed 命中配置表 ⇒ `invalidateConfigTable` 后下一次重读；
  *   · 读失败返回 lastGood；从未成功过才抛。

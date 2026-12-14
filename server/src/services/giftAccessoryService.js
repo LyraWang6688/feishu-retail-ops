@@ -4,7 +4,7 @@
  * 「其他配品」里勾选了「配品」的候选清单（资金页赠品下拉）。
  *
  * 口径（2026-11-11）：赠品候选只缓存「赠品 = true」的记录，未勾选的不进入
- * 赠品缓存；缓存仍走统一 configTableCache（24h TTL、lastGood），
+ * 赠品缓存；缓存仍走统一 本地镜像配置读（24h TTL、lastGood），
  * 「其他配品」record_changed 时同时失效 `giftAccessory`。
  *
  * 只读：本模块不写飞书。
