@@ -261,9 +261,17 @@ const saleFormHtml = (view, write, page = {}, config = SCAN_PAGE) => {
       const key = String(cell?.key ?? '');
       return sum + (key === SAMPLE_PROMOTION.texts.tagDoorbox || key === '' ? Number(cell?.count || 0) : 0);
     }, 0);
-  const sampleCandidates = (Array.isArray(view?.rows) ? view.rows : [])
+  // 2026-12-14：候选值必须带 productRecordId（组模式下是组内成员货品；单品模式是当前货品）。
+  const derivedCandidates = (Array.isArray(view?.rows) ? view.rows : [])
     .filter((row) => !row?.unknown_size && Number(row?.total) > 0 && promotableCountOf(row) > 0)
-    .map((row) => String(row.size_text));
+    .map((row) => ({
+      productRecordId: String(view?.product_record_id || ''),
+      size: String(row.size_text),
+      itemNo: String(view?.item_no || view?.number || ''),
+    }));
+  const sampleCandidates = Array.isArray(write?.sampleCandidates)
+    ? write.sampleCandidates
+    : derivedCandidates.filter((candidate) => candidate.productRecordId);
   // 2026-10-29：销售页只有一种加货文案，不随本单是否已有货品变化。
   const addLineLabel = t.addAnotherButton;
   // ══════════════════════════════════════════════════════════════════════════

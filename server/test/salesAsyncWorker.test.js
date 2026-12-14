@@ -259,17 +259,17 @@ test('2026-11-18：销售成功后按 sampleReplacements 补样品；补样品�
       failed: 0,
       sampleReplacements: [{
         salesDetailRecordId: 'd1', salesEntryRecordId: 's1', productRecordId: 'p1', sampleConsumedQuantity: 1,
-        samplePromotionSize: '41',
+        samplePromotionSize: 'p1:41',
       }],
     },
   });
   try {
     const samplePayload = payload();
-    samplePayload.lines[0].samplePromotionSize = '41';
+    samplePayload.lines[0].samplePromotionSize = 'p1:41';
     const a = await h.worker.enqueue({ submitKey: 'scan_sale:s:sample', payload: samplePayload });
     const done = await h.worker.process(a.job.job_id);
     assert.equal(done.status, STATUS.succeeded);
-    assert.equal(h.calls.lines[0].sample_promotion_size, '41',
+    assert.equal(h.calls.lines[0].sample_promotion_size, 'p1:41',
       'payload 里的选择要按会话行字段 sample_promotion_size 落盘');
     assert.equal(h.calls.lines[0].samplePromotionSize, undefined,
       '不再写驼峰字段（写驼峰会让交付侧读不到，补样品静默跳过）');
@@ -280,7 +280,7 @@ test('2026-11-18：销售成功后按 sampleReplacements 补样品；补样品�
 
     const failing = make({
       samplePromotion: { async promote() { throw new Error('promotion boom'); } },
-      stock: { failed: 0, sampleReplacements: [{ salesDetailRecordId: 'd1', productRecordId: 'p1', samplePromotionSize: '41' }] },
+      stock: { failed: 0, sampleReplacements: [{ salesDetailRecordId: 'd1', productRecordId: 'p1', samplePromotionSize: 'p1:41' }] },
     });
     try {
       const b = await failing.worker.enqueue({ submitKey: 'scan_sale:s:sample-fail', payload: payload() });

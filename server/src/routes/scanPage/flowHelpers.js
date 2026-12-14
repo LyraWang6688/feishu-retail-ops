@@ -11,7 +11,7 @@
 const { postContextQuery } = require('../../services/scanFlowService');
 
 const createFlowHelpers = ({
-  DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods, config, fillWriteText, logError, logInfo, logWarn, markRealmUsed, openIdOf, postActionFor, realmOfAction, respondWriteFailure, router, writeConfig, writeService,
+  DEFAULT_REALM, arrival, backTargetFor, buildPaymentRows, candidatePaymentMethods, config, fillWriteText, gateway, logError, logInfo, logWarn, markRealmUsed, openIdOf, postActionFor, realmOfAction, respondWriteFailure, router, writeConfig, writeService,
 }) => {
     // 🔴 2026-12-07：扫码采购退货的「多货品提交」（`submitMultiItemOrder`，含按供应商拆批 /
     //   卖完下架 / 后台那一跑）随整条扫码退货链退场删除 —— 它唯一的调用方是已删除的
@@ -46,7 +46,25 @@ const createFlowHelpers = ({
       const flowId = String(req.query?.flow || 'sales');
       const showSaleDraft = realm === 'sales' && flowId === 'sales';
       const lines = showSaleDraft ? (session?.sale?.lines || []) : [];
+      // 2026-12-14：组模式下补样品候选按整组算（配置驱动；没有组参数 ⇒ null，走原逻辑）。
+      const groupParam = String(require('../../config/samplePromotion').SAMPLE_PROMOTION.candidates?.groupParam || 'group');
+      const groupId = String(req.query?.[groupParam] || '').trim();
+      let sampleCandidates = null;
+      if (realm === 'sales' && groupId && gateway) {
+        try {
+          const { createProductGroupStockService } = require('../../services/productGroupStockService');
+          const { groupSampleCandidates } = require('../../services/samplePromotionCandidates');
+          sampleCandidates = await groupSampleCandidates({
+            groupService: createProductGroupStockService({ gateway }),
+            groupId,
+            currentProductId: view.product_record_id,
+          });
+        } catch (error) {
+          logWarn(writeConfig.events.failed, { request_id: req.requestId, reason: 'sample_candidates_failed', error: String(error?.message || error).slice(0, 200) });
+        }
+      }
       return {
+        sampleCandidates,
         enabled: true,
         saleEnabled: writeConfig.sale.enabled !== false,
         texts,
@@ -56,7 +74,8 @@ const createFlowHelpers = ({
         postAction: (() => {
           const base = postActionFor(backTargetFor(req, view.number), realm);
           const flowQuery = postContextQuery(req.query);
-          return flowQuery ? `${base}${base.includes('?') ? '&' : '?'}${flowQuery}` : base;
+          const q = flowQuery ? `${base.includes('?') ? '&' : '?'}${flowQuery}` : '';
+          return groupId ? `${base}${q}${(q || base.includes('?')) ? '&' : '?'}${groupParam}=${encodeURIComponent(groupId)}` : `${base}${q}`;
         })(),
         sizes,
         draft: { lines },

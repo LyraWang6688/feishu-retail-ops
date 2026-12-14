@@ -27,6 +27,8 @@ const GROUP_SCAN_PAGE = Object.freeze({
     memberNoStock: '无库存',
     memberNoAction: '暂无可操作',
   }),
+  // 2026-12-14：从组选择成员进销售页时，把组 id 带过去（补样品候选按整组算）。
+  passGroupParam: true,
   // 组库存页 → 单双调整：带上具体 productRecordId，并带回组库存页。
   adjustmentUrl: '/workbench/?module=inventory&page=inventory-adjust',
   // 售后不是扫码页领域；选完货品直接进既有售后落地页。
