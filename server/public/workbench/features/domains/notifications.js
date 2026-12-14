@@ -111,11 +111,25 @@ export const createWorkbenchNotificationsModule = () => {
         const message = host.querySelector('[data-wn-save-msg]');
         if (!image?.url) return;
         button.disabled = true;
+        const originalText = button.textContent;
+        button.textContent = '保存中…';
+        let local = button.parentElement?.querySelector('[data-wn-save-local]');
+        if (!local && button.parentElement) {
+          local = document.createElement('span');
+          local.className = 'wn-save-msg';
+          local.setAttribute('data-wn-save-local', '');
+          button.parentElement.appendChild(local);
+        }
+        if (local) { local.hidden = true; local.textContent = ''; }
         try {
           await saveImageToAlbum(image.url);
-          if (message) { message.hidden = false; message.textContent = '已保存到相册'; }
+          button.textContent = '已保存到相册';
+          if (local) { local.hidden = false; local.textContent = '已保存'; }
         } catch (error) {
-          if (message) { message.hidden = false; message.textContent = error?.message || '保存失败'; }
+          button.textContent = originalText;
+          const detail = String(error?.errMsg || error?.message || error || '未知错误');
+          if (local) { local.hidden = false; local.textContent = '保存失败：' + detail; }
+          if (message) { message.hidden = false; message.textContent = '保存失败：' + detail; }
         } finally {
           button.disabled = false;
         }
