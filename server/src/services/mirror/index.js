@@ -11,8 +11,10 @@ const path = require('node:path');
 const { createMirrorStore } = require('./mirrorStore');
 const { MIRROR_TABLE_KEYS } = require('../../config/mirrorTables');
 const { logWarn } = require('../../utils/logger');
+const { createConfigReader } = require('./configRead');
 
 let shared = null;
+let configReader = null;
 let failedAt = 0;
 const RETRY_AFTER_MS = 30 * 1000;
 
@@ -39,6 +41,12 @@ const getMirror = (options = {}) => {
   }
 };
 
-const resetMirror = () => { shared = null; failedAt = 0; };
+const resetMirror = () => { shared = null; configReader = null; failedAt = 0; };
+const reader = () => { if (!configReader) configReader = createConfigReader(); return configReader; };
 
-module.exports = { getMirror, resetMirror, mirrorDir };
+module.exports = {
+  getMirror, resetMirror, mirrorDir,
+  readTable: (tableKey, options) => reader().readTable(tableKey, options),
+  refreshTable: (tableKey) => reader().refreshTable(tableKey),
+  markStale: (tableKey) => reader().markStale(tableKey),
+};

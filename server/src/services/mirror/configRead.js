@@ -1,0 +1,70 @@
+'use strict';
+
+/**
+ * 2026-12-14：配置表读取统一到本地镜像（替代 configTableCache / getConfigRows）。
+ * 镜像层按 TTL 懒刷新；fresh 强制刷新；同一张表 single-flight；普通读失败保留旧镜像，
+ * fresh 失败必须抛错（不拿旧配置写库）。
+ */
+const { configTableTtlMs } = require('../../config/configTables');
+const { logWarn } = require('../../utils/logger');
+
+const createConfigReader = (options = {}) => {
+  const getMirrorStore = options.getMirror || (() => require('./index').getMirror());
+  const gateway = options.gateway || null;
+  const now = options.now || (() => Date.now());
+  const ttlOf = options.ttlOf || configTableTtlMs;
+  const lastAt = new Map();
+  const inflight = new Map();
+
+  const rawGateway = () => {
+    if (gateway) return gateway;
+    // eslint-disable-next-line global-require
+    const { V1BitableGateway } = require('../v1BitableGateway');
+    return new V1BitableGateway({ mirrorBypass: true });
+  };
+
+  const refreshTable = async (tableKey) => {
+    const key = String(tableKey || '').trim();
+    if (inflight.has(key)) return inflight.get(key);
+    const run = (async () => {
+      const rows = await rawGateway().listAll(key);
+      const mirror = getMirrorStore();
+      if (mirror) {
+        mirror.upsertMany(key, rows || []);
+        mirror.flush();
+      }
+      lastAt.set(key, now());
+      return rows || [];
+    })();
+    inflight.set(key, run);
+    try { return await run; } finally { inflight.delete(key); }
+  };
+
+  const markStale = (tableKey) => { lastAt.delete(String(tableKey || '')); };
+
+  const readTable = async (tableKey, { fresh = false } = {}) => {
+    const key = String(tableKey || '').trim();
+    const mirror = getMirrorStore();
+    const count = mirror ? mirror.count(key) : 0;
+    const at = now();
+    const ttl = Number(ttlOf(key)) || 0;
+    const expired = !lastAt.has(key) || ttl <= 0 || at - Number(lastAt.get(key)) >= ttl;
+    if (fresh || expired) {
+      try {
+        return await refreshTable(key);
+      } catch (error) {
+        if (fresh) throw error;
+        if (mirror && count > 0) {
+          logWarn('mirror.config.stale_used', { table_key: key, error: String(error?.message || error).slice(0, 200) });
+          return mirror.listAll(key) || [];
+        }
+        throw error;
+      }
+    }
+    return mirror.listAll(key) || [];
+  };
+
+  return { readTable, refreshTable, markStale };
+};
+
+module.exports = { createConfigReader };
