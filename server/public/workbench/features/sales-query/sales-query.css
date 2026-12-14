@@ -182,7 +182,8 @@
 .sq-preorder-empty { margin:0; color:var(--text-muted); font-size:var(--font-size-sm); }
 .sq-preorder-list { display:grid; gap:6px; }
 .sq-preorder-row { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); }
-.sq-preorder-main { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; }
+/* 2026-12-14（业务负责人）：单号固定第一行、商品信息固定第二行，避免"有时一行有时两行"。 */
+.sq-preorder-main { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
 .sq-preorder-main span { color:var(--text-secondary); font-size:var(--font-size-sm); }
 .sq-preorder-times { display:flex; flex-wrap:wrap; gap:10px; color:var(--text-muted); font-size:var(--font-size-xs); }
 .sq-preorder-tag { color:var(--danger); }
