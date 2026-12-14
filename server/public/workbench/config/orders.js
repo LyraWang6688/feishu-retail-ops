@@ -171,6 +171,7 @@ export const ARRIVAL_FULL_TEXTS = {
   summaryExpected: '应到 {count} 双',
   summaryActual: '实到 {count} 双',
   summaryExtra: '多到 {count} 双',
+  summaryAmount: '金额 ¥{amount}',
   bottomArrival: '到货',
   addSize: '＋ 添加尺码',
   customSizeLabel: '尺码',

@@ -116,6 +116,7 @@ const createPurchaseQueryService = (gateway, options = {}) => {
         supplier_record_id: supplierIds[0] || '',
         product_item_no: product ? asText('product', product, 'itemNo') : '',
         product_color: product ? asText('product', product, 'color') : '',
+        product_cost: product ? asNumber(product.fields?.[V1_BITABLE_SCHEMA.tables.product.fields.cost]) : 0,
         ...(product && isDelistedRecord(product) ? { product_delisted: true, product_delisted_label: PRODUCT_LIFECYCLE.labels.delisted } : {}),
         supplier_name: supplierIds[0] ? asText('supplier', supplierMap.get(supplierIds[0]), 'name') : '',
         arrival_created_at: asNumber(batch?.fields?.[V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields.createdAt]),
@@ -173,6 +174,7 @@ const createPurchaseQueryService = (gateway, options = {}) => {
         //   · 采购页显示的是「货号 · 颜色」⇒ 这里另补两个**只读**字段给明细分组用。
         product_item_no: product ? asText('product', product, 'itemNo') : '',
         product_color: product ? asText('product', product, 'color') : '',
+        product_cost: product ? asNumber(product.fields?.[V1_BITABLE_SCHEMA.tables.product.fields.cost]) : 0,
         ...(product && isDelistedRecord(product) ? { product_delisted: true, product_delisted_label: PRODUCT_LIFECYCLE.labels.delisted } : {}),
         supplier_name: supplierIds[0]
           ? asText('supplier', supplierMap.get(supplierIds[0]), 'name') : '',

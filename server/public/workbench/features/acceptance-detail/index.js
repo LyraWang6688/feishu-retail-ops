@@ -165,8 +165,10 @@ export function mountPurchaseAcceptanceDetail(host) {
     let expected = 0;
     let actual = 0;
     let extra = 0;
+    let amount = 0;
     for (const row of state.rows) {
       const quantity = Number(row.actual || 0);
+      amount += quantity * (Number(row.cost) || 0);
       if (row.custom) {
         extra += quantity;
       } else {
@@ -176,12 +178,16 @@ export function mountPurchaseAcceptanceDetail(host) {
         extra += Math.max(0, quantity - declared);
       }
     }
-    return { expected, actual, extra, arrival: actual + extra };
+    return { expected, actual, extra, arrival: actual + extra, amount };
   };
   const summaryHtmlOf = (totals) => [
     fill(ARRIVAL_FULL_TEXTS.summaryExpected, { count: totals.expected }),
     fill(ARRIVAL_FULL_TEXTS.summaryActual, { count: totals.actual }),
     fill(ARRIVAL_FULL_TEXTS.summaryExtra, { count: totals.extra }),
+    // 2026-12-14：验收摘要追加金额 = Σ(实到数量 × 货品成本)。
+    fill(ARRIVAL_FULL_TEXTS.summaryAmount || '', {
+      amount: (Number(totals.amount) || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    }),
   ].map((text) => '<span>' + escapeHtml(text) + '</span>').join(' / ');
   const renderPreview = () => {
     const totals = totalsOf();
@@ -250,6 +256,7 @@ export function mountPurchaseAcceptanceDetail(host) {
       size: '',
       declared: 0,
       actual: 1,
+      cost: Number(parent.cost) || 0,
       custom: true,
       needsSampleChoice: parent.needsSampleChoice,
     };
@@ -459,6 +466,7 @@ export function mountPurchaseAcceptanceDetail(host) {
         size: String(input.size ?? ''),
         declared: Number(input.quantity || 0),
         actual: Number(input.quantity || 0),
+        cost: Number(input.cost) || 0,
         custom: false,
         needsSampleChoice: input.needs_sample_choice === true,
         hasStock: input.has_stock === true,
