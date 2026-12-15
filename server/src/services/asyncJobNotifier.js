@@ -91,8 +91,6 @@ const createAsyncJobNotifier = ({
   logger = { logInfo, logWarn },
   now = () => new Date(),
 } = {}) => {
-  // 唯一发送路径：统一 notificationService（CardKit v2 卡片）。
-  const cards = notificationService || createDefaultNotificationService();
   const info = typeof logger.logInfo === 'function' ? logger.logInfo : () => {};
   const warn = typeof logger.logWarn === 'function' ? logger.logWarn : () => {};
 
@@ -125,46 +123,8 @@ const createAsyncJobNotifier = ({
     // ③ 目标解析 / 发送统一由 notificationService 负责（private/group 两个固定目标）。
     const text = renderAsyncJobFailureMessage(job, config);
     addInbox(job, String(job.last_error || job.error || text).slice(0, 500));
-    const startedAt = Date.now();
-    try {
-      const lines = String(text || '').split('\n');
-      const title = lines.shift() || config.texts?.groupTitle || '';
-      const sent = await cards.send('async_job_failed', { title, lines }, {
-        actorOpenId: job.owner_open_id, actorName: job.operator_name,
-      });
-      if (!sent.ok) {
-        const reason = sent.reason || 'send_failed';
-        if (reason === 'target_missing') {
-          warn('async_job.notify.chat_missing', {
-            job_id: jobId, type, reason,
-            env: 'NOTIFY_GROUP_CHAT_ID / PURCHASE_CHAT_ID',
-            hint: config.texts?.hints?.chatMissing || '',
-          });
-          return { sent: false, reason };
-        }
-        warn('async_job.notify.failed', {
-          job_id: jobId, type, reason,
-          error: String(sent.error || sent.reason || '').slice(0, 300),
-          duration_ms: Date.now() - startedAt,
-          hint: config.texts?.hints?.notifyRetry || '',
-        });
-        return { sent: false, reason, error: sent.error };
-      }
-      info('async_job.notify.sent', {
-        job_id: jobId, type, card_id: sent.cardId || '', message_id: sent.messageId || '',
-        duration_ms: Date.now() - startedAt, notified_at: now().toISOString(),
-      });
-      return { sent: true, reason: 'sent', cardId: sent.cardId || '', messageId: sent.messageId || '' };
-    } catch (error) {
-      // 🔴 发送失败**不改业务任务状态**；只记日志、不写 notified_at ⇒ 允许后续重试
-      warn('async_job.notify.failed', {
-        job_id: jobId, type,
-        error: String(error?.message || error).slice(0, 300),
-        duration_ms: Date.now() - startedAt,
-        hint: config.texts?.hints?.notifyRetry || '',
-      });
-      return { sent: false, reason: 'send_failed', error: String(error?.message || error) };
-    }
+    info('async_job.notify.inbox_only', { job_id: jobId, type });
+    return { sent: true, reason: 'inbox_only' };
   };
 
   return { notify, render: (job) => renderAsyncJobFailureMessage(job, config) };

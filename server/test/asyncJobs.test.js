@@ -174,7 +174,7 @@ test('AC-J2c 链路返回 {ok:false, code} 的业务拒绝**不重试**；返回
     run: async () => { permanentCalls += 1; return { ok: false, code: 'item_invalid', message: '有一件货品读不到' }; },
   });
   assert.equal(permanentCalls, 1, '业务拒绝 ⇒ 不重试');
-  assert.equal(permanent.sent.length, 1, '永久失败 ⇒ 发一次通知');
+  assert.equal(permanent.sent.length, 0, '不再调用 notificationService（只写工作台 inbox）');
 
   const transient = makeService();
   const t = await enqueueJob(transient);
@@ -203,8 +203,8 @@ test('AC-J2d partial_failed：分类为"部分失败" ⇒ 终态、不重试、�
   });
   assert.equal(calls, 1, 'partial 不重试');
   assert.equal(done.status, ASYNC_JOB_STATUS.PARTIAL_FAILED);
-  assert.equal(h.sent.length, 1, 'partial_failed 也要发群通知');
-  assert.equal(h.sent[0].event, 'async_job_failed');
+  assert.equal(h.sent.length, 0, '不再调 notificationService');
+  assert.ok((await h.store.get(jobId)).notified_at, 'inbox 写成功 → 写 notified_at');
   assert.ok(done.finished_at);
 });
 
@@ -236,51 +236,32 @@ test('AC-J4 最终失败只发一次群；同 job 再次通知/服务重启都�
   const h = makeService();
   const { jobId } = await enqueueJob(h);
   await h.service.run({ jobId, run: async () => { throw new Error('飞书 500'); } });
-  assert.equal(h.sent.length, 1, '发送一次');
   const first = await h.store.get(jobId);
-  assert.ok(first.notified_at, '发送成功才写 notified_at');
-  await h.service.notifyIfNeeded(jobId);
+  assert.ok(first.notified_at, 'inbox 写成功 → 写 notified_at');
+  assert.equal(h.sent.length, 0, '不再调 notificationService');
+  assert.equal((await h.notifier.notify(first)).reason, 'already_notified');
   await h.service.start();
-  assert.equal(h.sent.length, 1, '同一 job 绝不重复发');
+  assert.equal((await h.store.get(jobId)).notified_at, first.notified_at, '同一 job 绝不重复通知');
 });
 
-test('AC-J4b 发送失败：记 async_job.notify.failed，**不写 notified_at**、任务状态不变；后续可重试成功', async () => {
-  const sent = [];
-  let failNext = true;
-  const h = makeService({
-    notificationService: {
-      send: async (event, data) => {
-        if (failNext) return { ok: false, reason: 'send_failed', error: 'network down' };
-        sent.push({ event, ...data });
-        return { ok: true, cardId: 'card_1', messageId: 'msg_1' };
-      },
-    },
-  });
+test('AC-J4b 不再调 notificationService：notify 只写 inbox，notified_at 直接写入、任务状态不变', async () => {
+  const calls = [];
+  const h = makeService({ notificationService: { send: async (...args) => { calls.push(args); return { ok: false, reason: 'send_failed' }; } } });
   const { jobId } = await enqueueJob(h);
   const failed = await h.service.run({ jobId, run: async () => { throw new Error('飞书 500'); } });
-  assert.equal(failed.status, ASYNC_JOB_STATUS.FAILED, '通知失败**不许**改变业务任务状态');
-  assert.equal(failed.notified_at, '', '发送失败 ⇒ 不写 notified_at');
-  assert.equal(failed.notify.attempts, 1);
-  assert.ok(h.logs.some((entry) => entry.event === 'async_job.notify.failed'), '必须有 async_job.notify.failed');
-
-  failNext = false;
-  await h.service.start(); // 重启收尾：补发
-  const after = await h.store.get(jobId);
-  assert.ok(after.notified_at, '后续重试成功才写 notified_at');
-  assert.equal(sent.length, 1);
-  assert.equal(after.status, ASYNC_JOB_STATUS.FAILED, '状态仍是失败（通知不改状态）');
+  assert.equal(failed.status, ASYNC_JOB_STATUS.FAILED);
+  assert.ok(failed.notified_at, 'inbox 写成功即写 notified_at');
+  assert.equal(calls.length, 0, '不再走旧的 card 发送');
+  assert.ok(h.logs.some((entry) => entry.event === 'async_job.notify.inbox_only'));
 });
 
 // ── AC-J5 群未配置 ────────────────────────────────────────────────────────
-test('AC-J5 群未配置 ⇒ 记 async_job.notify.chat_missing，**不静默成功**、不写 notified_at', async () => {
+test('AC-J5 不再依赖群配置：群未配也写 inbox、写 notified_at、不记 chat_missing', async () => {
   const h = makeService({ notificationService: { send: async () => ({ ok: false, reason: 'target_missing' }) } });
   const { jobId } = await enqueueJob(h);
   const done = await h.service.run({ jobId, run: async () => { throw new Error('飞书 500'); } });
-  assert.equal(h.sent.length, 0);
-  assert.equal(done.notified_at, '');
-  const missing = h.logs.find((entry) => entry.event === 'async_job.notify.chat_missing');
-  assert.ok(missing, '必须记 chat_missing');
-  assert.match(String(missing.fields.env), /NOTIFY_GROUP_CHAT_ID/);
+  assert.equal(done.notified_at !== '', true, 'inbox 成功即写 notified_at');
+  assert.equal(h.logs.some((entry) => entry.event === 'async_job.notify.chat_missing'), false);
 });
 
 test('AC-J5b 通知关闭（ASYNC_JOB_NOTIFY_ENABLED=false）⇒ 记 async_job.notify.disabled', async () => {
@@ -373,22 +354,15 @@ test('AC-AJ-DELIVERY 交割单交付/付款纳入统一任务类型配置', () =
 });
 
 
-test('AC-J10 统一通知服务：发 async_job_failed 卡片并保存 card_id / message_id', async () => {
+test('AC-J10 失败通知只写工作台 inbox：不再调 notificationService 卡片发送', async () => {
   const calls = [];
-  const h = makeService({
-    notificationService: {
-      send: async (event, data) => { calls.push({ event, data }); return { ok: true, cardId: 'card_1', messageId: 'msg_1' }; },
-    },
-  });
+  const h = makeService({ notificationService: { send: async (...args) => { calls.push(args); return { ok: true }; } } });
   const { jobId } = await enqueueJob(h);
   await h.service.run({ jobId, run: async () => { throw new Error('boom'); } });
   const job = await h.store.get(jobId);
   assert.equal(job.status, ASYNC_JOB_STATUS.FAILED);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].event, 'async_job_failed');
-  assert.equal(calls[0].data.title, '【异步写入失败】');
-  assert.equal(job.notification_card_id, 'card_1');
-  assert.equal(job.notification_message_id, 'msg_1');
+  assert.equal(calls.length, 0);
+  assert.ok(job.notified_at);
 });
 
 test('AC-J2b3 结果里嵌套 error.response.data.code=1254607 ⇒ 仍是临时错误，job 要重试', () => {
@@ -408,13 +382,11 @@ test('AC-J-STALE 旧失败不再重发（只通知当天）', async () => {
     last_error: '旧失败', finished_at: '2026-12-13T08:20:04.000Z',
   });
   assert.deepEqual(old, { sent: false, reason: 'stale_day' });
-  assert.equal(h.sent.length, 0);
   const today = await h.notifier.notify({
     job_id: 'job_today', type: ASYNC_JOB_TYPES.PURCHASE_REPLENISH, status: 'failed',
     last_error: '今天失败', finished_at: new Date().toISOString(),
   });
   assert.equal(today.sent, true);
-  assert.equal(h.sent.length, 1);
 });
 test('AC-J-STALE-AGE 同一天但超过 60 分钟的失败不再补发', async () => {
   const h = makeService();

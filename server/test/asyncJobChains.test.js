@@ -130,32 +130,24 @@ test('AC-W1b 售后：永久错误（400）不重试 ⇒ 最终失败**发一次
   const jobId = stack.service.jobIdFor(ASYNC_JOB_TYPES.AFTER_SALES, `return:${requestId}`);
   await waitFor(async () => (await stack.service.get(jobId))?.status === ASYNC_JOB_STATUS.FAILED);
   // 状态先落 failed、通知随后才发；等通知完成再断言（避免 CI 负载下抢跑）
-  await waitFor(() => stack.sent.length === 1);
+  await waitFor(async () => Boolean((await stack.service.get(jobId))?.notified_at));
   assert.equal(calls, 1, '永久错误不重试');
-  assert.equal(stack.sent.length, 1, '最终失败发一次运营群');
-  const text = stack.sent[0].data.lines.join('\n');
-  assert.match(stack.sent[0].data.title, /异步写入失败/);
-  assert.match(text, /售后退货/);
-  assert.match(text, /XSD-20261108-0002/);
-  assert.match(text, /操作人：王颖/);
-  assert.match(text, /不能退货/);
+  assert.equal(stack.sent.length, 0, '不再调 notificationService（只写工作台 inbox）');
+  assert.ok((await stack.service.get(jobId)).notified_at);
 });
 
-test('AC-W1c 售后：通知发送失败 ⇒ 任务仍是 failed、notified_at 空、日志留痕（可后续重试）', async () => {
-  // 真 notifier + "发送必失败"的 sender：验证通知失败**不改变业务任务状态**
-  const stack = makeJobStack({ failNotify: true });
+test('AC-W1c 通知只写 inbox：任务 failed、notified_at 写入、不再有 notify.failed 日志', async () => {
+  const stack = makeJobStack();
   const service = stack.service;
   const jobs = makeAfterSales({ stack, execute: async () => { throw new Error('飞书 500'); } });
   const requestId = crypto.randomUUID();
   await jobs.enqueue({ type: 'return', requestId, payload: {}, ownerOpenId: 'ou_me' });
   const jobId = service.jobIdFor(ASYNC_JOB_TYPES.AFTER_SALES, `return:${requestId}`);
-  await waitFor(async () => (await service.get(jobId))?.status === ASYNC_JOB_STATUS.FAILED);
-  // 通知失败日志同样在 failed 之后异步落；等日志出现再断言
-  await waitFor(() => stack.logs.some((entry) => entry.event === 'async_job.notify.failed'));
+  await waitFor(async () => Boolean((await service.get(jobId))?.notified_at));
   const job = await service.get(jobId);
   assert.equal(job.status, ASYNC_JOB_STATUS.FAILED);
-  assert.equal(job.notified_at, '');
-  assert.ok(stack.logs.some((entry) => entry.event === 'async_job.notify.failed'));
+  assert.ok(job.notified_at);
+  assert.equal(stack.logs.some((entry) => entry.event === 'async_job.notify.failed'), false);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -233,9 +225,8 @@ test('AC-W2b 销售：永久错误（400）只跑一次 ⇒ failed + 发一次�
   await h.worker.process(job.job_id);
   assert.equal(h.submits.length, 1, '永久错误不重试');
   assert.equal((await h.jobStore.get(job.job_id)).status, 'failed');
-  assert.equal(stack.sent.length, 1, '最终失败发群');
-  assert.match(stack.sent[0].data.lines.join('\n'), /销售提交/);
-  assert.match(stack.sent[0].data.lines.join('\n'), /XSD-20261108-0003/);
+  assert.equal(stack.sent.length, 0);
+  await waitFor(async () => Boolean((await stack.service.get(job.job_id))?.notified_at));
 });
 
 test('AC-W2c 销售：partial_failed ⇒ 终态、也发群', async () => {
@@ -249,8 +240,8 @@ test('AC-W2c 销售：partial_failed ⇒ 终态、也发群', async () => {
   assert.equal((await h.jobStore.get(job.job_id)).status, 'partial_failed');
   const unified = await stack.service.get(job.job_id);
   assert.equal(unified.status, ASYNC_JOB_STATUS.PARTIAL_FAILED);
-  assert.equal(stack.sent.length, 1, 'partial_failed 也发群');
-  assert.equal(stack.sent[0].event, 'async_job_failed');
+  assert.equal(stack.sent.length, 0);
+  assert.ok(unified.notified_at);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -310,10 +301,8 @@ test('AC-W3b 采购：业务拒绝不重试 ⇒ 只跑一次 + failed + 发群�
   assert.equal(jobs.length, 1);
   assert.equal(jobs[0].type, ASYNC_JOB_TYPES.PURCHASE_RETURN);
   assert.equal(jobs[0].status, ASYNC_JOB_STATUS.FAILED);
-  assert.equal(stack.sent.length, 1, '最终失败发一次群');
-  assert.match(stack.sent[0].data.lines.join('\n'), /采购退货/);
-  assert.match(stack.sent[0].data.lines.join('\n'), /CGD-20261108-1001/);
-  assert.match(stack.sent[0].data.lines.join('\n'), /操作人：王颖/);
+  assert.equal(stack.sent.length, 0);
+  await waitFor(async () => Boolean((await stack.store.get(jobs[0].job_id))?.notified_at));
 });
 
 test('AC-W3c 采购：补货链同样接入（三条链路同一个适配器/后台件）', async () => {
@@ -402,10 +391,8 @@ test('AC-W4 工作台验收路由：后台失败 ⇒ 统一 job(type=purchase_ac
     assert.equal(jobs[0].meta.batch_no, 'CGD-20261108-1002');
     assert.equal(jobs[0].meta.order_no, '');
     assert.equal(jobs[0].status, ASYNC_JOB_STATUS.FAILED);
-    assert.equal(stack.sent.length, 1, '后台失败 ⇒ 发一次运营群');
-    assert.match(stack.sent[0].data.lines.join('\n'), /采购验收/);
-    assert.match(stack.sent[0].data.lines.join('\n'), /CGD-20261108-1002/);
-    assert.match(stack.sent[0].data.lines.join('\n'), /操作人：验收员/);
+    assert.equal(stack.sent.length, 0);
+    await waitFor(async () => Boolean((await stack.service.get(jobs[0].job_id))?.notified_at));
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
