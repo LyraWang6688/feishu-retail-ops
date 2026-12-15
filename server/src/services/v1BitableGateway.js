@@ -112,6 +112,12 @@ class V1BitableGateway {
     }, options);
   }
 
+  /** 写后回写镜像前保证字段类型已知（用于把关联字段转成读形状）。首次会读一次字段定义。 */
+  async ensureLinkFieldTypes(tableKey) {
+    if (this.fieldCache.has(tableKey)) return;
+    try { await this.listFields(tableKey); } catch (_) { /* 读不到字段定义时保持原样，不阻断写入 */ }
+  }
+
   /**
    * 更新字段定义（全量 PUT 语义）。
    *
@@ -218,6 +224,7 @@ class V1BitableGateway {
    */
   async create(tableKey, semanticValues, options = {}) {
     const table = this.tableWithId(tableKey);
+    await this.ensureLinkFieldTypes(tableKey);
     const startedAt = Date.now();
     const correlation = correlationFields(options.correlation);
     try {
@@ -276,6 +283,7 @@ class V1BitableGateway {
     const list = Array.isArray(rows) ? rows : [];
     if (!list.length) return [];
     const table = this.tableWithId(tableKey);
+    await this.ensureLinkFieldTypes(tableKey);
     const correlation = correlationFields(options.correlation);
     const telemetry = createBatchWriteTelemetry({ tableKey, tableId: table.tableId, operation: 'create',
       total: list.length, chunkSize: BATCH_GET_CHUNK_SIZE, correlation });
@@ -341,6 +349,7 @@ class V1BitableGateway {
     const list = Array.isArray(patches) ? patches : [];
     if (!list.length) return [];
     const table = this.tableWithId(tableKey);
+    await this.ensureLinkFieldTypes(tableKey);
     const correlation = correlationFields(options.correlation);
     const telemetry = createBatchWriteTelemetry({ tableKey, tableId: table.tableId, operation: 'update',
       total: list.length, chunkSize: BATCH_GET_CHUNK_SIZE, correlation });
@@ -397,6 +406,7 @@ class V1BitableGateway {
     return updated;
   }
   async update(tableKey, recordId, semanticValues, options = {}) {
+    await this.ensureLinkFieldTypes(tableKey);
     const table = this.tableWithId(tableKey);
     const startedAt = Date.now();
     const correlation = correlationFields(options.correlation);

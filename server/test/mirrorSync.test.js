@@ -77,3 +77,21 @@ test('AC-MIR-16 写后回写不受 mirrorBypass 影响（fresh 读并发也不�
   assert.equal(mirrorWriteThrough(gateway, 'product', 'p1', { itemNo: 'A2' }), true);
   assert.equal(store.get('product', 'p1').fields['货号'], 'A2');
 });
+
+test('AC-MIR-30 写后回写关联字段：字符串数组转成读形状（批量建明细后归属校验不再误判）', () => {
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  store.upsert('salesDetail', { record_id: 'old', fields: { 销售单号: [{ record_ids: ['recOld'] }] } });
+  const gateway = {
+    mirror: store,
+    table: (key) => V1_BITABLE_SCHEMA.tables[key],
+    fieldCache: new Map([['salesDetail', [{ field_name: '销售单号', type: 18 }]]]),
+  };
+  assert.equal(mirrorWriteThrough(gateway, 'salesDetail', 'newDetail', { salesEntry: ['recEntry1'] }), true);
+  const { strictLinkedRecordIds } = require('../src/services/strictLinkIds');
+  const row = store.get('salesDetail', 'newDetail');
+  assert.deepEqual(row.fields['销售单号'], [{ record_ids: ['recEntry1'] }]);
+  assert.ok(strictLinkedRecordIds(row.fields['销售单号']).includes('recEntry1'));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
