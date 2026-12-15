@@ -2,6 +2,7 @@
 
 /** gateway 的 client / drive 访问器：跟随应用路由器切换（额度用尽自动换应用）。 */
 const { createDriveApi } = require('../driveApi');
+const { FEISHU_APP_ROUTING } = require('../../config/feishuAppSwitch');
 const { freshReadAccessors } = require('./freshRead');
 
 /** 一次性把 client/drive/关键读访问器挂到 gateway 原型（gateway 文件只留一行）。 */
@@ -27,9 +28,12 @@ const appClientAccessors = Object.freeze({
         if (!this._drive) this._drive = createDriveApi(this._fixedClient);
         return this._drive;
       }
-      const source = this.appRouter.currentSource();
+      // 2026-12-15：云盘固定只用来财，不跟随数据读写切换到来财备份。
+      const source = FEISHU_APP_ROUTING.driveSource;
       if (!this._drive || this._driveSource !== source) {
-        this._drive = createDriveApi(this.client);
+        const client = typeof this.appRouter.getClientFor === 'function'
+          ? this.appRouter.getClientFor(source) : this.appRouter.getClient();
+        this._drive = createDriveApi(client);
         this._driveSource = source;
       }
       return this._drive;

@@ -74,18 +74,8 @@ const createNotificationService = ({
       }
       return { ok: true, event, target: 'inbox', format: 'text' };
     }
-    // 显式 target 只允许覆盖**收件人**（事件本身没有开关：2026-11-11 业务负责人
-    // 「事件不需要开关，因为就是要通知」）。能不能发只看目标有没有配：
-    // reason = ok / target_missing / unknown_event / unknown_target。
-    const target = options.target
-      ? {
-        ...resolved,
-        ...(options.target.receiveId ? { receiveId: options.target.receiveId } : {}),
-        ...(options.target.receiveIdType ? { receiveIdType: options.target.receiveIdType } : {}),
-        ...(options.target.target ? { target: options.target.target } : {}),
-        reason: resolved.enabled && (options.target.receiveId || resolved.receiveId) ? 'ok' : resolved.reason,
-      }
-      : resolved;
+    // 2026-12-15：显式 target 覆盖已删除（群通知链路清理完毕）；只认配置解析结果。
+    const target = resolved;
     if (!target.enabled || target.reason !== 'ok') {
       warn('notification.skipped', {
         event, reason: target.reason || 'disabled', target: target.target || '', source_env: target.sourceEnv || '',

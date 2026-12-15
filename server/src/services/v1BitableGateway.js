@@ -775,15 +775,19 @@ class V1BitableGateway {
   async uploadAttachment(filePath, options = {}) {
     const stat = await fs.promises.stat(filePath);
     const operation = options.operation || '上传采购原始图片';
-    const response = await this.client.drive.media.uploadAll({
-      data: {
-        file_name: path.basename(filePath),
-        parent_type: options.parentType || 'bitable_image',
-        parent_node: this.schema.appToken,
-        size: stat.size,
-        file: fs.createReadStream(filePath),
-      },
-    });
+    const payload = {
+      fileName: path.basename(filePath),
+      parentType: options.parentType || 'bitable_image',
+      parentNode: this.schema.appToken,
+      size: stat.size,
+      file: fs.createReadStream(filePath),
+    };
+    // 云盘（含素材库上传）固定用来财，不再跟随数据读写切换。
+    const response = (this.drive && typeof this.drive.uploadMedia === 'function')
+      ? await this.drive.uploadMedia(payload)
+      : await this.client.drive.media.uploadAll({ data: {
+        file_name: payload.fileName, parent_type: payload.parentType, parent_node: payload.parentNode, size: payload.size, file: payload.file,
+      } });
     if (typeof response?.code === 'number') this.assertSuccess(response, operation);
     const token = response?.file_token || response?.data?.file_token || response?.data?.data?.file_token;
     if (!token) throw new Error(`${operation}成功但未返回 file_token`);

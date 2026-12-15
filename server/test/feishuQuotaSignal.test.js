@@ -14,10 +14,10 @@ test('AC-APPR-4 别的应用（如 IM 卡片）的 429 不许切 Bitable；只�
   setSharedAppRouter(router);
   try {
     larkLogger.error([{ message: 'Request failed with status code 429', response: { status: 429, data: { code: 99991403 } } }]);
-    assert.equal(router.currentSource(), 'data', 'IM/卡片的 429 不得切 Bitable');
-    assert.equal(router.noteQuotaExceeded(undefined, 'agent'), false, '非当前应用的错误不许切');
-    assert.equal(router.noteQuotaExceeded(undefined, 'data'), true, '本应用报额度用尽才切');
-    assert.equal(router.currentSource(), 'agent');
+    assert.equal(router.currentSource(), 'agent', 'IM/卡片的 429 不得切 Bitable');
+    assert.equal(router.noteQuotaExceeded(undefined, 'data'), false, '非当前应用的错误不许切');
+    assert.equal(router.noteQuotaExceeded(undefined, 'agent'), true, '本应用报额度用尽才切');
+    assert.equal(router.currentSource(), 'data');
   } finally {
     resetSharedAppRouter();
   }
