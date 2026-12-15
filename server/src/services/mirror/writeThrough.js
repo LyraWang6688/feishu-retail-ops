@@ -33,6 +33,24 @@ const physicalFieldsOf = (gateway, tableKey, semanticValues) => {
   return out;
 };
 
+const linkFieldNamesOf = (gateway, tableKey) => {
+  const defs = gateway?.fieldCache?.get?.(tableKey);
+  if (!Array.isArray(defs)) return null;
+  return new Set(defs.filter((f) => f && (f.type === 18 || f.type === 21)).map((f) => f.field_name));
+};
+
+// 2026-12-15：写入用「['rec…']」，读镜像用「[{record_ids:['rec…']}]」；回写时必须转成读形状，
+// 否则批量建单/更新后紧接着读镜像会「明细不属于此订单」。
+const toMirrorReadShape = (fields, linkNames) => {
+  if (!linkNames) return fields;
+  const out = {};
+  for (const [name, value] of Object.entries(fields)) {
+    out[name] = linkNames.has(name) && Array.isArray(value) && value.every((v) => typeof v === 'string')
+      ? value.map((id) => ({ record_ids: [id] })) : value;
+  }
+  return out;
+};
+
 const mirrorWriteThrough = (gateway, tableKey, recordId, semanticValues) => {
   const id = String(recordId || '').trim();
   if (!id) return false;
@@ -41,7 +59,9 @@ const mirrorWriteThrough = (gateway, tableKey, recordId, semanticValues) => {
     const mirror = mirrorOf(gateway, tableKey);
     if (!mirror) return false;
     const existing = mirror.get(tableKey, id);
-    const fields = { ...(existing?.fields || {}), ...physicalFieldsOf(gateway, tableKey, semanticValues) };
+    const linkNames = linkFieldNamesOf(gateway, tableKey);
+    const written = toMirrorReadShape(physicalFieldsOf(gateway, tableKey, semanticValues), linkNames);
+    const fields = { ...(existing?.fields || {}), ...written };
     mirror.upsert(tableKey, { record_id: id, fields });
     return true;
   } catch (_) {
