@@ -19,7 +19,8 @@ const PERSON_FIELDS = Object.freeze({
     operator: Object.freeze({ field: 'operator', mode: 'set', source: 'inventory_operator' }),
   }),
   labelPrintRequest: Object.freeze({
-    printedBy: Object.freeze({ field: 'printedBy', mode: 'set', source: 'label_print_actor' }),
+    // 系统打印（验收/扫码/库存/销售录单）建记录时已写打印者；record_added 回填只补表单来源的空值。
+    printedBy: Object.freeze({ field: 'printedBy', mode: 'set', source: 'label_print_actor', onlyWhenEmpty: true }),
   }),
   salesEntry: Object.freeze({
     sender: Object.freeze({ field: 'sender', mode: 'set', source: 'sales_actor' }),

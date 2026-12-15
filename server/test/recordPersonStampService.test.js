@@ -42,3 +42,20 @@ test('只写 record_added；没有操作人就不猜', async () => {
   assert.deepEqual(writes, []);
   assert.equal(operatorOf({ operator: 'ou_2' }), 'ou_2');
 });
+
+test('标签打印：已有打印者的记录不再重复回填；空打印者仍回填', async () => {
+  const writes = [];
+  const row = (printedBy) => ({ fields: { 打印者: printedBy } });
+  let current = row([{ id: 'ou_9', name: '邯美皮鞋2号' }]);
+  const gateway = {
+    async get() { return current; },
+    async update(tableKey, recordId, values) { writes.push({ tableKey, recordId, values }); },
+  };
+  const service = createRecordPersonStampService({ gateway });
+  const actions = [{ action: 'record_added', record_id: 'rec_1', operator_id: { open_id: 'ou_1' } }];
+  await service.handle('labelPrintRequest', actions);
+  assert.deepEqual(writes, [], '已有打印者 → 跳过 record_added 的重复回填');
+  current = row([]);
+  await service.handle('labelPrintRequest', actions);
+  assert.deepEqual(writes[0].values, { printedBy: [{ id: 'ou_1' }] }, '打印者为空 → 正常补写');
+});

@@ -33,6 +33,14 @@ const createRecordPersonStampService = ({ gateway } = {}) => {
           ? personPatch({ tableKey, fieldKey, operatorOpenId })
           : { [fieldKey]: person(operatorOpenId) };
         if (!Object.keys(patch).length) continue;
+        if (policy.onlyWhenEmpty && typeof gateway.get === 'function') {
+          // 系统打印建记录时已用 job 的真实操作人写过「打印者」；record_added 事件拿到的
+          // operator_id（应用身份）不是人员字段能识别的用户，再写一次会 UserFieldConvFail。
+          // 已有值 ⇒ 不重复回填；只给表单来源这种真正空着的记录补写。
+          const record = await gateway.get(tableKey, action.record_id);
+          const existing = record?.fields?.[table.fields?.[policy.field] || policy.field];
+          if (Array.isArray(existing) ? existing.length > 0 : Boolean(existing)) continue;
+        }
         await gateway.update(tableKey, action.record_id, patch);
         written.push({
           tableKey,
