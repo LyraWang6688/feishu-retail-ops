@@ -16,6 +16,8 @@
 .empty{color:var(--muted);text-align:center;padding:40px 12px}.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;max-width:90vw;opacity:0;pointer-events:none;transition:.2s;z-index:20}.toast.show{opacity:1}
 @media (max-width:720px){.line{grid-template-columns:28px minmax(0,1.4fr) minmax(0,1fr);gap:6px}.line .qty{font-size:13px}}
 </style>
+<link rel="stylesheet" href="/workbench/styles/tokens.css">
+<link rel="stylesheet" href="/workbench/features/orders/acceptanceChatPicker.css">
 </head>
 <body>
 <main class="app">
@@ -32,7 +34,7 @@ const api = async (url, options = {}) => { const res = await fetch(url, { creden
 let orders = [];
 const acceptedCount = (order) => order.lines.filter((line) => line.accepted).length;
 const render = () => {
-  $('orders').innerHTML = orders.length ? orders.map((order) => `<section class="card" data-order="${esc(order.batchNo)}"><div class="order-head"><div><div class="order-title">${esc(order.batchNo)}</div><div class="meta">供应商：${esc(order.supplierName || '—')} · 共 ${order.lines.length} 条</div></div></div>${order.lines.map((line) => `<label class="line ${line.accepted ? 'is-accepted' : ''}"><input type="checkbox" data-accept="${esc(line.detailId)}" ${line.accepted ? 'checked disabled' : ''}><div><div class="name">${esc(line.accessoryName)}</div><div class="spec">${esc(line.specification || '—')}</div></div><div class="qty">数量说明 ${esc(line.quantity)}</div></label>`).join('')}<div class="amount"><span>货单金额</span><input data-amount="${esc(order.batchNo)}" type="number" min="0" step="0.01" placeholder="0.00"></div><label class="doc">验收单<input data-doc="${esc(order.batchNo)}" type="file" accept="image/*" multiple><span class="doc-hint" data-doc-hint="${esc(order.batchNo)}">未选择</span></label><div class="submit-row"><button class="btn primary" data-submit="${esc(order.batchNo)}" type="button">提交验收</button></div></section>`).join('') : '<div class="empty">没有待验收的配品采购单</div>';
+  $('orders').innerHTML = orders.length ? orders.map((order) => `<section class="card" data-order="${esc(order.batchNo)}"><div class="order-head"><div><div class="order-title">${esc(order.batchNo)}</div><div class="meta">供应商：${esc(order.supplierName || '—')} · 共 ${order.lines.length} 条</div></div></div>${order.lines.map((line) => `<label class="line ${line.accepted ? 'is-accepted' : ''}"><input type="checkbox" data-accept="${esc(line.detailId)}" ${line.accepted ? 'checked disabled' : ''}><div><div class="name">${esc(line.accessoryName)}</div><div class="spec">${esc(line.specification || '—')}</div></div><div class="qty">数量说明 ${esc(line.quantity)}</div></label>`).join('')}<div class="amount"><span>货单金额</span><input data-amount="${esc(order.batchNo)}" type="number" min="0" step="0.01" placeholder="0.00"></div><label class="doc">验收单<input data-doc="${esc(order.batchNo)}" type="file" accept="image/*" multiple><span class="doc-hint" data-doc-hint="${esc(order.batchNo)}">未选择</span></label><div class="acceptance-chat-row"><button type="button" class="acceptance-chat-btn" data-chat-doc-pick="1">💬 从飞书聊天选图</button></div><div class="submit-row"><button class="btn primary" data-submit="${esc(order.batchNo)}" type="button">提交验收</button></div></section>`).join('') : '<div class="empty">没有待验收的配品采购单</div>';
 };
 const load = async () => { const data = await api('/api/workbench/purchase/accessory/pending'); orders = data.orders || []; render(); };
 const uploadDocs = async (files) => {
@@ -59,6 +61,16 @@ $('orders').addEventListener('change', (event) => {
   if (hint) hint.textContent = input.files.length ? '已选 ' + input.files.length + ' 张' : '未选择';
 });
 $('orders').addEventListener('click', async (event) => {
+  const chatPick = event.target.closest('[data-chat-doc-pick]');
+  if (chatPick) {
+    const card = chatPick.closest('[data-order]');
+    const docInput = card && card.querySelector('[data-doc]');
+    try {
+      const mod = await import('/workbench/features/orders/acceptanceChatPicker.js');
+      void mod.pickChatImagesToInput({ input: docInput, button: chatPick, notify: toast });
+    } catch (_) { toast('聊天选图暂时打不开，请刷新再试'); }
+    return;
+  }
   const button = event.target.closest('[data-submit]'); if (!button || button.disabled) return;
   const batchNo = button.dataset.submit;
   const card = button.closest('[data-order]');

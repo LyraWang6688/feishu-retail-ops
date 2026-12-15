@@ -52,3 +52,40 @@ test('配品验收页面：勾选明细 + 货单金额 + 验收单后提交', as
   assert.equal(accepted.amount, 99);
   assert.deepEqual(accepted.documents, [{ fileToken: 'tok_doc', fileName: '验收单.png' }]);
 });
+
+
+test('配品验收页面：从飞书聊天选图 → 最近 5 张里选 1 张变验收单', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.h5sdk = {
+      config: () => Promise.resolve(),
+      ready: (cb) => setTimeout(cb, 0),
+      error: () => {},
+    };
+    window.tt = {
+      chooseChat: (options) => options.success({ data: [{ id: 'oc_accessory_chat', chatType: 0, name: '供应商私聊' }] }),
+    };
+  });
+  const images = Array.from({ length: 5 }, (_, index) => ({ messageId: 'om_' + index, fileKey: 'img_' + index, createTime: 1765000000000 + index }));
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=', 'base64');
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/workbench/purchase/accessory/pending') {
+      return route.fulfill(json({ success: true, orders: [{ batchNo: '王丰收-20261206-0001', supplierName: '王丰收', lines: [{ detailId: 'D-01', accessoryName: '棉垫', specification: '1件', quantity: '1件', accepted: false }] }] }));
+    }
+    if (path === '/api/workbench/purchase/arrivals/chat-images') return route.fulfill(json({ success: true, images }));
+    if (path === '/api/workbench/purchase/arrivals/chat-image') return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+    return route.fulfill(json({ success: true }));
+  });
+  await page.goto('/workbench/accessory-purchase-acceptance.html');
+  const pick = page.locator('[data-chat-doc-pick]');
+  await expect(pick).toBeVisible();
+  await pick.click();
+  await expect(page.locator('.acp-mask .acp-item')).toHaveCount(5);
+  await page.locator('.acp-item').nth(2).click();
+  await page.locator('[data-acp-confirm]').click();
+  await expect(page.locator('.acp-mask')).toHaveCount(0);
+  await expect(page.locator('[data-doc-hint]')).toContainText('已选 1 张');
+  const files = await page.locator('[data-doc]').evaluate((el) => Array.from(el.files || []).map((file) => ({ name: file.name, type: file.type })));
+  expect(files).toHaveLength(1);
+  expect(files[0].type).toBe('image/png');
+});

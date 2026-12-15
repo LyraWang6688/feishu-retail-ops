@@ -174,7 +174,8 @@ const createWorkbenchRouter = (options = {}) => {
         url: result.url,
         // 页面要引入的 JSSDK（公开地址，来自 `config/larkJsapi.js` ⇒ 页面不抄第二份 ✓）。
         jssdkUrl: resolveLarkJsapi().config?.jssdkUrl || '',
-        jsApiList: ['scanCode'],
+        // chooseChat 给验收单「从飞书聊天选图」选会话；scanCode 给既有扫一扫入口。
+        jsApiList: ['scanCode', 'chooseChat'],
       });
     } catch (error) {
       logError('workbench.lark.jsapi_signature.error', {

@@ -563,6 +563,8 @@ const EVENTS = Object.freeze([
   'workbench.product_profile.search_failed',
   'workbench.product_profile.search_filter_failed',
   'workbench.product_profile.search_snapshot_failed',
+  'workbench.purchase.acceptance_chat_image.failed',
+  'workbench.purchase.acceptance_chat_images.failed',
   'workbench.purchase.acceptance_doc.failed',
   'workbench.purchase.arrival_accept.failed',
   'workbench.purchase.arrival_accept.print_intent_flush_failed',

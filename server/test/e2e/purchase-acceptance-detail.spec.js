@@ -139,3 +139,69 @@ test('验收明细：验收区 / 预览区切换，三色状态实时跟随，�
   await expect(page.locator('.arrival-preview-row.is-extra').filter({ hasText: '40' })).toContainText('多到货');
   await expect(page.locator('.arrival-preview-row.is-extra').filter({ hasText: '42' })).toContainText('自定义');
 });
+
+
+test('验收明细：从飞书聊天选图 → 最近 5 张缩略图 → 选 2 张变成验收单', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__jsapiConfig = null;
+    window.h5sdk = {
+      config: (cfg) => { window.__jsapiConfig = cfg; return Promise.resolve(); },
+      ready: (cb) => setTimeout(cb, 0),
+      error: () => {},
+    };
+    window.tt = {
+      chooseChat: (options) => {
+        window.__chooseChat = options;
+        options.success({ data: [{ id: 'oc_chat_1', chatType: 1, name: '供应商群' }] });
+      },
+    };
+  });
+  const images = Array.from({ length: 5 }, (_, index) => ({ messageId: 'om_' + index, fileKey: 'img_' + index, createTime: 1765000000000 + index }));
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=', 'base64');
+  let listQuery = '';
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/auth/feishu/me') return route.fulfill(json({ enabled: true, authenticated: true, user: { open_id: 'ou_e2e' } }));
+    if (url.pathname === '/api/workbench/purchase/arrivals/detail') {
+      return route.fulfill(json({ success: true, rows: [{ product_record_id: 'p1', item_no: '1138-32', color: '黑色', number: '1138-32|黑色|女', size: 38, quantity: 1 }] }));
+    }
+    if (url.pathname === '/api/workbench/ui-tap') return route.fulfill({ status: 204, body: '' });
+    if (url.pathname === '/api/workbench/purchase/arrivals/chat-images') {
+      listQuery = url.search;
+      return route.fulfill(json({ success: true, images }));
+    }
+    if (url.pathname === '/api/workbench/purchase/arrivals/chat-image') {
+      return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+    }
+    return route.fulfill(json({ success: true }));
+  });
+  await page.goto('/workbench/purchase-acceptance-detail.html?batchNo=BH-CHAT&supplierRecordId=s1&supplierName=%E4%BE%9B%E5%BA%94%E5%95%86');
+  const pick = page.locator('[data-chat-doc-pick]');
+  await expect(pick).toHaveText(/从飞书聊天选图/);
+  await pick.click();
+  await expect(page.locator('.acp-mask .acp-item')).toHaveCount(5);
+  await expect(page.locator('.acp-desc')).toContainText('最近 5 张图片');
+  expect(listQuery).toContain('chatId=oc_chat_1');
+  const opts = await page.evaluate(() => {
+    const o = window.__chooseChat;
+    const cfg = window.__jsapiConfig;
+    return { selectType: o.selectType, multiSelect: o.multiSelect, allowCreateGroup: o.allowCreateGroup, showMessageInput: o.showMessageInput, confirmText: o.confirmText, jsApiList: cfg.jsApiList };
+  });
+  expect(opts.selectType).toBe(0);
+  expect(opts.multiSelect).toBe(false);
+  expect(opts.allowCreateGroup).toBe(false);
+  expect(opts.showMessageInput).toBe(false);
+  expect(opts.confirmText).toBe('下一步');
+  expect(opts.jsApiList).toContain('chooseChat');
+  await page.locator('.acp-item').nth(0).click();
+  await page.locator('.acp-item').nth(3).click();
+  await expect(page.locator('[data-acp-count]')).toHaveText('已选 2 张');
+  await page.locator('[data-acp-confirm]').click();
+  await expect(page.locator('.acp-mask')).toHaveCount(0);
+  await expect(page.locator('[data-view="arrival-doc-hint"]')).toContainText('已选 2 张');
+  const files = await page.locator('[data-field="arrival-doc"]').evaluate((el) => Array.from(el.files || []).map((file) => ({ name: file.name, type: file.type, size: file.size })));
+  expect(files).toHaveLength(2);
+  expect(files[0].type).toBe('image/png');
+  expect(files[0].name).toContain('验收单-聊天-');
+  expect(files[0].name).toContain('om_0');
+});
