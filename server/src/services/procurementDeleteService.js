@@ -69,7 +69,7 @@ const reject = (code, message) => ({ ok: false, code, message });
  */
 const createProcurementDeleteService = ({
   gateway, schema = V1_BITABLE_SCHEMA, config = PROCUREMENT_PAGE,
-  orderBatches, references, batchLocator, snapshot, queue, now = () => Date.now(),
+  orderBatches, references, snapshot, queue, now = () => Date.now(),
 } = {}) => {
   if (!gateway) throw new Error('procurementDeleteService 需要 gateway');
   if (!orderBatches) throw new Error('procurementDeleteService 需要 orderBatches');
@@ -168,16 +168,6 @@ const createProcurementDeleteService = ({
     return file;
   };
 
-  const markMappingDeleted = async (batchNo) => {
-    if (settings.markLocalMappingDeleted === false) return;
-    if (!batchLocator || typeof batchLocator.markBatchDeleted !== 'function') return;
-    try {
-      await batchLocator.markBatchDeleted(batchNo);
-    } catch (error) {
-      logWarn('procurement.delete.mapping_mark_failed', { batch_no: batchNo, error: error?.message });
-    }
-  };
-
   const removeOnce = async ({ openId, batchNo, requestId = '' } = {}) => {
     const wanted = String(batchNo || '').trim();
     logInfo(events.requested || 'procurement.delete.requested', {
@@ -209,7 +199,6 @@ const createProcurementDeleteService = ({
     }
     // ② 主表
     await gateway.delete('purchaseOrderBatch', batch.record_id, { correlation });
-    await markMappingDeleted(wanted);
     logInfo(events.deleted || 'procurement.delete.deleted', {
       request_id: requestId, batch_no: wanted, batch_record_id: batch.record_id,
       detail_count: checked.detailIds.length, operator_open_id: String(openId || ''),

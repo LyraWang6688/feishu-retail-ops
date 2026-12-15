@@ -5,7 +5,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JsonTaskStore } = require('../src/infrastructure/jsonTaskStore');
 const { LarkMvpService, aggregateRecognizedItems } = require('../src/services/larkMvpService');
-const { PurchaseBatchLocator } = require('../src/services/purchaseBatchLocator');
 const { PurchaseWebhookService } = require('../src/services/purchaseWebhookService');
 // 「缺口算出来了 → 会挂到点确认之后的卡片上」这个衔接点用真实渲染器证一下
 // （2026-10-07：段落从确认卡片挪到点确认之后的卡片 —— ⭐ 最终口径 = 处理中卡 ＋ 已入账终态卡
@@ -61,8 +60,6 @@ const makeService = (options = {}) => {
   const service = new LarkMvpService({
     client: options.client || {}, gateway: options.gateway || {}, references: options.references || {}, posting: options.posting || {}, store: options.store || makeStore(),
     // 群聊定位器指向临时目录：**不受**构造时默认的 data/purchase_group_messages 影响。
-    purchaseBatchLocator: options.purchaseBatchLocator,
-    purchaseBatchLocatorStore: options.purchaseBatchLocatorStore,
     // 销售那侧的「话题 ↔ 销售记录」映射同样指向临时目录：用例之间不共享映射，
     // 也不会往仓库的 server/data/sales_group_threads/ 里写东西。
 
@@ -366,24 +363,6 @@ test('券表读不到时返回空目录，让券的说法落到"未配置"追问
 
 // 群聊定位器指向临时目录，并可选地预置「消息 ↔ 批次」「话题 ↔ 批次」映射
 // （生产上由 PurchaseWebhookService 发完采购单后写入，见 purchaseWebhookService.test.js）。
-const makeGroupContext = async (options = {}) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'group-purchase-locator-'));
-  const store = new JsonTaskStore({ dir, idField: 'task_id' });
-  const locator = new PurchaseBatchLocator({ store });
-  if (options.mappingMessageId || options.mappingThreadId) {
-    await locator.rememberGroupMessage({
-      batchNo: options.batchNo || 'BH-20261005-0001',
-      messageId: options.mappingMessageId || options.mappingThreadId,
-      threadId: options.mappingThreadId || '',
-      chatId: TEST_PURCHASE_CHAT_ID,
-      suppliers: ['金猴'],
-      requestIds: ['req_1'],
-      detailCount: 2,
-    });
-  }
-  return { store, locator };
-};
-
 const groupEvent = (overrides = {}) => ({
   sender: { sender_id: { open_id: 'ou_sender' } },
   message: {

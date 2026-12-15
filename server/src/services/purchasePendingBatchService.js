@@ -1,6 +1,5 @@
 const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
-const { buildSalesThreadLink } = require('../config/salesThreadLink');
 const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 // ⭐ 2026-10-13（验收提速 ②）：短缓存 TTL 从配置来（见 config/purchasePendingCache）。
@@ -45,10 +44,9 @@ const invalidatePendingBatchesCache = () => {
 };
 
 class PurchasePendingBatchService {
-  constructor({ gateway, batchLocator, cacheTtlMs, now } = {}) {
+  constructor({ gateway, cacheTtlMs, now } = {}) {
     if (!gateway) throw new Error('PurchasePendingBatchService 需要 gateway');
     this.gateway = gateway;
-    this.batchLocator = batchLocator || null;
     this.behaviorIds = null;
     // ⭐ 2026-10-13（验收提速 ②）：短缓存（TTL 可配；`0` = 关掉）。`now` 可注入 ⇒ TTL 用例不靠 sleep。
     this.cacheTtlMs = Number.isFinite(cacheTtlMs) && cacheTtlMs >= 0 ? cacheTtlMs : resolvePendingCacheTtlMs();
@@ -207,59 +205,6 @@ class PurchasePendingBatchService {
   //   ⚠️ 连带删掉的是那条 `sales.pending_deal_push.purchase_supplier_index_failed` 日志
   //      —— 它监视的那次读表已经不存在了。
 
-  /**
-   * 这一批的深链素材（本地映射 → 话题深链）。
-   *
-   * ⚠️ 只**返回素材**，不决定"显示不显示"：真正的取值交给 `LarkMessageLinkResolver`
-   *   （与销售侧**同一个**解析器：本地存的 → 现查 `message_app_link` → 都没有就空）。
-   * ⚠️ 映射里同一批次可能有多条（图一条 + 文字一条）：挑**第一个同时有 chat_id 与 thread_id** 的。
-   * ⚠️ 映射**整目录只读一次**（`linkIndex`），逐条查会把同一份目录读 N 遍。
-   */
-  resolveThreadLinkFrom(linkIndex, batchNo) {
-    const records = linkIndex.get(batchNo) || [];
-    const usable = records.find(
-      (record) => String(record?.chat_id || '').trim() && String(record?.thread_id || '').trim(),
-    );
-    if (!usable) {
-      if (records.length) {
-        logInfo('sales.pending_deal_push.purchase_link.unmapped', {
-          batch_no: batchNo, mapping_count: records.length,
-        });
-      }
-      return { mapped: false, threadLink: '', messageId: '', threadId: '', chatId: '' };
-    }
-    return {
-      mapped: true,
-      // 她给的那条话题深链格式（与销售侧**同一个** config，缺 chat/thread 就返回空串）。
-      threadLink: buildSalesThreadLink({ chatId: usable.chat_id, threadId: usable.thread_id }),
-      messageId: usable.message_id || '',
-      threadId: usable.thread_id || '',
-      chatId: usable.chat_id || '',
-    };
-  }
-
-  /** 批次号 → 群消息映射记录（整目录读一次）。读不到就空索引（**不抛**：推送不被它拖死）。 */
-  async loadLinkIndex() {
-    const index = new Map();
-    if (!this.batchLocator) return index;
-    let records = [];
-    try {
-      records = typeof this.batchLocator.listGroupMessages === 'function'
-        ? await this.batchLocator.listGroupMessages()
-        : [];
-    } catch (error) {
-      logWarn('sales.pending_deal_push.purchase_link.mapping_lookup_failed', { error: error.message });
-      return index;
-    }
-    for (const record of records || []) {
-      const batchNo = String(record?.batch_no || '').trim();
-      if (!batchNo) continue;
-      const current = index.get(batchNo) || [];
-      current.push(record);
-      index.set(batchNo, current);
-    }
-    return index;
-  }
 }
 
 module.exports = { PurchasePendingBatchService, invalidatePendingBatchesCache };

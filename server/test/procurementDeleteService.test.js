@@ -58,7 +58,6 @@ const makeHarness = ({ batch = makeBatch(), details = makeDetails(), deleteBatch
     config: PROCUREMENT_PAGE,
     orderBatches: { findByBatchNo: async (batchNo) => (batchNo === 'CGD-20261203-0001' ? batch : null) },
     references: { resolveBehavior: async () => ({ recordId: 'bh_order' }) },
-    batchLocator: { markBatchDeleted: async (batchNo) => { marked.push(batchNo); return { updated: 1 }; } },
     snapshot: async (payload) => { snapshots.push(payload); return '/tmp/snapshot.json'; },
   });
   return { service, calls, snapshots, marked, gateway };
@@ -94,7 +93,6 @@ test('AC-PD1 ⭐⭐ 成功：先删明细、再删主表；只碰采购明细 + 
   assert.deepEqual(tables, ['purchaseOrderBatch', 'purchaseRequest'], '只允许这两张表');
   assert.equal(h.snapshots.length, 1, '删前必须落快照（可人工恢复）');
   assert.equal(h.snapshots[0].details.length, 2);
-  assert.deepEqual(h.marked, ['CGD-20261203-0001'], '本地群话题映射要标记 deleted');
 });
 
 test('AC-PD2 🔴 非本人报的 ⇒ 拒（not_owner），零删除、零快照', async () => {

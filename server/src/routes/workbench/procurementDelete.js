@@ -32,7 +32,6 @@ const createProcurementDeleteResolver = ({ options = {}, queue, webhooksOf } = {
         config: PROCUREMENT_PAGE,
         orderBatches: webhooks.orderBatches,
         references: webhooks.references,
-        batchLocator: webhooks.batchLocator,
         queue,
       });
     }
