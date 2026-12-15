@@ -11,7 +11,7 @@
  */
 const lark = require('@larksuiteoapi/node-sdk');
 const { getLarkAgentCredentials, getDataAppCredentials } = require('../config/larkAgent');
-const { FEISHU_APP_SWITCH } = require('../config/feishuAppSwitch');
+const { FEISHU_APP_SWITCH, FEISHU_APP_ROUTING } = require('../config/feishuAppSwitch');
 const { WORKBENCH_NOTIFICATIONS } = require('../config/workbenchNotifications');
 const { larkLogger } = require('../utils/larkLogger');
 const { isQuotaError } = require('./feishuQuotaSignal');
@@ -66,7 +66,7 @@ const createAppRouter = (options = {}) => {
     if (!clients.has(source)) clients.set(source, makeClient(sources[source], source));
     return clients.get(source);
   };
-  let current = hasData ? 'data' : 'agent';
+  let current = FEISHU_APP_ROUTING.primary;
   let lastSwitchAt = -Infinity; // 从未切换过（不能用 0：注入时钟从 0/1000 开始时会被冷却误判）
   const quotaFailedAt = {};
   let exhaustedMonth = '';
@@ -122,7 +122,7 @@ const createAppRouter = (options = {}) => {
     return switchTo(other, reason);
   };
 
-  return { getClient, currentSource, switchTo, noteQuotaExceeded, sources: Object.keys(sources), isBothExhausted: () => Boolean(exhaustedMonth) };
+  return { getClient, getClientFor: (source) => { if (!sources[source]) throw new Error('unknown app source: ' + source); return clientOf(source); }, currentSource, switchTo, noteQuotaExceeded, sources: Object.keys(sources), isBothExhausted: () => Boolean(exhaustedMonth) };
 };
 
 let shared = null;
