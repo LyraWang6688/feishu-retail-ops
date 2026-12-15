@@ -122,7 +122,30 @@ const createSupplyDocumentSyncService = ({ gateway, config = CONFIG } = {}) => {
     };
   };
 
-  return { syncBatch };
+  /** 是否属于「待补同步」：入库/退货 + 有单据 + 未勾单据同步；报货不参加。 */
+  const isPending = (record) => {
+    const fields = record?.fields || {};
+    if (fields[config.fields.documentSync] === true) return false;
+    const behavior = textValue(fields[config.fields.behavior]).trim();
+    if (behavior !== config.behavior.inbound && behavior !== config.behavior.return) return false;
+    const myDocs = attachmentList(fields[config.fields.myDocuments]);
+    const otherDocs = attachmentList(fields[config.fields.counterpartyDocuments]);
+    return myDocs.length > 0 || (behavior === config.behavior.inbound && otherDocs.length > 0);
+  };
+
+  /** 给统一「同步云盘」按钮的适配器：返回 {status: synced|skipped|failed}。 */
+  const syncRecord = async (recordId) => {
+    try {
+      const result = await syncBatch({ batchRecordId: recordId });
+      if (result?.skipped) return { status: 'skipped', ...result };
+      return { status: 'synced', ...result };
+    } catch (error) {
+      logWarn('supply.document.sync.failed', { chain: 'backfill', batch_record_id: recordId, error: String(error?.message || error).slice(0, 200) });
+      return { status: 'failed', error: String(error?.message || error) };
+    }
+  };
+
+  return { syncBatch, isPending, syncRecord };
 };
 
 module.exports = { createSupplyDocumentSyncService };

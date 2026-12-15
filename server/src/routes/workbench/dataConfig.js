@@ -26,6 +26,8 @@ const { createSampleImageDriveService } = require('../../services/sampleImageDri
 const { createAccessorySampleImageDriveService } = require('../../services/accessorySampleImageDriveService');
 const { ACCESSORY_SAMPLE_IMAGE_DRIVE } = require('../../config/accessorySampleImageDrive');
 const { createSampleImageBackfillService } = require('../../services/sampleImageBackfillService');
+const { CLOUD_DRIVE_SYNC } = require('../../config/cloudDriveSync');
+const { createSupplyDocumentSyncService } = require('../../services/supplyDocumentSyncService');
 // ⭐ 2026-11-10：存量补齐接**统一异步任务**（状态可查 / 失败发运营群 / 临时错误重试）。
 const { getAsyncJobService } = require('../../services/asyncJobRuntime');
 
@@ -41,16 +43,27 @@ const createWorkbenchDataConfigRoutes = ({ options = {} } = {}) => {
       || createAccessorySampleImageDriveService({ gateway, config: ACCESSORY_SAMPLE_IMAGE_DRIVE });
     // `options.asyncJobs` 显式注入（用例）；未注入 ⇒ 用进程级单例（关掉时为 null ⇒ service 退回进程内跑）
     const jobs = options.asyncJobs !== undefined ? options.asyncJobs : getAsyncJobService();
-    backfill = createSampleImageBackfillService({
-      gateway,
-      driveService,
-      jobs,
-      extraSources: [{
+    const supplySync = options.supplyDocumentSync || createSupplyDocumentSyncService({ gateway });
+    const extrasByKey = {
+      accessory: {
         key: 'accessory',
         driveService: accessoryDrive,
         isPending: accessoryDrive.isPending,
         maxRecords: ACCESSORY_SAMPLE_IMAGE_DRIVE.backfill.maxRecords,
-      }],
+      },
+      purchaseOrderBatch: {
+        key: 'purchaseOrderBatch',
+        driveService: supplySync,
+        isPending: supplySync.isPending,
+        maxRecords: 0,
+      },
+    };
+    backfill = createSampleImageBackfillService({
+      gateway,
+      driveService,
+      jobs,
+      extraSources: CLOUD_DRIVE_SYNC.sources.filter((src) => src.backfill && src.key !== 'product')
+        .map((src) => extrasByKey[src.key]).filter(Boolean),
     });
     return backfill;
   };
