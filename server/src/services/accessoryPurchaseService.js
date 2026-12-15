@@ -14,6 +14,7 @@ const { personPatch } = require('./personFieldService');
 const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
 const { purchaseKindOf, PURCHASE_KIND_TEXTS } = require('../config/purchaseKinds');
 const { logInfo, logWarn } = require('../utils/logger');
+const { parseExpressFee, createPurchaseExpressFeeService } = require('./purchaseExpressFeeService');
 
 const nonEmptyText = (value) => String(value ?? '').trim();
 const positiveAmount = (value) => {
@@ -29,6 +30,7 @@ const createAccessoryPurchaseService = (options = {}) => {
   const references = options.references || new V1ReferenceResolver(gateway);
   const paymentTransactions = options.paymentTransactions || createPurchaseTransactionService({ gateway });
   const documents = options.documents || createAccessoryPurchaseDocumentService({ gateway, client: options.client });
+  const expressFeeLedger = options.expressFeeLedger || createPurchaseExpressFeeService({ gateway });
   const orderBatches = options.orderBatches || new PurchaseOrderBatchService({ gateway });
   const now = options.now || (() => new Date());
 
@@ -92,7 +94,9 @@ const createAccessoryPurchaseService = (options = {}) => {
     return result;
   };
 
-  const acceptLines = async ({ openId, batchNo, detailIds = [], amount, counterpartyDocuments = [] } = {}) => {
+  const acceptLines = async ({ openId, batchNo, detailIds = [], amount, counterpartyDocuments = [], expressFee = 0 } = {}) => {
+    const fee = parseExpressFee(expressFee);
+    if (!fee.ok) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.expressFeeInvalid), { statusCode: 400 });
     const batch = await findBatch(batchNo);
     if (!batch) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.batchNotFound), { statusCode: 404 });
     if (pickText(batch, batchFields().purchaseType) !== kind.label) throw Object.assign(new Error(PURCHASE_KIND_TEXTS.notAccessory), { statusCode: 400 });
@@ -161,12 +165,13 @@ const createAccessoryPurchaseService = (options = {}) => {
       }
     }
     logInfo('accessory.purchase.accepted', { batch_no: batchNo, record_id: batch.record_id, amount: actualAmount });
+    await expressFeeLedger.recordForPurchase({ batchRecordId: batch.record_id, amount: fee.value, operatorOpenId: openId });
     return { ok: true, completed: true, batchNo, acceptedCount: selected.length, amount: actualAmount, document };
   };
 
   // 兼容单行验收调用：内部仍走批量入口，避免两套验收逻辑。
-  const acceptLine = async ({ openId, batchNo, detailId, amount, counterpartyDocuments = [] } = {}) =>
-    acceptLines({ openId, batchNo, detailIds: [detailId], amount, counterpartyDocuments });
+  const acceptLine = async ({ openId, batchNo, detailId, amount, counterpartyDocuments = [], expressFee = 0 } = {}) =>
+    acceptLines({ openId, batchNo, detailIds: [detailId], amount, counterpartyDocuments, expressFee });
 
   const createReport = async ({ openId, supplierId, lines = [], requestId = '', submitKey = '' } = {}) => {
     const supplier = (await listSuppliers()).find((row) => row.recordId === String(supplierId || ''));

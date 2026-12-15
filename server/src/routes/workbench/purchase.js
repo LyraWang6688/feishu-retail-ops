@@ -51,6 +51,7 @@ const { registerProcurementSubmittedRoutes } = require('./procurementSubmitted')
 const { createScanWriteService } = require('../../services/scanWriteService');
 const { uploadAcceptanceDocument, safeFileName } = require('../../services/acceptanceDocumentUploadService');
 const { registerAcceptanceChatImageRoutes } = require('./acceptanceChatImages');
+const { parseExpressFee, createPurchaseExpressFeeService } = require('../../services/purchaseExpressFeeService');
 const { createPurchaseAcceptanceSampleService } = require('../../services/purchaseAcceptanceSampleService');
 const { SizeReferenceService } = require('../../services/sizeReferenceService');
 const { createSupplierBalanceService } = require('../../services/supplierBalanceService');
@@ -315,6 +316,7 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
       }
       // 写完才作废订单列表缓存（她下一次读一定是新数据 ✓）——改前是"写成功后立刻作废"，语义不变 ✓
       if (result?.ok) ordersCache.invalidate();
+      if (result?.ok && restInput.expressFee > 0) await createPurchaseExpressFeeService({ gateway: options.gateway || new V1BitableGateway() }).recordForPurchase({ batchRecordId: result.batch_record_id || '', amount: restInput.expressFee, operatorOpenId: restInput.operatorOpenId });
       return result;
     },
     // 🔴 失败如实：共用件已经记了 warn；这里把**原因**落回会话（可查、可重试 ✓ 绝不吞成成功 ✗）。
@@ -545,6 +547,7 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
           error: amount.reason === 'amount_missing' ? pageMessages.m2 : pageMessages.m3,
         });
       }
+      const expressFee = parseExpressFee(req.body?.[arrivalTab.fields.expressFee]); if (!expressFee.ok) return res.status(400).json({ success: false, error: arrivalTab.texts.expressFeeInvalid });
       // 2026-12-03：金额通过后不再校验“必须选样品尺码”——没选 = 允许（该货品本次全门盒）。
       // ④ 幂等键：**服务端算**（既有 `submitKeyOf(session)` ✓ 不取表单里的键 ✗）——
       //    ⚠️ 它**只在这里算一次**，原样交给后台那一跑（同一把键 ⇒ 幂等第一层仍在 ✓）。
@@ -572,6 +575,7 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
           // ⚠️ 金额**原样**透传（不改成 `amount.value`）—— 形状与改前那一次 `finish(...)` 逐字同形 ✓；
           //    金额规则在写层还会再走一遍同一份解析（幂等、无副作用 ✓）。
           actualAmount: req.body?.[arrivalTab.fields.actualAmount],
+          expressFee: expressFee.value,
           acceptedAt,
           operatorOpenId: openId,
           operatorName: req.workbenchUser?.name || '',

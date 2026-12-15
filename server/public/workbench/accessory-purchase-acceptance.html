@@ -34,7 +34,7 @@ const api = async (url, options = {}) => { const res = await fetch(url, { creden
 let orders = [];
 const acceptedCount = (order) => order.lines.filter((line) => line.accepted).length;
 const render = () => {
-  $('orders').innerHTML = orders.length ? orders.map((order) => `<section class="card" data-order="${esc(order.batchNo)}"><div class="order-head"><div><div class="order-title">${esc(order.batchNo)}</div><div class="meta">供应商：${esc(order.supplierName || '—')} · 共 ${order.lines.length} 条</div></div></div>${order.lines.map((line) => `<label class="line ${line.accepted ? 'is-accepted' : ''}"><input type="checkbox" data-accept="${esc(line.detailId)}" ${line.accepted ? 'checked disabled' : ''}><div><div class="name">${esc(line.accessoryName)}</div><div class="spec">${esc(line.specification || '—')}</div></div><div class="qty">数量说明 ${esc(line.quantity)}</div></label>`).join('')}<div class="amount"><span>货单金额</span><input data-amount="${esc(order.batchNo)}" type="number" min="0" step="0.01" placeholder="0.00"></div><label class="doc">验收单<input data-doc="${esc(order.batchNo)}" type="file" accept="image/*" multiple><span class="doc-hint" data-doc-hint="${esc(order.batchNo)}">未选择</span></label><div class="acceptance-chat-row"><button type="button" class="acceptance-chat-btn" data-chat-doc-pick="1">💬 从飞书聊天选图</button></div><div class="submit-row"><button class="btn primary" data-submit="${esc(order.batchNo)}" type="button">提交验收</button></div></section>`).join('') : '<div class="empty">没有待验收的配品采购单</div>';
+  $('orders').innerHTML = orders.length ? orders.map((order) => `<section class="card" data-order="${esc(order.batchNo)}"><div class="order-head"><div><div class="order-title">${esc(order.batchNo)}</div><div class="meta">供应商：${esc(order.supplierName || '—')} · 共 ${order.lines.length} 条</div></div></div>${order.lines.map((line) => `<label class="line ${line.accepted ? 'is-accepted' : ''}"><input type="checkbox" data-accept="${esc(line.detailId)}" ${line.accepted ? 'checked disabled' : ''}><div><div class="name">${esc(line.accessoryName)}</div><div class="spec">${esc(line.specification || '—')}</div></div><div class="qty">数量说明 ${esc(line.quantity)}</div></label>`).join('')}<div class="amount"><span>货单金额</span><input data-amount="${esc(order.batchNo)}" type="number" min="0" step="0.01" placeholder="0.00"></div><div class="amount"><span>快递费（选填）</span><input data-express-fee type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0"></div><label class="doc">验收单<input data-doc="${esc(order.batchNo)}" type="file" accept="image/*" multiple><span class="doc-hint" data-doc-hint="${esc(order.batchNo)}">未选择</span></label><div class="acceptance-chat-row"><button type="button" class="acceptance-chat-btn" data-chat-doc-pick="1">💬 从飞书聊天选图</button></div><div class="submit-row"><button class="btn primary" data-submit="${esc(order.batchNo)}" type="button">提交验收</button></div></section>`).join('') : '<div class="empty">没有待验收的配品采购单</div>';
 };
 const load = async () => { const data = await api('/api/workbench/purchase/accessory/pending'); orders = data.orders || []; render(); };
 const uploadDocs = async (files) => {
@@ -81,6 +81,10 @@ $('orders').addEventListener('click', async (event) => {
   const allPending = [...card.querySelectorAll('[data-accept]')].filter((el) => !el.disabled);
   const isComplete = checks.length === allPending.length;
   const amount = Number(String(amountInput?.value || '').replace(/,/g, ''));
+  const expressFeeInput = card.querySelector('[data-express-fee]');
+  const expressFeeRaw = String(expressFeeInput?.value || '').trim();
+  if (expressFeeRaw && (!/^\d+$/.test(expressFeeRaw) || !Number.isSafeInteger(Number(expressFeeRaw)))) { toast('快递费只收整数（可以留空）'); expressFeeInput?.focus(); return; }
+  const expressFee = expressFeeRaw ? Number(expressFeeRaw) : 0;
   if (isComplete && (!Number.isFinite(amount) || amount <= 0)) { toast('请填写货单金额'); return; }
   if (isComplete && !(docInput?.files || []).length) { toast('请上传验收单'); return; }
   button.disabled = true; button.textContent = '提交中…';
@@ -88,7 +92,7 @@ $('orders').addEventListener('click', async (event) => {
     const documents = await uploadDocs([...(docInput?.files || [])]);
     const result = await api('/api/workbench/purchase/accessory/accept', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ batchNo, submitKey, detailIds: checks.map((el) => el.dataset.accept), amount: isComplete ? amount : undefined, documents }),
+      body: JSON.stringify({ batchNo, submitKey, detailIds: checks.map((el) => el.dataset.accept), amount: isComplete ? amount : undefined, documents, expressFee }),
     });
     if (result.redirect_url) { window.location.assign(result.redirect_url); return; }
     if (result.completed) { window.location.assign('/workbench/?toast=' + encodeURIComponent('数据提交成功，后台自动写入')); return; }

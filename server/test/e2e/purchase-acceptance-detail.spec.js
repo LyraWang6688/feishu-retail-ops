@@ -205,3 +205,40 @@ test('验收明细：从飞书聊天选图 → 最近 5 张缩略图 → 选 2 �
   expect(files[0].name).toContain('验收单-聊天-');
   expect(files[0].name).toContain('om_0');
 });
+
+
+test('验收明细：快递费在货款下面、验收单上面；只收整数，提交带 expressFee', async ({ page }) => {
+  let accepted = null;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=', 'base64');
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/auth/feishu/me') return route.fulfill(json({ enabled: true, authenticated: true, user: { open_id: 'ou_e2e' } }));
+    if (path === '/api/workbench/purchase/arrivals/detail') {
+      return route.fulfill(json({ success: true, rows: [{ product_record_id: 'p1', item_no: '1138-32', color: '黑色', number: '1138-32|黑色|女', size: 38, quantity: 1 }] }));
+    }
+    if (path === '/api/workbench/ui-tap') return route.fulfill({ status: 204, body: '' });
+    if (path === '/api/workbench/purchase/arrivals/acceptance-doc') {
+      return route.fulfill(json({ success: true, file: { file_token: 'ft_doc', file_name: 'doc.png' } }));
+    }
+    if (path === '/api/workbench/purchase/arrivals/accept') {
+      accepted = JSON.parse(route.request().postData() || '{}');
+      return route.fulfill(json({ success: true, redirect_url: '/workbench/?toast=submitted' }));
+    }
+    return route.fulfill(json({ success: true }));
+  });
+  await page.goto('/workbench/purchase-acceptance-detail.html?batchNo=BH-FEE&supplierRecordId=s1&supplierName=%E4%BE%9B%E5%BA%94%E5%95%86');
+  await expect(page.locator('[data-field="arrival-express-fee"]')).toBeVisible();
+  const fields = await page.locator('[data-field="arrival-amount"], [data-field="arrival-express-fee"], [data-field="arrival-doc"]').evaluateAll((els) => els.map((el) => el.dataset.field));
+  expect(fields).toEqual(['arrival-amount', 'arrival-express-fee', 'arrival-doc']);
+  await page.locator('[data-field="arrival-amount"]').fill('100');
+  await page.locator('[data-field="arrival-express-fee"]').fill('1.5');
+  await page.locator('[data-view="arrival-submit"]').click();
+  await expect(page.getByText('快递费只收整数（可以留空）')).toBeVisible();
+  expect(accepted).toBe(null);
+  await page.locator('[data-field="arrival-express-fee"]').fill('12');
+  await page.locator('[data-field="arrival-doc"]').setInputFiles({ name: 'doc.png', mimeType: 'image/png', buffer: png });
+  await page.locator('[data-view="arrival-submit"]').click();
+  await page.waitForURL(/workbench\/\?toast=submitted/);
+  expect(accepted.expressFee).toBe(12);
+  expect(accepted.actualAmount).toBe('100');
+});

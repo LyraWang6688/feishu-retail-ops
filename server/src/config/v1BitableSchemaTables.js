@@ -15,6 +15,7 @@ const getEnv = (key, fallback = '') => process.env[key] || fallback;
 const featureTableIdOf = (cacheKey) => (PRODUCT_FEATURE_DIMENSIONS.find((item) => item.cacheKey === cacheKey) || {}).tableId || '';
 
 const TABLES = {
+    expenseLedger: { tableName: '费用流水', tableId: getEnv('FEISHU_V1_EXPENSE_LEDGER_TABLE_ID'), ...require('./expenseLedger').EXPENSE_LEDGER_TABLE },
     customerFunds: { tableName: '客户资金往来', tableId: getEnv('FEISHU_V1_CUSTOMER_FUNDS_TABLE_ID'), ...require('./customerFunds').CUSTOMER_FUNDS_TABLE },
     accessoryPurchaseDetail: { tableName: '配品采购明细', tableId: getEnv('FEISHU_V1_ACCESSORY_PURCHASE_DETAIL_TABLE_ID'), ...require('./accessoryPurchase').ACCESSORY_PURCHASE_TABLES.accessoryPurchaseDetail },
     product: {

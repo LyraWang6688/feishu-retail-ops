@@ -82,3 +82,29 @@ test('配品逐行验收：最后一行完成才写头行金额 + P交易 + 行�
   assert.equal(options.extraValues.actualAmount, 99);
   assert.ok(options.arrivalDate, '必须写出入库日');
 });
+
+
+test('配品验收快递费：部分验收不写，全部完成后写一次费用流水（批次/整数金额/录入人）', async () => {
+  const { gateway, batches } = makeGateway();
+  batches.push({ record_id: 'bat1', fields: { 报货批次号: 'B-1', 采购类型: '配品', 供应商: '王丰收' } });
+  const fees = [];
+  const service = createAccessoryPurchaseService({
+    gateway,
+    references: { async resolveBehavior(code) { return { recordId: 'bh_' + code }; } },
+    orderBatches: { async markArrived() { return { updated: true }; } },
+    paymentTransactions: { async writeForSupplier() {} },
+    documents: { async deliver() { return { ok: true }; } },
+    expressFeeLedger: { async recordForPurchase(input) { fees.push(input); return { ok: true }; } },
+    now: () => new Date('2026-12-06T03:00:00.000Z'),
+  });
+  const first = await service.acceptLine({ openId: 'ou1', batchNo: 'B-1', detailId: 'B-01', amount: 99, expressFee: 12 });
+  assert.equal(first.completed, false);
+  assert.deepEqual(fees, [], '未全部验完不写快递费');
+  const second = await service.acceptLine({ openId: 'ou1', batchNo: 'B-1', detailId: 'B-02', amount: 99, expressFee: 12 });
+  assert.equal(second.completed, true);
+  assert.deepEqual(fees, [{ batchRecordId: 'bat1', amount: 12, operatorOpenId: 'ou1' }]);
+  await assert.rejects(
+    () => service.acceptLine({ openId: 'ou1', batchNo: 'B-1', detailId: 'B-02', amount: 99, expressFee: '1.5' }),
+    /快递费只收整数/,
+  );
+});
