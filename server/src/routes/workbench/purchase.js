@@ -295,6 +295,7 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
           batchNo: restInput.batchNo || '',
           batchRecordId: result.batch_record_id || '',
           taskId: result.taskId,
+          operatorName: restInput.operatorName || '',
           correlation: { batch_no: restInput.batchNo || '', task_id: result.taskId },
         });
       } else if (result?.ok) {
@@ -571,6 +572,7 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
           actualAmount: req.body?.[arrivalTab.fields.actualAmount],
           acceptedAt,
           operatorOpenId: openId,
+          operatorName: req.workbenchUser?.name || '',
           // ⭐ 会话隔离：后台 finish 必须读同一张卡的那份会话（不拿"当前最新"覆盖）
           ...(sessionKey ? { sessionKey } : {}),
           // ⭐ 验收单（对方单据）—— finish 成功后追加附件；失败由 job 重试

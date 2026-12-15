@@ -96,6 +96,24 @@ test('同一批次通知可追加验收单图（保留采购单图）', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('追加验收单时把通知接收人改成本次验收人（openId 与姓名一起换）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wn-'));
+  const service = createWorkbenchNotificationService({ file: path.join(dir, 'n.json') });
+  service.upsertBatchImages({
+    batchNo: 'B1', images: [{ name: 'A-采购单.png', buffer: Buffer.from('p') }],
+    title: '采购申请', toOpenId: 'ou_requester', toName: '赵瑞玲',
+  });
+  service.appendBatchImage({
+    batchNo: 'B1', name: 'A-验收单.png', buffer: Buffer.from('a'), note: '已验收',
+    toOpenId: 'ou_acceptor', toName: '邯美皮鞋2号',
+  });
+  assert.equal(service.listFor({ openId: 'ou_requester' }).length, 0, '原录单人不能再看到');
+  const rows = service.listFor({ openId: 'ou_acceptor' });
+  assert.equal(rows.length, 1, '本次验收人看到通知');
+  assert.equal(rows[0].toName, '邯美皮鞋2号');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('超管全部已读：能把自己可见的所有通知标为已读，unreadCount 归 0', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wn-'));
   const service = createWorkbenchNotificationService({ file: path.join(dir, 'n.json') });

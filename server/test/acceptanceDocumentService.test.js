@@ -55,3 +55,28 @@ test('验收单：上传附件抛错仍返回原因', async () => {
   assert.equal(result.ok, true);
   assert.match(result.attachmentError, /upload failed/);
 });
+
+test('验收单追加通知：接收人改成本次验收人（openId + 姓名）', async () => {
+  const h = harness();
+  const notificationModule = require('../src/services/workbenchNotificationService');
+  const original = notificationModule.getSharedWorkbenchNotificationService;
+  let appended = null;
+  notificationModule.getSharedWorkbenchNotificationService = () => ({
+    appendBatchImage: (input) => { appended = input; return null; },
+  });
+  const previousEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    await h.service.deliver({
+      batchNo: task.batch_no, batchRecordId: 'batch1', taskId: 'task1', task, supplierName: '信踏',
+      operatorOpenId: 'ou_acceptor', operatorName: '邯美皮鞋2号',
+    });
+  } finally {
+    notificationModule.getSharedWorkbenchNotificationService = original;
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+  }
+  assert.ok(appended, '验收单应追加到工作台通知');
+  assert.equal(appended.toOpenId, 'ou_acceptor');
+  assert.equal(appended.toName, '邯美皮鞋2号');
+});

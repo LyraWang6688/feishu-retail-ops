@@ -10,6 +10,7 @@
  */
 const { arrivalToast, inventoryToast } = require('../../config/purchaseWebhookTexts');
 const {textValue} = require('../v1BitableGateway');
+const { V1_BITABLE_SCHEMA } = require('../../config/v1BitableSchema');
 const { invalidatePendingBatchesCache } = require('../purchasePendingBatchService');
 const { logInfo, logWarn } = require('../../utils/logger');
 const { purchaseCorrelation } = require('./correlation');
@@ -31,6 +32,43 @@ const aggregateArrivalItems = (items) => {
     else byKey.set(key, { ...item, size, quantity });
   }
   return [...byKey.values()];
+};
+
+// 验收批量写入 liveInventory 后，飞书的公式/查找引用列（库存键 / recordID）不会随
+// batch_create 的返回立即齐全；镜像写后回写也拿不到这些派生字段。验收 job 成功会马上
+// 触发标签打印，而标签/库存调整都优先读镜像 ⇒ 必须在这之前逐条回读补齐。
+// 只在 production 用真实镜像；测试不加载真实镜像。
+const LIVE_MIRROR_RETRY_DELAYS_MS = [0, 300, 800, 1600, 3200];
+const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const refreshArrivalLiveInventoryMirror = async (gateway, results = [], deps = {}) => {
+  if (process.env.NODE_ENV !== 'production') return;
+  const liveIds = [...new Set((results || []).flatMap((row) => (
+    Array.isArray(row?.liveRecordIds) ? row.liveRecordIds : []
+  )).map((id) => String(id || '').trim()).filter(Boolean))];
+  if (!liveIds.length) return;
+  const fields = V1_BITABLE_SCHEMA.tables.liveInventory?.fields || {};
+  if (!fields.stockKey || !fields.recordId) throw new Error('实时库存缺少库存键/recordID 字段映射');
+  // 延迟 require：测试/无镜像路径不加载镜像模块。
+  const getMirror = deps.getMirror || (() => require('../mirror').getMirror());
+  const mirrorRefreshRecord = deps.mirrorRefreshRecord || require('../mirror/writeThrough').mirrorRefreshRecord;
+  const sleep = deps.sleep || sleepMs;
+  const retryDelays = Array.isArray(deps.retryDelaysMs) ? deps.retryDelaysMs : LIVE_MIRROR_RETRY_DELAYS_MS;
+  const pending = new Set(liveIds);
+  for (const delay of retryDelays) {
+    if (delay) await sleep(delay);
+    for (const id of [...pending]) {
+      try {
+        await mirrorRefreshRecord(gateway, 'liveInventory', id);
+      } catch (_) { /* 下面按镜像内容判完整，不在这里吞掉后果 */ }
+      const record = getMirror()?.get('liveInventory', id);
+      const liveFields = record?.fields || {};
+      if (String(textValue(liveFields[fields.stockKey])).trim()
+        && String(textValue(liveFields[fields.recordId])).trim()) pending.delete(id);
+    }
+    if (!pending.size) return;
+  }
+  throw new Error(`验收实时库存镜像回读不完整：${pending.size} 条缺少库存键/recordID`);
 };
 
 const arrival = {
@@ -167,11 +205,13 @@ const arrival = {
       }));
       if (typeof this.inventory.applyPurchaseBatch === 'function') {
         // ⭐ 批量路径：**整批一次写**（失败粒度 A）⇒ 这一批写成功后，才逐条落进度。
-        await this.inventory.applyPurchaseBatch(inboundPayload, {
+        const applied = await this.inventory.applyPurchaseBatch(inboundPayload, {
           correlation,
           // ⭐ 验收那一段自造的 timing（`finish()` 传下来）⇒ 由库存层填 `inventory_ms`。
           ...(options.timing ? { timing: options.timing } : {}),
         });
+        // 必须在 job 成功前补齐镜像；否则验收后立即点打印 / 打开库存调整会读到旧数量。
+        await refreshArrivalLiveInventoryMirror(this.gateway, applied);
         for (const entry of inboundEntries) {
           // eslint-disable-next-line no-await-in-loop
           await persistEntry(entry.key, { ...(appliedByKey.get(entry.key) || {}), inventoryApplied: true });
@@ -276,3 +316,4 @@ const arrival = {
 };
 
 module.exports = arrival;
+module.exports.__private = { refreshArrivalLiveInventoryMirror };
