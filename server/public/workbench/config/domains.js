@@ -59,7 +59,7 @@
 //   扫码页各自的领域里）⇒ 本文件**不 import 任何采购飞书表单 URL**（它们写的「信息填写」表
 //   已被业务负责人整表删除 ⇒ 是死链）。本文件里只留货品上新那一个表单外链。
 //      已经没有任何地方再引用它们了）。
-import { SUPPLIER_DIRECTORY_URL, PURCHASE_TRANSACTION_FORM_URL, LABEL_BATCH_FORM_URL, LABEL_GROUP_FORM_URL } from './links.js';
+import { SUPPLIER_DIRECTORY_URL, PURCHASE_TRANSACTION_FORM_URL, LABEL_BATCH_FORM_URL, LABEL_GROUP_FORM_URL, EXPENSE_FORM_URL } from './links.js';
 
 export const DOMAIN_TABS = [
   // ── ① 销售 ────────────────────────────────────────────────────────────────
@@ -99,6 +99,8 @@ export const DOMAIN_TABS = [
           { icon: '🧾', title: '交割单', href: '/workbench/sales-delivery.html', fullWidth: true },
           { icon: '✅', title: '确认单', href: '/workbench/sales-confirm.html', fullWidth: true },
           { icon: '📝', title: '草稿单', href: '/workbench/sales-drafts.html', fullWidth: true },
+          // 2026-12-15（业务负责人）：销售新增「费用填写」卡片，打开费用流水飞书表单。
+          { icon: '💸', title: '费用填写', href: EXPENSE_FORM_URL, fullWidth: true },
         ],
       },
     ],

@@ -224,9 +224,9 @@ test('五个领域 tab + 销售录单卡片', async ({ page }) => {
   await page.goto('/workbench/');
   await expect(page).toHaveTitle('邯美工作台 · E2E');
   await expect(page.locator('.main-tab')).toHaveText(['销售', '供应', '库存', '分析', '配置']);
-  await expect(page.locator('.domain-cards .entry-card')).toHaveCount(7);
+  await expect(page.locator('.domain-cards .entry-card')).toHaveCount(8);
   await expect(page.locator('.domain-cards .entry-card h3')).toHaveText([
-    '鞋类销售', '售后单', '配品销售', '每日现金', '交割单', '确认单', '草稿单',
+    '鞋类销售', '售后单', '配品销售', '每日现金', '交割单', '确认单', '草稿单', '费用填写',
   ]);
   expect(orderRequests).toHaveLength(0);
 
@@ -235,6 +235,20 @@ test('五个领域 tab + 销售录单卡片', async ({ page }) => {
   await expect(page).toHaveURL(/\/workbench\/sales-delivery\.html/);
   await expect(page.locator('[data-sd-tab]')).toHaveCount(3);
   expect(orderRequests, '原型页不请求订单接口').toHaveLength(0);
+});
+
+test('销售 → 费用填写：外链费用流水飞书表单', async ({ page }) => {
+  const url = 'https://scnzoiwpgxik.feishu.cn/share/base/form/shrcn4ACSIZjmADJLbFefUxkcNf';
+  await page.route(url, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<title>费用填写</title>' });
+  });
+  await page.goto('/workbench/?module=sales&page=sales-entry');
+  const link = page.getByRole('link', { name: /费用填写/ });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', url);
+  await link.click();
+  await expect(page).toHaveURL(url);
+  await expect(page).toHaveTitle('费用填写');
 });
 
 test('分析 tab：6 张卡（实时库存第一），无子 Tab', async ({ page }) => {
