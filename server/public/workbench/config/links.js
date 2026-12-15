@@ -34,6 +34,10 @@ export const SUPPLIER_DIRECTORY_URL =
 export const SALES_TREND_PAGE_URL =
   'https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnC1mdzt1PqiGMUQ713FDsLd';
 
+// 供应分析 → 供应总览：同样改为 BaseVibe 外部页面，点 tab 直接跳转。
+export const SUPPLY_OVERVIEW_PAGE_URL =
+  'https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnsQOxVe44qxA7NSax77ygfd';
+
 // ⭐ 2026-11-19（业务负责人）：供应 → 录单 → 货款 = 飞书表单外链，点击卡片直接跳转。
 // URL 只在这里登记一处；config/domains.js 只 import，不复制字面量。
 export const PURCHASE_TRANSACTION_FORM_URL =

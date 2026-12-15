@@ -1,7 +1,6 @@
-/** 「供应 → 供应分析」：交易流水（供应商最新余额 + 最近 30 天 P 交易） / 供应总览占位。 */
+/** 「供应 → 供应分析」：交易流水（供应商最新余额 + 最近 30 天 P 交易） / 供应总览外链。 */
 import { api } from '../../core/api-client.js';
 import { SUPPLIER_BALANCE_API, SUPPLIER_BALANCE_TEXTS as T } from '../../config/supplierBalance.js';
-import { createSupplyOverviewModule } from './supplyOverview.js';
 import { showPageError } from '../../core/ui.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -63,7 +62,12 @@ const cardHtml = (supplier) => `
   </article>`;
 
 const TABS = Array.isArray(T.tabs) ? T.tabs : [];
-const tabsHtml = () => TABS.map((tab) => `<button class="sb-tab${tab.id === 'transactions' ? ' active' : ''}" type="button" role="tab" data-sb-tab="${esc(tab.id)}" aria-selected="${tab.id === 'transactions'}">${esc(tab.label)}</button>`).join('');
+const tabsHtml = () => TABS.map((tab) => {
+  if (tab.href) {
+    return `<a class="sb-tab sb-tab-link" href="${esc(tab.href)}" data-sb-tab="${esc(tab.id)}">${esc(tab.label)}</a>`;
+  }
+  return `<button class="sb-tab${tab.id === 'transactions' ? ' active' : ''}" type="button" role="tab" data-sb-tab="${esc(tab.id)}" aria-selected="${tab.id === 'transactions'}">${esc(tab.label)}</button>`;
+}).join('');
 
 export function createSupplierBalanceModule() {
   return {
@@ -72,9 +76,6 @@ export function createSupplierBalanceModule() {
         <div class="domain-page" data-page-kind="supplier-balance">
           <div class="sb-sticky-head">
             <div class="sb-tabs" role="tablist" aria-label="${esc(T.tabsLabel)}">${tabsHtml()}</div>
-          </div>
-          <div data-sb-panel="overview" hidden>
-            <div data-so-mount></div>
           </div>
           <div data-sb-panel="transactions">
             <div class="pp-search">
@@ -91,8 +92,6 @@ export function createSupplierBalanceModule() {
       const count = host.querySelector('[data-sb-count]');
       const empty = host.querySelector('[data-sb-empty]');
       const input = host.querySelector('[data-sb-search]');
-      const overview = createSupplyOverviewModule();
-      let overviewMounted = false;
       let suppliers = [];
       const render = () => {
         const query = String(input?.value || '').trim().toLowerCase();
@@ -120,7 +119,7 @@ export function createSupplierBalanceModule() {
       };
       host.querySelector('.sb-tabs')?.addEventListener('click', (event) => {
         const button = event.target.closest('[data-sb-tab]');
-        if (!button) return;
+        if (!button || button.hasAttribute('href')) return;
         const id = button.dataset.sbTab || 'transactions';
         host.querySelectorAll('[data-sb-tab]').forEach((tab) => {
           const selected = tab.dataset.sbTab === id;
@@ -130,14 +129,6 @@ export function createSupplierBalanceModule() {
         host.querySelectorAll('[data-sb-panel]').forEach((panel) => {
           panel.hidden = panel.dataset.sbPanel !== id;
         });
-        if (id === 'overview') {
-          if (!overviewMounted) {
-            const target = host.querySelector('[data-so-mount]');
-            if (target) overview.mount(target);
-            overviewMounted = true;
-          }
-          overview.load();
-        }
       });
       input?.addEventListener('input', render);
       load();
