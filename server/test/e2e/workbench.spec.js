@@ -287,9 +287,9 @@ test('货品 → 货品资料：货品信息宽卡 + 四张配置卡；配置审
   await expect(page.locator('[data-pp-info] h3')).toHaveText('货品信息');
   await expect(page.locator('[data-pp-info] .entry-card-action')).toHaveText(['上新', '完善', '下架']);
   expect(await page.locator('[data-pp="cards"] .entry-card h3').allTextContents())
-    .toEqual(['货品信息', '配品配置', '同步样例图', '同步团购券', '产品特点配置']);
+    .toEqual(['货品信息', '配品配置', '同步云盘', '同步团购券', '产品特点配置']);
   await expect(page.getByRole('button', { name: /配品配置/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /同步样例图/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /同步云盘/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /同步团购券/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /产品特点配置/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /数据写入审计/ })).toHaveCount(0);

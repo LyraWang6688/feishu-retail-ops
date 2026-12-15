@@ -21,7 +21,7 @@ export const PRODUCT_PROFILE_TEXTS = Object.freeze({
   backToProfile: '返回货品资料',
   completeTitle: '货品完善',
   delistedTitle: '货品下架',
-  sampleTitle: '同步样例图',
+  sampleTitle: '同步云盘',
   accessoryTitle: '配品配置',
 
   searchPlaceholder: '录入货号进行重复校验',
