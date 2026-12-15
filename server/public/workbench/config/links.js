@@ -38,6 +38,10 @@ export const SALES_TREND_PAGE_URL =
 export const SUPPLY_OVERVIEW_PAGE_URL =
   'https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnsQOxVe44qxA7NSax77ygfd';
 
+// 销售 → 费用填写：飞书「费用流水」表的表单，点击卡片直接打开填写。
+export const EXPENSE_FORM_URL =
+  'https://scnzoiwpgxik.feishu.cn/share/base/form/shrcn4ACSIZjmADJLbFefUxkcNf';
+
 // ⭐ 2026-11-19（业务负责人）：供应 → 录单 → 货款 = 飞书表单外链，点击卡片直接跳转。
 // URL 只在这里登记一处；config/domains.js 只 import，不复制字面量。
 export const PURCHASE_TRANSACTION_FORM_URL =
