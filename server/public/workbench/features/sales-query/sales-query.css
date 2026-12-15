@@ -3,7 +3,7 @@
 .sq-sticky-head { position:sticky; top:calc(env(safe-area-inset-top, 0px) + var(--sq-main-tabs-height, 0px)); z-index:9; padding:0 0 var(--space-2); background:var(--background); }
 .sq-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; gap:var(--space-2); margin-bottom:var(--space-2); }
 .sq-tabs { display:flex; gap:var(--space-1); padding:var(--space-1); border:1px solid var(--border); border-radius:var(--radius-lg); background:var(--surface); box-shadow:var(--shadow-card); }
-.sq-tab { flex:1 1 0; min-width:0; min-height:var(--control-height); padding:var(--space-2) var(--space-1); border:0; border-radius:var(--radius-md); background:transparent; color:var(--text-secondary); font:inherit; font-size:var(--font-size-sm); font-weight:var(--weight-medium); text-align:center; white-space:nowrap; cursor:pointer; }
+.sq-tab { flex:1 1 0; min-width:0; min-height:var(--control-height); padding:var(--space-2) var(--space-1); border:0; border-radius:var(--radius-md); background:transparent; color:var(--text-secondary); font:inherit; font-size:var(--font-size-sm); font-weight:var(--weight-medium); text-align:center; white-space:nowrap; cursor:pointer; display:flex; align-items:center; justify-content:center; text-decoration:none; }
 .sq-tab.active { background:var(--primary-soft); color:var(--primary); font-weight:var(--weight-bold); }
 .sq-placeholder { padding:var(--space-5) var(--space-4); border:1px dashed var(--border); border-radius:var(--radius-md); background:var(--surface-soft); color:var(--text-muted); text-align:center; font-size:var(--font-size-sm); }
 .sq-filter { display:flex; flex-direction:column; gap:5px; min-width:0; color:var(--text-secondary); font-size:var(--font-size-xs); }
@@ -147,30 +147,6 @@
 .sq-filters { width:100%; min-width:0; }
 .sq-table-scroll { width:100%; min-width:0; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
 .sq-table-scroll .sq-table { width:100%; min-width:100%; }
-
-/* 销售趋势：与经营概览同一套指标，按日拉长。 */
-.sq-trend-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 var(--space-3)}
-.sq-trend-kpi{min-width:0;padding:10px;border:1px solid var(--border-light);border-radius:12px;background:var(--surface)}
-.sq-trend-kpi small{display:block;color:var(--text-secondary);font-size:11px;white-space:nowrap}
-.sq-trend-kpi b{display:inline-block;margin-top:4px;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.sq-trend-kpi em{margin-left:3px;color:var(--text-muted);font-size:10px;font-style:normal}
-.sq-trend-chart{display:flex;gap:5px;align-items:flex-end;min-height:150px;padding:8px 2px 0;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.sq-trend-col{display:flex;flex:0 0 18px;flex-direction:column;justify-content:flex-end;gap:4px;min-width:18px}
-.sq-trend-bars{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:116px}
-.sq-trend-bar{display:block;width:6px;border-radius:3px 3px 0 0;background:var(--primary);min-height:2px}
-.sq-trend-bar.net{background:var(--success)}
-.sq-trend-bar.delivered{background:var(--primary)}
-.sq-trend-bar.undelivered{background:var(--warning)}
-.sq-trend-date{color:var(--text-muted);font-size:8px;text-align:center;white-space:nowrap;transform:scale(.9)}
-.sq-trend-legend{display:flex;gap:12px;flex-wrap:wrap;padding:6px 2px 2px;color:var(--text-secondary);font-size:11px}
-.sq-trend-legend span{display:inline-flex;align-items:center;gap:4px}
-.sq-trend-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--primary)}
-.sq-trend-legend i.net{background:var(--success)}
-.sq-trend-legend i.undelivered{background:var(--warning)}
-.sq-trend-spark{display:inline-flex;align-items:flex-end;gap:1px;height:22px;min-width:66px}
-.sq-trend-spark i{display:block;flex:1 1 2px;min-width:2px;background:var(--primary);opacity:.45;border-radius:1px 1px 0 0}
-@media (max-width:620px){.sq-trend-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sq-trend-col{flex-basis:15px;min-width:15px}.sq-trend-date{font-size:7px}}
-
 
 /* 2026-12-10：售后流水读失败时明说（删掉旧算法兜底后，不再用另一套口径猜数字）。 */
 .sq-after-unavailable { margin:0 0 6px; color:var(--danger); font-size:var(--font-size-sm); }/* 2026-12-10（业务负责人）：主表备注，在赠品/配品下面一行（长文本换行，不撑破卡片）。 */

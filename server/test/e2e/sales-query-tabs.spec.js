@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const json = (body) => ({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(body) });
 
-test('销售查询四标签：概览 / 明细 / 售后明细 / 趋势，查询条件和标签栏固定', async ({ page }) => {
+test('销售查询四标签：概览 / 明细 / 售后明细 / 趋势外链，查询条件和标签栏固定', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 800 });
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -21,18 +21,6 @@ test('销售查询四标签：概览 / 明细 / 售后明细 / 趋势，查询�
         after_sales: { returns: { items: 0 }, exchanges: { items: 0 } },
         by_category: [{ name: '休闲鞋', delivered_count: 1, undelivered_count: 0, delivered_amount: 258, undelivered_amount: 0 }],
         by_type: [],
-      },
-      trend: {
-        granularity: 'day',
-        points: [{
-          date: '2026-11-22', revenue: 258, net_revenue: 258, refund_amount: 0, retained_amount: 0,
-          unpaid_amount: 0, pending_amount: 0, orders: 1, accessory_sales: 0,
-          delivered_count: 1, delivered_amount: 258, undelivered_count: 0, undelivered_amount: 0,
-          returns_orders: 0, returns_items: 0, returns_refund_amount: 0, returns_retained_amount: 0,
-          exchanges_orders: 0, exchanges_items: 0,
-          by_category: [{ name: '休闲鞋', delivered_count: 1, delivered_amount: 258, undelivered_count: 0, undelivered_amount: 0 }],
-          by_type: [],
-        }],
       },
       orders: [{
         order_no: 'XSD-20261122-0003',
@@ -57,10 +45,9 @@ test('销售查询四标签：概览 / 明细 / 售后明细 / 趋势，查询�
   await page.locator('[data-sq-tab="after-sales"]').click();
   await expect(page.getByRole('heading', { name: '售后情况' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '销售金额' })).toHaveCount(0);
-  await page.locator('[data-sq-tab="trend"]').click();
-  await expect(page.getByRole('heading', { name: '营业额 / 净额' })).toBeVisible();
-  await expect(page.locator('.sq-trend-kpi')).toHaveCount(9);
-  await expect(page.getByText('趋势分析正在建设中。')).toHaveCount(0);
+  const trendLink = page.locator('[data-sq-tab="trend"]');
+  await expect(trendLink).toHaveRole('link');
+  await expect(trendLink).toHaveAttribute('href', 'https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnC1mdzt1PqiGMUQ713FDsLd');
   await page.locator('[data-sq-tab="overview"]').click();
   await expect(page.getByRole('heading', { name: '销售金额' })).toBeVisible();
 
@@ -75,4 +62,11 @@ test('销售查询四标签：概览 / 明细 / 售后明细 / 趋势，查询�
   expect(boxes.stickyTop).toBeGreaterThanOrEqual(boxes.mainBottom - 2);
   await expect(page.locator('.sq-filters')).toBeVisible();
   await expect(page.locator('.sq-tabs')).toBeVisible();
+
+  await page.route('https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnC1mdzt1PqiGMUQ713FDsLd', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<title>趋势分析</title>' });
+  });
+  await page.locator('[data-sq-tab="trend"]').click();
+  await expect(page).toHaveURL('https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnC1mdzt1PqiGMUQ713FDsLd');
+  await expect(page).toHaveTitle('趋势分析');
 });
