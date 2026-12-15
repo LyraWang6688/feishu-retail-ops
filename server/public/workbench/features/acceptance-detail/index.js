@@ -29,6 +29,12 @@ const asQuantity = (value) => {
   return Number.isSafeInteger(number) ? number : null;
 };
 const sizeText = (value) => String(value ?? '').trim();
+const parseExpressFee = (value) => {
+  const text = String(value ?? '').trim();
+  if (!text) return { ok: true, value: 0 };
+  const number = Number(text);
+  return /^\d+$/.test(text) && Number.isSafeInteger(number) ? { ok: true, value: number } : { ok: false, value: 0 };
+};
 
 const groupRows = (rows) => {
   const groups = new Map();
@@ -140,6 +146,8 @@ const shellHtml = () => '<div class="pr-sticky-head arrival-sticky-head">'
   + '<input data-field="arrival-amount" type="text" inputmode="decimal" required aria-required="true" placeholder="'
   + escapeHtml(ARRIVAL_CONFIRM.amountPlaceholder) + '"></label>'
   + '<p class="arrival-amount-hint" data-view="arrival-amount-hint" hidden></p>'
+  + '<label class="form-field">' + escapeHtml(ARRIVAL_FULL_TEXTS.expressFeeLabel)
+  + '<input data-field="arrival-express-fee" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0"></label>'
   + arrivalDocFieldHtml({
     escapeHtml, label: ARRIVAL_FULL_TEXTS.acceptanceDocLabel, hint: ARRIVAL_FULL_TEXTS.acceptanceDocHint,
     chatButtonLabel: ACCEPTANCE_CHAT.texts.button,
@@ -304,6 +312,7 @@ export function mountPurchaseAcceptanceDetail(host) {
   };
 
   const amountInputOf = () => host.querySelector('[data-field="arrival-amount"]');
+  const expressFeeInputOf = () => host.querySelector('[data-field="arrival-express-fee"]');
   const amountHintOf = () => host.querySelector('[data-view="arrival-amount-hint"]');
   const clearAmountHint = () => {
     const hint = amountHintOf();
@@ -317,6 +326,7 @@ export function mountPurchaseAcceptanceDetail(host) {
       rows: state.rows,
       checkedProducts: state.checkedProducts,
       amount: amountInputOf()?.value || '',
+      expressFee: expressFeeInputOf()?.value || '',
       activeTab: state.activeTab,
     }));
   };
@@ -359,6 +369,8 @@ export function mountPurchaseAcceptanceDetail(host) {
     if (!saved) return;
     const amount = amountInputOf();
     if (amount && saved.amount != null) amount.value = String(saved.amount);
+    const expressFee = expressFeeInputOf();
+    if (expressFee && saved.expressFee != null) expressFee.value = String(saved.expressFee);
     if (saved.activeTab === 'preview') applyTab('preview');
   };
   const submitButtonOf = () => host.querySelector('[data-view="arrival-submit"]');
@@ -395,6 +407,8 @@ export function mountPurchaseAcceptanceDetail(host) {
       finish();
       return;
     }
+    const expressFeeResult = parseExpressFee(expressFeeInputOf()?.value);
+    if (!expressFeeResult.ok) { finish(ARRIVAL_FULL_TEXTS.expressFeeInvalid); expressFeeInputOf()?.focus(); return; }
     const docs = validateArrivalDocuments(form, ARRIVAL_FULL_TEXTS);
     if (!docs.ok) { finish(); return; }
     if (!validateRows()) { finish(); return; }
@@ -428,6 +442,7 @@ export function mountPurchaseAcceptanceDetail(host) {
         batchNo: state.batchNo,
         supplierRecordId: state.supplierRecordId,
         actualAmount: String(amount),
+        expressFee: expressFeeResult.value,
         lines: built.lines,
         counterpartyDocuments: uploaded.documents || [],
         sampleChoices,
@@ -492,6 +507,7 @@ export function mountPurchaseAcceptanceDetail(host) {
           if (hint) { hint.textContent = ''; hint.hidden = true; }
           scheduleDraftSave();
         }
+        if (event.target.closest?.('[data-field="arrival-express-fee"]')) scheduleDraftSave();
         const input = event.target.closest?.('[data-field="arrival-actual"]');
         if (input) updateActual(input.dataset.rowUid, input.value);
         if (event.target.closest?.('[data-field="custom-size"]')) {

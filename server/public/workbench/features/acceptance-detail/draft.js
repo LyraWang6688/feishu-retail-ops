@@ -74,7 +74,7 @@ export const createAcceptanceDraftStore = ({
 };
 
 /** 把页面当前状态收敛成一份可恢复快照（不包含提交后的服务端数据）。 */
-export const acceptanceDraftSnapshot = ({ rows = [], checkedProducts, amount = '', activeTab = 'accept' } = {}) => ({
+export const acceptanceDraftSnapshot = ({ rows = [], checkedProducts, amount = '', expressFee = '', activeTab = 'accept' } = {}) => ({
   actuals: Object.fromEntries(rows
     .filter((row) => !row.custom)
     .map((row) => [row.productId + '|' + String(row.size ?? '').trim(), row.actual == null ? '' : String(row.actual)])),
@@ -87,5 +87,6 @@ export const acceptanceDraftSnapshot = ({ rows = [], checkedProducts, amount = '
     })),
   checkedProducts: [...(checkedProducts || [])],
   amount: String(amount || ''),
+  expressFee: String(expressFee || ''),
   activeTab: activeTab === 'preview' ? 'preview' : 'accept',
 });

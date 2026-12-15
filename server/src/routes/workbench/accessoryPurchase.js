@@ -8,6 +8,7 @@ const { ASYNC_JOBS, ASYNC_JOB_TYPES } = require('../../config/asyncJobs');
 const { SUBMIT_TOAST } = require('../../config/submitToast');
 const { submitToastUrl } = require('../../utils/submitToast');
 const { PURCHASE_KIND_TEXTS } = require('../../config/purchaseKinds');
+const { parseExpressFee } = require('../../services/purchaseExpressFeeService');
 
 const createAccessoryPurchaseRouter = ({ options = {} } = {}) => {
   const router = express.Router();
@@ -73,6 +74,8 @@ const createAccessoryPurchaseRouter = ({ options = {} } = {}) => {
     if (!String(body.batchNo || '').trim() || !detailIds.length) {
       return res.status(400).json({ success: false, error: PURCHASE_KIND_TEXTS.detailNotFound });
     }
+    const expressFee = parseExpressFee(body.expressFee);
+    if (!expressFee.ok) return res.status(400).json({ success: false, error: PURCHASE_KIND_TEXTS.expressFeeInvalid });
     try {
       const submitKey = String(body.submitKey || req.requestId || '').trim();
       const jobId = asyncJobs && typeof asyncJobs.jobIdFor === 'function'
@@ -90,6 +93,7 @@ const createAccessoryPurchaseRouter = ({ options = {} } = {}) => {
         run: async () => resolve().acceptLines({
           openId, batchNo: body.batchNo, detailIds,
           amount: body.amount, counterpartyDocuments: body.documents || body.counterpartyDocuments || [],
+          expressFee: expressFee.value,
         }),
       });
       return res.status(202).json({

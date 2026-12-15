@@ -60,6 +60,7 @@ const TEST_TABLE_IDS = Object.freeze({
   FEISHU_V1_PURCHASE_ORDER_BATCH_TABLE_ID: 'tbl_test_purchase_order_batch',
   FEISHU_V1_INVENTORY_LEDGER_TABLE_ID: 'tbl_test_inventory_ledger',
   FEISHU_V1_LIVE_INVENTORY_TABLE_ID: 'tbl_test_live_inventory',
+  FEISHU_V1_EXPENSE_LEDGER_TABLE_ID: 'tbl_test_expense_ledger',
   FEISHU_V1_LABEL_PRINT_REQUEST_TABLE_ID: 'tbl_test_label_print_request',
   FEISHU_V1_CUSTOMER_FUNDS_TABLE_ID: 'tbl_test_customer_funds',
   FEISHU_V1_AFTER_SALES_LEDGER_TABLE_ID: 'tbl_test_after_sales_ledger',

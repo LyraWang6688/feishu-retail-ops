@@ -128,6 +128,7 @@ export const ARRIVAL_FULL_API = {
 };
 export const ARRIVAL_FULL_FIELDS = {
   batchNo: 'batchNo', actualAmount: 'actualAmount', lines: 'lines',
+  expressFee: 'expressFee',
   // ⭐ 2026-11-10：按供应商拆卡后，明细/提交都要带供应商范围（同一批次可有多家分别验收）
   supplierRecordId: 'supplierRecordId',
   // ⭐ 2026-11-12：验收单 → 主表「对方单据」
@@ -195,6 +196,8 @@ export const ARRIVAL_FULL_TEXTS = {
   acceptanceDocTooLarge: '单张验收单不能超过 10MB。',
   acceptanceDocUploadFailed: '验收单没上传成功，请稍后再试。',
   acceptanceDocRequired: '请先上传验收单（最多 5 张），再确认到货并入库',
+  expressFeeLabel: '快递费（选填）',
+  expressFeeInvalid: '快递费只收整数（可以留空）',
   // ⚠️ 后端 accept 必回 redirect_url（submitToastUrl 唯一生成）；缺失 = 不该发生的事故，按失败报
   redirectMissing: '提交回执缺少跳转地址，请刷新工作台后再看；这次不要重复提交',
   actualQuantityRequired: '每个尺码都要填「实际到货数量」（没到的填 0），再点确认到货并入库',

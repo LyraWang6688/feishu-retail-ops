@@ -45,11 +45,18 @@ test('配品验收页面：勾选明细 + 货单金额 + 验收单后提交', as
   await expect(page.locator('input[data-accept]')).toHaveCount(1);
   await page.locator('input[data-accept]').check();
   await page.locator('[data-amount]').fill('99');
+  await expect(page.locator('.amount')).toHaveText([/货单金额/, /快递费（选填）/]);
+  await page.locator('[data-express-fee]').fill('1.5');
+  await page.locator('[data-submit]').click();
+  await expect(page.locator('#toast')).toContainText('快递费只收整数');
+  assert.equal(accepted, null, '快递费要整数，小数不能提交');
+  await page.locator('[data-express-fee]').fill('12');
   await page.locator('[data-doc]').setInputFiles({ name: '验收单.png', mimeType: 'image/png', buffer: Buffer.from('png') });
   await page.locator('[data-submit]').click();
   await expect(page).toHaveURL(/\/workbench\/$/);
   assert.deepEqual(accepted.detailIds, ['D-01']);
   assert.equal(accepted.amount, 99);
+  assert.equal(accepted.expressFee, 12);
   assert.deepEqual(accepted.documents, [{ fileToken: 'tok_doc', fileName: '验收单.png' }]);
 });
 

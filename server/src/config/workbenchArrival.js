@@ -35,6 +35,7 @@ module.exports = {
   fields: Object.freeze({
     batchNo: 'batchNo',
     actualAmount: 'actualAmount',
+    expressFee: 'expressFee',
     supplierRecordId: 'supplierRecordId',
     lines: 'lines',
     // ⭐ 2026-11-12：验收单（要写进主表「对方单据」附件列）
@@ -70,6 +71,7 @@ module.exports = {
     alreadyAccepted: '这一批已经到货验收过了，不用再验收。',
     supplierRequired: '请先选供应商，再验收。',
     supplierNotInBatch: '这个供应商在这一批里没有待验收的明细，请刷新后再试。',
+    expressFeeInvalid: '快递费只收整数（可以留空）',
     // 2026-12-03：选样品改为可选（没选 = 该货品本次全门盒）；
     //   只保留“提供了但不在本次入库尺码”的防错。
     sampleChoiceInvalid: '选的样品尺码不在本次入库的尺码里，请重新选择。',
