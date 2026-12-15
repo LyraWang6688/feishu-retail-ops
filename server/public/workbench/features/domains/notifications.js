@@ -23,8 +23,8 @@ const withTimeout = (promise, ms) => Promise.race([
   promise,
   new Promise((_, reject) => setTimeout(() => reject(new Error('保存超时，请重试')), ms)),
 ]);
-const saveImageToAlbum = async (url) => {
-  const absolute = new URL(url, window.location.origin).href;
+const saveImageToAlbum = async (url, downloadUrl = url) => {
+  const absolute = new URL(downloadUrl, window.location.origin).href;
   const pageUrl = window.location.href.split('#')[0];
   const response = await fetch('/api/workbench/lark/jsapi-signature?url=' + encodeURIComponent(pageUrl), { credentials: 'same-origin' });
   const signature = await response.json();
@@ -182,7 +182,7 @@ export const createWorkbenchNotificationsModule = () => {
         }
         if (local) { local.hidden = true; local.textContent = ''; }
         try {
-          await saveImageToAlbum(image.url);
+          await saveImageToAlbum(image.url, image.downloadUrl || image.url);
           button.textContent = '已保存到相册';
           if (local) { local.hidden = false; local.textContent = '已保存'; }
         } catch (error) {
@@ -218,7 +218,7 @@ export const createWorkbenchNotificationsModule = () => {
       const saveBtn = modal.querySelector('[data-wn-preview-save]');
       saveBtn?.addEventListener('click', async () => {
         saveBtn.disabled = true; saveBtn.textContent = '保存中…'; say('');
-        try { await saveImageToAlbum(image.url); saveBtn.textContent = '已保存到相册'; say('已保存'); }
+        try { await saveImageToAlbum(image.url, image.downloadUrl || image.url); saveBtn.textContent = '已保存到相册'; say('已保存'); }
         catch (error) { saveBtn.disabled = false; saveBtn.textContent = '保存到相册'; say('保存失败：' + String(error?.errMsg || error?.message || error)); }
       });
       const shareBtn = modal.querySelector('[data-wn-preview-share]');
