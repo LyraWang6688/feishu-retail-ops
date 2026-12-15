@@ -63,6 +63,7 @@ const createWorkbenchNotificationRoutes = ({ gateway = null, inbox = null, staff
     const superAdmin = await isSuperAdmin(openId, name);
     const items = store().listFor({ openId, name, isSuperAdmin: superAdmin, limit }).map((item) => ({
       ...item,
+      read: Array.isArray(item.readBy) && item.readBy.includes(openId || name),
       images: (item.images || []).map((image, index) => ({
         name: image.name,
         url: '/api/workbench/notifications/' + encodeURIComponent(item.id) + '/images/' + index,
@@ -92,12 +93,13 @@ const createWorkbenchNotificationRoutes = ({ gateway = null, inbox = null, staff
     }
   });
 
-  router.post('/read', (req, res) => {
+  router.post('/read', async (req, res) => {
     const openId = String(req.workbenchUser?.open_id || '').trim();
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     const name = String(req.workbenchUser?.name || '').trim();
     const all = req.body?.all === true;
-    const changed = store().markRead({ openId, name, ids, all });
+    const superAdmin = await isSuperAdmin(openId, name);
+    const changed = store().markRead({ openId, name, ids, all, isSuperAdmin: superAdmin });
     res.json({ success: true, changed });
   });
 

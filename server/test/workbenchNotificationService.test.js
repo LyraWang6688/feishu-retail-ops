@@ -95,3 +95,18 @@ test('同一批次通知可追加验收单图（保留采购单图）', () => {
   assert.equal(after.updateNote, '已验收');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('超管全部已读：能把自己可见的所有通知标为已读，unreadCount 归 0', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wn-'));
+  const service = createWorkbenchNotificationService({ file: path.join(dir, 'n.json') });
+  service.add({ level: 'info', title: 'A', text: 'a', toOpenId: 'u1', toName: '甲' });
+  service.add({ level: 'info', title: 'B', text: 'b', toOpenId: 'u2', toName: '乙' });
+  const before = service.unreadCount({ openId: 'ou_admin', name: '王颖', isSuperAdmin: true });
+  assert.equal(before, 2);
+  const changed = service.markRead({ openId: 'ou_admin', name: '王颖', all: true, isSuperAdmin: true });
+  assert.equal(changed, 2);
+  assert.equal(service.unreadCount({ openId: 'ou_admin', name: '王颖', isSuperAdmin: true }), 0);
+  const rows = service.listFor({ openId: 'ou_admin', name: '王颖', isSuperAdmin: true });
+  assert.ok(rows.every((r) => r.readBy.includes('ou_admin')));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
