@@ -161,7 +161,7 @@ const createWorkbenchNotificationService = (options = {}) => {
     return rows.slice(-Math.max(1, Number(limit) || 50)).reverse();
   };
 
-  const markRead = ({ openId = '', name = '', ids = [], all = false } = {}) => {
+  const markRead = ({ openId = '', name = '', ids = [], all = false, isSuperAdmin = false } = {}) => {
     const me = String(openId || '').trim();
     const myName = String(name || '').trim();
     if (!me && !myName) return 0;
@@ -170,7 +170,7 @@ const createWorkbenchNotificationService = (options = {}) => {
     const wanted = Array.isArray(ids) ? new Set(ids.map(String)) : new Set();
     let changed = 0;
     for (const item of state.items) {
-      if (!mine(item)) continue;
+      if (!isSuperAdmin && !mine(item)) continue;
       if (!all && wanted.size && !wanted.has(String(item.id))) continue;
       const key = me || myName;
       if (!item.readBy.includes(key)) { item.readBy.push(key); changed += 1; }

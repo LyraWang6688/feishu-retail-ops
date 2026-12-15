@@ -216,7 +216,7 @@ export const createWorkbenchNotificationsModule = () => {
       if (!response.ok || body?.success !== true) throw new Error(T.loadFailed);
       superAdmin = body.superAdmin === true;
       unread = Number(body.unread) || 0;
-      items = (body.items || []).map((item) => ({ ...item, read: Array.isArray(item.readBy) && item.readBy.length > 0 }));
+      items = (body.items || []).map((item) => ({ ...item, read: item.read === true }));
       const recent = Date.now() - 15 * 60 * 1000;
       status = items.some((item) => item.level === 'error' && /额度/.test(item.title) && Number(item.ts) >= recent) ? 'exhausted' : 'ok';
     } catch (_) {
