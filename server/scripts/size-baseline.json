@@ -6,15 +6,15 @@
     "frontend": 800
   },
   "maxNetIncrease": 100,
-  "updatedAt": "2026-11-20",
+  "updatedAt": "2026-12-15",
   "files": {
-    "server/src/config/scanPage.js": 946,
-    "server/src/config/scanWrite.js": 1025,
-    "server/src/services/labelPrintArtifactService.js": 1425,
+    "server/src/config/scanPage.js": 839,
+    "server/src/config/scanWrite.js": 950,
+    "server/src/services/labelPrintArtifactService.js": 1401,
     "server/src/services/labelPrintService.js": 820,
-    "server/src/services/larkMvpService.js": 838,
-    "server/src/services/purchaseArrivalConversationService.js": 856,
-    "server/src/services/scanPageService.js": 1218,
+    "server/src/services/larkMvpService.js": 828,
+    "server/src/services/scanPageService.js": 1147,
+    "server/src/services/v1BitableGateway.js": 814,
     "server/test/labelPrintCanvas.test.js": 1270
   }
 }

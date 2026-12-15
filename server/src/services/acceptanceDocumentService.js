@@ -32,7 +32,7 @@ const createAcceptanceDocumentService = ({
   if (!purchaseWebhooks) throw new Error('acceptanceDocumentService requires purchaseWebhooks');
 
   const deliver = async ({
-    batchNo = '', batchRecordId = '', taskId = '', task = null, supplierName = '', operatorOpenId = '', correlation = {},
+    batchNo = '', batchRecordId = '', taskId = '', task = null, supplierName = '', operatorOpenId = '', operatorName = '', correlation = {},
   } = {}) => {
     const wantedNo = String(batchNo || task?.batch_no || '').trim();
     if (!wantedNo) return { ok: false, reason: 'no_batch_no' };
@@ -65,7 +65,7 @@ const createAcceptanceDocumentService = ({
     if ((written?.written || written?.skipped) && process.env.NODE_ENV !== 'test') {
       try {
         // eslint-disable-next-line global-require
-        const { getSharedWorkbenchNotificationService } = require('../workbenchNotificationService');
+        const { getSharedWorkbenchNotificationService } = require('./workbenchNotificationService');
         // eslint-disable-next-line global-require
         const { WORKBENCH_NOTIFICATIONS } = require('../config/workbenchNotifications');
         getSharedWorkbenchNotificationService().appendBatchImage({
@@ -73,6 +73,9 @@ const createAcceptanceDocumentService = ({
           name: String(written?.file_name || (supplierName + '-' + config.fileNameSuffix + '.png')),
           buffer: png,
           note: WORKBENCH_NOTIFICATIONS.imageTitles.acceptedNote,
+          // 谁验收的就发给谁：验收完成后这条通知从原录单人转给本次验收人。
+          toOpenId: String(operatorOpenId || '').trim(),
+          toName: String(operatorName || '').trim(),
         });
       } catch (_) { /* 通知追加失败不影响验收单写入 */ }
     }
@@ -116,7 +119,7 @@ const createAcceptanceDocumentService = ({
   };
 
   /** 验收后台入口：取 task / 供应商名后执行；任何异常只告警，不回滚验收。 */
-  const deliverForTask = async ({ requestId = '', batchNo = '', batchRecordId = '', taskId = '', correlation = {} } = {}) => {
+  const deliverForTask = async ({ requestId = '', batchNo = '', batchRecordId = '', taskId = '', operatorName = '', correlation = {} } = {}) => {
     try {
       const task = taskId && purchaseWebhooks.store?.get
         ? await purchaseWebhooks.store.get(taskId).catch(() => null) : null;
@@ -125,6 +128,7 @@ const createAcceptanceDocumentService = ({
       const result = await deliver({
         batchNo, batchRecordId, taskId, task, supplierName,
         operatorOpenId: String(task?.operator_open_id || task?.accepted_by_open_id || '').trim(),
+        operatorName: String(operatorName || task?.operator_name || '').trim(),
         correlation,
       });
       if (!result.ok) {

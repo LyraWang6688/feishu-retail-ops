@@ -132,13 +132,16 @@ const createWorkbenchNotificationService = (options = {}) => {
     save(state);
     return item;
   };
-  /** 给同一批次的通知追加一张图（验收单）：保留原有采购单图片。 */
-  const appendBatchImage = ({ batchNo = '', name = '', buffer = null, note = '' } = {}) => {
+  /** 给同一批次的通知追加一张图（验收单）：保留原有采购单图片，并把接收人改为本次验收人。 */
+  const appendBatchImage = ({ batchNo = '', name = '', buffer = null, note = '', toOpenId = null, toName = null } = {}) => {
     const key = String(batchNo || '').trim();
     if (!key || !Buffer.isBuffer(buffer)) return null;
     const state = load() || empty();
     const item = [...state.items].reverse().find((row) => String(row.batchNo || '') === key);
     if (!item) return null;
+    // 验收完成后，这条通知归验收人；必须同时改 toOpenId + toName，否则旧接收人仍可按名字命中。
+    if (toOpenId !== null) item.toOpenId = String(toOpenId || '').trim();
+    if (toName !== null) item.toName = String(toName || '').trim();
     const dir = imageDirOf(item.id);
     fs.mkdirSync(dir, { recursive: true });
     const safe = safeImageName(name || 'image.png');
