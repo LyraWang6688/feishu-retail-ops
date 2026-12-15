@@ -12,6 +12,7 @@ test('消息通知图片：缩略图可点开全屏预览，含保存/转发按�
   has('data-wn-preview-save');
   has('data-wn-preview-share');
   has('event.target === modal) modal.remove()');
+  assert.equal(src.includes('data-wn-save='), false, '卡片上不再有内联保存按钮');
 });
 
 test('消息通知图片：转发微信走飞书 tt.share image + wx 渠道，先取图转 base64', () => {

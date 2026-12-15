@@ -638,7 +638,7 @@
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
 | `supply.document.sync.done` | 1 | src/services/supplyDocumentSyncService.js |
-| `supply.document.sync.failed` | 2 | src/routes/workbench/purchase.js<br>src/services/purchaseReturnService.js |
+| `supply.document.sync.failed` | 3 | src/routes/workbench/purchase.js<br>src/services/purchaseReturnService.js<br>src/services/supplyDocumentSyncService.js |
 | `supply.document.sync.file` | 1 | src/services/supplyDocumentSyncService.js |
 
 ## ui

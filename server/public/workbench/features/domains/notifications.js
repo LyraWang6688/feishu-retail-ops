@@ -129,12 +129,10 @@ export const createWorkbenchNotificationsModule = () => {
               ${(item.images || []).length ? `<div class="wn-images">${(item.images || []).map((image, index) => `
                 <div class="wn-image">
                   <img src="${esc(image.url)}" alt="${esc(image.name)}" loading="lazy" data-wn-preview="${index}" data-wn-id="${esc(item.id)}" role="button" tabindex="0">
-                  <button class="btn small" type="button" data-wn-save="${index}" data-wn-id="${esc(item.id)}">保存到相册</button>
                 </div>`).join('')}</div>` : ''}
               <div class="wn-time">${esc(timeText(item.ts))}${item.updatedAt ? ' · ' + esc(item.updateNote || '已更新') + ' ' + esc(shortTime(item.updatedAt)) : ''}</div>
             </div>
           </div>`).join('') : `<div class="wn-empty">${esc(T.empty)}</div>`}</div>
-        <p class="wn-save-msg" data-wn-save-msg hidden></p>
       </div>
       <style>
         .wn-page{max-width:820px;margin:0 auto;padding:8px 0}
@@ -152,7 +150,6 @@ export const createWorkbenchNotificationsModule = () => {
         .wn-images{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
         .wn-image{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
         .wn-image img{width:120px;max-height:160px;object-fit:contain;border:1px solid #eee;border-radius:8px;background:#fff}
-        .wn-save-msg{font-size:12px;color:#999;margin:6px 0 0}
         .wn-empty{padding:28px;text-align:center;color:#999}
         .wn-image img{cursor:zoom-in}
         .wn-preview{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px}
@@ -164,37 +161,6 @@ export const createWorkbenchNotificationsModule = () => {
         .wn-preview-close{position:absolute;top:14px;right:18px;background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:50%;width:38px;height:38px;font-size:22px;cursor:pointer}
         .wn-preview-msg{color:#fff;font-size:13px;min-height:18px;text-align:center}
       </style>`;
-    host.querySelectorAll('[data-wn-save]').forEach((button) => {
-      button.addEventListener('click', async () => {
-        const item = items.find((row) => String(row.id) === String(button.dataset.wnId));
-        const image = item?.images?.[Number(button.dataset.wnSave)];
-        const message = host.querySelector('[data-wn-save-msg]');
-        if (!image?.url) return;
-        button.disabled = true;
-        const originalText = button.textContent;
-        button.textContent = '保存中…';
-        let local = button.parentElement?.querySelector('[data-wn-save-local]');
-        if (!local && button.parentElement) {
-          local = document.createElement('span');
-          local.className = 'wn-save-msg';
-          local.setAttribute('data-wn-save-local', '');
-          button.parentElement.appendChild(local);
-        }
-        if (local) { local.hidden = true; local.textContent = ''; }
-        try {
-          await saveImageToAlbum(image.url, image.downloadUrl || image.url);
-          button.textContent = '已保存到相册';
-          if (local) { local.hidden = false; local.textContent = '已保存'; }
-        } catch (error) {
-          button.textContent = originalText;
-          const detail = String(error?.errMsg || error?.message || error || '未知错误');
-          if (local) { local.hidden = false; local.textContent = '保存失败：' + detail; }
-          if (message) { message.hidden = false; message.textContent = '保存失败：' + detail; }
-        } finally {
-          button.disabled = false;
-        }
-      });
-    });
     const openPreview = (itemId, imageIndex) => {
       const item = items.find((row) => String(row.id) === String(itemId));
       const image = item?.images?.[Number(imageIndex)];
