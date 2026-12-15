@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **618** 个事件。按前缀分组：
+共 **611** 个事件。按前缀分组：
 
 ## accessory
 
@@ -328,7 +328,6 @@
 | `procurement.delete.deleted` | 1 | src/config/procurementPage.js |
 | `procurement.delete.failed` | 1 | src/config/procurementPage.js |
 | `procurement.delete.inbound_guard_unavailable` | 1 | src/services/procurementDeleteService.js |
-| `procurement.delete.mapping_mark_failed` | 1 | src/services/procurementDeleteService.js |
 | `procurement.delete.rejected` | 1 | src/config/procurementPage.js |
 | `procurement.delete.requested` | 1 | src/config/procurementPage.js |
 | `procurement.delete.snapshot_failed` | 1 | src/services/procurementDeleteService.js |
@@ -427,10 +426,6 @@
 | `purchase.batch.order_amount.not_a_number` | 1 | src/services/purchaseOrderBatchService.js |
 | `purchase.batch.order_amount.update_failed` | 1 | src/services/purchaseOrderBatchService.js |
 | `purchase.batch.order_amount.written` | 1 | src/services/purchaseOrderBatchService.js |
-| `purchase.group.message.marked_deleted` | 1 | src/services/purchaseBatchLocator.js |
-| `purchase.group.message.remembered` | 1 | src/services/purchaseBatchLocator.js |
-| `purchase.group.thread.bind_failed` | 1 | src/services/purchaseBatchLocator.js |
-| `purchase.group.thread.bound` | 1 | src/services/purchaseBatchLocator.js |
 | `purchase.payment_transaction.created` | 1 | src/config/purchaseTransaction.js |
 | `purchase.payment_transaction.failed` | 1 | src/config/purchaseTransaction.js |
 | `purchase.payment_transaction.skipped` | 1 | src/config/purchaseTransaction.js |
@@ -503,8 +498,6 @@
 | `sales.order_no.collision` | 1 | src/services/salesEntryService.js |
 | `sales.order_no.generated` | 1 | src/services/salesEntryService.js |
 | `sales.payment.rows.failed` | 1 | src/services/salesDeliveryPaymentService.js |
-| `sales.pending_deal_push.purchase_link.mapping_lookup_failed` | 1 | src/services/purchasePendingBatchService.js |
-| `sales.pending_deal_push.purchase_link.unmapped` | 1 | src/services/purchasePendingBatchService.js |
 | `sales.pending_deal_push.purchase_supplier_index_failed` | 1 | src/services/purchasePendingBatchService.js |
 | `sales.read.retry` | 1 | src/services/salesReadRetry.js |
 | `sales.status.write_failed` | 2 | src/services/salesStatusWriter.js |
