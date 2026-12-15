@@ -1,3 +1,5 @@
+import { SALES_TREND_PAGE_URL } from './links.js';
+
 /**
  * 销售查询（工作台自研页）的页面配置。
  * 字段 / 文案 / 接口只在这里；domains.js 只引用 id / label。
@@ -23,27 +25,11 @@ export const SALES_QUERY_PAGE = Object.freeze({
     tabs: Object.freeze([
       { id: 'overview', label: '经营概览' },
       { id: 'details', label: '销售明细' },
-      // 2026-12-10（业务负责人）：售后情况从经营概览独立成 tab，放在销售明细与趋势分析之间。
+      // 2026-12-10（业务负责人）：售后情况从经营概览独立成 tab，放在销售明细之后。
       { id: 'after-sales', label: '售后明细' },
-      { id: 'trend', label: '趋势分析' },
+      // 2026-12-15：趋势分析不再自研，直接外链到多维表格里的 BaseVibe 页面。
+      { id: 'trend', label: '趋势分析', href: SALES_TREND_PAGE_URL },
     ]),
-    trendBuilding: '趋势分析正在建设中。',
-    trendNoData: '这个时间范围内没有趋势数据。',
-    trendRevenue: '营业额',
-    trendNetRevenue: '营业净额',
-    trendRefund: '退款',
-    trendRetained: '留存',
-    trendOrders: '订单数',
-    trendQuantity: '销售数量',
-    trendDelivered: '已交付',
-    trendUndelivered: '预定未交付',
-    trendReturns: '退货',
-    trendExchanges: '换货',
-    trendByCategory: '类别趋势',
-    trendByType: '品类趋势',
-    trendChartRevenue: '营业额 / 净额',
-    trendChartQuantity: '已交付 / 预定未交付',
-    trendUnitDay: '日',
     today: '今天',
     loading: '正在读取销售查询…',
     refreshing: '刷新中…',

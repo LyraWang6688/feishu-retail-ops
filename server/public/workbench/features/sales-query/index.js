@@ -6,7 +6,6 @@ import { bindDateControl, dateFieldHtml } from '../shared/dateField.js';
 import { bindProductSearch, productSearchHtml } from '../shared/productSearch.js';
 import { SALES_QUERY_PAGE as PAGE } from '../../config/salesQuery.js';
 import { amountText, salesOrderCardHtml } from '../shared/salesOrderCard.js';
-import { renderSalesTrend } from './trend.js';
 const dateKey = (date) => {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
   const get = (type) => (parts.find((part) => part.type === type) || {}).value || '';
@@ -182,12 +181,15 @@ function detailsHtml(data, product) {
     <div class="sq-orders">${ordersHtml(data?.orders || [])}</div>`;
 }
 
-function trendHtml(data) {
-  return renderSalesTrend(data, { PAGE, amountText, escapeHtml });
-}
-
 function tabsHtml() {
-  return TABS.map((tab) => `<button class="sq-tab${tab.id === 'overview' ? ' active' : ''}" type="button" role="tab" data-sq-tab="${escapeHtml(tab.id)}" aria-selected="${tab.id === 'overview'}">${escapeHtml(tab.label)}</button>`).join('');
+  return TABS.map((tab) => {
+    const label = escapeHtml(tab.label);
+    // 外链子 tab 是真正的 <a>：点击即浏览器跳转，不进入原来的 tab 状态机。
+    if (tab.href) {
+      return `<a class="sq-tab sq-tab-link" href="${escapeHtml(tab.href)}" data-sq-tab="${escapeHtml(tab.id)}">${label}</a>`;
+    }
+    return `<button class="sq-tab${tab.id === 'overview' ? ' active' : ''}" type="button" role="tab" data-sq-tab="${escapeHtml(tab.id)}" aria-selected="${tab.id === 'overview'}">${label}</button>`;
+  }).join('');
 }
 
 export function createSalesQueryModule() {
@@ -227,9 +229,7 @@ export function createSalesQueryModule() {
       ? detailsHtml(state.data, state.product)
       : current === 'after-sales'
         ? afterSalesHtml(state.data)
-        : current === 'trend'
-          ? trendHtml(state.data)
-          : overviewHtml(state.data);
+        : overviewHtml(state.data);
     body.innerHTML = notice + content;
     if (current === 'details') {
       bindProductSearch(body, {
@@ -331,7 +331,7 @@ export function createSalesQueryModule() {
       host.querySelector('[data-sq-query]')?.addEventListener('click', () => { void load(); });
       host.querySelector('.sq-tabs')?.addEventListener('click', (event) => {
         const button = event.target.closest('[data-sq-tab]');
-        if (!button) return;
+        if (!button || button.hasAttribute('href')) return;
         state.tab = button.dataset.sqTab || 'overview';
         renderTabs(host);
         renderBody();
