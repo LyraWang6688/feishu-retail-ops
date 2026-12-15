@@ -7,9 +7,7 @@
 const EVENTS = Object.freeze([
   'accessory.purchase.accepted',
   'accessory.purchase.document.attach_failed',
-  'accessory.purchase.document.group_sent',
   'accessory.purchase.document.render_failed',
-  'accessory.purchase.document.send_failed',
   'accessory.purchase.reported',
   'accessory.sample_image.drive.dispatch_failed',
   'accessory.sample_image.drive.failed',

@@ -171,7 +171,7 @@ class LarkMvpService {
       const { appId, appSecret } = getLarkAgentCredentials();
       this.client = new lark.Client({ appId, appSecret, logger: larkLogger });
     }
-    this.gateway = options.gateway || new V1BitableGateway({ client: this.client });
+    this.gateway = options.gateway || new V1BitableGateway(); // 数据读写走路由器（来财主 → 来财备份）；this.client 只留给 IM
     this.references = options.references || new V1ReferenceResolver(this.gateway);
     // 🔴 2026-10-16：`this.recognizer = options.recognizer || doubaoService` 已删。
     //    它原先只被**往下传**（`purchaseWebhooks` / `arrivalConversation`），

@@ -180,7 +180,7 @@ class PurchaseWebhookService {
       ?? readInt(process.env, 'PURCHASE_GATEWAY_TIMEOUT_MS', 60_000, { min: 0, max: 600_000 });
     // 本服务里所有 gateway 调用都套上超时。这里包的是本服务持有的引用，
     // 不影响别的服务（生产上 LarkMvpService 跟销售链路共用的是另一个引用）。
-    this.gateway = withTimeoutProxy(options.gateway || new V1BitableGateway({ client: this.client }), {
+    this.gateway = withTimeoutProxy(options.gateway || new V1BitableGateway(), {
       timeoutMs: this.gatewayTimeoutMs,
       prefix: 'gateway.',
     });
