@@ -28,7 +28,7 @@ const { createWorkbenchDouyinRoutes } = require('./workbench/douyin');
 // ⭐ 2026-11-08（#948）：统一异步任务状态只读接口 —— 挂在**本文件既有**那道 `requireWorkbenchAccess`
 //   之后（不新开鉴权）；owner 校验 / 不返回 payload 由子 router 自己负责。
 const { createWorkbenchAsyncJobRoutes } = require('./workbench/asyncJobs');
-const { createWorkbenchNotificationRoutes } = require('./workbench/notifications');
+const { createWorkbenchNotificationRoutes, createWorkbenchNotificationImageRoutes } = require('./workbench/notifications');
 // ⭐ 2026-11-10（业务负责人）：数据配置页的**存量写入**按钮（样例图 → 云盘）。
 const { createWorkbenchDataConfigRoutes } = require('./workbench/dataConfig');
 const { createWorkbenchProductRoutes } = require('./workbench/products');
@@ -82,6 +82,7 @@ const createWorkbenchRouter = (options = {}) => {
   // ⭐ 工作台「扫一扫」这一屏要的两样：**AppLink 目标** + **本设备能不能调起飞书扫一扫**
   //    （服务端看 UA —— 与扫码页同一个判据 ✓ 电脑/手机自带浏览器 ⇒ canScan:false ⇒ 前端给人话+手输 ✗ 死按钮）
   // 2026-12-13：工作台站内通知（按人过滤；超级管理员看全部）。
+  router.use('/notification-image', createWorkbenchNotificationImageRoutes());
   router.use('/notifications', requireWorkbenchAccess, createWorkbenchNotificationRoutes({ gateway: options.gateway || null }));
 
   router.get('/scan-entry', requireWorkbenchAccess, (req, res) => res.json({

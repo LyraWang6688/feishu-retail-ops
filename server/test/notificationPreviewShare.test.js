@@ -25,3 +25,20 @@ test('消息通知图片：转发微信走飞书 tt.share image + wx 渠道，�
   has('请用手机飞书打开');
   has('转发失败：');
 });
+
+test('图片保存：原生 downloadFile 用带短时签名的下载地址（不带登录 cookie 也能取到图）', () => {
+  has('downloadUrl');
+  has("await saveImageToAlbum(image.url, image.downloadUrl || image.url)");
+  const route = require('../src/routes/workbench/notifications');
+  const old = process.env.LARK_WEB_SESSION_SECRET;
+  process.env.LARK_WEB_SESSION_SECRET = 'test-secret';
+  try {
+    const token = route.issueImageDownloadToken('276', '0');
+    assert.ok(token);
+    assert.equal(route.verifyImageDownloadToken('276', '0', token), true);
+    assert.equal(route.verifyImageDownloadToken('276', '1', token), false);
+    assert.equal(route.verifyImageDownloadToken('276', '0', 'bad'), false);
+  } finally {
+    if (old === undefined) delete process.env.LARK_WEB_SESSION_SECRET; else process.env.LARK_WEB_SESSION_SECRET = old;
+  }
+});

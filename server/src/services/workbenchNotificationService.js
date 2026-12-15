@@ -182,7 +182,12 @@ const createWorkbenchNotificationService = (options = {}) => {
   const unreadCount = ({ openId = '', name = '', isSuperAdmin = false } = {}) => listFor({ openId, name, isSuperAdmin, limit: max })
     .filter((item) => !item.readBy.includes(String(openId || name || '').trim())).length;
 
-  return { add, listFor, markRead, unreadCount, upsertBatchImages, appendBatchImage, purgeExpiredImages, imageDirOf, file };
+  const getById = (id) => {
+    const state = load() || empty();
+    return state.items.find((row) => String(row.id) === String(id)) || null;
+  };
+
+  return { add, listFor, getById, markRead, unreadCount, upsertBatchImages, appendBatchImage, purgeExpiredImages, imageDirOf, file };
 };
 
 let shared = null;
