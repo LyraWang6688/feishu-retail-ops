@@ -15,7 +15,7 @@ test('消息通知图片：缩略图可点开全屏预览，含保存/转发按�
 });
 
 test('消息通知图片：转发微信走飞书 tt.share image + wx 渠道，先取图转 base64', () => {
-  has("channelType: ['wx']");
+  has("channelType: ['system']");
   has("contentType: 'image'");
   has("const JS_API_LIST = ['downloadFile', 'saveImageToPhotosAlbum', 'share']");
   has('jsApiList: JS_API_LIST');

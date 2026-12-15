@@ -94,7 +94,7 @@ export const shareImageToWeChat = async (url, { h5 } = {}) => {
   const image = await imageUrlToShareBase64(url);
   await new Promise((resolve, reject) => {
     win.tt.share({
-      channelType: ['wx'],
+      channelType: ['system'],
       contentType: 'image',
       image,
       success: resolve,
@@ -224,7 +224,7 @@ export const createWorkbenchNotificationsModule = () => {
       const shareBtn = modal.querySelector('[data-wn-preview-share]');
       shareBtn?.addEventListener('click', async () => {
         shareBtn.disabled = true; shareBtn.textContent = '转发中…'; say('');
-        try { await shareImageToWeChat(image.url); shareBtn.textContent = '转发微信'; say('已打开微信分享'); }
+        try { await shareImageToWeChat(image.url); shareBtn.textContent = '转发微信'; say('已打开系统分享，请选择微信'); }
         catch (error) { shareBtn.textContent = '转发微信'; say('转发失败：' + String(error?.errMsg || error?.message || error)); }
         finally { shareBtn.disabled = false; }
       });
