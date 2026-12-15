@@ -4,12 +4,15 @@
  */
 import { compareProductOrder } from '../shared/productOrder.js';
 
-export const arrivalDocFieldHtml = ({ escapeHtml, label, hint }) => `
+export const arrivalDocFieldHtml = ({ escapeHtml, label, hint, chatButtonLabel = '' }) => `
             <!-- ⭐ 2026-11-12（业务负责人）：验收单 = 拍照/选图上传 ⇒ 主表「对方单据」 -->
             <label class="form-field action-form__doc">${escapeHtml(label)}
               <input data-field="arrival-doc" type="file" accept="image/*" multiple required aria-required="true">
               <span class="action-form__doc-hint" data-view="arrival-doc-hint">${escapeHtml(hint)}</span>
-            </label>`;
+            </label>${chatButtonLabel ? `
+            <div class="acceptance-chat-row">
+              <button type="button" class="acceptance-chat-btn" data-chat-doc-pick>💬 ${escapeHtml(chatButtonLabel)}</button>
+            </div>` : ''}`;
 
 export const updateArrivalDocHint = (input, texts) => {
   const hint = input.closest('details, form')?.querySelector('[data-view="arrival-doc-hint"]');
@@ -145,4 +148,3 @@ export function sampleChoiceProducts({ rows = [], lines = [] } = {}) {
   }
   return [...products.values()].sort(compareArrivalProducts);
 }
-

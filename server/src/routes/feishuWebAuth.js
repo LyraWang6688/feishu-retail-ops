@@ -2,6 +2,8 @@ const express = require('express');
 const crypto = require('node:crypto');
 const { logInfo, logWarn } = require('../utils/logger');
 const {SCAN_AUTH_REDIRECT, TICKET, issueSessionTicket } = require('../config/scanAuthRedirect');
+const { CHAT_IMAGE_SCOPE_PARAM, CHAT_IMAGE_USER_SCOPES } = require('../config/feishuWebAuthScopes');
+const { rememberUserAccessToken } = require('../services/feishuUserAccessTokenService');
 
 const COOKIE_NAME = 'workbench_session';
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -146,8 +148,11 @@ const createFeishuWebAuthRouter = () => {
     const state = crypto.randomBytes(24).toString('hex');
     // 回跳目标**随 state 一起存在服务端**（不塞进 state 字符串里 ⇒ CSRF 用的随机串仍是纯随机）。
     const target = resolveReturnTo(req.query);
-    states.set(state, { return_to: target.path, strict: target.strict, expires_at: Date.now() + STATE_TTL_MS });
+    // 增量授权：仅用户点「从飞书聊天选图」需要时，才在 OAuth URL 带 scope。
+    const chatImages = String(req.query?.scope || '') === CHAT_IMAGE_SCOPE_PARAM;
+    states.set(state, { return_to: target.path, strict: target.strict, chatImages, expires_at: Date.now() + STATE_TTL_MS });
     const params = new URLSearchParams({ app_id: process.env.LARK_AGENT_APP_ID, redirect_uri: redirectUri(), state });
+    if (chatImages) params.set('scope', CHAT_IMAGE_USER_SCOPES.join(' '));
     return res.redirect(`https://open.feishu.cn/open-apis/authen/v1/authorize?${params.toString()}`);
   });
 
@@ -181,6 +186,8 @@ const createFeishuWebAuthRouter = () => {
       const user = info;
       const allowed = allowedOpenIds();
       if (allowed.size && !allowed.has(user.open_id)) return res.status(403).send('当前飞书账号未被授权使用工作台');
+      // 登录成功后记下来财的用户 access_token（只存进程内，没拿到也无妨：普通登录不变）。
+      rememberUserAccessToken(user.open_id, token);
       res.setHeader('Set-Cookie', `${COOKIE_NAME}=${encodeSession(user)}; Path=/; Max-Age=28800; HttpOnly; Secure; SameSite=Lax`);
       logInfo('workbench.auth.success', { request_id: req.requestId, operator_open_id: user.open_id });
       // 回跳目标：`next`（扫码页，走白名单）/ `return_to`（工作台前端，既有语义）——

@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **608** 个事件。按前缀分组：
+共 **610** 个事件。按前缀分组：
 
 ## accessory
 
@@ -777,6 +777,8 @@
 | `workbench.product_profile.search_failed` | 1 | src/routes/workbench/products.js |
 | `workbench.product_profile.search_filter_failed` | 2 | src/routes/workbench/products.js |
 | `workbench.product_profile.search_snapshot_failed` | 1 | src/routes/workbench/products.js |
+| `workbench.purchase.acceptance_chat_image.failed` | 2 | src/routes/workbench/acceptanceChatImages.js |
+| `workbench.purchase.acceptance_chat_images.failed` | 2 | src/routes/workbench/acceptanceChatImages.js |
 | `workbench.purchase.acceptance_doc.failed` | 1 | src/routes/workbench/purchase.js |
 | `workbench.purchase.arrival_accept.failed` | 1 | src/routes/workbench/purchase.js |
 | `workbench.purchase.arrival_accept.print_intent_flush_failed` | 1 | src/routes/workbench/purchase.js |

@@ -50,6 +50,7 @@ const { KeyedSerialQueue } = require('../../infrastructure/keyedSerialQueue');
 const { registerProcurementSubmittedRoutes } = require('./procurementSubmitted');
 const { createScanWriteService } = require('../../services/scanWriteService');
 const { uploadAcceptanceDocument, safeFileName } = require('../../services/acceptanceDocumentUploadService');
+const { registerAcceptanceChatImageRoutes } = require('./acceptanceChatImages');
 const { createPurchaseAcceptanceSampleService } = require('../../services/purchaseAcceptanceSampleService');
 const { SizeReferenceService } = require('../../services/sizeReferenceService');
 const { createSupplierBalanceService } = require('../../services/supplierBalanceService');
@@ -137,6 +138,8 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
       return res.status(502).json({ success: false, error: arrivalTab.texts.counterpartyDocUploadFailed });
     }
   });
+
+  registerAcceptanceChatImageRoutes(router, { options });
   /**
    * ⭐⭐ 2026-10-14 晚（业务负责人：「把老验收整块搬进工作台」✓ 真源 `docs/acceptance-into-workbench-full-2026-10-14.md`）
    *   · `GET /purchase/arrivals/detail`  —— **只读**该批采购明细（既有 `listPurchaseRequests` ✓ 不新造读取口 ✗）

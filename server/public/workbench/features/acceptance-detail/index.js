@@ -15,6 +15,8 @@ import { openSampleChoiceModal } from '../orders/sampleChoice.js';
 import { ensureProcurementAuth } from '../procurement/auth.js';
 import { createAcceptanceDraftStore, acceptanceDraftSnapshot } from './draft.js';
 import { ARRIVAL_CONFIRM, ARRIVAL_FULL_API, ARRIVAL_FULL_TEXTS, ORDERS_TEXTS } from '../../config/orders.js';
+import { ACCEPTANCE_CHAT } from '../../config/acceptanceChat.js';
+import { pickChatImagesToInput } from '../orders/acceptanceChatPicker.js';
 
 const fill = (text, values = {}) => String(text || '').replace(/\{(\w+)\}/g, (match, key) => (
   Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match
@@ -138,7 +140,10 @@ const shellHtml = () => '<div class="pr-sticky-head arrival-sticky-head">'
   + '<input data-field="arrival-amount" type="text" inputmode="decimal" required aria-required="true" placeholder="'
   + escapeHtml(ARRIVAL_CONFIRM.amountPlaceholder) + '"></label>'
   + '<p class="arrival-amount-hint" data-view="arrival-amount-hint" hidden></p>'
-  + arrivalDocFieldHtml({ escapeHtml, label: ARRIVAL_FULL_TEXTS.acceptanceDocLabel, hint: ARRIVAL_FULL_TEXTS.acceptanceDocHint })
+  + arrivalDocFieldHtml({
+    escapeHtml, label: ARRIVAL_FULL_TEXTS.acceptanceDocLabel, hint: ARRIVAL_FULL_TEXTS.acceptanceDocHint,
+    chatButtonLabel: ACCEPTANCE_CHAT.texts.button,
+  })
   + '</form>'
   + '</div>'
   + '<div data-view="arrival-panel-preview" hidden>'
@@ -509,6 +514,16 @@ export function mountPurchaseAcceptanceDetail(host) {
         scheduleDraftSave();
       });
       host.addEventListener('click', (event) => {
+        const chatPick = event.target.closest?.('[data-chat-doc-pick]');
+        if (chatPick) {
+          const docInput = host.querySelector('[data-field="arrival-doc"]');
+          void pickChatImagesToInput({
+            input: docInput,
+            button: chatPick,
+            notify: (message) => showToast(message, { durationMs: 6000 }),
+          });
+          return;
+        }
         const tabButton = event.target.closest?.('[data-arrival-tab]');
         if (tabButton) { applyTab(tabButton.dataset.arrivalTab); return; }
         const add = event.target.closest?.('[data-add-size]');

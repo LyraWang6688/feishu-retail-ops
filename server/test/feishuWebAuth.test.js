@@ -103,3 +103,17 @@ test('OAuth 回调拒绝已使用或过期的 state', async () => {
     assert.match(await response.text(), /状态已过期/);
   });
 });
+
+test('OAuth 增量授权：只有 scope=chatImages 才向授权 URL 带上 IM 权限', async () => {
+  const { CHAT_IMAGE_USER_SCOPES } = require('../src/config/feishuWebAuthScopes');
+  await withServer(async (base) => {
+    const plain = await fetch(`${base}/api/auth/feishu/start`, { redirect: 'manual' });
+    const plainScope = new URL(plain.headers.get('location')).searchParams.get('scope');
+    assert.equal(plainScope, null, '普通工作台登录不带聊天 scope，避免权限未批时把登录弄坏');
+
+    const extra = await fetch(`${base}/api/auth/feishu/start?scope=chatImages&return_to=%2Fworkbench%2Fpurchase-acceptance-detail.html%3FbatchNo%3DBH1`, { redirect: 'manual' });
+    const loc = new URL(extra.headers.get('location'));
+    assert.deepEqual(loc.searchParams.get('scope').split(' '), [...CHAT_IMAGE_USER_SCOPES]);
+    assert.ok(CHAT_IMAGE_USER_SCOPES.includes('im:message:readonly'));
+  });
+});

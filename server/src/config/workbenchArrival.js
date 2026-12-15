@@ -28,6 +28,9 @@ module.exports = {
     accept: '/purchase/arrivals/accept',
     // ⭐ 2026-11-12：验收单（对方单据）图片上传 —— 原始二进制 POST，返回 file_token
     acceptanceDoc: '/purchase/arrivals/acceptance-doc',
+    // 2026-12-15：验收单从飞书聊天选图 —— 列该会话最近 5 张图片 + 取其中一张图片资源
+    chatImages: '/purchase/arrivals/chat-images',
+    chatImage: '/purchase/arrivals/chat-image',
   }),
   fields: Object.freeze({
     batchNo: 'batchNo',
