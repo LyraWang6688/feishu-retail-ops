@@ -17,11 +17,9 @@ const notificationSource = fs.readFileSync(
   path.join(__dirname, '..', 'src', 'services', 'notificationService.js'), 'utf8',
 );
 
-test('AC-VWA-1 团购券结算通知必须用带默认客户端的工厂', () => {
-  assert.match(appSource, /const voucherNotifications = createDefaultNotificationService\(\);/,
-    'app.js 必须用 createDefaultNotificationService() 构造结算通知');
-  assert.doesNotMatch(appSource, /const voucherNotifications = createNotificationService\(\);/,
-    'app.js 不许用无 client 的 createNotificationService() 构造结算通知');
+test('AC-VWA-1 团购券结算不再接群通知（chat_id 发群接线已删除）', () => {
+  assert.doesNotMatch(appSource, /voucherNotifications/);
+  assert.doesNotMatch(appSource, /sendText: async \(chatId, text\)/);
 });
 
 test('AC-VWA-2 工厂必须真实存在且内部创建客户端', () => {
