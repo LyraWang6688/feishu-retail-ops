@@ -7,7 +7,6 @@ const { PurchaseWebhookService } = require('../src/services/purchaseWebhookServi
 const { V1ReferenceResolver } = require('../src/services/v1ReferenceResolver');
 const { JsonTaskStore } = require('../src/infrastructure/jsonTaskStore');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
-const { PurchaseBatchLocator } = require('../src/services/purchaseBatchLocator');
 
 // 新品的记录链接要用 Base token 拼。本地/CI 没有真配置时给个测试值，
 // 才能断言「链接带上了正确的 record_id」。（每个测试文件是独立进程，不会污染别的用例。）
@@ -166,8 +165,6 @@ const makeService = (options = {}) => {
     gatewayTimeoutMs: options.gatewayTimeoutMs,
     // 群聊定位器（发到群后写 message_id ↔ 批次映射）指向临时目录：
     // 不传的话服务会自建 data/purchase_group_messages，用例之间会互相看见对方的映射。
-    batchLocatorStore: options.batchLocatorStore,
-    batchLocator: options.batchLocator,
     // 测试用的显式群通道（见 sendPurchaseGroupNotice）：传了就不读 PURCHASE_CHAT_ID，
     // 并发用例之间不会因为环境变量互相污染。
     sandboxChatId: options.sandboxChatId,

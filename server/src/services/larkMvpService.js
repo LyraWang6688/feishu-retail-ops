@@ -72,7 +72,6 @@ const { salesDeliverySummaryFor } = require('../config/salesDeliverySummary');
 //   业务负责人现行口径：「现在没有群聊入口，也没有旧卡片」⇒ 卡片动作入口
 //   （`handleCardAction` 及下面那一串卡片专用方法）**整体删除**，这些 import 一并摘掉。
 //   ⚠️ 恢复卡片链路 = 重新实现（不是翻开关）。
-const { PurchaseBatchLocator } = require('./purchaseBatchLocator');
 // 「群话题 ↔ 销售记录」的本地路由映射（只写本地，不写业务表，见服务的注释）。
 // 「消息深链存哪儿」的唯一落点（本地映射 + 销售主表「消息链接」列，见服务的注释）。
 // 「话题里的二次处理识别」（②：预定 / 现货待收的进展同步）——⚠️ 2026-10-28：
@@ -225,9 +224,6 @@ class LarkMvpService {
     // 「群消息 → 是哪一批采购单」的定位器。它自带本地任务存储
     // （data/purchase_group_messages），**不共用销售任务存储**：两件事的记录混在
     // 一个目录里，将来按任务翻盘时会互相干扰。
-    this.purchaseBatchLocator = options.purchaseBatchLocator || new PurchaseBatchLocator({
-      store: options.purchaseBatchLocatorStore,
-    });
     // ⚠️ 2026-10-12（清群聊入口 C3）：这里原先解析两个**只服务群准入**的东西 ——
     //    `this.botOpenId`（判"群里有没有 @ 机器人"，`config/groupPurchase` 的 `LARK_BOT_OPEN_ID`）
     //    与 `this.mainChatRequireMention`（`config/groupAdmission` 的显式布尔开关）。

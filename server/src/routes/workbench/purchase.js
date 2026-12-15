@@ -206,7 +206,6 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
   let acceptanceDocument = options.acceptanceDocument || null;
   const resolveAcceptanceDocument = () => acceptanceDocument || (acceptanceDocument = createAcceptanceDocumentService({
     purchaseWebhooks: resolveArrivalWebhooks(),
-    batchLocator: resolveArrivalWebhooks().batchLocator,
     supplyDocumentSync: resolveSupplyDocumentSync(),
   }));
   let supplyDocumentSync = options.supplyDocumentSync || null;
@@ -671,7 +670,6 @@ const createWorkbenchPurchaseRoutes = ({ options = {}, ordersCache } = {}) => {
         config: PROCUREMENT_PAGE,
         purchaseWebhooks: webhooks,
         orderBatches: webhooks.orderBatches,
-        batchLocator: webhooks.batchLocator,
       });
       procurementModify = createProcurementModifyService({
         gateway,

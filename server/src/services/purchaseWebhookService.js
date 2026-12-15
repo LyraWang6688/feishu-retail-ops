@@ -43,7 +43,6 @@ const { PURCHASE_KINDS } = require('../config/purchaseKinds');
 const { logInfo } = require('../utils/logger');
 const { withTimeoutProxy } = require('../utils/withTimeout');
 const { getLarkAgentCredentials } = require('../config/larkAgent');
-const { PurchaseBatchLocator } = require('./purchaseBatchLocator');
 // 「报货批次号」的生成器（前缀/日期/位数/时区在 config/purchaseBatchNo）。
 // 2026-10-07 业务负责人：报货批次号不再手填，改由后端代码生成。
 const { PurchaseBatchNoGenerator } = require('./purchaseBatchNoGenerator');
@@ -211,7 +210,6 @@ class PurchaseWebhookService {
     // 「发到群的那条消息 ↔ 是哪一批」的映射（C 用 parent_id 反查靠它）。
     // ⚠️ 映射写**本地任务记录**，不写业务表：这是机器人的路由信息，
     // 不是经营事实，不该出现在她的多维表格里。
-    this.batchLocator = options.batchLocator || new PurchaseBatchLocator({ store: options.batchLocatorStore });
     // ── 报货批次号：**由代码生成**（业务负责人 2026-10-07）────────────────────
     // 格式 `CGD-YYYYMMDD-NNNN`（前缀/日期格式/位数/时区全在 config/purchaseBatchNo）。
     // ⚠️ 2026-10-09：它原先还承担"入口按包写回「信息填写」"那件事；
