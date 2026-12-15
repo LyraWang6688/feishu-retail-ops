@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **611** 个事件。按前缀分组：
+共 **609** 个事件。按前缀分组：
 
 ## accessory
 
@@ -11,9 +11,7 @@
 | --- | --- | --- |
 | `accessory.purchase.accepted` | 1 | src/services/accessoryPurchaseService.js |
 | `accessory.purchase.document.attach_failed` | 1 | src/services/accessoryPurchaseDocumentService.js |
-| `accessory.purchase.document.group_sent` | 1 | src/services/accessoryPurchaseDocumentService.js |
 | `accessory.purchase.document.render_failed` | 1 | src/services/accessoryPurchaseDocumentService.js |
-| `accessory.purchase.document.send_failed` | 1 | src/services/accessoryPurchaseDocumentService.js |
 | `accessory.purchase.reported` | 1 | src/services/accessoryPurchaseService.js |
 | `accessory.sample_image.drive.dispatch_failed` | 1 | src/routes/larkEvents.js |
 | `accessory.sample_image.drive.failed` | 2 | src/services/accessorySampleImageDriveService.js |
