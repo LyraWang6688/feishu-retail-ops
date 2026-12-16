@@ -98,6 +98,8 @@ const MIRROR_TABLES = Object.freeze({
     fields: Object.freeze(['detailId', 'batchNo', 'supplier', 'accessory', 'specification', 'acceptanceStatus', 'quantity']),
   }),
   giftRecord: Object.freeze({ fields: Object.freeze(['gift', 'quantity', 'salesEntry']), numberFields: Object.freeze(['quantity']) }),
+  // 2026-12-16：销售分析「其中包括配品销售」改读配品销售表（按 payment 关联到收款明细）
+  accessorySale: Object.freeze({ fields: Object.freeze(['amount', 'payment']), numberFields: Object.freeze(['amount']) }),
 });
 
 const MIRROR_TABLE_KEYS = Object.freeze(Object.keys(MIRROR_TABLES));

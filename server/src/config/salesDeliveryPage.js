@@ -74,6 +74,8 @@ const TABLE_FIELD_KEYS = Object.freeze({
   //   识别 `PX-` 开头的**独立配品单**（无关联销售单）。漏了它 ⇒ all_payments.receipt_id
   //   全是空串 ⇒ 独立配品单永远不算（生产实测近 7 天漏 ¥123.9）。
   paymentRecord: Object.freeze(['salesEntry', 'method', 'amount', 'status', 'tradeDirection', 'receivedAt', 'createdTime', 'receiptId']),
+  // 2026-12-16：销售分析改读「配品销售」表，按「交易明细」关联到 paymentRecord；金额直接取行金额。
+  accessorySale: Object.freeze(['amount', 'payment']),
   product: Object.freeze(['itemNo', 'color', 'number']),
   color: Object.freeze(['name']),
   sizeManagement: Object.freeze(['size']),

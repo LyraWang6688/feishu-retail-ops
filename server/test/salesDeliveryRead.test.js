@@ -455,3 +455,23 @@ test('AC-DR15 销售明细读必须带「交易类型」：预定行的 trade_ty
   assert.equal(data.orders[0].details[0].trade_type, 'SALE_PREPAID', '预定行必须透传 SALE_PREPAID');
   assert.equal(data.orders[0].details[0].trade_type_label, '预定');
 });
+
+test('AC-DR19 销售查询读「配品销售」表：金额 + 交易明细 → payment_record_id', async () => {
+  const AF = table('accessorySale').fields;
+  const { TABLE_FIELD_KEYS } = require('../src/config/salesDeliveryPage');
+  assert.deepEqual(TABLE_FIELD_KEYS.accessorySale, ['amount', 'payment']);
+  const records = baseRecords();
+  records.accessorySale = [
+    { record_id: 'as_1', fields: { [AF.amount]: 12.5, [AF.payment]: [{ record_ids: ['pay_1'] }] } },
+    { record_id: 'as_2', fields: { [AF.amount]: '8', [AF.payment]: [{ record_ids: ['pay_2'] }] } },
+  ];
+  const data = await createSalesDeliveryReadService({ gateway: fakeGateway(records) }).listDeliveryData({
+    query: true, from: '2026-10-18', to: '2026-10-19', today: '2026-10-19',
+  });
+  assert.deepEqual(data.accessory_sale_rows, [
+    { record_id: 'as_1', amount: 12.5, payment_record_id: 'pay_1' },
+    { record_id: 'as_2', amount: 8, payment_record_id: 'pay_2' },
+  ]);
+  const nonQuery = await createSalesDeliveryReadService({ gateway: fakeGateway(records) }).listDeliveryData();
+  assert.equal('accessory_sale_rows' in nonQuery, false, '非销售查询模式无需带配品销售明细');
+});

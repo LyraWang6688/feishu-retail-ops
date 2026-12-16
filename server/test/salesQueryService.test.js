@@ -15,6 +15,10 @@ const fixture = () => ({
     { record_id: 'p_yesterday', status: '已收款', amount: 999, method: '现金', received_at: at(17, 12), sales_entry_record_id: 'e1' },
     { record_id: 'p_unpaid', status: '未收款', amount: 88, method: '现金', received_at: at(18, 13), sales_entry_record_id: 'e1' },
   ],
+  accessory_sale_rows: [
+    { record_id: 'as_1', amount: 10, payment_record_id: 'p_paid' },
+    { record_id: 'as_2', amount: 19, payment_record_id: 'p_noshoe' },
+  ],
   orders: [
     {
       order_no: 'A-1', recorded_at: at(18, 9), payable_amount: 150, accessory_amount: 10,
@@ -41,7 +45,7 @@ test('AC-SQ1 营业总额含已收款+待平台结算，按支付方式分组，
   const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => fixture() }, now: () => TODAY });
   const data = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
   assert.equal(data.summary.revenue, 169);
-  assert.deepEqual(data.summary.accessory_sales, { amount: 29 }, '配品总额 + 独立配品交易金额');
+  assert.deepEqual(data.summary.accessory_sales, { amount: 29 }, '配品销售表：按关联收款汇总（普通单 + 独立配品）');
   assert.deepEqual(data.summary.payment_methods, [
     { method: '微信扫码', amount: 119, count: 2 },
     { method: '抖音团购券', amount: 50, count: 1 },
@@ -50,6 +54,22 @@ test('AC-SQ1 营业总额含已收款+待平台结算，按支付方式分组，
     { method: '抖音团购券', amount: 30, count: 1 },
   ], '没有收付日的待结算券只提示，不计入营业总额');
   assert.equal(data.summary.payment_methods[0].count, 2, '同一交易方式按 S交易明细行数计笔数');
+});
+
+test('AC-SQ1b 配品销售只算关联交易明细属于营业总额同一批收款的配品行', async () => {
+  const data = fixture();
+  data.accessory_sale_rows = [
+    { record_id: 'a_paid', amount: 10, payment_record_id: 'p_paid' },
+    { record_id: 'a_pending', amount: 5, payment_record_id: 'p_pending' },
+    { record_id: 'a_pending_wait', amount: 7, payment_record_id: 'p_pending_wait' },
+    { record_id: 'a_unpaid', amount: 15, payment_record_id: 'p_unpaid' },
+    { record_id: 'a_yesterday', amount: 999, payment_record_id: 'p_yesterday' },
+    { record_id: 'a_nopay', amount: 2, payment_record_id: 'missing_payment' },
+    { record_id: 'a_nolink', amount: 3, payment_record_id: '' },
+  ];
+  const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => data }, now: () => TODAY });
+  const result = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
+  assert.equal(result.summary.accessory_sales.amount, 15, '已收款 10 + 待平台结算有收付日 5；未收款/无收付日/区间外/无关联不计');
 });
 
 test('AC-SQ2 销售数量只算已交付/未交付，排除退货，并按品类/类别拆数量金额', async () => {
@@ -104,17 +124,14 @@ test('AC-SQ4 货品筛选：保留包含该货品的整张订单，不裁剪其�
   assert.equal(data.summary.revenue, 169, '经营概览仍按全部销售统计');
 });
 
-test('AC-SQ4c 货品筛选不缩小概览的「其中包括配品销售」', async () => {
+test('AC-SQ4c 概览配品销售读配品表，不受销售明细货品筛选影响', async () => {
   const data = fixture();
-  data.orders.push({
-    order_no: 'A-3', recorded_at: at(18, 10), payable_amount: 88, accessory_amount: 50,
-    payments: [], details: [{ number: 'E|白|女', product_record_id: 'recB', color: '白', size: 40, actual_amount: 88, fulfillment_status: '已交付', sold_at: at(18, 10), category_name: '单鞋', category_type: '女' }],
-  });
+  data.accessory_sale_rows.push({ record_id: 'as_extra', amount: 50, payment_record_id: 'p_paid' });
   const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => data }, now: () => TODAY });
   const all = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
   const filtered = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18', productRecordId: 'recA' });
-  assert.equal(all.summary.accessory_sales.amount, 79, '全量：配品 10 + 50 + 独立配品 19');
-  assert.equal(filtered.summary.accessory_sales.amount, 79, '选货品只筛订单列表，配品销售仍按全量订单');
+  assert.equal(all.summary.accessory_sales.amount, 79, '配品表：10 + 19 + 本次新增 50');
+  assert.equal(filtered.summary.accessory_sales.amount, 79, '选货品只筛订单列表，配品销售仍按同一配品表');
   assert.deepEqual(filtered.orders.map((order) => order.order_no), ['A-1']);
 });
 
@@ -183,6 +200,21 @@ test('AC-SQ10 销售数量：已交付按交付日（含换货补发）+ 预定�
   assert.deepEqual(result.summary.after_sales.exchanges, { orders: 0, items: 0 });
   assert.equal(result.summary.after_sales.unavailable, true, '没有流水读取器 ⇒ 标记 unavailable');
   assert.deepEqual(result.summary.after_sales_rows, []);
+});
+
+test('AC-SQ10b 过滤读兜底返回整表时，已交付/预定拿走仍按交付日重筛', async () => {
+  const data = fixture();
+  data.delivered_details = [
+    { record_id: 'd_in', fulfillment_status: '已交付', actual_amount: 100, delivered_at: at(18, 10), sold_at: at(17, 9), trade_type: 'SALE_CASH', category_type: '男', category_name: '棉鞋', order_after_sales_type: [] },
+    { record_id: 'd_out', fulfillment_status: '已交付', actual_amount: 999, delivered_at: at(17, 10), sold_at: at(17, 9), trade_type: 'SALE_CASH', category_type: '男', category_name: '棉鞋', order_after_sales_type: [] },
+    { record_id: 'p_in', fulfillment_status: '已交付', actual_amount: 200, delivered_at: at(18, 11), sold_at: at(17, 9), trade_type: 'SALE_PREPAID', category_type: '女', category_name: '单鞋', order_after_sales_type: [] },
+    { record_id: 'p_out', fulfillment_status: '已交付', actual_amount: 500, delivered_at: at(17, 11), sold_at: at(17, 9), trade_type: 'SALE_PREPAID', category_type: '女', category_name: '单鞋', order_after_sales_type: [] },
+  ];
+  const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => data }, now: () => TODAY });
+  const out = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
+  assert.deepEqual({ count: out.summary.delivered.count, amount: out.summary.delivered.amount }, { count: 2, amount: 300 });
+  assert.deepEqual({ count: out.summary.preorder_taken.count, amount: out.summary.preorder_taken.amount }, { count: 1, amount: 200 });
+  assert.deepEqual(Object.fromEntries(out.summary.by_category.map((row) => [row.name, [row.delivered_count, row.delivered_amount]])), { 男: [1, 100], 女: [1, 200] });
 });
 
 test('AC-SQ13 售后流水按售后完成日读取，并覆盖售后数量/金额', async () => {
