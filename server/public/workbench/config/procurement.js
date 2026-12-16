@@ -159,6 +159,12 @@ export const PROCUREMENT_UI = Object.freeze({
   }),
   a11y: Object.freeze({ qtyLabel: '{size}码采购数量' }),
   defaults: Object.freeze({ normalQuantity: 0, specialQuantity: 0, maxQuantity: 99 }),
+  // 点击下一张货品卡片时只重排 DOM 的轻量反馈（2026-12-16）：真有卡片上移才响一次合成「咻」+ 位移动画。
+  motion: Object.freeze({
+    moveDurationMs: 180,
+    moveEasing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+    whoosh: Object.freeze({ fromHz: 400, toHz: 1500, durationMs: 150, gain: 0.08, wave: 'triangle' }),
+  }),
   timezoneOffsetMinutes: 480,
   // 草稿：localStorage，key 必须带当前用户 open_id（同一浏览器换账号不串）
   // ⭐ 2026-11-17：上新默认从 1 改 0 ⇒ 旧草稿里全是自动填的 1，升 version 让旧草稿作废，

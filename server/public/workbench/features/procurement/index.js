@@ -1,5 +1,4 @@
-import { showLoginButton } from '../../core/auth.js';
-import { ensureProcurementAuth } from './auth.js';
+import { showLoginButton } from '../../core/auth.js'; import { ensureProcurementAuth } from './auth.js';
 import { describeError } from '../../core/ui.js';
 import { PROCUREMENT_UI as config } from '../../config/procurement.js';
 import { createApi } from './api.js';
@@ -18,7 +17,7 @@ import { createProcurementSearch, scrollGroupBelowHeader, highlightGroup } from 
 import { createModifyController } from './modify.js'; import { createDeleteController } from './deleteBatch.js';
 import { createSubmittedController } from './submitted.js';
 import { createManualController } from './manual.js';
-import { buildSuggestedBody, suggestedHtml, rangeBarHtml } from './suggested.js';
+import { buildSuggestedBody, suggestedHtml, rangeBarHtml } from './suggested.js'; import { installSuggestedMotion } from './suggestedMotion.js';
 import { metaOf as metaOfState, spotSoldOf as spotSoldOfState, syncRow as syncRowState, quantityInput } from './rowHelpers.js';
 import { displayBodyOf, handleTodayClick } from './todaySales.js';
 const DATA_TABS = ['replenish', 'new']; const TABS = ['suggested', 'pending'];
@@ -158,6 +157,7 @@ export function mountProcurementPage(host) {
     const input = event.target.closest('[data-pr-qty]');
     if (input) quantityInput({ input, config, applyQuantity });
   });
+  installSuggestedMotion({ host, config, state, getDraft: () => draft, getBody: displayBody, getPanel: () => panelEl('suggested') });
   manual = createManualController({ host, state, config, remote, getDraft: () => draft, getStore: () => store, setDraft, markDirty, activate, paint, refreshNumbers, toast: (message) => submitCtl.toast(host, message) });
   const search = createProcurementSearch({
     host, config,
