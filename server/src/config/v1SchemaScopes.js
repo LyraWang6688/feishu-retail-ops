@@ -28,6 +28,8 @@ const V1_SCHEMA_SCOPES = {
     'accessoryPurchaseDetail',
     'purchaseOrderBatch',
     'paymentTransaction',
+    // 2026-12-16：验收快递费写入「费用流水」⇒ 纳入采购闸门（漏字段/表 ID 会在部署前红）。
+    'expenseLedger',
     // 「往来款」初始化余额（只读）。纳入采购闸门，漏配 tableId 时部署前就红。
     'supplierBalanceInit',
     // ⚠️ 2026-10-09 新表「P交易明细」曾**刻意不在这里**（真表只有主字段「文本」、无业务列）；
