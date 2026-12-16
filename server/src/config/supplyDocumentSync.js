@@ -6,8 +6,13 @@
  * 同步成功后由后端勾选采购主表「单据同步」。
  */
 const { DRIVE_SYNC } = require('./driveSync');
+const { V1_BITABLE_SCHEMA } = require('./v1BitableSchema');
+const { sourceOf } = require('./cloudDriveSync');
 
-const DESTINATION = DRIVE_SYNC.destinations.supplyDocuments;
+const SOURCE = sourceOf('purchaseOrderBatch');
+const DESTINATION = DRIVE_SYNC.destinations[SOURCE.destination];
+const TABLE_FIELDS = V1_BITABLE_SCHEMA.tables.purchaseOrderBatch.fields;
+const [OUR_DOC, COUNTERPARTY_DOC] = SOURCE.attachmentFields;
 
 module.exports = Object.freeze({
   rootFolderToken: DESTINATION.rootFolderToken,
@@ -16,12 +21,12 @@ module.exports = Object.freeze({
     counterparty: DESTINATION.counterparty.folderToken,
   }),
   fields: Object.freeze({
-    behavior: '发生行为',
-    myDocuments: '我方单据',
-    counterpartyDocuments: '对方单据',
-    documentSync: '单据同步',
-    supplier: '供应商',
-    batchNo: '报货批次号',
+    behavior: TABLE_FIELDS.behavior,
+    myDocuments: TABLE_FIELDS[OUR_DOC],
+    counterpartyDocuments: TABLE_FIELDS[COUNTERPARTY_DOC],
+    documentSync: TABLE_FIELDS[SOURCE.syncedField],
+    supplier: TABLE_FIELDS.supplier,
+    batchNo: TABLE_FIELDS.batchNo,
   }),
   behavior: Object.freeze({ purchase: '报货', inbound: '入库', return: '退货' }),
   texts: Object.freeze({

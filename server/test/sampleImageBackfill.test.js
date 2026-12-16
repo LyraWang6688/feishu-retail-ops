@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 const { SAMPLE_IMAGE_DRIVE } = require('../src/config/sampleImageDrive');
 const { createSampleImageBackfillService } = require('../src/services/sampleImageBackfillService');
+const { isImageAttachment } = require('../src/services/sampleImageDriveService');
 
 const F = V1_BITABLE_SCHEMA.tables.product.fields;
 
@@ -39,6 +40,20 @@ const configOf = (over = {}) => ({
   fields: { sampleImage: 'sampleImage', synced: 'sampleImageSynced' },
   backfill: { maxRecords: 0 },
   ...over,
+});
+
+/** 登记表里的货品 source（生产由 dataConfig 按 CLOUD_DRIVE_SYNC 组装）。 */
+const productSource = (driveService, config = configOf()) => ({
+  key: 'product',
+  driveService,
+  maxRecords: config.backfill?.maxRecords,
+  folderToken: config.folder?.token || '',
+  isPending: (record) => {
+    const fields = record?.fields || {};
+    if (fields?.[F.sampleImageSynced] === true) return false;
+    const images = Array.isArray(fields?.[F.sampleImage]) ? fields[F.sampleImage] : [];
+    return images.some((item) => item && item.file_token && isImageAttachment(item));
+  },
 });
 
 const createFake = ({ records, failList = false, results = {} } = {}) => {
@@ -75,7 +90,7 @@ test('AC-BF1/BF2 只挑「有图且未勾」的记录，逐条串行 + 计数', 
       r_pending2: { record_id: 'r_pending2', status: 'failed', error: '炸了' },
     },
   });
-  const service = createSampleImageBackfillService({ gateway, driveService, config: configOf() });
+  const service = createSampleImageBackfillService({ gateway, sources: [productSource(driveService)] });
   const started = await service.start();
   assert.equal(started.started, true);
   const status = await service.waitForIdle();
@@ -93,10 +108,10 @@ test('AC-BF1/BF2 只挑「有图且未勾」的记录，逐条串行 + 计数', 
 test('AC-BF3 已在跑 ⇒ 再点一次不并发（started:false）', async () => {
   let resolveFirst;
   const gate = new Promise((resolve) => { resolveFirst = resolve; });
+  const driveService = { async syncRecord(id) { return { record_id: id, status: 'synced' }; } };
   const service = createSampleImageBackfillService({
     gateway: { async listAll() { await gate; return [recordOf({ id: 'r1', images: [imageOf()] })]; } },
-    driveService: { async syncRecord(id) { return { record_id: id, status: 'synced' }; } },
-    config: configOf(),
+    sources: [productSource(driveService)],
   });
   const first = await service.start();
   assert.equal(first.started, true);
@@ -109,7 +124,7 @@ test('AC-BF3 已在跑 ⇒ 再点一次不并发（started:false）', async () =
 
 test('AC-BF4 整表读失败 ⇒ 如实记 error（running:false，不假装完成）', async () => {
   const { gateway, driveService } = createFake({ records: [], failList: true });
-  const service = createSampleImageBackfillService({ gateway, driveService, config: configOf() });
+  const service = createSampleImageBackfillService({ gateway, sources: [productSource(driveService)] });
   await service.start();
   const status = await service.waitForIdle();
   assert.equal(status.running, false);
@@ -122,7 +137,7 @@ test('AC-BF5 maxRecords 生效（一次最多处理 N 条）', async () => {
     records: [1, 2, 3].map((i) => recordOf({ id: `r${i}`, images: [imageOf(`ft${i}`)] })),
   });
   const service = createSampleImageBackfillService({
-    gateway, driveService, config: configOf({ backfill: { maxRecords: 2 } }),
+    gateway, sources: [productSource(driveService, configOf({ backfill: { maxRecords: 2 } }))],
   });
   await service.start();
   const status = await service.waitForIdle();
@@ -151,7 +166,7 @@ test('AC-BF6 接统一异步任务：enqueue(type/owner) → job_id 返回 → r
     async get(jobId) { return { job_id: jobId, status: this.last?.status || 'queued', last_error: this.last?.last_error || '' }; },
   };
   const service = createSampleImageBackfillService({
-    gateway, driveService, jobs: fakeJobs, config: configOf(),
+    gateway, sources: [productSource(driveService)], jobs: fakeJobs,
   });
   const started = await service.start({ ownerOpenId: 'ou_owner', operatorName: '王颖' });
   assert.equal(started.started, true);
@@ -198,9 +213,10 @@ test('AC-BF7 同一按钮补货品 + 配品：各自源串行处理', async () =
   };
   const service = createSampleImageBackfillService({
     gateway,
-    driveService: productDrive,
-    config: configOf(),
-    extraSources: [{ key: 'accessory', driveService: accessoryDrive, isPending: accessoryDrive.isPending }],
+    sources: [
+      productSource(productDrive),
+      { key: 'accessory', driveService: accessoryDrive, isPending: accessoryDrive.isPending },
+    ],
   });
   await service.start();
   const status = await service.waitForIdle();

@@ -186,6 +186,12 @@ const createSampleImageDriveService = ({
     return list.filter((item) => item && item.file_token && isImageAttachment(item));
   };
 
+  const isPending = (record) => {
+    const fields = record?.fields || {};
+    if (fields?.[syncedField] === true) return false;
+    return imagesOf(fields).length > 0;
+  };
+
   const skip = (recordId, reason, extra = {}) => {
     logInfo('product.sample_image.drive.skipped', { record_id: recordId, reason, ...extra });
     return { record_id: recordId, status: 'skipped', reason };
@@ -328,6 +334,7 @@ const createSampleImageDriveService = ({
   return {
     handleTableChanges,
     syncRecord,
+    isPending,
     // 纯函数导出（单测直接钉命名口径；生产调用方别跳过 config）
     buildFileName: (parts) => buildFileName({ ...parts, naming }),
   };

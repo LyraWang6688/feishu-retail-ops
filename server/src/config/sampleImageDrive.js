@@ -28,8 +28,11 @@
 
 const { readInt } = require('./envValue');
 const { DRIVE_SYNC } = require('./driveSync');
+const { sourceOf } = require('./cloudDriveSync');
 
-const DESTINATION = DRIVE_SYNC.destinations.sampleImages;
+// 来源登记（附件字段 / 勾选列 / 触发动作 / 目标）唯一真源 = config/cloudDriveSync.js
+const SOURCE = sourceOf('product');
+const DESTINATION = DRIVE_SYNC.destinations[SOURCE.destination];
 
 /**
  * ⭐⭐ 2026-11-13 真机：批量上新时新增记录**间歇性没同步**——日志显示
@@ -66,7 +69,7 @@ const FOLDER = Object.freeze({
  * ⚠️ 以后要加"换图也同步" = 往 `updated` 里加动作 + 回填/幂等判据一起改，**不是**宽松匹配。
  */
 const EVENTS = Object.freeze({
-  created: Object.freeze(['record_added']),
+  created: SOURCE.triggers,
   updated: Object.freeze([]),
 });
 
@@ -137,8 +140,8 @@ const BACKFILL = Object.freeze({
  * 这里**不复制列名**，只在渲染/写库时经网关的语义映射落地）。
  */
 const FIELDS = Object.freeze({
-  sampleImage: 'sampleImage',
-  synced: 'sampleImageSynced',
+  sampleImage: SOURCE.attachmentFields[0],
+  synced: SOURCE.syncedField,
 });
 
 /**

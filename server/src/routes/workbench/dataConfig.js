@@ -25,6 +25,7 @@ const { V1BitableGateway } = require('../../services/v1BitableGateway');
 const { createSampleImageDriveService } = require('../../services/sampleImageDriveService');
 const { createAccessorySampleImageDriveService } = require('../../services/accessorySampleImageDriveService');
 const { ACCESSORY_SAMPLE_IMAGE_DRIVE } = require('../../config/accessorySampleImageDrive');
+const { SAMPLE_IMAGE_DRIVE } = require('../../config/sampleImageDrive');
 const { createSampleImageBackfillService } = require('../../services/sampleImageBackfillService');
 const { CLOUD_DRIVE_SYNC } = require('../../config/cloudDriveSync');
 const { createSupplyDocumentSyncService } = require('../../services/supplyDocumentSyncService');
@@ -44,27 +45,32 @@ const createWorkbenchDataConfigRoutes = ({ options = {} } = {}) => {
     // `options.asyncJobs` 显式注入（用例）；未注入 ⇒ 用进程级单例（关掉时为 null ⇒ service 退回进程内跑）
     const jobs = options.asyncJobs !== undefined ? options.asyncJobs : getAsyncJobService();
     const supplySync = options.supplyDocumentSync || createSupplyDocumentSyncService({ gateway });
-    const extrasByKey = {
-      accessory: {
-        key: 'accessory',
-        driveService: accessoryDrive,
-        isPending: accessoryDrive.isPending,
-        maxRecords: ACCESSORY_SAMPLE_IMAGE_DRIVE.backfill.maxRecords,
-      },
-      purchaseOrderBatch: {
-        key: 'purchaseOrderBatch',
-        driveService: supplySync,
-        isPending: supplySync.isPending,
-        maxRecords: 0,
-      },
+    // 来源只读统一登记表（config/cloudDriveSync.js）；handler 名 → 真实 service 由这里接线。
+    // 新加来源 = 登记表一行 + 一个带 isPending/syncRecord 的 handler（不用再改这里/补漏服务）。
+    const servicesByHandler = {
+      sampleImageDrive: driveService,
+      accessorySampleImageDrive: accessoryDrive,
+      supplyDocumentSync: supplySync,
     };
-    backfill = createSampleImageBackfillService({
-      gateway,
-      driveService,
-      jobs,
-      extraSources: CLOUD_DRIVE_SYNC.sources.filter((src) => src.backfill && src.key !== 'product')
-        .map((src) => extrasByKey[src.key]).filter(Boolean),
-    });
+    const backfillMaxRecords = {
+      sampleImageDrive: SAMPLE_IMAGE_DRIVE.backfill.maxRecords,
+      accessorySampleImageDrive: ACCESSORY_SAMPLE_IMAGE_DRIVE.backfill.maxRecords,
+      supplyDocumentSync: 0,
+    };
+    const sources = CLOUD_DRIVE_SYNC.sources
+      .filter((src) => src.backfill)
+      .map((src) => {
+        const sourceService = servicesByHandler[src.handler];
+        if (!sourceService) throw new Error(`data-config 缺少云盘补漏 handler: ${src.handler}`);
+        return {
+          key: src.key,
+          driveService: sourceService,
+          isPending: sourceService.isPending,
+          maxRecords: backfillMaxRecords[src.handler] ?? 0,
+          ...(src.key === 'product' ? { folderToken: SAMPLE_IMAGE_DRIVE.folder.token } : {}),
+        };
+      });
+    backfill = createSampleImageBackfillService({ gateway, sources, jobs });
     return backfill;
   };
 

@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * 「样例图 → 云盘」**存量补齐**（业务负责人 2026-11-10：数据配置里的按钮卡 = 存量写入）。
+ * 「同步到云盘」**存量补齐**（业务负责人 2026-11-10：数据配置里的按钮卡 = 存量写入）。
  *
- * 与"新增触发"那条链路的关系：
- *   · 新增触发走事件（`routes/larkEvents.js` → `sampleImageDriveService.handleTableChanges`，只认 record_added）；
- *   · **本件只补历史**：扫「货品信息」全表，挑出**有样例图、但「已同步云盘」没勾**的记录，
- *     逐条交给同一个 `sampleImageDriveService.syncRecord`（同一条上传/勾选逻辑，不抄第二份）。
+ * 来源由 `config/cloudDriveSync.js` 登记表决定（货品样例图 / 配品样例图 / 供应单据…）：
+ *   · 新增触发走事件（`routes/larkEvents.js` → `cloudDriveSyncDispatcher` → 各业务 handler）；
+ *   · **本件只补历史**：逐源扫表，挑出 `source.isPending(record)` 为真的记录，
+ *     交给同一个 `source.driveService.syncRecord`（同一条上传/勾选逻辑，不抄第二份）。
  *
  * ⭐⭐ 2026-11-10（第二轮，业务负责人要"异步 + 轻量 toast"）：
  *   接入**统一异步任务**（`config/asyncJobs.js` + `services/asyncJobService.js`，issue #948）——
@@ -23,37 +23,29 @@
  */
 
 const { logInfo, logWarn, logError } = require('../utils/logger');
-const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
-const { SAMPLE_IMAGE_DRIVE } = require('../config/sampleImageDrive');
 const { ASYNC_JOB_TYPES } = require('../config/asyncJobs');
 const { jobIdFor } = require('./asyncJobStore');
-const { isImageAttachment } = require('./sampleImageDriveService');
 
 const nowIso = (now) => now().toISOString();
 
 /**
  * @param {object} options
  * @param {object} options.gateway    V1BitableGateway（读整表 + 交给 syncRecord）
- * @param {object} options.driveService `createSampleImageDriveService(...)`（真上传 + 勾选）
+ * @param {Array}  options.sources    按 config/cloudDriveSync.js 登记表组装的来源：
+ *   `{ key, driveService: { syncRecord }, isPending(record), maxRecords, folderToken? }`
  * @param {object} [options.jobs]    统一异步任务服务（`getAsyncJobService()`；null = 关掉）
- * @param {object} [options.config]  覆盖 `SAMPLE_IMAGE_DRIVE`（测试注入）
  * @param {Function} [options.now]   测试注入时钟
  */
 const createSampleImageBackfillService = ({
-  gateway, driveService, jobs = null, config = SAMPLE_IMAGE_DRIVE, now = () => new Date(),
-  // 2026-11-19：同一按钮追加「其他配品」源；不传 ⇒ 行为与原来只有货品时完全一致。
-  extraSources = [],
+  gateway, sources = [], jobs = null, now = () => new Date(),
 } = {}) => {
   if (!gateway) throw new Error('存量补齐缺少 gateway');
-  if (!driveService || typeof driveService.syncRecord !== 'function') {
-    throw new Error('存量补齐缺少 driveService（需 sampleImageDriveService）');
-  }
-
-  const table = V1_BITABLE_SCHEMA.tables.product;
-  const sampleImageField = table.fields[config.fields.sampleImage];
-  const syncedField = table.fields[config.fields.synced];
-  if (!sampleImageField || !syncedField) {
-    throw new Error('「货品信息」schema 缺少样例图 / 已同步云盘 字段映射');
+  if (!Array.isArray(sources) || !sources.length) throw new Error('存量补齐缺少 sources（来源登记表）');
+  for (const source of sources) {
+    if (!source?.key || typeof source?.driveService?.syncRecord !== 'function'
+      || typeof source?.isPending !== 'function') {
+      throw new Error(`存量补齐来源不完整: ${source?.key || '(no key)'}`);
+    }
   }
 
   let state = emptyState();
@@ -75,20 +67,6 @@ const createSampleImageBackfillService = ({
     };
   }
 
-  /** 有图（附件数组里有图片）且没勾。 */
-  const isPending = (record) => {
-    const fields = record?.fields || {};
-    if (fields?.[syncedField] === true) return false;
-    const images = Array.isArray(fields?.[sampleImageField]) ? fields[sampleImageField] : [];
-    return images.some((item) => item && item.file_token && isImageAttachment(item));
-  };
-
-  const sources = [
-    {
-      key: 'product', driveService, isPending, maxRecords: config.backfill?.maxRecords,
-    },
-    ...(Array.isArray(extraSources) ? extraSources : []),
-  ];
   const status = () => ({ ...state });
 
   /**
@@ -207,7 +185,7 @@ const createSampleImageBackfillService = ({
       ownerOpenId,
       operatorName,
       // 只放"这一轮是什么"，不放任何图片/记录内容（状态接口也不回 payload）
-      payload: { folder_token: config.folder?.token || '', source: 'data-config' },
+      payload: { folder_token: sources[0]?.folderToken || '', source: 'data-config' },
       meta: { source: 'workbench.data-config' },
     });
     if (!enqueued?.job) {
