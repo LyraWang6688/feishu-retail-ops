@@ -4,12 +4,22 @@
  * 镜像同步：全量校对 + 事件回读（写后回写见 mirrorWriteThrough）。
  *
  * 规则：
- *   · 全量同步：用**镜像关闭**的 gateway 读飞书（rawGateway），逐表 upsert；
+ *   · 全量同步：用**镜像关闭**的 gateway 读飞书（rawGateway），逐表对账（补 / 更 / 删）；
  *   · 事件：只处理**镜像已有数据**的表（避免把半张表灌进来导致读切到不完整镜像）；
  *   · 删除事件：标记删除；其余按 id 回读一条（1 次调用）。
+ *   · 同一张表的同步任务（事件回读 / 全量）串行排队；回读期间本地版本变过 ⇒ 丢弃。
  */
 const { V1_BITABLE_SCHEMA } = require('../../config/v1BitableSchema');
 const { logInfo, logWarn } = require('../../utils/logger');
+const { KeyedSerialQueue } = require('../../infrastructure/keyedSerialQueue');
+
+// 队列按 mirror 对象挂：调度器与 larkEvents 各自 createMirrorSync，但拿的是同一个 mirror。
+const tableQueues = new WeakMap();
+const queueOf = (mirror) => {
+  let queue = tableQueues.get(mirror);
+  if (!queue) { queue = new KeyedSerialQueue(); tableQueues.set(mirror, queue); }
+  return queue;
+};
 
 const createMirrorSync = ({ mirror, readGateway, tables } = {}) => {
   if (!mirror) throw new Error('mirrorSync 需要 mirror');
@@ -27,11 +37,19 @@ const createMirrorSync = ({ mirror, readGateway, tables } = {}) => {
 
   const fullSync = async () => {
     const counts = {};
+    const pruned = {};
+    const skipped = {};
     for (const tableKey of keys) {
       try {
-        const rows = await readGateway.listAll(tableKey);
-        mirror.upsertMany(tableKey, rows || []);
-        counts[tableKey] = (rows || []).length;
+        const out = await queueOf(mirror).run(tableKey, async () => {
+          // 版本快照必须在 await 之前取：读取期间本地变过的行（写后回写等）本轮跳过。
+          const before = mirror.snapshotRevisions(tableKey);
+          const rows = await readGateway.listAll(tableKey);
+          return { count: (rows || []).length, result: mirror.reconcile(tableKey, rows || [], before) };
+        });
+        counts[tableKey] = out.count;
+        pruned[tableKey] = out.result.removed;
+        skipped[tableKey] = out.result.skipped;
       } catch (error) {
         counts[tableKey] = -1;
         logWarn('mirror.full_sync.failed', { table_key: tableKey, error: error.message });
@@ -39,36 +57,49 @@ const createMirrorSync = ({ mirror, readGateway, tables } = {}) => {
     }
     mirror.flush();
     lastFullSyncAt = Date.now();
-    logInfo('mirror.full_sync.completed', { tables: counts });
+    logInfo('mirror.full_sync.completed', { tables: counts, pruned, skipped });
     return counts;
   };
 
   const applyTableChanges = async (tableId, actionList = []) => {
     const key = tableKeyByTableId().get(String(tableId || ''));
     if (!key) return { applied: 0, skipped: 'table_not_mirrored' };
-    if (mirror.count(key) <= 0) return { applied: 0, skipped: 'mirror_empty' };
-    let applied = 0;
-    for (const action of actionList) {
-      const recordId = String(action?.record_id || '').trim();
-      const name = String(action?.action || '');
-      if (!recordId) continue;
-      try {
-        if (/deleted/i.test(name)) {
-          mirror.remove(key, recordId);
-        } else {
-          const record = await readGateway.get(key, recordId);
-          if (record) mirror.upsert(key, record);
+    // 同一张表一张队：这条事件的处理必须等同表前面那条（全量 / 更早的事件）结束。
+    // 这样「先编辑、后删除」的删除一定最后执行，不会被晚到的旧回读写回来。
+    return queueOf(mirror).run(key, async () => {
+      if (mirror.count(key) <= 0) return { applied: 0, skipped: 'mirror_empty' };
+      let applied = 0;
+      let staleSkipped = 0;
+      for (const action of actionList) {
+        const recordId = String(action?.record_id || '').trim();
+        const name = String(action?.action || '');
+        if (!recordId) continue;
+        try {
+          if (/deleted/i.test(name)) {
+            mirror.remove(key, recordId);
+          } else {
+            const revBefore = mirror.revisionOf(key, recordId);
+            const record = await readGateway.get(key, recordId);
+            // 回读期间本地这一行被更新过（写后回写/新事件）⇒ 这份旧结果作废。
+            if (mirror.revisionOf(key, recordId) !== revBefore) {
+              staleSkipped += 1;
+              continue;
+            }
+            if (record) mirror.upsert(key, record);
+          }
+          applied += 1;
+        } catch (error) {
+          logWarn('mirror.sync.failed', { table_key: key, record_id: recordId, error: error.message });
         }
-        applied += 1;
-      } catch (error) {
-        logWarn('mirror.sync.failed', { table_key: key, record_id: recordId, error: error.message });
       }
-    }
-    if (applied) {
-      mirror.flush();
-      logInfo('mirror.sync.applied', { table_key: key, applied });
-    }
-    return { applied };
+      if (applied || staleSkipped) {
+        if (applied) mirror.flush();
+        logInfo('mirror.sync.applied', {
+          table_key: key, applied, ...(staleSkipped ? { stale_skipped: staleSkipped } : {}),
+        });
+      }
+      return staleSkipped ? { applied, stale_skipped: staleSkipped } : { applied };
+    });
   };
 
   const stats = () => ({ last_full_sync_at: lastFullSyncAt || null, tables: keys.length });

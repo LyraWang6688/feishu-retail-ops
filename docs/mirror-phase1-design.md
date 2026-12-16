@@ -161,3 +161,11 @@ MIRROR_FULL_SYNC_ON_START=true        # 启动时若镜像为空则全量
 
 镜像上线后，`liveInventory` 直接读本地 SQL（毫秒），**扫码页 30 秒定时快照整体退场**：
 删定时器、删整表刷新；扫码查库存 = 本地查询（0 飞书调用）。
+
+## 13. 2026-12-16 修复：全量对账清残留 + 事件回读乱序
+
+- **现象**：2026-12-14 14:58:12 采购批次 `reczz28kT3EnbF84`（三星-20261212-0001）被删除后，14:58:17 一条早先 `record_edited` 的慢回读把该行 upsert 回镜像；每日全量只 upsert，清不掉。
+- **全量对账**：`mirrorStore.reconcile(tableKey, rows, beforeRevs)` 以飞书本次 `rows` 为准补齐 / 更新 / **删除本地多出的行**；`beforeRevs` 是 listAll 前的本行版本快照，读取期间版本变过的行本轮跳过（不误删并发新写入、不拿旧快照覆盖新值）。
+- **事件回读排队**：`sync.js` 用 `KeyedSerialQueue` 按表串行（按 mirror 实例挂 WeakMap，调度器与 larkEvents 各自 createMirrorSync 也共用同一张队）；回读 await 前记 `revisionOf`，回来发现版本变了（写后回写 / 新事件）就丢弃这次结果。
+- **日志**：`mirror.full_sync.completed` 增加 `pruned` / `skipped`；`mirror.sync.applied` 增加 `stale_skipped`（有才带）。
+- **测试**：`server/test/mirrorReconcileRace.test.js` AC-MIR-31..35。
