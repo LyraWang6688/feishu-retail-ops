@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **610** 个事件。按前缀分组：
+共 **611** 个事件。按前缀分组：
 
 ## accessory
 
@@ -13,10 +13,10 @@
 | `accessory.purchase.document.attach_failed` | 1 | src/services/accessoryPurchaseDocumentService.js |
 | `accessory.purchase.document.render_failed` | 1 | src/services/accessoryPurchaseDocumentService.js |
 | `accessory.purchase.reported` | 1 | src/services/accessoryPurchaseService.js |
-| `accessory.sample_image.drive.dispatch_failed` | 1 | src/routes/larkEvents.js |
+| `accessory.sample_image.drive.dispatch_failed` | 1 | src/config/cloudDriveSync.js |
 | `accessory.sample_image.drive.failed` | 2 | src/services/accessorySampleImageDriveService.js |
 | `accessory.sample_image.drive.name_exists` | 1 | src/services/accessorySampleImageDriveService.js |
-| `accessory.sample_image.drive.not_wired` | 1 | src/routes/larkEvents.js |
+| `accessory.sample_image.drive.not_wired` | 1 | src/config/cloudDriveSync.js |
 | `accessory.sample_image.drive.skipped` | 1 | src/services/accessorySampleImageDriveService.js |
 | `accessory.sample_image.drive.synced` | 1 | src/services/accessorySampleImageDriveService.js |
 
@@ -83,6 +83,12 @@
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
 | `client.resource.failed` | 1 | src/utils/uiTapReport.js |
+
+## cloud_drive_sync
+
+| 事件 | 次数 | 文件 |
+| --- | --- | --- |
+| `cloud_drive_sync.dispatch_failed` | 1 | src/routes/larkEvents.js |
 
 ## config_cache
 
@@ -350,10 +356,10 @@
 | `product.sample_image.drive.backfill.retry` | 1 | src/services/sampleImageBackfillService.js |
 | `product.sample_image.drive.backfill.started` | 1 | src/services/sampleImageBackfillService.js |
 | `product.sample_image.drive.backfill.status_job_failed` | 1 | src/services/sampleImageBackfillService.js |
-| `product.sample_image.drive.dispatch_failed` | 1 | src/routes/larkEvents.js |
+| `product.sample_image.drive.dispatch_failed` | 1 | src/config/cloudDriveSync.js |
 | `product.sample_image.drive.failed` | 2 | src/services/sampleImageDriveService.js |
 | `product.sample_image.drive.name_exists` | 1 | src/services/sampleImageDriveService.js |
-| `product.sample_image.drive.not_wired` | 1 | src/routes/larkEvents.js |
+| `product.sample_image.drive.not_wired` | 1 | src/config/cloudDriveSync.js |
 | `product.sample_image.drive.number_missing` | 1 | src/services/sampleImageDriveService.js |
 | `product.sample_image.drive.number_pending` | 1 | src/services/sampleImageDriveService.js |
 | `product.sample_image.drive.owner_transferred` | 1 | src/services/sampleImageDriveService.js |

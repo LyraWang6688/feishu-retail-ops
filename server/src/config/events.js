@@ -54,6 +54,7 @@ const EVENTS = Object.freeze([
   'cleanup.ttl.started',
   'cleanup.unlink_failed',
   'client.resource.failed',
+  'cloud_drive_sync.dispatch_failed',
   'config_cache.warm.done',
   'config_cache.warm.failed',
   'config_cache.warm.skipped',

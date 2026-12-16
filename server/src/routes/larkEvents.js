@@ -20,6 +20,7 @@ const { MIRROR_TABLE_KEYS } = require('../config/mirrorTables');
 const { V1BitableGateway } = require('../services/v1BitableGateway');
 const { createMirrorSync } = require('../services/mirror/sync');
 const { getMirror } = require('../services/mirror');
+const { createCloudDriveSyncDispatcher } = require('../services/cloudDriveSyncDispatcher');
 
 // 事件入口的「最后一次收到事件」心跳（记录器见 infrastructure/larkEventHeartbeat）：
 // · 最外层 `recordEvent()`            —— 任何到达的请求（含飞书 URL 验证 challenge）；
@@ -43,6 +44,8 @@ const recordBusinessHeartbeat = (heartbeat) => {
  *   `gateway`）**原样透传**给下面那条支路（用例可注入计数替身 ✓）。
  */
 const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
+  // 云盘同步（货品/配品等）统一分发：来源、触发动作、handler 只读 config/cloudDriveSync.js
+  const cloudDriveSync = createCloudDriveSyncDispatcher(service || {});
   // ⭐ 2026-11-09：「批量打印」飞书表单新增记录 → 自动打印 这条链路（见 service 文件头）。
   //   构造本身**无副作用**（gateway / 队列 / 通知都是第一次真用到时才建）⇒ 只 require app.js 的用例不受影响 ✓
   const labelPrintFormIntake = options.labelPrintFormIntake
@@ -266,41 +269,17 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
       }
     }
 
-    // ── 货品信息：「样例图 → 云盘」自动同步（**2026-11-10** 业务负责人：只有新增时）──────────
-    // ⚠️ 与上面的「标签二维码」是**两条独立链路**（各自 service / config / 失败域）：
-    //    · 上面那条认"新增 + 修改"，这里**只认新增**（判定在 service 的 config.events）；
-    //    · 两条都异步（`setImmediate`），互不影响：一条抛错不阻断另一条。
-    if (productTableId && tableId === productTableId) {
-      const sampleImageDrive = service?.sampleImageDrive;
-      if (sampleImageDrive && typeof sampleImageDrive.handleTableChanges === 'function') {
-        setImmediate(() => {
-          sampleImageDrive.handleTableChanges(actionList).catch((error) => {
-            logError('product.sample_image.drive.dispatch_failed', {
-              table_id: tableId, error: error.message,
-            });
-          });
+    // ── 云盘同步（货品样例图 / 配品样例图 / …）统一分发（2026-12-16）─────────────
+    //    哪些表、哪些动作触发、交给哪个 handler 只读 config/cloudDriveSync.js；
+    //    不再按表写 if 块。与上面的「标签二维码」仍是各自独立的 setImmediate，
+    //    一条失败不阻断另一条（业务口径仍在各自 service，失败日志仍用原事件名）。
+    setImmediate(() => {
+      cloudDriveSync.handleTableChanges(tableId, actionList).catch((error) => {
+        logError('cloud_drive_sync.dispatch_failed', {
+          table_id: tableId, error: error?.message || String(error),
         });
-      } else {
-        logWarn('product.sample_image.drive.not_wired', { table_id: tableId, action_count: actionList.length });
-      }
-    }
-
-    // ── 其他配品：「样例图 → 配品云盘」自动同步（2026-11-19，只认新增）────────────
-    const accessoryImageTableId = V1_BITABLE_SCHEMA.tables.accessory?.tableId;
-    if (accessoryImageTableId && tableId === accessoryImageTableId) {
-      const accessoryDrive = service?.accessorySampleImageDrive;
-      if (accessoryDrive && typeof accessoryDrive.handleTableChanges === 'function') {
-        setImmediate(() => {
-          accessoryDrive.handleTableChanges(actionList).catch((error) => {
-            logError('accessory.sample_image.drive.dispatch_failed', {
-              table_id: tableId, error: error.message,
-            });
-          });
-        });
-      } else {
-        logWarn('accessory.sample_image.drive.not_wired', { table_id: tableId, action_count: actionList.length });
-      }
-    }
+      });
+    });
 
     // ── S交易明细 → 客户资金往来（2026-12-03）────────────────────────────
     //   只做**单向汇总**：S交易明细是钱的唯一事实源；客户姓名 / 联系方式由客户往来页面补录，

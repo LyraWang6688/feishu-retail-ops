@@ -13,8 +13,11 @@
  */
 const { readInt } = require('./envValue');
 const { DRIVE_SYNC } = require('./driveSync');
+const { sourceOf } = require('./cloudDriveSync');
 
-const DESTINATION = DRIVE_SYNC.destinations.accessorySampleImages;
+// 来源登记（附件字段 / 勾选列 / 触发动作 / 目标）唯一真源 = config/cloudDriveSync.js
+const SOURCE = sourceOf('accessory');
+const DESTINATION = DRIVE_SYNC.destinations[SOURCE.destination];
 
 const NAMING = Object.freeze({
   fallbackExtension: '.jpg',
@@ -30,12 +33,12 @@ const CONFIG = Object.freeze({
     displayUrl: DESTINATION.folderUrl,
   }),
   events: Object.freeze({
-    created: Object.freeze(['record_added']),
+    created: SOURCE.triggers,
     updated: Object.freeze([]),
   }),
   fields: Object.freeze({
-    sampleImage: 'sampleImage',
-    synced: 'sampleImageSynced',
+    sampleImage: SOURCE.attachmentFields[0],
+    synced: SOURCE.syncedField,
     name: 'name',
   }),
   naming: NAMING,
