@@ -104,6 +104,20 @@ test('AC-SQ4 货品筛选：保留包含该货品的整张订单，不裁剪其�
   assert.equal(data.summary.revenue, 169, '经营概览仍按全部销售统计');
 });
 
+test('AC-SQ4c 货品筛选不缩小概览的「其中包括配品销售」', async () => {
+  const data = fixture();
+  data.orders.push({
+    order_no: 'A-3', recorded_at: at(18, 10), payable_amount: 88, accessory_amount: 50,
+    payments: [], details: [{ number: 'E|白|女', product_record_id: 'recB', color: '白', size: 40, actual_amount: 88, fulfillment_status: '已交付', sold_at: at(18, 10), category_name: '单鞋', category_type: '女' }],
+  });
+  const svc = createSalesQueryService({ gateway: {}, deliveryRead: { listDeliveryData: async () => data }, now: () => TODAY });
+  const all = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
+  const filtered = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18', productRecordId: 'recA' });
+  assert.equal(all.summary.accessory_sales.amount, 79, '全量：配品 10 + 50 + 独立配品 19');
+  assert.equal(filtered.summary.accessory_sales.amount, 79, '选货品只筛订单列表，配品销售仍按全量订单');
+  assert.deepEqual(filtered.orders.map((order) => order.order_no), ['A-1']);
+});
+
 test('AC-SQ5 订单卡透传「录单人 / 售后人」：没售后人的订单是空串', async () => {
   const data = fixture();
   data.orders[0].sender = '赵瑞玲';

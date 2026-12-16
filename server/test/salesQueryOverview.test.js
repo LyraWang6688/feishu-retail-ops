@@ -71,6 +71,21 @@ test('AC-SQ11 销售数量：已交付 / 预定未交付 / 退换货三张卡', 
   assert.match(html, /预定拿走/);
 });
 
+test('AC-SQ11b 售后流水不可用：经营概览退换货卡显示无法统计，不显示 0 双', async () => {
+  const { overviewHtml } = await load();
+  const html = overviewHtml({ summary: summary({
+    after_sales: {
+      unavailable: true,
+      returns: { orders: 0, items: 0, refund_amount: 0, retained_amount: 0 },
+      exchanges: { orders: 0, items: 0 },
+    },
+  }) });
+  const volume = html.slice(html.indexOf('sq-volume-cards'), html.indexOf('sq-breakdown'));
+  assert.match(volume, /售后流水读取失败，暂时无法统计/);
+  assert.doesNotMatch(volume, /退货<\/small><b>0 双/);
+  assert.doesNotMatch(volume, /换货<\/small><b>0 双/);
+});
+
 test('AC-SQ12 售后流水：逐条展示原成交、退款/留存、换货新鞋与差价', async () => {
   const { afterSalesHtml } = await load();
   const html = afterSalesHtml({ summary: summary({

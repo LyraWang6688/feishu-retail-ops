@@ -209,12 +209,13 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
 
     const productId = String(productRecordId || '').trim();
     const ordersInRange = (data.orders || [])
-      .filter((order) => inRange(order.recorded_at, fromText, toText))
-      // 销售明细按货品筛选时，保留包含该货品的整张订单（订单头与全部明细都不裁剪）。
-      // 只认 recordId：同货号/同编号的重复记录只有 recordId 能区分；number 不参与过滤。
-      .filter((order) => !productId || (order.details || []).some(
-        (detail) => detail.product_record_id === productId,
-      ));
+      .filter((order) => inRange(order.recorded_at, fromText, toText));
+    // 货品筛选只裁「销售明细」订单列表；概览的配品销售仍用区间内全部订单（不受货品筛选影响）。
+    // 销售明细按货品筛选时，保留包含该货品的整张订单（订单头与全部明细都不裁剪）。
+    // 只认 recordId：同货号/同编号的重复记录只有 recordId 能区分；number 不参与过滤。
+    const listedOrdersInRange = ordersInRange.filter((order) => !productId || (order.details || []).some(
+      (detail) => detail.product_record_id === productId,
+    ));
     const bundledAccessoryAmount = ordersInRange.reduce((sum, order) => sum + Number(order.accessory_amount || 0), 0);
     const accessoryReceiptPrefix = `${ACCESSORY_SALE.receiptPrefix}-`;
     const standaloneAccessoryAmount = payments
@@ -222,7 +223,7 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
         && String(payment.receipt_id || '').startsWith(accessoryReceiptPrefix))
       .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
     const accessorySalesAmount = Math.round((bundledAccessoryAmount + standaloneAccessoryAmount) * 100) / 100;
-    const orders = ordersInRange
+    const orders = listedOrdersInRange
       .sort((a, b) => (toDate(b.recorded_at)?.getTime() || 0) - (toDate(a.recorded_at)?.getTime() || 0))
       .slice(0, SALES_QUERY.defaultOrderLimit)
       .map((order) => ({
