@@ -20,7 +20,10 @@ const MIRROR_TABLES = Object.freeze({
     fields: Object.freeze(['stockKey', 'product', 'size', 'state', 'season', 'category', 'updatedAt']),
     dateFields: Object.freeze(['updatedAt']),
   }),
-  supplier: Object.freeze({ fields: Object.freeze(['name', 'accessorySupplier']) }),
+  supplier: Object.freeze({
+    fields: Object.freeze(['name', 'accessorySupplier', 'stock']),
+    numberFields: Object.freeze(['stock']),
+  }),
   paymentMethod: Object.freeze({ fields: Object.freeze(['name', 'voucher', 'enabled']) }),
   behavior: Object.freeze({ fields: Object.freeze(['name', 'code', 'stockDirection', 'moneyDirection', 'enabled']) }),
 

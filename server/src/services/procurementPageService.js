@@ -45,13 +45,17 @@ const createProcurementPageService = (options = {}) => {
   const salesFields = () => (schema.tables?.salesDetail?.fields) || {};
   const purchaseBatchFields = () => (schema.tables?.purchaseOrderBatch?.fields) || {};
   const supplierFields = () => (schema.tables?.supplier?.fields) || {};
-  const loadSupplierNames = async () => {
+  // 供应商名 + 供应商管理.库存（采购页供应商 tab 按库存从大到小排）
+  const loadSupplierInfo = async () => {
     const fields = supplierFields();
     const rows = await readConfigTable({ gateway, tableKey: 'supplier' });
     const map = new Map();
     for (const row of rows || []) {
       const name = textOf(row?.fields?.[fields.name]).trim();
-      if (row?.record_id && name) map.set(String(row.record_id), name);
+      if (!row?.record_id || !name) continue;
+      const rawStock = row.fields?.[fields.stock];
+      const stock = rawStock === '' || rawStock == null ? null : Number(rawStock);
+      map.set(String(row.record_id), { name, stock: Number.isFinite(stock) ? stock : null });
     }
     return map;
   };
@@ -129,12 +133,12 @@ const createProcurementPageService = (options = {}) => {
       pendingFieldNames.quantity, pendingFieldNames.arrivedQuantity].filter(Boolean);
     const batchFields = purchaseBatchFields();
     const batchReadFields = [batchFields.behavior].filter(Boolean);
-    const [records, behaviorIndex, pendingRows, batches, supplierNames] = await Promise.all([
+    const [records, behaviorIndex, pendingRows, batches, supplierInfo] = await Promise.all([
       listByFilterWithRetry('salesDetail', filter, salesFieldNames),
       loadBehaviorIndex(),
       listAllWithRetry('purchaseRequest', pendingReadFields),
       listAllWithRetry('purchaseOrderBatch', batchReadFields),
-      loadSupplierNames(),
+      loadSupplierInfo(),
     ]);
     const batchById = new Map((batches || []).map((row) => [row.record_id, row]));
     const pendingRecords = (pendingRows || []).filter((row) => {
@@ -162,10 +166,14 @@ const createProcurementPageService = (options = {}) => {
     // 补货卡片要用「货号 / 颜色」—— 从「货品信息」按记录 ID 批量反查并**归一化**
     // （getBatch 的形状与列表接口不同：颜色是关联列无显示文本 ⇒ 由 enricher 解析颜色名）
     const products = await enricher.enrich([...new Set(productIds.filter(Boolean))]);
-    const productsWithSupplier = new Map([...products].map(([id, dto]) => [id, {
-      ...dto,
-      supplierName: supplierNames.get(String(dto?.supplierRecordId || '')) || dto?.supplierName || '',
-    }]));
+    const productsWithSupplier = new Map([...products].map(([id, dto]) => {
+      const supplier = supplierInfo.get(String(dto?.supplierRecordId || ''));
+      return [id, {
+        ...dto,
+        supplierName: supplier?.name || dto?.supplierName || '',
+        supplierStock: supplier?.stock ?? null,
+      }];
+    }));
     const view = buildReplenishView({
       records, pendingRecords, inTransitRecords, products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
       config, now: now(), tradeTypeCodeOf: (cell) => tradeTypeCodeOf(cell, behaviorIndex),
@@ -213,7 +221,11 @@ const createProcurementPageService = (options = {}) => {
     });
     // 上新建议同样排除已下架货品（与补货建议同一份生命周期判据）。
     const records = filterActiveProductsFor(await listByFilterWithRetry('product', filter, productPurchaseFieldNames()), 'purchasePicker');
+    const supplierInfo = await loadSupplierInfo();
     const view = buildNewProductsView({ records, fields, config, now: now() });
+    for (const group of view.groups || []) {
+      group.supplierStock = supplierInfo.get(String(group.supplierRecordId || ''))?.stock ?? null;
+    }
     info(config.events.newProductsLoaded, {
       request_id: requestId,
       rows: (records || []).length,
@@ -237,7 +249,8 @@ const createProcurementPageService = (options = {}) => {
     const category = String(dto.category || '').trim().toUpperCase();
     const sizeDef = config.sizes[category];
     if (!sizeDef) throw badRequest(config.texts.categoryMissing);
-    const supplierNames = await loadSupplierNames();
+    const supplierInfo = await loadSupplierInfo();
+    const supplier = supplierInfo.get(String(dto.supplierRecordId || ''));
     const allSizes = [...sizeDef.normal, ...sizeDef.special];
     const sizes = allSizes.map((size) => ({ size, spotSold: 0, prepaidSold: 0, notArrived: 0 }));
     info(config.events.manualProductLoaded, {
@@ -250,7 +263,8 @@ const createProcurementPageService = (options = {}) => {
         productRecordId: id,
         category,
         categoryMissing: false,
-        supplierName: supplierNames.get(String(dto.supplierRecordId || '')) || dto.supplierName || '',
+        supplierName: supplier?.name || dto.supplierName || '',
+        supplierStock: supplier?.stock ?? null,
         manual: true,
         sizes,
         standardSizes: allSizes,
