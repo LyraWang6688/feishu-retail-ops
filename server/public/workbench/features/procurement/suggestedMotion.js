@@ -52,8 +52,9 @@ export const playSuggestedWhoosh = (config, options = {}) => {
 };
 
 /**
- * 点另一张货品卡片时才重排。host 既有 click 处理器先处理这次点击（加数量等），
- * 本监听注册在它之后；同一张卡片内点击不重排。
+ * 点另一张货品卡片时才重排：本监听用**捕获阶段**（先于 host 既有 bubble 的 click 处理器），
+ * 所以再排用的是「点下一张卡之前」的草稿——刚给下一张卡加的数量不会当场把它移走。
+ * 同一张卡片内点击不重排。
  */
 export const installSuggestedMotion = ({ host, config, state, getDraft, getBody, getPanel }) => {
   let activeGroupId = '';
@@ -93,7 +94,7 @@ export const installSuggestedMotion = ({ host, config, state, getDraft, getBody,
     if (!groupId) return;
     if (activeGroupId && groupId !== activeGroupId) reorder();
     activeGroupId = groupId;
-  });
+  }, true); // capture: 必须在既有的 bubble click 处理器「先把新卡数量加上」之前重排
 
   return { reorder };
 };

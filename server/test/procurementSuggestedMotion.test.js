@@ -53,13 +53,14 @@ const setup = async (initial = ['a', 'b', 'c']) => {
   for (const node of Object.values(nodes)) node.parentElement = parent;
   const panel = { querySelectorAll(selector) { return selector === '[data-pr-group]' ? order.map((id) => nodes[id]) : []; } };
   const listeners = {};
-  const host = { addEventListener(type, fn) { (listeners[type] ||= []).push(fn); } };
+  let capture = false;
+  const host = { addEventListener(type, fn, options) { if (type === 'click' && options === true) capture = true; (listeners[type] ||= []).push(fn); } };
   let draft = { products: {} };
   const state = { tab: 'suggested', todayOnly: true, supplierId: '' };
   const body = { groups: initial.map((id) => ({ productRecordId: id, itemNo: id, color: 'c', category: 'x', supplierRecordId: 's' })) };
   const api = mod.installSuggestedMotion({ host, config, state, getDraft: () => draft, getBody: () => body, getPanel: () => panel });
   const click = (id) => { for (const fn of listeners.click || []) fn({ target: { closest: (sel) => sel === '[data-pr-group]' ? nodes[id] : null } }); };
-  return { api, mod, config, state, nodes, click, setDraft: (next) => { draft = next; }, get order() { return order; } };
+  return { api, mod, config, state, nodes, click, setDraft: (next) => { draft = next; }, get capture() { return capture; }, get order() { return order; } };
 };
 
 test('suggestedOrderIds：草稿 >0 的货品排前，同组稳定', async () => {
@@ -72,21 +73,24 @@ test('suggestedOrderIds：草稿 >0 的货品排前，同组稳定', async () =>
   assert.equal(mod.cardMovedUp(['a', 'b', 'c'], ['b', 'a', 'c']), true, '有上移才响');
 });
 
-test('点下一张货品卡片才重排（同卡片内点击不算）；布局没变不重复响', async () => {
+test('按「点下一张卡前」的草稿重排（捕获阶段）；刚加一双不当场移；布局没变不重复响', async () => {
   const prevWindow = globalThis.window;
   FakeAudioContext.instances = [];
   globalThis.window = { AudioContext: FakeAudioContext };
   try {
     const s = await setup();
-    s.click('a'); // 进入第一张卡
-    s.setDraft(makeDraft('b')); // 用户给 b 填了 1 双（还没点别的卡）
-    assert.deepEqual(s.order, ['a', 'b', 'c'], '刚输数量不重排');
-    s.click('a'); // 同一张卡内点：不重排
-    assert.deepEqual(s.order, ['a', 'b', 'c']);
-    s.click('b'); // 点下一张卡：现在才把 b 置顶
+    assert.equal(s.capture, true, 'click 必须用捕获阶段（先于数量的 bubble 主处理器）');
+    s.click('a'); // 点 a 选卡（还没填数量）
+    s.click('b'); // 再选 b：点前草稿 0 → 顺序不动
+    s.setDraft(makeDraft('b')); // 模拟这次点击的 bubble 主处理器才给 b 加 1 双
+    assert.deepEqual(s.order, ['a', 'b', 'c'], '刚加 1 双不重排（不能把这行改成当场置顶）');
+    assert.equal(FakeAudioContext.instances.length, 0);
+    s.click('a'); // 选下一张 a：用点前草稿（b=1）重排 → b 置顶
     assert.deepEqual(s.order, ['b', 'a', 'c']);
     assert.ok(s.nodes.b._anims.length > 0, 'b 有上移动画');
     assert.equal(FakeAudioContext.instances.length, 1, '真上移了 → 响一次');
+    s.click('a'); // 同一张卡内再点：不重排
+    assert.deepEqual(s.order, ['b', 'a', 'c']);
     s.click('c'); // 顺序没变 → 不再响
     assert.equal(FakeAudioContext.instances.length, 1);
     assert.deepEqual(s.nodes.b._anims[0].frames[0], { transform: 'translateY(100px)' });
