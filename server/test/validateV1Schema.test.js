@@ -185,3 +185,8 @@ test('幂等键字段类型不是文本时 schema-check 直接失败', async () 
 //    ⛔ 2026-10-09：原先还有第二条（「确认状态」）—— 那一列在真表上**已经被删掉**，
 //       契约与 `config/purchaseAcceptance.js` 一起退场。下面只留「到货状态」那条，
 //       并补一条守门：**契约里不许再有 confirmStatus**（留着 = 闸门去问一列不存在的字段、直接判红）。
+
+test('验收快递费费用流水：expenseLedger 必须纳入 purchase 与 all 的 schema 闸门', () => {
+  assert.ok(V1_SCHEMA_SCOPES.purchase.includes('expenseLedger'));
+  assert.ok(V1_SCHEMA_SCOPES.all.includes('expenseLedger'));
+});
