@@ -21,9 +21,8 @@
 // ⚠️ 「未付」**不许**再作为一种类型出现在这三段里：类型只有现货 / 预定两种，
 //     钱没结清由「收款情况」那一段说（她明说：「它只是现货 + 钱没结清的状态」）。
 
-const { readRaw, readString } = require('./envValue');
 const { itemTradeTypeCode } = require('./salesTradeTypePolicy');
-const { deliversForTradeType, tradeTypeLabel } = require('./salesMovements');
+const { deliversForTradeType } = require('./salesMovements');
 
 
 // 「待平台结算」是**收款明细的状态值**（表里的取值，不是文案）：

@@ -46,7 +46,6 @@ const { createSalesAsyncRuntime } = require('../../services/salesAsyncRuntime');
 //   ⇒ 补货 / 退货改成 **先回成功页（200）⇒ 「后台那一跑」写库**。
 //   后台件是**共用件**（`services/purchaseWriteBackgroundService.js`，已合在 main ✓）——
 //   🔴 本文件**只接线**：`runRest` 接的就是**既有**写入口（**不新开写库路径** ✗）。
-const { createPurchaseWriteBackgroundService } = require('../../services/purchaseWriteBackgroundService');
 // ⭐⭐ 2026-10-16 A2a ③：**候选收款方式改读表**（她 2026-10-14 逐字：「**付款方式用交易方式管理，
 //    可选择**」）—— 只读 + TTL 缓存的那份 service（`services/paymentMethodsService.js`）。
 const { createPaymentMethodsService } = require('../../services/paymentMethodsService');
@@ -77,7 +76,6 @@ const { SCAN_WRITE, fillText: fillWriteText } = require('../../config/scanWrite'
 //   · **配置**（`config/multiItemOrder.js`）管开关 / 上限 / 字段名 / 文案 ✓（这里一行阈值都不许写死 ✗）；
 //   · 🔴 **N=1 一个字节都不经过这条路** —— 只有"分组 > 1"才进（见下面两处 `groups.length > 1`）✓。
 const { resolveMultiItemOrderConfig } = require('../../config/multiItemOrder');
-const { createMultiItemOrderService } = require('../../services/multiItemOrderService');
 // ⭐⭐ 2026-10-16（task-61 · ②「领域内扫一扫」）：口径与配置见 `config/realmScan.js` 的文件头。
 //   · **不加第二套** ✗：仍然用既有 `services/larkJsapiService.js` 那一套飞书 JSAPI 签名
 //     （与工作台「扫码打印」同一条链 ✓）；

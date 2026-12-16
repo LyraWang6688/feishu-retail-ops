@@ -1,7 +1,6 @@
 'use strict';
 
 const { captureCurrentForm, hasContent } = require('../../services/salesDraftSnapshotService');
-const { toCents } = require('../../utils/money');
 
 /** 扫码页路由分组（P4-2c/d 从 routes.js 搬出）。 */
 const installScanPageActionRoutes = ({ router, ctx }) => {

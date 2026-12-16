@@ -16,7 +16,7 @@
 const crypto = require('node:crypto');
 const { JsonTaskStore } = require('../infrastructure/jsonTaskStore');
 const {
-  ASYNC_JOBS, ASYNC_JOB_STATUS, TERMINAL_STATUSES, JOB_ID_PREFIX,
+  ASYNC_JOBS, ASYNC_JOB_STATUS, JOB_ID_PREFIX,
 } = require('../config/asyncJobs');
 
 /** `job_id` 只允许这些字符（`JsonTaskStore` 也按这个形状落文件名）。 */

@@ -1,8 +1,6 @@
-const lark = require('@larksuiteoapi/node-sdk');
 const fs = require('node:fs');
 const path = require('node:path');
 const { V1_BITABLE_SCHEMA, getV1Table } = require('../config/v1BitableSchema');
-const { getLarkAgentCredentials, getDataAppCredentials } = require('../config/larkAgent');
 const { larkLogger } = require('../utils/larkLogger');
 const { logError, logInfo, logWarn } = require('../utils/logger');
 const { correlationFields } = require('../utils/correlationFields');

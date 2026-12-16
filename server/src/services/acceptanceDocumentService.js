@@ -8,7 +8,6 @@
  */
 const LAYOUT = require('../config/acceptanceDocumentImageLayout');
 const { renderAcceptanceDocumentPng } = require('./acceptanceDocumentImageService');
-const { summarize } = require('./acceptanceDocumentImageService');
 const { logWarn } = require('../utils/logger');
 
 const formatAcceptedAt = (value) => {

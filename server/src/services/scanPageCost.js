@@ -6,7 +6,6 @@
  * ⚠️ 调用方必须先按权限判断；本模块不做授权。
  */
 const { readConfigTable } = require('./mirror/configRead');
-const { textValue } = require('./v1BitableGateway');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { SCAN_PAGE } = require('../config/scanPage');
 const { asAmount, formatPrice } = require('./scanPagePrice');

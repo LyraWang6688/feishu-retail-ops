@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { WEATHER } = require('../config/weather');
-const { logInfo, logWarn } = require('../utils/logger');
+const { logInfo } = require('../utils/logger');
 
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const dayOf = (ts) => new Date(Number(ts) + SHANGHAI_OFFSET_MS).toISOString().slice(0, 10);
