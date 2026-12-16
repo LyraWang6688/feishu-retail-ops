@@ -27,7 +27,7 @@ import {
   bindRowEvents, loadRowOptions, readAccessoryRows, readGiftRows,
 } from '../shared/giftAccessoryRows.js';
 import {
-  clearDeliveryContext, closeDeliveryModal, currentDeliveryContext, deliveryRowsInvalid,
+  closeDeliveryModal, currentDeliveryContext, deliveryRowsInvalid,
   openDeliveryModal, readDeliveryRows, showDeliveryError,
 } from './delivery-modal.js';
 import { createSkuLock } from './sku-lock.js';

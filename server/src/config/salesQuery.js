@@ -18,7 +18,6 @@ const SALES_QUERY = Object.freeze({
   preorderTradeType: 'SALE_PREPAID',
   returnType: '退货',
   exchangeType: '换货',
-  returnedFulfillment: '已退货',
   unknownGroup: '未分类',
   unknownMethod: '未标注方式',
   invalidRangeMessage: '日期范围不合法',

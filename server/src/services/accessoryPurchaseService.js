@@ -13,7 +13,7 @@ const { createOnceByKey } = require('../infrastructure/idempotencyKey');
 const { personPatch } = require('./personFieldService');
 const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
 const { purchaseKindOf, PURCHASE_KIND_TEXTS } = require('../config/purchaseKinds');
-const { logInfo, logWarn } = require('../utils/logger');
+const { logInfo } = require('../utils/logger');
 const { parseExpressFee, createPurchaseExpressFeeService } = require('./purchaseExpressFeeService');
 
 const nonEmptyText = (value) => String(value ?? '').trim();

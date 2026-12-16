@@ -4,7 +4,7 @@
  * 「其他配品.样例图」→ 配品云盘。
  * 业务动作与货品样例图同步一致，复用 driveFileSyncService / 图片附件判定 / 命名清洗。
  */
-const { logInfo, logWarn, logError } = require('../utils/logger');
+const { logInfo, logError } = require('../utils/logger');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { ACCESSORY_SAMPLE_IMAGE_DRIVE, buildAccessoryFileName } = require('../config/accessorySampleImageDrive');
 const { createDriveFileSyncService } = require('./driveFileSyncService');

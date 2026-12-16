@@ -4,7 +4,7 @@ const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 // ⭐ 2026-10-13（验收提速 ②）：短缓存 TTL 从配置来（见 config/purchasePendingCache）。
 const { resolvePendingCacheTtlMs } = require('../config/purchasePendingCache');
-const { logInfo, logWarn } = require('../utils/logger');
+const { logWarn } = require('../utils/logger');
 const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
 
 // 「**还没到货**的报货批次」—— 9 点推送【采购】区的候选来源。

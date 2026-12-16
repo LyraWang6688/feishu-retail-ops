@@ -16,7 +16,6 @@
  * 与 `services/alertNotifier.js` 同一个调用形状；**不新开机器人、不恢复群聊入口**。
  */
 const { ASYNC_JOBS } = require('../config/asyncJobs');
-const { createDefaultNotificationService } = require('./notificationService');
 
 const { logInfo, logWarn } = require('../utils/logger');
 const { NOTIFICATION_EVENTS, NOTIFICATION_TEXTS } = require('../config/notifications');

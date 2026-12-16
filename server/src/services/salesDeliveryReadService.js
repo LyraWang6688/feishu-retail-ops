@@ -19,7 +19,6 @@ const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { TABLE_FIELD_KEYS, UNPAID_PAYMENT_STATUS, RETAINED_PAYMENT_STATUS, SALES_DETAIL_STOCK_FIELD, DELIVERY_READ_RANGE } = require('../config/salesDeliveryPage');
 const { addDays } = require('../utils/shanghaiDay');
 const { createPaymentMethodsService } = require('./paymentMethodsService');
-const { SCAN_WRITE } = require('../config/scanWrite');
 const { resolveOrderReadRetryConfig } = require('../config/orderReadRetry');
 const { createPageReadPolicy } = require('./pageReadPolicy');
 const { dateRangeFormula, orFormula } = require('./bitableFilterFormula');

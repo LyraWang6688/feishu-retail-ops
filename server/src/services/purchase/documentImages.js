@@ -10,7 +10,6 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { ARRIVAL_BATCH_KINDS } = require('../../config/arrivalConversation');
 const {
   supplierLabel, resolvePurchaseGroupNoticeConfig, renderPurchaseGroupNoticeText,
 } = require('../../config/purchaseGroupNoticeText');

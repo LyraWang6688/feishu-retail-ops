@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { ACCESSORY_PURCHASE_DOCUMENT } = require('../config/accessoryPurchaseDocument');
-const { logInfo, logWarn } = require('../utils/logger');
+const { logWarn } = require('../utils/logger');
 const { renderFlatDocumentPng } = require('./purchaseRequestImageService');
 
 const render = async ({ title, supplierName = "", batchNo = "", rows = [], amount = null, config: documentConfig = ACCESSORY_PURCHASE_DOCUMENT } = {}) => {
