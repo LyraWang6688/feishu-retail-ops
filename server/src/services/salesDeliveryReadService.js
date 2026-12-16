@@ -131,7 +131,7 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
       return [...new Map((rows || []).map((row) => [row.record_id, row])).values()];
     };
     const methodsService = paymentMethods || createPaymentMethodsService(gateway);
-    const [orders, details, payments, methodList] = await Promise.all([
+    const [orders, details, payments, methodList, accessorySaleRaw] = await Promise.all([
       timed('sales_entry', () => (rangeValid
         ? readByDate('salesEntry', dateRangeFormula(salesEntryFields.recordedAt, fromKey, toKey, todayKey))
         : listAllWithRetry('salesEntry', fieldOptions('salesEntry'), activeRetry))),
@@ -140,6 +140,7 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
         : listAllWithRetry('salesDetail', fieldOptions('salesDetail'), activeRetry))),
       timed('payment_record', readPayments),
       timed('payment_method', () => methodsService.listWithVouchers()),
+      timed('accessory_sale', () => (query ? listAllWithRetry('accessorySale', fieldOptions('accessorySale')) : [])),
     ]);
     // ⭐ 2026-12-03：销售数量「已交付」按**交付日**统计（预订单交付后落在交付那天）。
     const deliveredDetailsRaw = query && rangeValid && detailFieldsForRefs.deliveredAt
@@ -431,12 +432,19 @@ const createSalesDeliveryReadService = ({ gateway, paymentMethods, orderReadRetr
     };
     const deliveredDetails = query ? deliveredDetailsRaw.map(detailWithOrderMeta) : [];
     const afterSalesDetailRows = query ? afterSalesDetails.map(detailWithOrderMeta) : [];
+    const accessorySaleFields = gateway.table('accessorySale').fields || {};
+    const accessorySaleRows = query ? (accessorySaleRaw || []).map((row) => ({
+      record_id: row.record_id,
+      amount: Number(textValue(row.fields?.[accessorySaleFields.amount])) || 0,
+      payment_record_id: strictLinkedRecordIds(row.fields?.[accessorySaleFields.payment])[0] || '',
+    })) : [];
     return {
       methods: methodRows.map((item) => item.name),
       orders: result,
       ...(query ? {
         all_payments: allPayments, all_details: allDetails,
         delivered_details: deliveredDetails, after_sales_details: afterSalesDetailRows,
+        accessory_sale_rows: accessorySaleRows,
       } : {}),
     };
   };

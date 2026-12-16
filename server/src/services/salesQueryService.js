@@ -3,7 +3,6 @@
 const { createSalesDeliveryReadService } = require('./salesDeliveryReadService');
 const { createAfterSalesLedgerReadService } = require('./afterSalesLedgerReadService');
 const { SALES_QUERY } = require('../config/salesQuery');
-const { ACCESSORY_SALE } = require('../config/accessorySale');
 const { AFTER_SALES_LEDGER } = require('../config/afterSalesLedger');
 const { logWarn } = require('../utils/logger');
 
@@ -112,9 +111,10 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
       const date = toDate(value);
       return date ? dayKey(date) : '';
     };
-    // ⭐ 2026-12-03：已交付按**交付日**（预订单落在交付那天）；旧调用/旧替身没有 delivered_details 时退回销售日。
+    // ⭐ 2026-12-03：已交付按**交付日**（预订在交付那天）；旧调用/旧替身没有 delivered_details 时退回销售日。
+    // 2026-12-16：即使 delivered_details 由过滤读失败后的整表兜底返回，也在这里再筛一次交付日。
     const deliveredSource = Array.isArray(data.delivered_details)
-      ? data.delivered_details
+      ? data.delivered_details.filter((row) => inRange(row.delivered_at, fromText, toText))
       : allDetailRows.filter(isDelivered)
         .filter((row) => inRange(row.sold_at ?? row.recorded_at, fromText, toText));
     const deliveredRows = deliveredSource.filter(isDelivered);
@@ -210,19 +210,18 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
     const productId = String(productRecordId || '').trim();
     const ordersInRange = (data.orders || [])
       .filter((order) => inRange(order.recorded_at, fromText, toText));
-    // 货品筛选只裁「销售明细」订单列表；概览的配品销售仍用区间内全部订单（不受货品筛选影响）。
+    // 货品筛选只裁「销售明细」订单列表；概览的 summary 不按货品筛选。
     // 销售明细按货品筛选时，保留包含该货品的整张订单（订单头与全部明细都不裁剪）。
     // 只认 recordId：同货号/同编号的重复记录只有 recordId 能区分；number 不参与过滤。
     const listedOrdersInRange = ordersInRange.filter((order) => !productId || (order.details || []).some(
       (detail) => detail.product_record_id === productId,
     ));
-    const bundledAccessoryAmount = ordersInRange.reduce((sum, order) => sum + Number(order.accessory_amount || 0), 0);
-    const accessoryReceiptPrefix = `${ACCESSORY_SALE.receiptPrefix}-`;
-    const standaloneAccessoryAmount = payments
-      .filter((payment) => !payment.sales_entry_record_id
-        && String(payment.receipt_id || '').startsWith(accessoryReceiptPrefix))
-      .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-    const accessorySalesAmount = Math.round((bundledAccessoryAmount + standaloneAccessoryAmount) * 100) / 100;
+    // 2026-12-16：概览「其中包括配品销售」直接读「配品销售」表，只认关联交易明细属于营业总额同一批
+    // 收款（收付日在区间 + 已收款/待平台结算）的行金额；不再用主表配品总额/收据前缀两套日期口径。
+    const revenuePaymentIds = new Set(payments.map((payment) => String(payment.record_id || '')));
+    const accessorySalesAmount = round2((data.accessory_sale_rows || [])
+      .filter((row) => revenuePaymentIds.has(String(row.payment_record_id || '')))
+      .reduce((sum, row) => sum + Number(row.amount || 0), 0));
     const orders = listedOrdersInRange
       .sort((a, b) => (toDate(b.recorded_at)?.getTime() || 0) - (toDate(a.recorded_at)?.getTime() || 0))
       .slice(0, SALES_QUERY.defaultOrderLimit)

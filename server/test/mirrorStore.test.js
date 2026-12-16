@@ -68,8 +68,8 @@ test('AC-MIR-4 文件损坏不影响启动（记 warn 后当空表）', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('AC-MIR-5 字段登记：18 张表，且每个字段都在 schema 里存在（防拼错）', () => {
-  assert.equal(MIRROR_TABLE_KEYS.length, 18);
+test('AC-MIR-5 字段登记：19 张表，且每个字段都在 schema 里存在（防拼错）', () => {
+  assert.equal(MIRROR_TABLE_KEYS.length, 19);
   for (const tableKey of MIRROR_TABLE_KEYS) {
     const table = V1_BITABLE_SCHEMA.tables[tableKey];
     assert.ok(table, `schema 缺少表 ${tableKey}`);
