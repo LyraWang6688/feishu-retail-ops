@@ -210,6 +210,8 @@ const TABLES = {
       tableName: '供应商管理', tableId: getEnv('FEISHU_V1_SUPPLIER_TABLE_ID'),
       fields: {
         name: '供应商名称', accessorySupplier: '配品供应商',
+        // 2026-12-16：采购页供应商 tab 按「供应商管理.库存」从大到小排
+        stock: '库存',
       },
     },
     // 「往来款」的初始化余额（只读）。表名 / 列名按生产真表登记，代码只读。

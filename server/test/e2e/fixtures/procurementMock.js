@@ -8,7 +8,7 @@ const json = (body, status = 200) => ({
   status, contentType: 'application/json; charset=utf-8', body: JSON.stringify(body),
 });
 
-const replenishBody = (overrides = {}) => ({
+export const replenishBody = (overrides = {}) => ({
   success: true,
   range: { from: '2026-10-25', to: '2026-10-27', days: 3 },
   stats: { spotSold: 4, prepaidPending: 6, notArrived: 4, productCount: 2 },

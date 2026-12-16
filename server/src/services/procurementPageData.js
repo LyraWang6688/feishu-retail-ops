@@ -208,6 +208,7 @@ const buildReplenishView = ({
       cost: Number(dto.cost) || 0,
       supplierRecordId: dto.supplierRecordId || '',
       supplierName: dto.supplierName || '',
+      supplierStock: Number.isFinite(dto.supplierStock) ? dto.supplierStock : null,
       realtimeStockStatus: textOf(dto.realtimeStockStatus),
       product_missing_text: dto.product_missing_text || '',
       product_record_url: dto.product_record_url || '',

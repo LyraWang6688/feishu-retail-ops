@@ -114,6 +114,27 @@ test('AC-P26 供应商筛选：按供应商分组和筛选（统计卡已移除�
   assert.deepEqual(filter.filterGroups(groups, 's2').map((item) => item.productRecordId), ['b']);
 });
 
+test('供应商 tab 按供应商管理.库存从大到小；同库存稳定；无库存最后', async () => {
+  const filter = await import(pathToFileURL(path.join(ROOT, PUBLIC, 'features/procurement/supplierFilter.js')).href);
+  const config = (await import(pathToFileURL(path.join(ROOT, PUBLIC, 'config/procurement.js')).href)).PROCUREMENT_UI;
+  const groups = [
+    { supplierRecordId: 's1', supplierName: '库存28', supplierStock: 28 },
+    { supplierRecordId: 's2', supplierName: '库存210甲', supplierStock: 210 },
+    { supplierRecordId: 's3', supplierName: '库存715', supplierStock: 715 },
+    { supplierRecordId: 's4', supplierName: '库存210乙', supplierStock: 210 },
+    { supplierRecordId: 's5', supplierName: '库存未知', supplierStock: null },
+    { supplierRecordId: 's1', supplierName: '库存28', supplierStock: 28 },
+    { supplierRecordId: '', supplierName: '', supplierStock: null },
+  ];
+  const options = filter.supplierOptions(groups, config);
+  assert.deepEqual(options.map((item) => item.label), ['库存715', '库存210甲', '库存210乙', '库存28', '库存未知', '未标注']);
+  assert.equal(filter.firstSupplierKey(groups, config), 's3', '默认选库存最高的供应商');
+  const html = filter.supplierTabsHtml(groups, 's1', config);
+  assert.ok(html.indexOf('库存715') < html.indexOf('库存210甲'));
+  assert.ok(html.indexOf('库存210甲') < html.indexOf('库存210乙'));
+  assert.ok(html.indexOf('库存210乙') < html.indexOf('库存28'));
+});
+
 test('AC-P27 自定义尺码草稿：跨供应商/刷新保留，提交进入现有 items', async () => {
   const store = await import(pathToFileURL(path.join(ROOT, PUBLIC, 'features/procurement/store.js')).href);
   const config = (await import(pathToFileURL(path.join(ROOT, PUBLIC, 'config/procurement.js')).href)).PROCUREMENT_UI;

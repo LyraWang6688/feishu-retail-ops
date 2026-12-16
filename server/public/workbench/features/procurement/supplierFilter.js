@@ -13,14 +13,22 @@ export const supplierOptions = (groups = [], config = {}) => {
   for (const group of groups || []) {
     const key = keyOf(group);
     if (seen.has(key)) continue;
+    const stock = Number.isFinite(group?.supplierStock) ? group.supplierStock : null;
     seen.set(key, {
       key,
       label: key === UNASSIGNED
         ? String(config.texts?.supplierUnassigned || '')
         : String(group?.supplierName || config.texts?.supplierUnassigned || ''),
+      stock,
     });
   }
-  return [...seen.values()];
+  // 2026-12-16：供应商 tab 按「供应商管理.库存」从大到小；相同保持首次出现顺序；无库存最后。
+  return [...seen.values()].sort((left, right) => {
+    if (left.stock === right.stock) return 0;
+    if (left.stock === null) return 1;
+    if (right.stock === null) return -1;
+    return right.stock - left.stock;
+  });
 };
 
 export const firstSupplierKey = (groups = [], config = {}) => supplierOptions(groups, config)[0]?.key || '';

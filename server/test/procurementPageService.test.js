@@ -180,13 +180,30 @@ test('AC-P25 补货分组带供应商名称（来自供应商配置表）', asyn
     products: [productBatchRecord({ id: 'recA' })],
     colors: [colorRecord('recColorBlack', '黑色')],
     behaviors: [behavior('behCash', 'SALE_CASH', '现货')],
-    suppliers: [{ record_id: 'recSupplier', fields: { [V1_BITABLE_SCHEMA.tables.supplier.fields.name]: '供应商A' } }],
-    sales: [salesRecord({ id: 'recA', size: 39, code: 'SALE_CASH' })],
+    suppliers: [{ record_id: 'recSupplier', fields: { [V1_BITABLE_SCHEMA.tables.supplier.fields.name]: '供应商A', [V1_BITABLE_SCHEMA.tables.supplier.fields.stock]: 715 } }],
+    sales: [salesRecord({ id: 'recA', size: 39, code: 'SALE_CASH', soldAt: SH('2026-10-28T08:00:00') })],
   });
   const service = createProcurementPageService({ gateway, config, now: () => NOW, logger: {} });
   const result = await service.loadReplenish({ requestId: 'r_supplier' });
   assert.equal(result.groups[0].supplierRecordId, 'recSupplier');
   assert.equal(result.groups[0].supplierName, '供应商A');
+  assert.equal(result.groups[0].supplierStock, 715, '供应商管理.库存 带进补货 group');
+  assert.equal(result.todayView.groups[0].supplierStock, 715, '今日销售视图同样带库存');
+});
+
+test('AC-P25b 上新 / 手动卡 group 也带供应商库存（同一张供应商管理表）', async () => {
+  const SUPF = V1_BITABLE_SCHEMA.tables.supplier.fields;
+  const gateway = makeGateway({
+    listProducts: [productListRecord({ id: 'recNewStock', createdAt: SH('2026-10-28T08:00:00') })],
+    products: [productBatchRecord({ id: 'recManualStock', category: '男' })],
+    suppliers: [{ record_id: 'recSupplier', fields: { [SUPF.name]: '供应商A', [SUPF.stock]: 7 } }],
+  });
+  const service = createProcurementPageService({ gateway, config, now: () => NOW, logger: {} });
+  const loaded = await service.loadNewProducts({});
+  assert.equal(loaded.groups[0].supplierRecordId, 'recSupplier');
+  assert.equal(loaded.groups[0].supplierStock, 7);
+  const manual = await service.loadManualProduct({ productRecordId: 'recManualStock' });
+  assert.equal(manual.group.supplierStock, 7);
 });
 
 test('AC-P24 补货加入采购明细未到货：数量 - 已入库数量，和销售同尺码合并', async () => {
