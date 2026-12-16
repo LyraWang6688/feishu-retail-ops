@@ -1,13 +1,16 @@
 'use strict';
 
 /**
- * 飞书应用路由器（2026-12-13）：Bitable/云盘读写可在「数据应用」与「生产应用」之间切换。
+ * 飞书应用路由器（2026-12-13；分工口径见 config/feishuAppSwitch.js）。
  *
  * 规则：
- *   · 默认优先数据应用（如果配了 FEISHU_DATA_APP_*），否则生产应用；
- *   · 观察到某个应用额度用尽（99991403）⇒ 切到另一个（冷却 5 分钟，防抖动）；
- *   · 切换后发一条群通知（尽力而为：优先生产应用发送；失败只记 warn）。
- *   · 只服务 gateway 的 Bitable/云盘；登录、群消息、事件订阅仍走生产应用。
+ *   · 主应用 = 来财（agent，LARK_AGENT_*）；来财备份（data，FEISHU_DATA_APP_*）只作额度兜底
+ *     （没配 FEISHU_DATA_APP_* 时没有 backup，等同只有来财）；
+ *   · 当前应用的 Bitable 请求报额度用尽（99991403）⇒ 切到另一个（冷却 5 分钟，防抖动）；
+ *     两个应用 30 分钟内都报过用尽 ⇒ 本月认定两边都空（both_exhausted），次月恢复；
+ *   · 切换后写一条站内通知（通知箱），不另发群消息；
+ *   · 只服务 gateway 的 Bitable 客户端；登录、群消息、事件订阅仍走 来财；
+ *     云盘 / 附件固定走 来财（FEISHU_APP_ROUTING.driveSource === 'agent'），不随数据读写切换。
  */
 const lark = require('@larksuiteoapi/node-sdk');
 const { getLarkAgentCredentials, getDataAppCredentials } = require('../config/larkAgent');
