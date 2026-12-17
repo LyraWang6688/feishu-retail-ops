@@ -10,7 +10,8 @@
  *     两个应用 30 分钟内都报过用尽 ⇒ 本月认定两边都空（both_exhausted），次月恢复；
  *   · 切换后写一条站内通知（通知箱），不另发群消息；
  *   · 只服务 gateway 的 Bitable 客户端；登录、群消息、事件订阅仍走 来财；
- *     云盘 / 附件固定走 来财（FEISHU_APP_ROUTING.driveSource === 'agent'），不随数据读写切换。
+ *     云盘文件操作固定走 来财（FEISHU_APP_ROUTING.driveSource === 'agent'），不随数据读写切换；
+ *     Bitable 附件用的「上传素材」与数据读写同走当前应用（可随额度切换；2026-12-17 实测来财备份也可传）。
  */
 const lark = require('@larksuiteoapi/node-sdk');
 const { getLarkAgentCredentials, getDataAppCredentials } = require('../config/larkAgent');

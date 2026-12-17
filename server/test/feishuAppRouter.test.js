@@ -73,3 +73,45 @@ test('AC-APPR-5 两边都额度用尽 ⇒ 停止切换并给出人话错误；�
   assert.equal(router.getClient().tag, 'data');
   assert.equal(router.isBothExhausted(), false);
 });
+
+test('AC-APPR-6 uploadAttachment 跟路由器当前应用走，额度错误后可切来财备份；云盘 driveSource 仍固定来财', async () => {
+  const nodeFs = require('node:fs');
+  const os = require('node:os');
+  const nodePath = require('node:path');
+  const { FEISHU_APP_ROUTING } = require('../src/config/feishuAppSwitch');
+  assert.equal(FEISHU_APP_ROUTING.driveSource, 'agent', '云盘文件夹操作固定来财，不能跟着切');
+  const file = nodePath.join(os.tmpdir(), 'appr-upload-' + process.pid + '.png');
+  nodeFs.writeFileSync(file, Buffer.from('png-test'));
+  try {
+    const calls = [];
+    let agentAttempts = 0;
+    const upload = (tag, resp) => async ({ data }) => {
+      for await (const chunk of data.file) { /* consume stream */ }
+      calls.push(tag + ':' + data.parent_type + ':' + data.parent_node);
+      return resp();
+    };
+    const clients = {
+      data: { drive: { media: { uploadAll: upload('data', () => ({ file_token: 'data-token' })) } } },
+      agent: { drive: { media: { uploadAll: async (arg) => { ++agentAttempts; return upload('agent', () => (agentAttempts === 1 ? { file_token: 'agent-token' } : { code: 99991403, msg: 'quota' }))(arg); } } } },
+    };
+    const router = createAppRouter({
+      agent: { appId: 'agent', appSecret: 'a', source: 'lark_agent' },
+      data: { appId: 'data', appSecret: 'd', source: 'data_app' },
+      clientFactory: (creds) => clients[creds.appId],
+      notify: async () => {},
+    });
+    const gateway = new V1BitableGateway({ appRouter: router, schema: { appToken: 'app', tables: {} }, writeScheduler: null });
+    assert.equal(await gateway.uploadAttachment(file), 'agent-token');
+    assert.equal(router.currentSource(), 'agent');
+    await assert.rejects(() => gateway.uploadAttachment(file));
+    assert.equal(router.currentSource(), 'data', '上传素材撞到 99991403 也会走已有额度切换');
+    assert.equal(await gateway.uploadAttachment(file), 'data-token', '下一次上传素材用切换后的来财备份');
+    assert.deepEqual(calls, [
+      'agent:bitable_image:app',
+      'agent:bitable_image:app',
+      'data:bitable_image:app',
+    ]);
+  } finally {
+    nodeFs.rmSync(file, { force: true });
+  }
+});

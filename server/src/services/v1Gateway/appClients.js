@@ -28,7 +28,7 @@ const appClientAccessors = Object.freeze({
         if (!this._drive) this._drive = createDriveApi(this._fixedClient);
         return this._drive;
       }
-      // 2026-12-15：云盘固定只用来财，不跟随数据读写切换到来财备份。
+      // 2026-12-15：云盘文件操作（文件夹/归档等）固定只用来财；Bitable 附件的上传素材不走这里，走 appRouter 当前应用。
       const source = FEISHU_APP_ROUTING.driveSource;
       if (!this._drive || this._driveSource !== source) {
         const client = typeof this.appRouter.getClientFor === 'function'

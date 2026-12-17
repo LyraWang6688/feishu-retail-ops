@@ -166,7 +166,7 @@ const createDriveApi = (client) => {
     return { token, memberType };
   };
 
-  /** 上传素材到多维表格素材库（仍属 drive media；固定走云盘应用 = 来财）。 */
+  /** 上传素材到多维表格素材库（仍属 drive media；由传入的 client 决定：gateway.uploadAttachment 用路由当前应用）。 */
   const uploadMedia = async ({ fileName, parentType = 'bitable_image', parentNode, size, file } = {}) => {
     return client.drive.media.uploadAll({
       data: { file_name: fileName, parent_type: parentType, parent_node: parentNode, size, file },
