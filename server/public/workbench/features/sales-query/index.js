@@ -49,6 +49,12 @@ function afterSalesDetailHtml(rows) {
 
 const TABS = Array.isArray(PAGE.texts.tabs) ? PAGE.texts.tabs : [];
 
+const volumeSubRowHtml = (label, item) => '<div class="sq-volume-subrow">'
+  + '<span class="sq-volume-sub-label">' + escapeHtml(label) + '</span>'
+  + '<strong class="sq-volume-sub-count">' + (Number(item?.count) || 0) + ' 双</strong>'
+  + '<small class="sq-volume-sub-amount">' + escapeHtml(amountText(Number(item?.amount) || 0)) + '</small>'
+  + '</div>';
+
 function methodsHtml(methods) {
   if (!methods.length) return `<p class="sq-empty">${escapeHtml(PAGE.texts.empty)}</p>`;
   // 2026-12-14（业务负责人）：交易方式不再用条形图，改成三列表格（方式 / 累计金额 / 累计笔数）。
@@ -92,6 +98,7 @@ export function overviewHtml(data) {
   // 2026-12-10（业务负责人）：售后情况搬去独立 tab「售后明细」；
   //   这里只留「销售数量」里的售后小卡（退货/换货双数）。
   const afterSales = summary.after_sales || {};
+  const volumeBreakdown = summary.volume_breakdown || {};
   const returns = afterSales.returns || { orders: 0, items: 0, refund_amount: 0, retained_amount: 0 };
   const exchanges = afterSales.exchanges || { orders: 0, items: 0 };
   const excluded = [];
@@ -113,14 +120,30 @@ export function overviewHtml(data) {
       <div class="sq-card"><div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.methods)}</h2></div>${methodsHtml(methods)}</div>
     </div>
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.volumeTitle)}</h2></div>
-    <div class="sq-volume-cards">
-      <div class="sq-volume-card"><span>${escapeHtml(PAGE.texts.deliveredBy)}</span><b>${delivered.count}</b><small>双 · ${escapeHtml(amountText(delivered.amount))}</small></div>
-      <div class="sq-volume-card"><span>${escapeHtml(PAGE.texts.reservedBy)}</span><b>${undelivered.count}</b><small>双 · ${escapeHtml(amountText(undelivered.amount))}</small></div>
+    <div class="sq-volume-cards sq-volume-cards--breakdown">
+      <div class="sq-volume-card">
+        <span>${escapeHtml(PAGE.texts.deliveredBy)}</span>
+        <b>${delivered.count}</b><small>双 · ${escapeHtml(amountText(delivered.amount))}</small>
+        <div class="sq-volume-subs">
+          ${volumeSubRowHtml(PAGE.texts.volumeSpot, volumeBreakdown.delivered?.spot)}
+          ${volumeSubRowHtml(PAGE.texts.volumePrepaid, volumeBreakdown.delivered?.prepaid)}
+          ${volumeSubRowHtml(PAGE.texts.exchangesLabel, volumeBreakdown.delivered?.exchange)}
+        </div>
+      </div>
+      <div class="sq-volume-card">
+        <span>${escapeHtml(PAGE.texts.volumeUndelivered)}</span>
+        <b>${undelivered.count}</b><small>双 · ${escapeHtml(amountText(undelivered.amount))}</small>
+        <div class="sq-volume-subs">
+          ${volumeSubRowHtml(PAGE.texts.volumePrepaid, volumeBreakdown.undelivered?.prepaid)}
+          ${volumeSubRowHtml(PAGE.texts.exchangesLabel, volumeBreakdown.undelivered?.exchange)}
+        </div>
+      </div>
       <div class="sq-volume-card sq-volume-card--after">
-        <span>${escapeHtml(PAGE.texts.afterSalesVolume)}</span>
+        <span>${escapeHtml(PAGE.texts.volumeReturns)}</span>
         ${afterSales.unavailable
           ? `<p class="sq-after-unavailable">${escapeHtml(PAGE.texts.afterSalesUnavailable)}</p>`
-          : `<div class="sq-volume-line"><small>${escapeHtml(PAGE.texts.returnsLabel)}</small><b>${returns.items} 双</b><span class="sq-volume-dot">·</span><small>${escapeHtml(PAGE.texts.exchangesLabel)}</small><b>${exchanges.items} 双</b></div>`}
+          : `<b>${returns.items}</b><small>双 · ${escapeHtml(amountText(volumeBreakdown.returns?.amount ?? returns.refund_amount))}</small>
+             <div class="sq-volume-subs">${volumeSubRowHtml(PAGE.texts.returnsLabel, volumeBreakdown.returns)}</div>`}
       </div>
     </div>
     <div class="sq-breakdown">

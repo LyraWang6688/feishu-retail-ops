@@ -14,10 +14,11 @@ test('销售查询四标签：概览 / 明细 / 售后明细 / 趋势外链，�
       summary: {
         revenue: 258,
         accessory_sales: { amount: 0 },
-        payment_methods: [{ method: '微信扫码', amount: 258, count: 1 }],
+        payment_methods: [{ method: '100元代金券部分商品适用参考吊牌价89.9', amount: 258, count: 1 }],
         pending_methods: [],
         delivered: { count: 1, amount: 258 },
         undelivered: { count: 0, amount: 0 },
+        volume_breakdown: { delivered: { spot: { count: 1, amount: 258 }, prepaid: { count: 0, amount: 0 }, exchange: { count: 0, amount: 0 } }, undelivered: { prepaid: { count: 0, amount: 0 }, exchange: { count: 0, amount: 0 } }, returns: { count: 0, amount: 0 } },
         after_sales: { returns: { items: 0 }, exchanges: { items: 0 } },
         by_category: [{ name: '休闲鞋', delivered_count: 1, undelivered_count: 0, delivered_amount: 258, undelivered_amount: 0 }],
         by_type: [],
@@ -38,6 +39,21 @@ test('销售查询四标签：概览 / 明细 / 售后明细 / 趋势外链，�
   await expect(page.locator('[data-sq-tab]').first()).toBeVisible();
   await expect(page.locator('[data-sq-tab]')).toHaveText(['经营概览', '销售明细', '售后明细', '趋势分析']);
   await expect(page.getByRole('heading', { name: '销售金额' })).toBeVisible();
+  const methodCell = page.locator('.sq-methods-table tbody td:first-child').first();
+  await expect(methodCell).toContainText('100元代金券');
+  const methodLayout = await methodCell.evaluate((el) => { const box = el.getBoundingClientRect(); const style = getComputedStyle(el); return { whiteSpace: style.whiteSpace, height: box.height, lineHeight: parseFloat(style.lineHeight) || 0 }; });
+  expect(methodLayout.whiteSpace).toBe('normal');
+  expect(methodLayout.height).toBeGreaterThan(methodLayout.lineHeight * 1.5);
+  const volumeCards = page.locator('.sq-volume-cards .sq-volume-card');
+  await expect(volumeCards).toHaveCount(3);
+  const volumeBoxes = await volumeCards.evaluateAll((nodes) => nodes.map((node) => { const box = node.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height }; }));
+  expect(Math.abs(volumeBoxes[0].y - volumeBoxes[1].y)).toBeLessThan(3);
+  expect(Math.abs(volumeBoxes[1].y - volumeBoxes[2].y)).toBeLessThan(3);
+  expect(volumeBoxes[1].x).toBeGreaterThan(volumeBoxes[0].x);
+  expect(volumeBoxes[2].x).toBeGreaterThan(volumeBoxes[1].x);
+  await expect(page.locator('.sq-volume-card').first()).toContainText('现货');
+  await expect(page.locator('.sq-volume-card').nth(1)).toContainText('换货');
+  await expect(page.locator('.sq-volume-card').nth(2)).toContainText('退货区');
   await page.locator('[data-sq-tab="details"]').click();
   await expect(page.getByRole('heading', { name: '销售明细' })).toBeVisible();
   await expect(page.getByText('XSD-20261122-0003')).toBeVisible();

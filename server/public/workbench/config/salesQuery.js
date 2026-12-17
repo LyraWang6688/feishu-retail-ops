@@ -55,6 +55,10 @@ export const SALES_QUERY_PAGE = Object.freeze({
     reserved: '预定未交付',
     reservedBy: '预定未交付',
     afterSalesVolume: '退换货',
+    volumeUndelivered: '未交付',
+    volumeReturns: '退货区',
+    volumeSpot: '现货',
+    volumePrepaid: '预定',
     afterSalesTitle: '售后情况',
     // 2026-12-10（业务负责人）：售后情况后面加「预定拿走」区（按交付日筛）。
     preorderTakenTitle: '预定拿走',

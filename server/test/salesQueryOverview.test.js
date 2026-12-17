@@ -47,31 +47,42 @@ test('AC-SQ9 留存/未计入为 0 时隐藏这两行，配品销售仍显示', 
   assert.match(html, /¥13,358\.7/);
 });
 
-test('AC-SQ11 销售数量：已交付 / 预定未交付 / 退换货三张卡', async () => {
+test('AC-SQ11 销售数量：已交付 / 未交付 / 退货区三个框，每个小类带金额', async () => {
   const { overviewHtml } = await load();
   const html = overviewHtml({ summary: summary({
-    delivered: { count: 2, amount: 180, exchange_count: 1 },
+    delivered: { count: 3, amount: 240, exchange_count: 1 },
     undelivered: { count: 1, amount: 60 },
+    volume_breakdown: {
+      delivered: { spot: { count: 2, amount: 160 }, prepaid: { count: 0, amount: 0 }, exchange: { count: 1, amount: 80 } },
+      undelivered: { prepaid: { count: 1, amount: 60 }, exchange: { count: 0, amount: 0 } },
+      returns: { count: 1, amount: 40 },
+    },
     after_sales: {
       returns: { orders: 1, items: 1, refund_amount: 40, retained_amount: 20 },
       exchanges: { orders: 1, items: 1 },
     },
   }) });
   const volume = html.slice(html.indexOf('sq-volume-cards'), html.indexOf('sq-breakdown'));
+  assert.equal((volume.match(/class="sq-volume-card(?: |")/g) || []).length, 3, '三个区域');
   assert.match(volume, /已交付/);
-  assert.match(volume, /预定未交付/);
-  assert.match(volume, /退换货/);
-  assert.match(volume, /退货<\/small><b>1 双<\/b><span class="sq-volume-dot">·<\/span><small>换货<\/small><b>1 双/, '退货和换货在同一行');
-  assert.doesNotMatch(volume, /退货<\/small><b>\d+ 单/);
+  assert.match(volume, /未交付/);
+  assert.match(volume, /退货区/);
+  assert.doesNotMatch(volume, /预定未交付/, '旧「预定未交付」标题被拆掉');
+  assert.doesNotMatch(volume, /退换货/, '旧退换货卡不再单独出现');
+  assert.match(volume, /现货<\/span><strong class="sq-volume-sub-count">2 双<\/strong><small class="sq-volume-sub-amount">¥160<\/small>/);
+  assert.match(volume, /预定<\/span><strong class="sq-volume-sub-count">0 双<\/strong><small class="sq-volume-sub-amount">¥0<\/small>/);
+  assert.match(volume, /换货<\/span><strong class="sq-volume-sub-count">1 双<\/strong><small class="sq-volume-sub-amount">¥80<\/small>/);
+  assert.match(volume, /预定<\/span><strong class="sq-volume-sub-count">1 双<\/strong><small class="sq-volume-sub-amount">¥60<\/small>/);
+  assert.match(volume, /退货<\/span><strong class="sq-volume-sub-count">1 双<\/strong><small class="sq-volume-sub-amount">¥40<\/small>/);
+  assert.doesNotMatch(volume, /退货<\/small><b>\d+ 单/, '退货区不显示单数');
   assert.doesNotMatch(volume, /按交付日|按销售日|其中换货补发/, '数量卡不再带日期说明/换货补发');
   const breakdown = html.slice(html.indexOf('sq-breakdown'));
   assert.doesNotMatch(breakdown, /按交付日|按销售日/, '按类别/按品类表头也不带日期说明');
-  // 2026-12-10（业务负责人）：售后情况搬到独立 tab「售后明细」，经营概览里不再有这一段。
   assert.doesNotMatch(html, /售后情况/);
   assert.match(html, /预定拿走/);
 });
 
-test('AC-SQ11b 售后流水不可用：经营概览退换货卡显示无法统计，不显示 0 双', async () => {
+test('AC-SQ11b 售后流水不可用：退货区显示暂时无法统计，不显示 0 双', async () => {
   const { overviewHtml } = await load();
   const html = overviewHtml({ summary: summary({
     after_sales: {
@@ -82,8 +93,8 @@ test('AC-SQ11b 售后流水不可用：经营概览退换货卡显示无法统�
   }) });
   const volume = html.slice(html.indexOf('sq-volume-cards'), html.indexOf('sq-breakdown'));
   assert.match(volume, /售后流水读取失败，暂时无法统计/);
-  assert.doesNotMatch(volume, /退货<\/small><b>0 双/);
-  assert.doesNotMatch(volume, /换货<\/small><b>0 双/);
+  assert.match(volume, /退货区/);
+  assert.doesNotMatch(volume, /退货<\/span><strong class="sq-volume-sub-count">0 双/);
 });
 
 test('AC-SQ12 售后流水：逐条展示原成交、退款/留存、换货新鞋与差价', async () => {
@@ -157,6 +168,11 @@ test('AC-SQ18 交易方式支持横向滚动：长方式名不截断，整行在
   assert.match(html, /累计笔数/);
   assert.doesNotMatch(html, /sq-bar-row/, '条形图已移除');
   assert.match(html, new RegExp(longName), '长方式名不能被截断/省略');
+  const css = fs.readFileSync(path.join(ROOT, 'public/workbench/features/sales-query/sales-query.css'), 'utf8');
+  const firstCol = css.match(/\.sq-methods-table th:first-child, \.sq-methods-table td:first-child \{([^}]*)\}/);
+  assert.ok(firstCol, '交易方式首列规则必须在');
+  assert.match(firstCol[1], /white-space:\s*normal/, '覆盖全局 nowrap，长方式名才能换行');
+  assert.match(firstCol[1], /overflow-wrap:\s*anywhere/, '长串可断行');
 });
 
 test('AC-SQ20 售后明细 tab：明细卡 / 两行汇总 / 读失败三种分支', async () => {

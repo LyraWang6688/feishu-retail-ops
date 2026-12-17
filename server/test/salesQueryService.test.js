@@ -202,6 +202,43 @@ test('AC-SQ10 销售数量：已交付按交付日（含换货补发）+ 预定�
   assert.deepEqual(result.summary.after_sales_rows, []);
 });
 
+test('AC-SQ10c 销售数量细分：已交付/未交付按交易类型，每个小类带金额；退货区只看退货', async () => {
+  const data = fixture();
+  data.delivered_details = [
+    { record_id: 'd_spot', fulfillment_status: '已交付', actual_amount: 100, delivered_at: at(18, 10), sold_at: at(18, 9), trade_type: 'SALE_CASH', order_after_sales_type: [] },
+    { record_id: 'd_pre', fulfillment_status: '已交付', actual_amount: 50, delivered_at: at(18, 11), sold_at: at(18, 9), trade_type: 'SALE_PREPAID', order_after_sales_type: [] },
+    { record_id: 'd_ex', fulfillment_status: '已交付', actual_amount: 30, delivered_at: at(18, 12), sold_at: at(18, 9), trade_type: 'SALE_EXCHANGE', order_after_sales_type: ['换货'] },
+  ];
+  data.all_details = [
+    ...data.delivered_details,
+    { record_id: 'u_pre', fulfillment_status: '未交付', actual_amount: 60, delivered_at: null, sold_at: at(18, 9), trade_type: 'SALE_PREPAID', order_after_sales_type: [] },
+    { record_id: 'u_ex', fulfillment_status: '未交付', actual_amount: 40, delivered_at: null, sold_at: at(18, 9), trade_type: 'SALE_EXCHANGE', order_after_sales_type: ['换货'] },
+  ];
+  const ledgerRows = [{ action: '退货', order_no: 'A-1', money: { action: '退款', amount: 40 } }];
+  const svc = createSalesQueryService({
+    gateway: {},
+    deliveryRead: { listDeliveryData: async () => data },
+    afterSalesLedgerRead: { listByCompletedAt: async () => ledgerRows },
+    now: () => TODAY,
+  });
+  const result = await svc.getSalesQuery({ from: '2026-11-18', to: '2026-11-18' });
+  const vb = result.summary.volume_breakdown;
+  assert.deepEqual(vb.delivered, {
+    spot: { count: 1, amount: 100 },
+    prepaid: { count: 1, amount: 50 },
+    exchange: { count: 1, amount: 30 },
+  });
+  assert.deepEqual(vb.undelivered, {
+    prepaid: { count: 1, amount: 60 },
+    exchange: { count: 1, amount: 40 },
+  });
+  assert.deepEqual(vb.returns, { count: 1, amount: 40 });
+  const sum = (o) => Object.values(o).reduce((s, b) => ({ count: s.count + b.count, amount: s.amount + b.amount }), { count: 0, amount: 0 });
+  assert.deepEqual(sum(vb.delivered), { count: result.summary.delivered.count, amount: result.summary.delivered.amount }, '已交付三类合计=已交付总数');
+  assert.deepEqual(sum(vb.undelivered), { count: result.summary.undelivered.count, amount: result.summary.undelivered.amount }, '未交付两类合计=未交付总数');
+  assert.equal(vb.returns.amount, result.summary.after_sales.returns.refund_amount, '退货区金额取退货退款金额');
+});
+
 test('AC-SQ10b 过滤读兜底返回整表时，已交付/预定拿走仍按交付日重筛', async () => {
   const data = fixture();
   data.delivered_details = [

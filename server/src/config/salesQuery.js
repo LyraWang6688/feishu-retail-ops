@@ -16,6 +16,9 @@ const SALES_QUERY = Object.freeze({
   // 售后情况用到的字面量（售后类型 / 明细状态）
   // 2026-12-10：预定拿走区按交易类型筛（明细「交易类型」→ 行为管理 code）。
   preorderTradeType: 'SALE_PREPAID',
+  // 2026-12-17：销售数量按交易类型细分（已交付：现货/预定/换货；未交付：预定/换货）。
+  spotTradeType: 'SALE_CASH',
+  exchangeTradeType: 'SALE_EXCHANGE',
   returnType: '退货',
   exchangeType: '换货',
   unknownGroup: '未分类',
