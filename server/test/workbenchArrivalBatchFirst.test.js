@@ -300,3 +300,15 @@ test('AC-RC9 验收单必填：未选图不发请求，字段旁提示并聚焦'
   const postCheck = src.indexOf('ARRIVAL_FULL_API.accept');
   assert.ok(docCheck > 0 && postCheck > docCheck, '验收单校验在发请求之前 ✓');
 });
+
+test('AC-RC8b 验收单两种来源并排：从相册选取文件 + 从飞书选图', () => {
+  const doc = readWorkbench('features/orders/acceptanceDoc.js');
+  const config = readWorkbench('config/orders.js');
+  const chat = readWorkbench('config/acceptanceChat.js');
+  const css = readWorkbench('features/orders/acceptanceChatPicker.css');
+  assert.ok(doc.includes('acceptance-doc-actions'), '两种来源放在同一个并排按钮行 ✓');
+  assert.ok(doc.includes('data-album-doc-pick') && doc.includes('data-chat-doc-pick'), '两个按钮各自有稳定钩子 ✓');
+  assert.ok(config.includes("acceptanceDocAlbumButton: '从相册选取文件'"), '相册按钮文案走配置 ✓');
+  assert.ok(chat.includes("button: '从飞书选图'"), '飞书选图按钮文案走配置 ✓');
+  assert.ok(css.includes('.acceptance-doc-actions') && css.includes('display:flex'), '并排行用 flex ✓');
+});

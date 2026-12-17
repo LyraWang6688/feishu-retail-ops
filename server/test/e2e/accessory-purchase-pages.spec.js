@@ -85,7 +85,15 @@ test('配品验收页面：从飞书聊天选图 → 最近 5 张里选 1 张变
   });
   await page.goto('/workbench/accessory-purchase-acceptance.html');
   const pick = page.locator('[data-chat-doc-pick]');
-  await expect(pick).toBeVisible();
+  const albumPick = page.locator('[data-album-doc-pick]');
+  await expect(pick).toHaveText('从飞书选图');
+  await expect(albumPick).toHaveText('从相册选取文件');
+  const albumBox = await albumPick.boundingBox();
+  const chatBox = await pick.boundingBox();
+  expect(albumBox && chatBox).toBeTruthy();
+  expect(Math.abs(albumBox.y - chatBox.y)).toBeLessThan(3);
+  expect(chatBox.x).toBeGreaterThan(albumBox.x);
+  expect(Math.abs(albumBox.width - chatBox.width)).toBeLessThan(2);
   await pick.click();
   await expect(page.locator('.acp-mask .acp-item')).toHaveCount(5);
   await page.locator('.acp-item').nth(2).click();

@@ -1,7 +1,13 @@
 /* 验收单 → 从飞书聊天选图（2026-12-15）。颜色/字号全部走 tokens.css。 */
-.acceptance-chat-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; }
+/* 2026-12-17：验收单的两种来源 = 并排两个同高按钮（从相册选取文件 / 从飞书选图）。 */
+.acceptance-doc-actions { display:flex; align-items:stretch; gap:8px; width:100%; }
+.acceptance-doc-actions .acceptance-chat-btn { flex:1 1 0; min-width:0; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; text-align:center; }
 .acceptance-chat-btn { min-height:var(--control-height); padding:var(--space-2) var(--space-3); border:1px solid var(--primary); border-radius:var(--radius-md); background:var(--surface); color:var(--primary); font:inherit; font-weight:var(--weight-bold); cursor:pointer; }
 .acceptance-chat-btn:disabled { opacity:.55; cursor:not-allowed; }
+.acceptance-doc-album-btn { position:relative; overflow:hidden; }
+.acceptance-doc-album-btn:focus-within { outline:2px solid var(--primary); outline-offset:2px; }
+/* file input 仍是原来的 input（required / multiple 不变），只是不显示浏览器自带的文件控件。 */
+.acceptance-doc-file { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
 .acp-mask { position:fixed; inset:0; z-index:2500; display:flex; align-items:center; justify-content:center; padding:var(--space-4); background:rgba(15,23,42,.45); }
 .acp-dialog { width:min(680px, 100%); max-height:calc(100vh - 28px); overflow:auto; padding:var(--space-4); border-radius:var(--radius-lg); background:var(--surface); box-shadow:var(--shadow-pop); }
 .acp-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
