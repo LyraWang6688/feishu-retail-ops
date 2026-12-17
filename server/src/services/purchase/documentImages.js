@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  supplierLabel, resolvePurchaseGroupNoticeConfig, renderPurchaseGroupNoticeText,
+  supplierLabel, resolvePurchaseGroupNoticeConfig,
 } = require('../../config/purchaseGroupNoticeText');
 const { documentFileNameOf } = require('../supplierSplitService');
 const { logError, logInfo, logWarn } = require('../../utils/logger');
@@ -193,6 +193,8 @@ const documentImages = {
     const alreadyReported = [];
     // 2026-12-14：通知箱要带单据图 —— 每渲染出一张就留一份（发送失败也要留）。
     const notificationImages = [];
+    // 2026-12-17：图片通知标题的数据（供应商 + 报货双数）——旧群聊文字通知不发了。
+    const notificationTitleItems = [];
     // 「这一组的报货单叫什么文件名」的**唯一一处解析** —— 下面的前置判据与
     // `writeSupplierImageAttachment` 必须**同一个名字**，否则"已经出过"永远判不出来 ✗。
     // ⚠️ 语义与改前逐字一致：**只有 `undefined` 才用缺省**（显式传空串 ⇒ 名字里就是空的 ✓ 不放宽）。
@@ -263,7 +265,10 @@ const documentImages = {
           title: options.title,
           returnLayout: options.returnLayout === true,
         });
-        if (Buffer.isBuffer(png)) notificationImages.push({ name: fileName, buffer: png });
+        if (Buffer.isBuffer(png)) {
+          notificationImages.push({ name: fileName, buffer: png });
+          notificationTitleItems.push({ supplier: label, pairs: totalPairs });
+        }
         // ⚠️ 一条开话题、后面的回复它（业务负责人 2026-10-06 拍板）：
         // 以前图一条、文字一条都是**顶层消息**，飞书里顶层消息各成一个话题，
         // 一次提交就变成 4 条消息 / 4 个话题（生产实测）。
@@ -294,58 +299,14 @@ const documentImages = {
             hint: '发送图片的响应里没有 message_id，后续消息将退回顶层发送（话题归属无法保证）',
           });
         }
-        // 图单独一条、文字带 @经办人 单独一条：飞书图片消息没有正文，
-        // @ 只能挂在文字那条上（业务负责人明确要 @经办人，不再是 @所有人）。
-        // ⚠️ `inThread`：这条必须**进话题**（回复第 1 条图 + `reply_in_thread`）——
-        //    她要的就是"图与文字在同一个话题里"，而飞书单靠"回复"只会得到一条引用回复。
-        // ⚠️ 第 1 条图没有 `threadRootMessageId`（它就是根）→ 那种情况 `textInThread` 自然是
-        //    `false`：顶层 `create` 本来也没有"回复谁 / 进哪个话题"这回事。
-        const textInThread = Boolean(threadRootMessageId);
-        // ⚠️ 2026-10-07（业务负责人逐字：「不用说几条，只给出多少双就可以了」）：
-        //    文案从配置渲染 —— `{supplier} 这批 {pairs} 双，图可以直接转给供应商。`
-        //    **没有「N 条」、也没有「共」**；`{pairs}` = 上面那个 `totalPairs`（口径未动）。
-        const noticeText = options.noticeText
-          || this.mentionOperatorText(
-            operatorOpenId,
-            renderPurchaseGroupNoticeText({ label, pairs: totalPairs }, noticeConfig),
-            noticeConfig,
-          );
-        const notificationEvent = options.notificationEvent
-          || (/退货/.test(String(fileNameSuffix || '')) ? 'purchase_return_created' : 'purchase_request_created');
-        let textResult;
-        if (options.noticeText) {
-          textResult = await this.sendText(
-            target.chatId, noticeText, 'chat_id',
-            { replyToMessageId: threadRootMessageId, inThread: textInThread },
-          );
-        } else if (this.notificationService && typeof this.notificationService.send === 'function') {
-          const sent = await this.notificationService.send(notificationEvent, { text: noticeText }, {
-            target: { receiveIdType: 'chat_id', receiveId: target.chatId },
-            replyToMessageId: threadRootMessageId,
-            inThread: textInThread,
-            // 2026-12-13：站内通知按操作人归属（超管仍可见全部）。
-            actorOpenId: operatorOpenId,
-          });
-          if (!sent.ok) throw new Error(sent.error || sent.reason || '通知发送失败');
-          textResult = { messageId: sent.messageId, threadId: sent.threadId || '' };
-        } else {
-          textResult = await this.sendText(
-            target.chatId, noticeText, 'chat_id',
-            { replyToMessageId: threadRootMessageId, inThread: textInThread },
-          );
-        }
-        // 业务负责人要据此测试：发出去那一刻就把「哪个群 / 哪一批 / 哪条消息 / 哪个话题」记全。
+        // 2026-12-17（业务负责人）：原来那条「@经办人 + 供应商 + 这批 N 双 + 图可以直接转给供应商」
+        // 是群聊文案，文字通知从此不发。工作台只留图片通知，供应商 + 报货双数并进图片通知标题。
         logInfo('purchase.request.image.group_sent', {
           task_id: taskId, chat_id: target.chatId,
           batch_no: posting.batch_no || draft.batch_no || '', supplier: label,
           operator_open_id: operatorOpenId || '',
           thread_root_message_id: threadRootMessageId,
           image_message_id: imageResult.messageId, image_thread_id: imageResult.threadId,
-          text_message_id: textResult.messageId, text_thread_id: textResult.threadId,
-          text_is_reply: Boolean(threadRootMessageId && textResult.messageId),
-          // ⭐ 2026-10-07：她要能一眼看出"这次是不是真的进了话题"——把发出去时用的
-          // `reply_in_thread` 一起记下来（排查"怎么还是两条消息"时，第一眼就看这个字段）。
-          text_reply_in_thread: textInThread,
         });
       } catch (error) {
         failed.push({ supplier: label, error: error.message });
@@ -403,10 +364,16 @@ const documentImages = {
         const modifying = String(taskId || '').startsWith('procurement_modify');
         const returning = options.returnLayout === true;
         const { WORKBENCH_NOTIFICATIONS: WN } = require('../../config/workbenchNotifications');
+        const baseTitle = modifying ? WN.imageTitles.modify : (returning ? WN.imageTitles.purchaseReturn : WN.imageTitles.purchase);
+        const titleItems = notificationTitleItems.map((it) => WN.imageTitleItemTemplate
+          .replace('{supplier}', it.supplier).replace('{pairs}', String(it.pairs)));
+        const title = titleItems.length
+          ? WN.imageTitleTemplate.replace('{title}', baseTitle).replace('{items}', titleItems.join(WN.imageTitleItemSeparator))
+          : baseTitle;
         getSharedWorkbenchNotificationService().upsertBatchImages({
           batchNo,
           images: notificationImages,
-          title: modifying ? WN.imageTitles.modify : (returning ? WN.imageTitles.purchaseReturn : WN.imageTitles.purchase),
+          title,
           note: modifying ? WN.imageTitles.modifiedNote : '',
           toOpenId: String(operatorOpenId || ''),
         });

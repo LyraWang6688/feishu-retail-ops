@@ -126,7 +126,7 @@ test('AC-IP2 deliver 收到 preparedImages ⇒ 不再渲染，仍按顺序发群
   assert.equal(calls.render.length, 0, '🔴 已经有渲染好的图 ⇒ 不许再渲染一遍（这就是省下的耗时）');
   assert.equal(calls.sendImage.length, 2);
   assert.deepEqual(calls.sendImage.map((one) => one.png).sort(), ['PNG:一代千金', 'PNG:信踏']);
-  assert.equal(calls.sendText.length, 2, '每个供应商一条带 @ 的文字');
+  assert.equal(calls.sendText.length, 0, '文字通知已删除，只保留图片通知');
   assert.equal(calls.attachments.length, 2, '每组回填一张附件');
   assert.deepEqual(calls.attachments.map((one) => one.png.toString()).sort(), ['PNG:一代千金', 'PNG:信踏']);
   assert.deepEqual(result.sent.sort(), ['一代千金', '信踏']);
@@ -142,28 +142,66 @@ test('AC-IP3 没有 preparedImages（渲染失败/老调用方）⇒ 逐字退�
 });
 
 
-test('AC-IP4 生产路径：采购文字走统一通知服务（text 格式 + 回复图片话题）', async () => {
+test('AC-IP4 工作台只留图片通知：标题带供应商 + 报货双数，不再发文字通知', async () => {
   const { fake, calls } = makeThis();
-  const notifications = [];
+  fake.supplierReportGroups = () => [GROUPS[0]];
+  const textNotifications = [];
   fake.notificationService = {
-    send: async (event, data, options) => {
-      notifications.push({ event, data, options });
+    send: async (...args) => {
+      textNotifications.push(args);
       return { ok: true, messageId: 'om_notice', threadId: 'omt_1' };
     },
   };
-  const prepared = new Map([
-    [PLAN.supplier_groups[0].group_key, Buffer.from('PNG:一代千金')],
-    [PLAN.supplier_groups[1].group_key, Buffer.from('PNG:信踏')],
-  ]);
-  const posting = { batch_no: PLAN.batch_no, batch_key: PLAN.batch_key, supplier_groups: PLAN.supplier_groups, request_ids: ['r1'] };
-  const result = await documentImages.deliverSupplierImagesInner.call(fake, 'task_parallel_1', task, posting, { preparedImages: prepared });
-  assert.equal(notifications.length, 2);
-  assert.equal(notifications[0].event, 'purchase_request_created');
-  assert.match(notifications[0].data.text, /一代千金/);
-  assert.equal(notifications[0].options.target.receiveIdType, 'chat_id');
-  assert.equal(notifications[0].options.target.receiveId, 'oc_test_group');
-  assert.equal(notifications[0].options.replyToMessageId, 'om_img_1');
-  assert.equal(notifications[0].options.inThread, true);
-  assert.equal(calls.sendText.length, 0, '生产路径不再走旧 sendText');
-  assert.equal(result.sent.length, 2);
+  const notificationModule = require('../src/services/workbenchNotificationService');
+  const original = notificationModule.getSharedWorkbenchNotificationService;
+  const upserts = [];
+  notificationModule.getSharedWorkbenchNotificationService = () => ({
+    upsertBatchImages: (input) => { upserts.push(input); return null; },
+  });
+  const previousEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const prepared = new Map([[GROUPS[0].groupKey, Buffer.from('PNG:一代千金')]]);
+    const posting = { batch_no: PLAN.batch_no, batch_key: PLAN.batch_key, supplier_groups: PLAN.supplier_groups, request_ids: ['r1'] };
+    const result = await documentImages.deliverSupplierImagesInner.call(fake, 'task_parallel_1', task, posting, { preparedImages: prepared });
+    assert.equal(result.sent.length, 1);
+  } finally {
+    notificationModule.getSharedWorkbenchNotificationService = original;
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+  }
+  assert.equal(textNotifications.length, 0, '不再发第二条文字通知（旧群聊文案）');
+  assert.equal(calls.sendText.length, 0, '不再走旧 sendText');
+  assert.equal(upserts.length, 1, '图片通知仍写工作台通知');
+  assert.equal(upserts[0].title, '采购申请 一代千金 1双', '标题带「采购申请 + 供应商 + 报货双数」');
+  assert.equal(upserts[0].images.length, 1);
+});
+
+test('AC-IP4b 采购退货 / 采购修改图片通知沿用同一标题模板', async () => {
+  const notificationModule = require('../src/services/workbenchNotificationService');
+  const original = notificationModule.getSharedWorkbenchNotificationService;
+  const previousEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  const titles = {};
+  try {
+    for (const scenario of [
+      { key: 'return', taskId: 'task_return_1', options: { returnLayout: true } },
+      { key: 'modify', taskId: 'procurement_modify_x', options: {} },
+    ]) {
+      const { fake } = makeThis();
+      fake.supplierReportGroups = () => [GROUPS[0]];
+      notificationModule.getSharedWorkbenchNotificationService = () => ({
+        upsertBatchImages: (input) => { titles[scenario.key] = input.title; return null; },
+      });
+      const prepared = new Map([[GROUPS[0].groupKey, Buffer.from('PNG:一代千金')]]);
+      const posting = { batch_no: PLAN.batch_no, batch_key: PLAN.batch_key, supplier_groups: PLAN.supplier_groups, request_ids: ['r1'] };
+      await documentImages.deliverSupplierImagesInner.call(fake, scenario.taskId, task, posting, { ...scenario.options, preparedImages: prepared });
+    }
+  } finally {
+    notificationModule.getSharedWorkbenchNotificationService = original;
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+  }
+  assert.equal(titles.return, '采购退货 一代千金 1双');
+  assert.equal(titles.modify, '采购修改 一代千金 1双');
 });
