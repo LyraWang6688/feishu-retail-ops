@@ -1,5 +1,6 @@
 'use strict';
 import { WORKBENCH_NOTIFICATION_TEXTS as T } from '../../config/notifications.js';
+import { showToast, showErrorToast } from '../shared/toast.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const timeText = (ts) => new Date(Number(ts) || Date.now()).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
@@ -118,7 +119,10 @@ export const createWorkbenchNotificationsModule = () => {
         <div class="wn-status wn-status-${esc(status)}">${esc(statusText())}</div>
         <div class="wn-head">
           <strong>${esc(superAdmin ? T.superAdmin : T.mine)}</strong>
-          <button class="btn small" type="button" data-wn-read-all ${unread ? '' : 'disabled'}>${esc(T.markAll)}${unread ? ` (${unread})` : ''}</button>
+          <div class="wn-head-actions">
+            <button class="btn small" type="button" data-wn-read-all ${unread ? '' : 'disabled'}>${esc(T.markAll)}${unread ? ` (${unread})` : ''}</button>
+            <button class="btn small wn-clear-btn" type="button" data-wn-clear-all aria-label="${esc(T.clearAll)}" title="${esc(T.clearAll)}" ${items.length ? '' : 'disabled'}>🧹</button>
+          </div>
         </div>
         <div class="wn-list">${items.length ? items.map((item) => `
           <div class="wn-item${item.read ? '' : ' wn-unread'}" data-wn-id="${esc(item.id)}">
@@ -138,7 +142,9 @@ export const createWorkbenchNotificationsModule = () => {
         .wn-page{max-width:820px;margin:0 auto;padding:8px 0}
         .wn-status{padding:10px 14px;border-radius:10px;background:#ecfdf5;color:#065f46;margin-bottom:12px;font-size:14px}
         .wn-status-exhausted{background:#fef2f2;color:#991b1b}
-        .wn-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+        .wn-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+        .wn-head-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+        .wn-clear-btn{font-size:16px;line-height:1;padding:5px 9px}
         .wn-list{border:1px solid #eee;border-radius:12px;overflow:hidden}
         .wn-item{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid #f2f2f2;background:#fff}
         .wn-item:last-child{border-bottom:0}
@@ -206,6 +212,22 @@ export const createWorkbenchNotificationsModule = () => {
         await load();
         window.dispatchEvent(new Event('workbench:notifications-changed'));
       } catch (_) { /* 失败保持原样，下一次刷新再试 */ }
+    });
+    host.querySelector('[data-wn-clear-all]')?.addEventListener('click', async () => {
+      const count = items.length;
+      if (!count) return;
+      if (!window.confirm(T.clearConfirm.replace('{count}', String(count)))) return;
+      try {
+        const response = await fetch('/api/workbench/notifications/clear', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
+          body: JSON.stringify({ all: true }),
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || body?.success !== true) throw new Error(body?.error || 'clear failed');
+        await load();
+        window.dispatchEvent(new Event('workbench:notifications-changed'));
+        showToast(T.clearSuccess.replace('{count}', String(Number(body.cleared) || count)));
+      } catch (_) { showErrorToast(T.clearFailed); }
     });
   };
 

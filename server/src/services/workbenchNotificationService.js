@@ -182,6 +182,36 @@ const createWorkbenchNotificationService = (options = {}) => {
     return changed;
   };
 
+  /**
+   * 2026-12-17（业务负责人）：手动清除通知 —— 真正删掉命中的通知及对应图片目录（不可恢复），不是隐藏。
+   * 可见性/权限与 listFor / markRead 一致：普通用户只能清自己的；超级管理员能清当前可见的全部。
+   * all: true ⇒ 清当前可见全部；否则只清 ids 命中的（空 ids 不去隐式清空）。
+   */
+  const clear = ({ openId = '', name = '', ids = [], all = false, isSuperAdmin = false } = {}) => {
+    const me = String(openId || '').trim();
+    const myName = String(name || '').trim();
+    if (!me && !myName) return 0;
+    const wanted = new Set((Array.isArray(ids) ? ids : []).map(String));
+    if (!all && !wanted.size) return 0;
+    const mine = (item) => (me && item.toOpenId === me) || (myName && item.toName === myName);
+    const state = load() || empty();
+    const kept = [];
+    let cleared = 0;
+    for (const item of state.items) {
+      if ((isSuperAdmin || mine(item)) && (all || wanted.has(String(item.id)))) {
+        removeImagesOf(item);
+        cleared += 1;
+      } else {
+        kept.push(item);
+      }
+    }
+    if (cleared) {
+      state.items = kept;
+      save(state);
+    }
+    return cleared;
+  };
+
   const unreadCount = ({ openId = '', name = '', isSuperAdmin = false } = {}) => listFor({ openId, name, isSuperAdmin, limit: max })
     .filter((item) => !item.readBy.includes(String(openId || name || '').trim())).length;
 
@@ -190,7 +220,7 @@ const createWorkbenchNotificationService = (options = {}) => {
     return state.items.find((row) => String(row.id) === String(id)) || null;
   };
 
-  return { add, listFor, getById, markRead, unreadCount, upsertBatchImages, appendBatchImage, purgeExpiredImages, imageDirOf, file };
+  return { add, listFor, getById, markRead, clear, unreadCount, upsertBatchImages, appendBatchImage, purgeExpiredImages, imageDirOf, file };
 };
 
 let shared = null;

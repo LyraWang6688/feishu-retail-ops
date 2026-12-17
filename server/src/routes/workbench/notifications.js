@@ -103,6 +103,16 @@ const createWorkbenchNotificationRoutes = ({ gateway = null, inbox = null, staff
     res.json({ success: true, changed });
   });
 
+  router.post('/clear', async (req, res) => {
+    const openId = String(req.workbenchUser?.open_id || '').trim();
+    const name = String(req.workbenchUser?.name || '').trim();
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const all = req.body?.all === true;
+    const superAdmin = await isSuperAdmin(openId, name);
+    const cleared = store().clear({ openId, name, ids, all, isSuperAdmin: superAdmin });
+    res.json({ success: true, cleared });
+  });
+
   return router;
 };
 

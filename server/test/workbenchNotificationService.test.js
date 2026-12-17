@@ -128,3 +128,47 @@ test('超管全部已读：能把自己可见的所有通知标为已读，unrea
   assert.ok(rows.every((r) => r.readBy.includes('ou_admin')));
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('AC-WN-7 手动清空：普通用户只清自己的通知和图片目录，未读归零', () => {
+  const { service, dir } = tempService();
+  const mine = service.upsertBatchImages({
+    batchNo: 'B1', images: [{ name: 'A.png', buffer: Buffer.from('png') }], title: 'mine', toOpenId: 'u1',
+  });
+  service.add({ title: 'other', text: '', toOpenId: 'u2' });
+  service.add({ title: 'mine2', text: '', toOpenId: 'u1' });
+  assert.equal(fs.existsSync(service.imageDirOf(mine.id)), true);
+  assert.equal(service.clear({ openId: 'u1', all: true }), 2);
+  assert.equal(service.listFor({ openId: 'u1' }).length, 0);
+  assert.equal(service.unreadCount({ openId: 'u1' }), 0);
+  assert.equal(service.getById(mine.id), null);
+  assert.equal(fs.existsSync(service.imageDirOf(mine.id)), false, '对应图片目录一起删');
+  assert.deepEqual(service.listFor({ openId: 'u2' }).map((x) => x.title), ['other'], '别人的通知不能动');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('AC-WN-8 超管清空全部：当前可见的（包括别人的）一并真实删除', () => {
+  const { service, dir } = tempService();
+  const a = service.upsertBatchImages({
+    batchNo: 'B1', images: [{ name: 'A.png', buffer: Buffer.from('png') }], title: 'a', toOpenId: 'u1',
+  });
+  service.add({ title: 'b', text: '', toOpenId: 'u2' });
+  assert.equal(service.clear({ openId: 'ou_admin', name: '王颖', all: true, isSuperAdmin: true }), 2);
+  assert.equal(service.listFor({ openId: 'ou_admin', name: '王颖', isSuperAdmin: true }).length, 0);
+  assert.equal(service.listFor({ openId: 'u1' }).length, 0);
+  assert.equal(service.listFor({ openId: 'u2' }).length, 0);
+  assert.equal(fs.existsSync(service.imageDirOf(a.id)), false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('AC-WN-9 清除要显式 all 或 ids：空请求不清空；ids 只清命中的', () => {
+  const { service, dir } = tempService();
+  const a = service.add({ title: 'a', text: '', toOpenId: 'u1' });
+  const b = service.add({ title: 'b', text: '', toOpenId: 'u1' });
+  assert.equal(service.clear({ openId: 'u1' }), 0, '不给 ids、all=false 时不能隐式清空');
+  assert.equal(service.listFor({ openId: 'u1' }).length, 2);
+  assert.equal(service.clear({ openId: 'u1', ids: ['not-a-real-id'] }), 0);
+  assert.equal(service.clear({ openId: 'u1', ids: [String(a.id)] }), 1);
+  assert.deepEqual(service.listFor({ openId: 'u1' }).map((x) => x.id), [b.id]);
+  assert.equal(service.clear({ all: true }), 0, '没有身份时不能清空');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
