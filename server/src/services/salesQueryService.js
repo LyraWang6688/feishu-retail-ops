@@ -26,6 +26,20 @@ const inRange = (value, from, to) => {
   return key >= from && key <= to;
 };
 
+/** 2026-12-17：销售数量按交易类型分桶（count/amount，金额按实际金额汇总）。 */
+const sumTradeTypeBuckets = (rows, bucketsByTradeType) => {
+  const out = {};
+  for (const key of Object.values(bucketsByTradeType)) out[key] = { count: 0, amount: 0 };
+  for (const row of rows || []) {
+    const key = bucketsByTradeType[String(row.trade_type || '').trim()];
+    if (!key) continue;
+    out[key].count += 1;
+    out[key].amount += Number(row.actual_amount || 0);
+  }
+  for (const bucket of Object.values(out)) bucket.amount = Math.round(bucket.amount * 100) / 100;
+  return out;
+};
+
 const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, now = () => new Date() } = {}) => {
   if (!gateway && !deliveryRead) throw new Error('SalesQueryService requires gateway');
   const reader = deliveryRead || createSalesDeliveryReadService({ gateway });
@@ -207,6 +221,22 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
       items: ledgerExchanges.length,
     };
 
+    // 2026-12-17（业务负责人）：销售数量改成「已交付 / 未交付 / 退货区」三个框。
+    // 已交付里：现货/预定/换货；未交付里：预定/换货 — 都按销售明细的交易类型分。
+    // 退货区只剩退货，数量沿用售后流水的退货件数；金额用退款金额（退货对应金额）。
+    const volume_breakdown = {
+      delivered: sumTradeTypeBuckets(deliveredRows, {
+        [SALES_QUERY.spotTradeType]: 'spot',
+        [SALES_QUERY.preorderTradeType]: 'prepaid',
+        [SALES_QUERY.exchangeTradeType]: 'exchange',
+      }),
+      undelivered: sumTradeTypeBuckets(reservedRows, {
+        [SALES_QUERY.preorderTradeType]: 'prepaid',
+        [SALES_QUERY.exchangeTradeType]: 'exchange',
+      }),
+      returns: { count: returns.items, amount: returns.refund_amount },
+    };
+
     const productId = String(productRecordId || '').trim();
     const ordersInRange = (data.orders || [])
       .filter((order) => inRange(order.recorded_at, fromText, toText));
@@ -272,6 +302,7 @@ const createSalesQueryService = ({ gateway, deliveryRead, afterSalesLedgerRead, 
         delivered,
         undelivered,
         after_sales: { returns, exchanges, unavailable: afterSalesUnavailable },
+        volume_breakdown,
         preorder_taken: preorderTaken,
         after_sales_rows: afterSalesRows,
         by_category: groupDetails('category_type'),
