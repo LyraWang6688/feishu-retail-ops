@@ -780,12 +780,12 @@ class V1BitableGateway {
       size: stat.size,
       file: fs.createReadStream(filePath),
     };
-    // 云盘（含素材库上传）固定用来财，不再跟随数据读写切换。
-    const response = (this.drive && typeof this.drive.uploadMedia === 'function')
-      ? await this.drive.uploadMedia(payload)
-      : await this.client.drive.media.uploadAll({ data: {
-        file_name: payload.fileName, parent_type: payload.parentType, parent_node: payload.parentNode, size: payload.size, file: payload.file,
-      } });
+    // 2026-12-17：上传素材是给 Bitable 附件拿 file_token，跟数据读写同用路由器的「当前应用」，
+    // 可随额度用尽切换（实测来财备份也可调 upload_all）。不能用 this.drive —— 那是固定来财的
+    // 云盘文件 client（文件夹/归档用），不参与额度切换。
+    const response = await this.client.drive.media.uploadAll({ data: {
+      file_name: payload.fileName, parent_type: payload.parentType, parent_node: payload.parentNode, size: payload.size, file: payload.file,
+    } });
     if (typeof response?.code === 'number') this.assertSuccess(response, operation);
     const token = response?.file_token || response?.data?.file_token || response?.data?.data?.file_token;
     if (!token) throw new Error(`${operation}成功但未返回 file_token`);
