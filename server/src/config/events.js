@@ -378,6 +378,7 @@ const EVENTS = Object.freeze([
   'scan.page.viewed',
   'scan.payment_step.reset_failed',
   'scan.payment_step.reset_on_scan',
+  'scan.product_performance.read_failed',
   'scan.purchase_return.batch_movement_failed',
   'scan.purchase_return.mark_failed.write_failed',
   'scan.purchase.background_failed',

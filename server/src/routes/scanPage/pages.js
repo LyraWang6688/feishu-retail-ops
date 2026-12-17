@@ -5,6 +5,7 @@ const { SCAN_DELISTED } = require('../../config/scanPageDelisted');
 const { resolveActor } = require('../../services/authorizationService');
 const { costTextOf } = require('../../services/scanPageCost');
 const { can } = require('../../config/permissions');
+const { SCAN_PRODUCT_PERFORMANCE } = require('../../config/scanProductPerformance');
 
 const installScanPageGetRoutes = ({ router, ctx }) => {
   const {
@@ -12,7 +13,7 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
     SUBMIT_TOAST, badNumberPage, candidatePaymentMethods, config, gateway, logInfo, logRendered,
     logWarn, lookupInputOf, notFoundPage, openIdOf, realmScanPageConfig,
     renderFlowOf, renderScan, renderScanSkeleton, resolveRealm, respondFailure,
-    scanTargetOf, sendHtml, sendHuman, sendPaymentStep, service, sessionIdOf, writeConfig, writeService,
+    scanTargetOf, sendHtml, sendHuman, sendPaymentStep, service, sessionIdOf, writeConfig, writeService, performanceService,
   } = ctx;
 
   const ROUTE_PATTERNS = [config.route.recordPath].filter(Boolean);
@@ -253,6 +254,20 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
           }
         } catch (error) {
           logWarn('scan.inventory.cost.read_failed', { request_id: requestId, error: String(error?.message || error).slice(0, 200) });
+        }
+      }
+
+      // 2026-12-17：管理员在库存裸扫码页看到「货品表现」；非管理员不读、不返回、HTML 里也没有。
+      if (view.found && realm === 'inventory' && view.product_record_id && performanceService) {
+        try {
+          const actor = req.workbenchActor
+            || (gateway ? await resolveActor({ gateway, openId: openIdOf(req) }) : null);
+          if (actor && can(actor.role, SCAN_PRODUCT_PERFORMANCE.permission)) {
+            const performance = await performanceService.getForProduct(view.product_record_id);
+            if (performance) viewForRender = { ...viewForRender, product_performance: performance };
+          }
+        } catch (error) {
+          logWarn('scan.product_performance.read_failed', { request_id: requestId, error: String(error?.message || error).slice(0, 200) });
         }
       }
       const html = renderScan(viewForRender, config, writeForRender, realm, {

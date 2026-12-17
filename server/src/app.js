@@ -166,8 +166,10 @@ app.get('/', (req, res) => res.sendFile(path.join(workbenchPath, 'index.html')))
 //      写服务（`scanWriteService`）与它内部**按录单人串行的队列**；建两个实例 =
 //      **两条串行队列** ⇒ 她连点两次就可能在两条队列上各跑一遍 ⇒ **幂等可靠性直接破**。
 // ⭐ 2026-10-14：启动时预热「实时库存」快照（用**已有实例**，不新建 ✓ 见 services/scanPageService.js）
-const scanPageRouter = require('./routes/scanPage').createScanPageRouter();
-const groupScanPageRouter = require('./routes/groupScanPage').createGroupScanPageRouter();
+const { createScanProductPerformanceService } = require('./services/scanProductPerformanceService');
+const scanProductPerformanceService = createScanProductPerformanceService({ gateway: new V1BitableGateway() });
+const scanPageRouter = require('./routes/scanPage').createScanPageRouter({ performanceService: scanProductPerformanceService });
+const groupScanPageRouter = require('./routes/groupScanPage').createGroupScanPageRouter({ performanceService: scanProductPerformanceService });
 app.use(
   SCAN_PAGE.route.recordBasePath,
   createOriginGuard(),

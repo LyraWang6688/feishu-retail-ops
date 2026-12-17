@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **611** 个事件。按前缀分组：
+共 **612** 个事件。按前缀分组：
 
 ## accessory
 
@@ -552,6 +552,7 @@
 | `scan.page.viewed` | 1 | src/config/scanPage.js |
 | `scan.payment_step.reset_failed` | 1 | src/config/scanPage.js |
 | `scan.payment_step.reset_on_scan` | 1 | src/config/scanPage.js |
+| `scan.product_performance.read_failed` | 2 | src/routes/groupScanPage.js<br>src/routes/scanPage/pages.js |
 | `scan.purchase_return.batch_movement_failed` | 1 | src/services/purchaseReturnService.js |
 | `scan.purchase_return.mark_failed.write_failed` | 1 | src/services/workbenchReturnWorkspaceService.js |
 | `scan.purchase.background_failed` | 3 | src/config/alerts.js<br>src/config/scanWrite.js |
