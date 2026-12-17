@@ -137,6 +137,10 @@ test('共享渲染函数：一份 HTML，单品/货品组同一模式，缺失�
 });
 
 // ---- route wiring ----
+const authorizationService = require('../src/services/authorizationService');
+const realResolveActor = authorizationService.resolveActor;
+let resolveActorStub = null;
+authorizationService.resolveActor = (args) => (resolveActorStub ? resolveActorStub(args) : realResolveActor(args));
 const costPath = require.resolve('../src/services/scanPageCost');
 require.cache[costPath] = { id: costPath, filename: costPath, loaded: true, exports: { costTextOf: async () => '¥65' } };
 const { createScanPageRouter } = require('../src/routes/scanPage');
@@ -210,4 +214,47 @@ test('裸扫码 /g：管理员组级汇总用同一渲染；店员和成员选�
     assert.equal((await picker.text()).includes('data-view="product-performance"'), false);
     assert.deepEqual(calls, ['rec_g1'], '成员选择页不读组表现');
   });
+});
+
+const signedCookie = (name, openId='ou_login_other_namespace') => {
+  const payload = Buffer.from(JSON.stringify({ open_id: openId, name, exp: Date.now() + 36e5 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', 'perf_session_secret').update(payload).digest('base64url');
+  return 'workbench_session=' + payload + '.' + sig;
+};
+
+test('扫码页 admin gate：open_id 对不上时按姓名认出赵瑞玲（管理员），成本+货品表现一起出来', async () => {
+  const actorCalls = [];
+  const perfCalls = [];
+  resolveActorStub = async (args) => { actorCalls.push(args); return { name: '赵瑞玲', role: '考勤人', roleNames: ['考勤人', '管理员'] }; };
+  try {
+    const router = createScanPageRouter({ gateway: {}, config: SCAN_PAGE, startSnapshot: false, service: { lookup: async () => VIEW }, writeService: false, performanceService: { getForProduct: async (id) => { perfCalls.push(id); return performance(); } } });
+    await withServer(router, '/r', async (base) => {
+      const res = await fetch(base + '/r/prod_1?from=inventory', { headers: { cookie: signedCookie('赵瑞玲') } });
+      const html = await res.text();
+      assert.equal(res.status, 200);
+      assert.ok(html.includes('data-view="product-performance"'), '按姓名兜底认管理员后应展示货品表现');
+      assert.ok(html.includes('data-view="product-cost"'), '同一个 actor 后成本也应恢复');
+      assert.deepEqual(perfCalls, ['prod_1']);
+      assert.equal(actorCalls.length, 1, '同一请求成本/表现共用一次 actor 解析');
+      assert.equal(actorCalls[0].name, '赵瑞玲', 'resolveActor 必须带姓名兜底');
+      assert.ok(actorCalls[0].openId, '原来的 openId 也保留');
+    });
+  } finally { resolveActorStub = null; }
+});
+
+test('货品组扫码页 admin gate：同样带姓名兜底并按 roleNames 判断', async () => {
+  const actorCalls = [];
+  resolveActorStub = async (args) => { actorCalls.push(args); return { name: '赵瑞玲', role: '考勤人', roleNames: ['考勤人', '管理员'] }; };
+  try {
+    const GROUP = { recordId: 'rec_g1', name: 'JXN9573', total: 2, price: 40, members: [{ recordId: 'rec_a', number: '9573-28', total: 2 }] };
+    const router = createGroupScanPageRouter({ gateway: {}, service: { get: async () => GROUP }, scanPageService: { lookup: async () => null }, performanceService: { getForGroup: async () => performance() } });
+    await withServer(router, '/g', async (base) => {
+      const res = await fetch(base + '/g/rec_g1', { headers: { cookie: signedCookie('赵瑞玲') } });
+      const html = await res.text();
+      assert.equal(res.status, 200);
+      assert.ok(html.includes('data-view="product-performance"'));
+      assert.equal(actorCalls.length, 1);
+      assert.equal(actorCalls[0].name, '赵瑞玲');
+    });
+  } finally { resolveActorStub = null; }
 });

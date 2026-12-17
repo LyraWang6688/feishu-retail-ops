@@ -4,7 +4,7 @@
 const { SCAN_DELISTED } = require('../../config/scanPageDelisted');
 const { resolveActor } = require('../../services/authorizationService');
 const { costTextOf } = require('../../services/scanPageCost');
-const { can } = require('../../config/permissions');
+const { canAny } = require('../../config/permissions');
 const { SCAN_PRODUCT_PERFORMANCE } = require('../../config/scanProductPerformance');
 
 const installScanPageGetRoutes = ({ router, ctx }) => {
@@ -17,6 +17,18 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
   } = ctx;
 
   const ROUTE_PATTERNS = [config.route.recordPath].filter(Boolean);
+
+  // 2026-12-17：扫码页也要按姓名兜底认人——登录应用与读花名册的数据应用 open_id 不同名空间。
+  //   工作台走 loadWorkbenchActor 时早已传 name；扫码页原来只传 openId 会认不出「赵瑞玲=管理员」。
+  const scanActorOf = async (req) => {
+    if (req.workbenchActor) return req.workbenchActor;
+    if (!gateway) return null;
+    if (!req.__scanActorPromise) {
+      req.__scanActorPromise = resolveActor({ gateway, openId: openIdOf(req), name: String(req.workbenchUser?.name || '') });
+    }
+    return req.__scanActorPromise;
+  };
+  const rolesOfScanActor = (actor) => (Array.isArray(actor?.roleNames) && actor.roleNames.length ? actor.roleNames : actor?.role);
 
   // 2026-11-27：资金页独立地址 /r/{id}/pay —— 刷新/回退都只认它，不再靠会话劫持其它 GET。
   //   只认「会话里确实在付款步」；否则 303 回销售货品页（不报错、不白屏）。
@@ -246,9 +258,8 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
       let viewForRender = view;
       if (view.found && realm === 'inventory' && view.product_record_id) {
         try {
-          const actor = req.workbenchActor
-            || (gateway ? await resolveActor({ gateway, openId: openIdOf(req) }) : null);
-          if (actor && can(actor.role, config.inventoryCost.permission)) {
+          const actor = await scanActorOf(req);
+          if (actor && canAny(rolesOfScanActor(actor), config.inventoryCost.permission)) {
             const costText = await costTextOf({ gateway, productRecordId: view.product_record_id });
             if (costText) viewForRender = { ...view, cost_text: costText };
           }
@@ -260,9 +271,8 @@ const installScanPageGetRoutes = ({ router, ctx }) => {
       // 2026-12-17：管理员在库存裸扫码页看到「货品表现」；非管理员不读、不返回、HTML 里也没有。
       if (view.found && realm === 'inventory' && view.product_record_id && performanceService) {
         try {
-          const actor = req.workbenchActor
-            || (gateway ? await resolveActor({ gateway, openId: openIdOf(req) }) : null);
-          if (actor && can(actor.role, SCAN_PRODUCT_PERFORMANCE.permission)) {
+          const actor = await scanActorOf(req);
+          if (actor && canAny(rolesOfScanActor(actor), SCAN_PRODUCT_PERFORMANCE.permission)) {
             const performance = await performanceService.getForProduct(view.product_record_id);
             if (performance) viewForRender = { ...viewForRender, product_performance: performance };
           }
