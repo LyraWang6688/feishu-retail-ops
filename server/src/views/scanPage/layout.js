@@ -1,6 +1,7 @@
 const { SCAN_PAGE } = require('../../config/scanPage');
 const { REALM_TABS, DEFAULT_REALM, REALM_TEXTS } = require('../scanPageRealm');
 const { escapeHtml } = require('./fields');
+const { PRODUCT_PERFORMANCE_STYLE } = require('./productPerformance');
 const { DELIST_CONFIRM_STYLE, PAYMENT_STEP_STYLE, REALM_BAR_STYLE, SCAN_TAB_MARKER, SKELETON_STYLE, STYLE, canScanNextWithFeishu } = require('./styles');
 const { realmScanScriptTagHtml, paymentAddRowScriptHtml, submitFeedbackScriptHtml, giftRowsScriptHtml, salesDraftScriptHtml } = require('./script');
 const { accessoryRowsScriptHtml } = require('./accessoryScript');
@@ -19,7 +20,7 @@ const renderDocument = ({ title, content, requestId, config = SCAN_PAGE, head = 
 <meta name="robots" content="noindex">
 <title>${escapeHtml(title)}</title>
 ${head}
-<style>${STYLE}${PAYMENT_STEP_STYLE}${REALM_BAR_STYLE}${SKELETON_STYLE}${content.includes('data-sample-promotion') ? SAMPLE_PROMOTION_STYLE : ''}${content.includes('data-delist-confirm') ? DELIST_CONFIRM_STYLE : ''}${hasProgressSubmit(content) ? SUBMIT_PROGRESS_STYLE : ''}</style>
+<style>${STYLE}${String(content).includes('data-view="product-performance"') ? PRODUCT_PERFORMANCE_STYLE : ''}${PAYMENT_STEP_STYLE}${REALM_BAR_STYLE}${SKELETON_STYLE}${content.includes('data-sample-promotion') ? SAMPLE_PROMOTION_STYLE : ''}${content.includes('data-delist-confirm') ? DELIST_CONFIRM_STYLE : ''}${hasProgressSubmit(content) ? SUBMIT_PROGRESS_STYLE : ''}</style>
 </head>
 <body>
 <main class="page">

@@ -3,6 +3,7 @@
 const { GROUP_SCAN_PAGE } = require('../config/groupScanPage');
 const { SCAN_PAGE } = require('../config/scanPage');
 const { STYLE } = require('./scanPage/styles');
+const { productPerformanceHtml, PRODUCT_PERFORMANCE_STYLE } = require('./scanPage/productPerformance');
 const { identityHtml } = require('./scanPage/layout');
 const { stockTableHtml } = require('./scanPage/stockBlock');
 const { specialFactsHtml } = require('./scanPage/paymentBlock');
@@ -35,7 +36,7 @@ const groupStyle = [
   '.member-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-decoration: none; color: var(--text); padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); margin: 8px 0; }',
 ].join('');
 
-const page = (title, body) => '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(title) + '</title><style>' + STYLE + groupStyle + '</style></head><body><main class="page">' + body + '</main></body></html>';
+const page = (title, body) => '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(title) + '</title><style>' + STYLE + (body.includes('data-view="product-performance"') ? PRODUCT_PERFORMANCE_STYLE : '') + groupStyle + '</style></head><body><main class="page">' + body + '</main></body></html>';
 
 const groupHeader = (group) => {
   const meta = [group.color, fill(GROUP_SCAN_PAGE.texts.total, { count: group.total })].filter(Boolean).join(' · ');
@@ -75,7 +76,7 @@ const memberCard = (group, member, currentUrl) => {
 
 const renderGroupStockPage = (group, options = {}) => page(
   group?.name || GROUP_SCAN_PAGE.title,
-  groupHeader(group) + (group.members?.length
+  groupHeader(group) + productPerformanceHtml(options.performance) + (group.members?.length
     ? group.members.map((member) => memberCard(group, member, options.currentUrl)).join('')
     : '<div class="card"><div class="group-empty">' + esc(GROUP_SCAN_PAGE.texts.noMembers) + '</div></div>'),
 );

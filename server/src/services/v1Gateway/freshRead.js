@@ -12,6 +12,11 @@ const withFresh = async function withFresh(method, args) {
 };
 
 const freshReadAccessors = Object.freeze({
+  getFresh: Object.freeze({
+    configurable: true,
+    writable: true,
+    value(tableKey, recordId, options = {}) { return withFresh.call(this, 'get', [tableKey, recordId, options]); },
+  }),
   listAllFresh: Object.freeze({
     configurable: true,
     writable: true,

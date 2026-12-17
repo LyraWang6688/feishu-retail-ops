@@ -11,7 +11,10 @@ const { renderGroupStockPage, renderGroupPickerPage } = require('../views/groupS
 const { requireWorkbenchAccess } = require('./workbench');
 const { enabled: feishuAuthEnabled, getSessionUser, buildLoginStartUrl } = require('./feishuWebAuth');
 const { SECURITY } = require('../config/security');
-const { logInfo } = require('../utils/logger');
+const { logInfo, logWarn } = require('../utils/logger');
+const { resolveActor } = require('../services/authorizationService');
+const { can } = require('../config/permissions');
+const { SCAN_PRODUCT_PERFORMANCE } = require('../config/scanProductPerformance');
 
 
 
@@ -23,6 +26,7 @@ const createGroupScanPageRouter = (options = {}) => {
   const gateway = options.gateway || new V1BitableGateway();
   const service = options.service || createProductGroupStockService({ gateway });
   const scanPageService = options.scanPageService || createScanPageService(gateway);
+  const performanceService = options.performanceService || null;
 
   // 2026-11-27：与 /r 扫码页共用项目自己的限流器。
   //   直接用的 express-rate-limit 在 Nginx 传 X-Forwarded-For、Express trust proxy=false 时
@@ -44,6 +48,20 @@ const createGroupScanPageRouter = (options = {}) => {
       const group = await service.get(groupId);
       if (!group) return res.status(404).type('text').send(GROUP_SCAN_PAGE.texts.notFound);
       const from = String(req.query.from || '').trim();
+      let performance = null;
+      // 2026-12-17：货品组裸扫码页也用同一个「货品表现」; 只给管理员，picker 模式不加。
+      if (!PICKER_REALMS.has(from) && group.members.length && performanceService) {
+        try {
+          const actor = req.workbenchActor || await resolveActor({
+            gateway, openId: String(req.workbenchUser?.open_id || getSessionUser(req)?.open_id || ''),
+          });
+          if (actor && can(actor.role, SCAN_PRODUCT_PERFORMANCE.permission)) {
+            performance = await performanceService.getForGroup(group);
+          }
+        } catch (error) {
+          logWarn('scan.product_performance.read_failed', { request_id: req.requestId, group_id: groupId, error: String(error?.message || error).slice(0, 200) });
+        }
+      }
       if (!PICKER_REALMS.has(from) && group.members.length) {
         group.members = await Promise.all(group.members.map(async (member) => {
           try {
@@ -62,7 +80,7 @@ const createGroupScanPageRouter = (options = {}) => {
       });
       const html = PICKER_REALMS.has(from)
         ? renderGroupPickerPage(group, { from, currentUrl })
-        : renderGroupStockPage(group, { currentUrl });
+        : renderGroupStockPage(group, { currentUrl, performance });
       return res.status(200).type('html').send(html);
     } catch (error) {
       return res.status(502).type('text/plain').send(GROUP_SCAN_PAGE.texts.readFailed);

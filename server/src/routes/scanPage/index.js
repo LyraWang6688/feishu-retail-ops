@@ -230,6 +230,7 @@ const createScanPageRouter = (options = {}) => {
   const helperCtx = createScanPageHelpers({ options, ctx: setupCtx, deps, router });
   const { arrival, arrivalInstance, backTargetFor, isRecordBase, lookupInputOf, markRealmUsed, openIdOf, postActionFor, realmOfAction, scanTargetOf, sessionIdOf } = helperCtx;
 
+  const performanceService = options.performanceService || null;
   const routeContext = { salesAsync, DEFAULT_REALM, SCAN_PAGE,
     SUBMIT_TOAST, SalesFollowupService, addBackPath, arrival, asList, backTargetFor, badNumberPage,
     buildPaymentRows, candidatePaymentMethods, config, fillWriteText, gateway, handleAddLineOf,
@@ -237,6 +238,7 @@ const createScanPageRouter = (options = {}) => {
     handleSubmitOrderOf, handleUiTap,
     isDataNotReady, logError, logInfo, logRendered, logWarn,
     lookupInputOf, markRealmUsed, markTapCode,
+    performanceService,
     notFoundPage, openIdOf, options, pageSessionKey, parsePaymentRows,
     postActionFor,
     realmOfAction, realmScanConfig, realmScanPageConfig, renderFlowOf,
