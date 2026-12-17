@@ -9,6 +9,11 @@ const WORKBENCH_NOTIFICATIONS = Object.freeze({
   superAdminRoleName: '超级管理员',
   levels: Object.freeze({ info: '信息', warning: '提醒', error: '故障' }),
   imageTitles: Object.freeze({ purchase: '采购申请', modify: '采购修改', purchaseReturn: '采购退货', modifiedNote: '已修改', acceptedNote: '已验收' }),
+  // 2026-12-17（业务负责人）：图片通知标题要带供应商 + 报货双数，如「采购申请 七匹狼吉祥鸟 6双」。
+  // 一批只有一家供应商（业务负责人确认「不会有的」）；这里仍支持用顿号并列，纯属防御。
+  imageTitleTemplate: '{title} {items}',
+  imageTitleItemTemplate: '{supplier} {pairs}双',
+  imageTitleItemSeparator: '、',
   texts: Object.freeze({
     title: '消息通知',
     empty: '还没有通知',
