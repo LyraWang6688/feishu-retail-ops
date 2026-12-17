@@ -52,16 +52,28 @@ const productPerformanceHtml = (performance) => {
   const metricHtml = P.metrics.map((spec) => '<div class="pp-metric" data-pp-metric="' + escapeHtml(spec.key) + '">'
     + '<span class="pp-metric-label">' + escapeHtml(spec.label) + '</span>'
     + metricValueHtml(spec, metrics[spec.key]) + '</div>').join('');
-  const rows = sizeSales.length
-    ? '<table class="pp-size-table" data-pp-size-sales><thead><tr><th scope="col">' + escapeHtml(P.sizeHeader.size) + '</th><th scope="col">' + escapeHtml(P.sizeHeader.quantity) + '</th></tr></thead><tbody>'
-      + sizeSales.map((row) => '<tr><td><span class="pp-size">' + escapeHtml(row.size) + '</span></td><td>' + formatPairs(row.quantity) + '</td></tr>').join('')
-      + '</tbody><tfoot><tr class="pp-total"><td>' + escapeHtml(P.totalLabel) + '</td><td>' + formatPairs(total) + '</td></tr></tfoot></table>'
+  const maxQty = Math.max(1, ...sizeSales.map((row) => Math.max(0, Number(row.quantity) || 0)));
+  const ariaLabel = P.chartAriaLabelPrefix + sizeSales.map((row) => String(row.size) + '：' + (Number(row.quantity) || 0) + ' ' + P.pairUnit).join('，');
+  const chartHtml = sizeSales.length
+    ? '<div class="pp-chart" data-pp-size-sales role="img" aria-label="' + escapeHtml(ariaLabel) + '">'
+      + sizeSales.map((row) => {
+        const quantity = Number(row.quantity) || 0;
+        const height = quantity > 0 ? Math.round((quantity / maxQty) * 86) : 0;
+        const bar = height > 0
+          ? '<span class="pp-chart-bar" style="height:' + height + 'px"></span>'
+          : '<span class="pp-chart-bar pp-chart-bar--empty"></span>';
+        return '<div class="pp-chart-col" data-pp-size="' + escapeHtml(row.size) + '" data-pp-quantity="' + quantity + '">'
+          + '<span class="pp-chart-value">' + quantity + ' ' + escapeHtml(P.pairUnit) + '</span>' + bar
+          + '<span class="pp-chart-size">' + escapeHtml(row.size) + '</span></div>';
+      }).join('') + '</div>'
     : '<p class="pp-empty">' + escapeHtml(P.emptySizeText) + '</p>';
+  const totalHtml = sizeSales.length
+    ? '<span class="pp-sizes-total">' + escapeHtml(P.totalLabel) + ' ' + formatPairs(total) + '</span>' : '';
   return '<section class="card pp-card" data-view="product-performance" aria-labelledby="pp-title">'
     + '<div class="pp-head"><div><h2 id="pp-title">' + escapeHtml(P.title) + '</h2><p class="pp-sub">' + escapeHtml(P.subtitle) + '</p></div>'
     + '<span class="pp-badge">' + escapeHtml(P.adminBadge) + '</span></div>'
     + '<div class="pp-metrics">' + metricHtml + '</div>'
-    + '<div class="pp-sizes"><div class="pp-sizes-head"><h3>' + escapeHtml(P.sizeTitle) + '</h3><span>' + escapeHtml(P.sizeHint) + '</span></div>' + rows + '</div>'
+    + '<div class="pp-sizes"><div class="pp-sizes-head"><h3>' + escapeHtml(P.sizeTitle) + '</h3>' + totalHtml + '</div>' + chartHtml + '</div>'
     + '</section>';
 };
 
@@ -81,17 +93,16 @@ const PRODUCT_PERFORMANCE_STYLE = `
 .pp-value--loss{color:var(--danger)}
 .pp-value--blank{color:var(--text-muted);font-weight:500}
 .pp-sizes{margin-top:16px}
-.pp-sizes-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
+.pp-sizes-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:0}
 .pp-sizes-head h3{margin:0;font-size:14px;font-weight:600}
-.pp-sizes-head span{color:var(--text-muted);font-size:10px;text-align:right}
-.pp-size-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
-.pp-size-table th{color:var(--text-muted);font-size:11px;font-weight:400;text-align:left;padding:5px 0;border-bottom:1px solid var(--border)}
-.pp-size-table th:last-child,.pp-size-table td:last-child{text-align:right}
-.pp-size-table td{padding:7px 0;border-bottom:1px solid var(--border-light);color:var(--text);font-variant-numeric:tabular-nums}
-.pp-size-table td:last-child{font-weight:600}
-.pp-size-table tbody tr:last-child td{border-bottom:0}
-.pp-total td{font-weight:600;border-top:1px solid var(--border);background:var(--surface-soft);padding:7px 0}
-.pp-size{display:inline-block;min-width:30px;color:var(--text-secondary);font-size:12px}
+.pp-sizes-total{color:var(--text-secondary);font-size:11px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pp-sizes-total small{font-size:10px;font-weight:500;color:var(--text-muted)}
+.pp-chart{display:flex;align-items:flex-end;gap:6px;margin-top:18px;padding:0 1px;border-bottom:1px solid var(--border)}
+.pp-chart-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center}
+.pp-chart-value{display:block;margin-bottom:4px;color:var(--text);font-size:11px;line-height:1.2;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pp-chart-bar{display:block;width:min(28px,100%);border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#5c8cf4 0%,#2f6fed 100%);box-shadow:0 1px 2px rgba(47,111,237,.18)}
+.pp-chart-bar--empty{height:2px;border-radius:1px;background:var(--border);box-shadow:none}
+.pp-chart-size{display:block;margin-top:6px;color:var(--text-secondary);font-size:11px;line-height:1.2;font-variant-numeric:tabular-nums}
 .pp-empty{margin:8px 0 0;color:var(--text-muted);font-size:var(--font-size-xs)}
 @media (max-width:370px){.pp-card{padding:12px 10px}.pp-metric{padding:9px 7px}.pp-value{font-size:18px}.pp-value--money{font-size:16px}.pp-value--gain,.pp-value--loss{font-size:15px}.pp-sub{max-width:190px}}
 `;

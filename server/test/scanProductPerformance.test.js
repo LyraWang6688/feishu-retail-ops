@@ -128,12 +128,21 @@ test('共享渲染函数：一份 HTML，单品/货品组同一模式，缺失�
   const html = productPerformanceHtml({ metrics: metricsFromProductFields(PRODUCT_1), sizeSales: [{ size: '39', quantity: 1 }, { size: '42', quantity: 3 }] });
   assert.ok(html.includes('data-view="product-performance"'));
   assert.equal((html.match(/data-pp-metric=/g) || []).length, 6);
-  for (const word of ['采购数量', '销售数量', '累计成本', '累计销售', '盈亏判断', '盈亏平衡数', '按尺码销售', '盈利', '9.60', '¥1,430', '¥2,322']) assert.ok(html.includes(word), word);
-  assert.ok(html.includes('<span class="pp-size">42</span>'));
+  for (const word of ['采购数量', '销售数量', '累计成本', '累计销售', '盈亏判断', '盈亏平衡数', '尺码表现', '盈利', '9.60', '¥1,430', '¥2,322']) assert.ok(html.includes(word), word);
+  assert.equal((html.match(/class="pp-chart-col"/g) || []).length, 2);
+  assert.ok(html.includes('data-pp-size="39"') && html.includes('data-pp-quantity="1"'));
+  assert.ok(html.includes('class="pp-chart-bar" style="height:29px"'), '1/3 最大值 -> 29px');
+  assert.ok(html.includes('class="pp-chart-bar" style="height:86px"'), '最大值 -> 86px');
+  assert.ok(html.includes('pp-sizes-total') && html.includes('合计 4'));
+  assert.equal(html.includes('pp-size-table'), false);
+  assert.equal(html.includes('净销量 ='), false);
   assert.ok(PRODUCT_PERFORMANCE_STYLE.includes('.pp-metrics'));
   const blank = productPerformanceHtml({ metrics: { purchaseQuantity: 0, salesQuantity: 0, cumulativeCost: 0, cumulativeSales: 0, profitJudgement: '', breakEvenQuantity: null }, sizeSales: [] });
   assert.ok(blank.includes('pp-value--blank'));
   assert.ok(blank.includes(P.emptySizeText));
+  const zero = productPerformanceHtml({ metrics: metricsFromProductFields(PRODUCT_1), sizeSales: [{ size: '40', quantity: 0 }] });
+  assert.ok(zero.includes('pp-chart-bar--empty'), '0 双不画柱，只显示短基线');
+  assert.ok(zero.includes('>0 双<'));
 });
 
 // ---- route wiring ----
@@ -205,7 +214,7 @@ test('裸扫码 /g：管理员组级汇总用同一渲染；店员和成员选�
     const adminHtml = await admin.text();
     assert.equal(admin.status, 200);
     assert.ok(adminHtml.includes('data-view="product-performance"'));
-    assert.ok(adminHtml.includes('按尺码销售'));
+    assert.ok(adminHtml.includes('尺码表现'));
     assert.deepEqual(calls, ['rec_g1']);
     const staff = await get(base, '/g/rec_g1', 'staff');
     assert.equal((await staff.text()).includes('data-view="product-performance"'), false);

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>货品表现 · 裸扫码页预览</title>
+<style>
+  :root{--bg:#f3f5f8;--surface:#fff;--surface-soft:#f8f9fb;--text:#172033;--text-2:#6b7280;--text-3:#8b93a1;--border:#e6e9ef;--line:#eef0f4;--primary:#2f6fed;--primary-soft:#eef4ff;--success:#157f4a;--success-soft:#e4f5ec;--warning:#a15c00;--warning-soft:#fdf2e0;--radius:14px}
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{margin:0;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Microsoft YaHei",sans-serif;line-height:1.45;-webkit-font-smoothing:antialiased}
+  .page{width:min(100%,430px);margin:0 auto;padding:14px 12px 32px}
+  .preview-tag{margin:0 0 8px;color:var(--text-3);font-size:11px;letter-spacing:.03em}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px}
+  .topbar h1{margin:0;font-size:20px;line-height:1.25}
+  .topbar .realm{display:inline-flex;align-items:center;gap:4px;color:var(--text-2);font-size:12px;font-weight:500}
+  .admin-preview{display:inline-flex;align-items:center;gap:4px;border:1px solid #cddafd;border-radius:999px;padding:3px 8px;color:var(--primary);background:var(--primary-soft);font-size:11px;font-weight:600}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 2px rgba(23,32,51,.04)}
+  .product{padding:14px 14px 12px;margin-bottom:10px}
+  .product .eyebrow{margin:0 0 5px;color:var(--text-3);font-size:11px;font-weight:500}
+  .product-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .product h2{margin:0;font-size:26px;line-height:1.2;letter-spacing:-.01em;font-weight:750}
+  .season{padding:2px 7px;border-radius:6px;background:var(--success-soft);color:var(--success);font-size:11px;font-weight:600;white-space:nowrap}
+  .product-meta{margin:6px 0 0;color:var(--text-2);font-size:13px}
+  .facts{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--text-2)}
+  .facts b{color:var(--text);font-weight:650;font-variant-numeric:tabular-nums}
+  .performance{padding:14px 14px 13px}
+  .section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .section-head h2{margin:0;font-size:18px;line-height:1.3;letter-spacing:-.01em}
+  .section-head .sub{margin:3px 0 0;color:var(--text-3);font-size:11px}
+  .admin-lock{display:inline-flex;align-items:center;gap:4px;margin-top:1px;color:var(--primary);background:var(--primary-soft);border-radius:6px;padding:3px 6px;font-size:10px;font-weight:600;white-space:nowrap}
+  .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .metric{min-width:0;padding:10px 9px 9px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface-soft)}
+  .metric .label{display:block;color:var(--text-2);font-size:11px;line-height:1.35}
+  .metric .value{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 3px;margin-top:4px;font-size:20px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .metric .value small{font-size:11px;font-weight:500;color:var(--text-2);letter-spacing:0}
+  .metric .value.money{font-size:18px}
+  .metric .value.balance{font-size:18px}
+  .metric .value.profit{padding-top:1px;font-size:17px;color:var(--success)}
+  .metric .value.blank{color:var(--text-3);font-weight:500}
+  .sizes{margin-top:16px}
+  .sizes-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .sizes-head h3{margin:0;font-size:14px;font-weight:600}
+  .sizes-head span{color:var(--text-3);font-size:10px;text-align:right}
+  .size-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+  .size-table th{color:var(--text-3);font-size:11px;font-weight:400;text-align:left;padding:5px 0;border-bottom:1px solid var(--border)}
+  .size-table th:last-child,.size-table td:last-child{text-align:right}
+  .size-table td{padding:7px 0;border-bottom:1px solid var(--line);color:var(--text);font-variant-numeric:tabular-nums}
+  .size-table tbody tr:last-child td{border-bottom:0}
+  .size-table td:last-child{font-weight:600}
+  .size-table .sum{font-weight:600}
+  .size-table .sum td{border-top:1px solid var(--border);background:var(--surface-soft);padding:7px 0}
+  .size-table .size-badge{display:inline-block;min-width:30px;color:var(--text-2);font-size:12px}
+  .footnote{margin:11px 0 0;padding-top:9px;border-top:1px dashed var(--border);color:var(--text-3);font-size:10px;line-height:1.55}
+  .footnote b{font-weight:500;color:var(--text-2)}
+  /* 按尺码销售柱状图 */
+  .chart-hint{margin:6px 0 0;color:var(--text-3);font-size:10px;line-height:1.4}
+  .chart{display:flex;align-items:flex-end;gap:6px;margin-top:16px;padding:0 1px 0;border-bottom:1px solid var(--border)}
+  .chart-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center}
+  .chart-value{display:block;margin-bottom:4px;color:var(--text);font-size:11px;line-height:1.2;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .chart-bar{display:block;width:min(28px,100%);border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#5c8cf4 0%,#2f6fed 100%);box-shadow:0 1px 2px rgba(47,111,237,.18)}
+  .chart-size{display:block;margin-top:6px;color:var(--text-2);font-size:11px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .chart + .chart-size{}
+    @media (max-width:370px){.performance{padding:12px 10px}.metric{padding:9px 7px}.metric .value{font-size:18px}.metric .value.money{font-size:16px}.metric .value.profit{font-size:15px}.section-head .sub{max-width:190px}}
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="preview-tag">裸扫码页 · 库存 · 管理员视角预览（生产实时数据）</p>
+  <div class="topbar">
+    <h1>库存</h1>
+    <span class="admin-preview">👑 管理员</span>
+  </div>
+  <section class="card product" aria-label="货品信息">
+    <div class="product-top">
+      <div><h2>89975</h2><p class="product-meta">黑色 · 棉鞋 · 男 · 三星</p></div>
+      <span class="season">当季</span>
+    </div>
+    <div class="facts"><span>单价 <b>¥149</b></span><span>成本 <b>¥65</b></span><span>库存数量 <b>6</b></span></div>
+  </section>
+
+  <section class="card performance" data-view="product-performance" aria-labelledby="performance-title">
+    <div class="section-head">
+      <div><h2 id="performance-title">货品表现</h2><p class="sub">全历史累计 · 按货品记录 ID 统计</p></div>
+      <span class="admin-lock">仅管理员可见</span>
+    </div>
+    <div class="metrics">
+      <div class="metric"><span class="label">采购数量</span><span class="value">16 <small>双</small></span></div>
+      <div class="metric"><span class="label">销售数量</span><span class="value">16 <small>双</small></span></div>
+      <div class="metric"><span class="label">累计成本</span><span class="value money">¥1,430</span></div>
+      <div class="metric"><span class="label">累计销售</span><span class="value money">¥2,322</span></div>
+      <div class="metric"><span class="label">盈亏判断</span><span class="value profit">盈利</span></div>
+      <div class="metric"><span class="label">盈亏平衡数</span><span class="value balance">9.60</span></div>
+    </div>
+    <div class="sizes">
+      <div class="sizes-head"><h3>尺码表现</h3><span>合计 16 双</span></div>
+      <div class="chart" role="img" aria-label="按尺码销售柱状图：39 码 1 双，40 码 3 双，41 码 3 双，42 码 4 双，43 码 3 双，44 码 2 双">
+      <div class="chart-col">
+        <span class="chart-value">1 双</span>
+        <div class="chart-bar" style="height:22px"></div>
+        <span class="chart-size">39</span>
+      </div>
+      <div class="chart-col">
+        <span class="chart-value">3 双</span>
+        <div class="chart-bar" style="height:65px"></div>
+        <span class="chart-size">40</span>
+      </div>
+      <div class="chart-col">
+        <span class="chart-value">3 双</span>
+        <div class="chart-bar" style="height:65px"></div>
+        <span class="chart-size">41</span>
+      </div>
+      <div class="chart-col">
+        <span class="chart-value">4 双</span>
+        <div class="chart-bar" style="height:86px"></div>
+        <span class="chart-size">42</span>
+      </div>
+      <div class="chart-col">
+        <span class="chart-value">3 双</span>
+        <div class="chart-bar" style="height:65px"></div>
+        <span class="chart-size">43</span>
+      </div>
+      <div class="chart-col">
+        <span class="chart-value">2 双</span>
+        <div class="chart-bar" style="height:43px"></div>
+        <span class="chart-size">44</span>
+      </div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
