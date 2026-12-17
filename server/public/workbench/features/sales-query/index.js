@@ -49,11 +49,9 @@ function afterSalesDetailHtml(rows) {
 
 const TABS = Array.isArray(PAGE.texts.tabs) ? PAGE.texts.tabs : [];
 
-const volumeSubRowHtml = (label, item) => '<div class="sq-volume-subrow">'
-  + '<span class="sq-volume-sub-label">' + escapeHtml(label) + '</span>'
-  + '<strong class="sq-volume-sub-count">' + (Number(item?.count) || 0) + ' 双</strong>'
-  + '<small class="sq-volume-sub-amount">' + escapeHtml(amountText(Number(item?.amount) || 0)) + '</small>'
-  + '</div>';
+const volumeSubItemHtml = (label, item) => '<span class="sq-volume-subitem">'
+  + escapeHtml(label) + ' ' + (Number(item?.count) || 0) + ' 双 · ' + escapeHtml(amountText(Number(item?.amount) || 0))
+  + '</span>';
 
 function methodsHtml(methods) {
   if (!methods.length) return `<p class="sq-empty">${escapeHtml(PAGE.texts.empty)}</p>`;
@@ -120,30 +118,38 @@ export function overviewHtml(data) {
       <div class="sq-card"><div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.methods)}</h2></div>${methodsHtml(methods)}</div>
     </div>
     <div class="sq-section-head"><h2>${escapeHtml(PAGE.texts.volumeTitle)}</h2></div>
-    <div class="sq-volume-cards sq-volume-cards--breakdown">
-      <div class="sq-volume-card">
-        <span>${escapeHtml(PAGE.texts.deliveredBy)}</span>
-        <b>${delivered.count}</b><small>双 · ${escapeHtml(amountText(delivered.amount))}</small>
+    <div class="sq-card sq-volume-list">
+      <div class="sq-volume-row" data-volume-row="delivered">
+        <div class="sq-volume-mainrow">
+          <span class="sq-volume-name">${escapeHtml(PAGE.texts.deliveredBy)}</span>
+          <strong class="sq-volume-count">${delivered.count} 双</strong>
+          <span class="sq-volume-amount">${escapeHtml(amountText(delivered.amount))}</span>
+        </div>
         <div class="sq-volume-subs">
-          ${volumeSubRowHtml(PAGE.texts.volumeSpot, volumeBreakdown.delivered?.spot)}
-          ${volumeSubRowHtml(PAGE.texts.volumePrepaid, volumeBreakdown.delivered?.prepaid)}
-          ${volumeSubRowHtml(PAGE.texts.exchangesLabel, volumeBreakdown.delivered?.exchange)}
+          ${volumeSubItemHtml(PAGE.texts.volumeSpot, volumeBreakdown.delivered?.spot)}
+          ${volumeSubItemHtml(PAGE.texts.volumePrepaid, volumeBreakdown.delivered?.prepaid)}
+          ${volumeSubItemHtml(PAGE.texts.exchangesLabel, volumeBreakdown.delivered?.exchange)}
         </div>
       </div>
-      <div class="sq-volume-card">
-        <span>${escapeHtml(PAGE.texts.volumeUndelivered)}</span>
-        <b>${undelivered.count}</b><small>双 · ${escapeHtml(amountText(undelivered.amount))}</small>
+      <div class="sq-volume-row" data-volume-row="undelivered">
+        <div class="sq-volume-mainrow">
+          <span class="sq-volume-name">${escapeHtml(PAGE.texts.volumeUndelivered)}</span>
+          <strong class="sq-volume-count">${undelivered.count} 双</strong>
+          <span class="sq-volume-amount">${escapeHtml(amountText(undelivered.amount))}</span>
+        </div>
         <div class="sq-volume-subs">
-          ${volumeSubRowHtml(PAGE.texts.volumePrepaid, volumeBreakdown.undelivered?.prepaid)}
-          ${volumeSubRowHtml(PAGE.texts.exchangesLabel, volumeBreakdown.undelivered?.exchange)}
+          ${volumeSubItemHtml(PAGE.texts.volumePrepaid, volumeBreakdown.undelivered?.prepaid)}
+          ${volumeSubItemHtml(PAGE.texts.exchangesLabel, volumeBreakdown.undelivered?.exchange)}
         </div>
       </div>
-      <div class="sq-volume-card sq-volume-card--after">
-        <span>${escapeHtml(PAGE.texts.volumeReturns)}</span>
+      <div class="sq-volume-row" data-volume-row="returns">
+        <div class="sq-volume-mainrow">
+          <span class="sq-volume-name">${escapeHtml(PAGE.texts.volumeReturns)}</span>
+          ${afterSales.unavailable ? '' : `<strong class="sq-volume-count">${returns.items} 双</strong><span class="sq-volume-amount">${escapeHtml(amountText(volumeBreakdown.returns?.amount ?? returns.refund_amount))}</span>`}
+        </div>
         ${afterSales.unavailable
           ? `<p class="sq-after-unavailable">${escapeHtml(PAGE.texts.afterSalesUnavailable)}</p>`
-          : `<b>${returns.items}</b><small>双 · ${escapeHtml(amountText(volumeBreakdown.returns?.amount ?? returns.refund_amount))}</small>
-             <div class="sq-volume-subs">${volumeSubRowHtml(PAGE.texts.returnsLabel, volumeBreakdown.returns)}</div>`}
+          : `<div class="sq-volume-subs">${volumeSubItemHtml(PAGE.texts.returnsLabel, volumeBreakdown.returns)}</div>`}
       </div>
     </div>
     <div class="sq-breakdown">

@@ -47,7 +47,7 @@ test('AC-SQ9 留存/未计入为 0 时隐藏这两行，配品销售仍显示', 
   assert.match(html, /¥13,358\.7/);
 });
 
-test('AC-SQ11 销售数量：已交付 / 未交付 / 退货区三个框，每个小类带金额', async () => {
+test('AC-SQ11 销售数量：三行（已交付/未交付/退货区），同按类别字体，每类带金额', async () => {
   const { overviewHtml } = await load();
   const html = overviewHtml({ summary: summary({
     delivered: { count: 3, amount: 240, exchange_count: 1 },
@@ -62,20 +62,23 @@ test('AC-SQ11 销售数量：已交付 / 未交付 / 退货区三个框，每个
       exchanges: { orders: 1, items: 1 },
     },
   }) });
-  const volume = html.slice(html.indexOf('sq-volume-cards'), html.indexOf('sq-breakdown'));
-  assert.equal((volume.match(/class="sq-volume-card(?: |")/g) || []).length, 3, '三个区域');
-  assert.match(volume, /已交付/);
-  assert.match(volume, /未交付/);
-  assert.match(volume, /退货区/);
+  const volume = html.slice(html.indexOf('sq-volume-list'), html.indexOf('sq-breakdown'));
+  assert.equal((volume.match(/class="sq-volume-row"/g) || []).length, 3, '三个纵向 row');
+  assert.ok(html.includes('class="sq-card sq-volume-list"'), '三行使用按类别/按品类同款 sq-card');
+  const iDel = volume.indexOf('data-volume-row="delivered"');
+  const iUnd = volume.indexOf('data-volume-row="undelivered"');
+  const iRet = volume.indexOf('data-volume-row="returns"');
+  assert.ok(iDel >= 0 && iDel < iUnd && iUnd < iRet, '顺序：已交付 → 未交付 → 退货区');
+  assert.match(volume, /<span class="sq-volume-name">已交付<\/span>\s*<strong class="sq-volume-count">3 双<\/strong>\s*<span class="sq-volume-amount">¥240<\/span>/);
+  assert.match(volume, /<span class="sq-volume-name">未交付<\/span>\s*<strong class="sq-volume-count">1 双<\/strong>\s*<span class="sq-volume-amount">¥60<\/span>/);
+  assert.match(volume, /<span class="sq-volume-name">退货区<\/span>\s*<strong class="sq-volume-count">1 双<\/strong><span class="sq-volume-amount">¥40<\/span>/);
+  for (const item of ['现货 2 双 · ¥160', '预定 0 双 · ¥0', '换货 1 双 · ¥80', '预定 1 双 · ¥60', '换货 0 双 · ¥0', '退货 1 双 · ¥40']) {
+    assert.ok(volume.includes('>' + item + '</span>'), '小类带金额: ' + item);
+  }
+  assert.doesNotMatch(volume, /sq-volume-cards/, '不再用三列小卡片');
   assert.doesNotMatch(volume, /预定未交付/, '旧「预定未交付」标题被拆掉');
   assert.doesNotMatch(volume, /退换货/, '旧退换货卡不再单独出现');
-  assert.match(volume, /现货<\/span><strong class="sq-volume-sub-count">2 双<\/strong><small class="sq-volume-sub-amount">¥160<\/small>/);
-  assert.match(volume, /预定<\/span><strong class="sq-volume-sub-count">0 双<\/strong><small class="sq-volume-sub-amount">¥0<\/small>/);
-  assert.match(volume, /换货<\/span><strong class="sq-volume-sub-count">1 双<\/strong><small class="sq-volume-sub-amount">¥80<\/small>/);
-  assert.match(volume, /预定<\/span><strong class="sq-volume-sub-count">1 双<\/strong><small class="sq-volume-sub-amount">¥60<\/small>/);
-  assert.match(volume, /退货<\/span><strong class="sq-volume-sub-count">1 双<\/strong><small class="sq-volume-sub-amount">¥40<\/small>/);
-  assert.doesNotMatch(volume, /退货<\/small><b>\d+ 单/, '退货区不显示单数');
-  assert.doesNotMatch(volume, /按交付日|按销售日|其中换货补发/, '数量卡不再带日期说明/换货补发');
+  assert.doesNotMatch(volume, /按交付日|按销售日|其中换货补发/, '数量块不带日期说明/换货补发');
   const breakdown = html.slice(html.indexOf('sq-breakdown'));
   assert.doesNotMatch(breakdown, /按交付日|按销售日/, '按类别/按品类表头也不带日期说明');
   assert.doesNotMatch(html, /售后情况/);
@@ -91,10 +94,12 @@ test('AC-SQ11b 售后流水不可用：退货区显示暂时无法统计，不�
       exchanges: { orders: 0, items: 0 },
     },
   }) });
-  const volume = html.slice(html.indexOf('sq-volume-cards'), html.indexOf('sq-breakdown'));
+  const volume = html.slice(html.indexOf('sq-volume-list'), html.indexOf('sq-breakdown'));
   assert.match(volume, /售后流水读取失败，暂时无法统计/);
   assert.match(volume, /退货区/);
-  assert.doesNotMatch(volume, /退货<\/span><strong class="sq-volume-sub-count">0 双/);
+  const returnsRow = volume.slice(volume.indexOf('data-volume-row="returns"'));
+  assert.doesNotMatch(returnsRow, /sq-volume-subitem/, '售后不可用时不显示退货 0 双明细');
+  assert.doesNotMatch(returnsRow, /退货 0 双/);
 });
 
 test('AC-SQ12 售后流水：逐条展示原成交、退款/留存、换货新鞋与差价', async () => {
