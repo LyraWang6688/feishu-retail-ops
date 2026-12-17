@@ -13,7 +13,7 @@ const { enabled: feishuAuthEnabled, getSessionUser, buildLoginStartUrl } = requi
 const { SECURITY } = require('../config/security');
 const { logInfo, logWarn } = require('../utils/logger');
 const { resolveActor } = require('../services/authorizationService');
-const { can } = require('../config/permissions');
+const { canAny } = require('../config/permissions');
 const { SCAN_PRODUCT_PERFORMANCE } = require('../config/scanProductPerformance');
 
 
@@ -54,8 +54,10 @@ const createGroupScanPageRouter = (options = {}) => {
         try {
           const actor = req.workbenchActor || await resolveActor({
             gateway, openId: String(req.workbenchUser?.open_id || getSessionUser(req)?.open_id || ''),
+            name: String(req.workbenchUser?.name || getSessionUser(req)?.name || ''),
           });
-          if (actor && can(actor.role, SCAN_PRODUCT_PERFORMANCE.permission)) {
+          const roles = Array.isArray(actor?.roleNames) && actor.roleNames.length ? actor.roleNames : actor?.role;
+          if (roles && canAny(roles, SCAN_PRODUCT_PERFORMANCE.permission)) {
             performance = await performanceService.getForGroup(group);
           }
         } catch (error) {
