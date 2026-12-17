@@ -4,15 +4,20 @@
  */
 import { compareProductOrder } from '../shared/productOrder.js';
 
-export const arrivalDocFieldHtml = ({ escapeHtml, label, hint, chatButtonLabel = '' }) => `
+export const arrivalDocFieldHtml = ({ escapeHtml, label, hint, albumButtonLabel = '', chatButtonLabel = '' }) => `
             <!-- ⭐ 2026-11-12（业务负责人）：验收单 = 拍照/选图上传 ⇒ 主表「对方单据」 -->
-            <label class="form-field action-form__doc">${escapeHtml(label)}
-              <input data-field="arrival-doc" type="file" accept="image/*" multiple required aria-required="true">
+            <!-- 2026-12-17（业务负责人）：从相册选取文件 / 从飞书选图 两个按钮并排、同高 -->
+            <div class="form-field action-form__doc">
+              <span class="action-form__doc-label">${escapeHtml(label)}</span>
+              <div class="acceptance-doc-actions">
+                <label class="acceptance-chat-btn acceptance-doc-album-btn" data-album-doc-pick>
+                  <input class="acceptance-doc-file" data-field="arrival-doc" type="file" accept="image/*" multiple required aria-required="true">
+                  <span>${escapeHtml(albumButtonLabel)}</span>
+                </label>${chatButtonLabel ? `
+                <button type="button" class="acceptance-chat-btn acceptance-doc-chat-btn" data-chat-doc-pick>${escapeHtml(chatButtonLabel)}</button>` : ''}
+              </div>
               <span class="action-form__doc-hint" data-view="arrival-doc-hint">${escapeHtml(hint)}</span>
-            </label>${chatButtonLabel ? `
-            <div class="acceptance-chat-row">
-              <button type="button" class="acceptance-chat-btn" data-chat-doc-pick>💬 ${escapeHtml(chatButtonLabel)}</button>
-            </div>` : ''}`;
+            </div>`;
 
 export const updateArrivalDocHint = (input, texts) => {
   const hint = input.closest('details, form')?.querySelector('[data-view="arrival-doc-hint"]');

@@ -177,7 +177,16 @@ test('验收明细：从飞书聊天选图 → 最近 5 张缩略图 → 选 2 �
   });
   await page.goto('/workbench/purchase-acceptance-detail.html?batchNo=BH-CHAT&supplierRecordId=s1&supplierName=%E4%BE%9B%E5%BA%94%E5%95%86');
   const pick = page.locator('[data-chat-doc-pick]');
-  await expect(pick).toHaveText(/从飞书聊天选图/);
+  const albumPick = page.locator('[data-album-doc-pick]');
+  await expect(pick).toHaveText('从飞书选图');
+  await expect(albumPick).toHaveText('从相册选取文件');
+  const albumBox = await albumPick.boundingBox();
+  const chatBox = await pick.boundingBox();
+  expect(albumBox && chatBox).toBeTruthy();
+  expect(Math.abs(albumBox.y - chatBox.y)).toBeLessThan(3);
+  expect(chatBox.x).toBeGreaterThan(albumBox.x);
+  expect(Math.abs(albumBox.width - chatBox.width)).toBeLessThan(2);
+  expect(Math.abs(albumBox.height - chatBox.height)).toBeLessThan(2);
   await pick.click();
   await expect(page.locator('.acp-mask .acp-item')).toHaveCount(5);
   await expect(page.locator('.acp-desc')).toContainText('最近 5 张图片');

@@ -190,6 +190,7 @@ export const ARRIVAL_FULL_TEXTS = {
   amountRequired: '请先填「本次货款金额」（大于 0 的数字），再确认到货并入库',
   // ⭐ 2026-11-12（业务负责人）：验收单（拍照/选图上传）→ 主表「对方单据」
   acceptanceDocLabel: '验收单',
+  acceptanceDocAlbumButton: '从相册选取文件',
   acceptanceDocHint: '必填：可拍照或从相册选择，最多 5 张',
   acceptanceDocTooMany: '验收单最多上传 5 张，请删掉多余的再提交。',
   acceptanceDocInvalid: '验收单只支持图片，请重新拍照或选择图片。',

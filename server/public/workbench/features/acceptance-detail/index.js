@@ -150,6 +150,7 @@ const shellHtml = () => '<div class="pr-sticky-head arrival-sticky-head">'
   + '<input data-field="arrival-express-fee" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0"></label>'
   + arrivalDocFieldHtml({
     escapeHtml, label: ARRIVAL_FULL_TEXTS.acceptanceDocLabel, hint: ARRIVAL_FULL_TEXTS.acceptanceDocHint,
+    albumButtonLabel: ARRIVAL_FULL_TEXTS.acceptanceDocAlbumButton,
     chatButtonLabel: ACCEPTANCE_CHAT.texts.button,
   })
   + '</form>'

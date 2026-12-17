@@ -11,7 +11,7 @@ export const ACCEPTANCE_CHAT = Object.freeze({
     image: '/api/workbench/purchase/arrivals/chat-image',
   }),
   texts: Object.freeze({
-    button: '从飞书聊天选图',
+    button: '从飞书选图',
     choosing: '正在打开飞书会话列表…',
     loading: '正在读取这个会话最近的图片…',
     downloading: '正在下载选中的聊天图片…',
@@ -34,7 +34,7 @@ export const ACCEPTANCE_CHAT = Object.freeze({
     chooseChatTitle: '选择会话',
     chooseChatConfirm: '下一步',
     chooseChatDesc: '接下来会显示这个会话最近发送的 5 张图片，供你选择验收单。',
-    noSdk: '请在飞书客户端里打开这个页面，再点「从飞书聊天选图」。',
+    noSdk: '请在飞书客户端里打开这个页面，再点「从飞书选图」。',
     sdkTimeout: '飞书没有响应，请退出这个页面重新进入后再试。',
     dataTransferMissing: '当前客户端不支持把聊天图片加到验收单里，请用拍照或从相册选择。',
   }),
