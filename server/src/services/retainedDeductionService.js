@@ -23,6 +23,7 @@ const { RETAINED_DEDUCTION: CFG } = require('../config/retainedDeduction');
 const { SALES_STATUS_WRITE_VALUES } = require('../config/salesStatusDimensions');
 const { finalizeSalesEntryOnce } = require('./sales/oneShotWrite');
 const { logInfo } = require('../utils/logger');
+const { createSalesVoucherAttachmentService } = require('./salesVoucherAttachmentService');
 
 const REQUEST_ID_PATTERN = /^[0-9a-f-]{36}$/i;
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
@@ -321,6 +322,8 @@ class RetainedDeductionService {
       newAmount: prepared.newAmount,
     };
     await save({ status: 'completed', result, completed_at: new Date().toISOString() });
+    // 2026-12-18：新单也已收口成功 → 同主销售成功路径生成彩色「销售凭证」附件（失败只 warn）。
+    await createSalesVoucherAttachmentService({ gateway: this.gateway }).ensureAfterSaleSuccess({ recordId: newEntryId, orderNo, correlation });
     logInfo('workbench.sales.retained_deduction.completed', {
       request_id: requestId,
       retained_payment_record_id: prepared.retainedPaymentRecordId,

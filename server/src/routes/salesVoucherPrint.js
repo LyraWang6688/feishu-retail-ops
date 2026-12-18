@@ -58,7 +58,7 @@ const createSalesVoucherPrintRouter = (options = {}) => {
   router.post('/electronic', async (req, res) => {
     try {
       const voucher = await reader().loadVoucher({ recordId: req.body?.recordId, orderNo: req.body?.orderNo });
-      const result = await renderSalesVoucherPdf({ voucher });
+      const result = await renderSalesVoucherPdf({ voucher, theme: 'digital' });
       const baseName = SALES_VOUCHER_PRINT.texts.title + '_' + voucher.orderNo;
       return res.json({
         success: true,

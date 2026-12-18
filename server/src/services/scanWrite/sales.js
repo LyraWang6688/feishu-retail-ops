@@ -16,6 +16,7 @@ const {
   goodsOnlyResult, planOneShotRun, finalizeSaleOnce: finalizeSaleOnceWith,
 } = require('../sales/oneShotWrite');
 const { logError, logInfo, logWarn } = require('../../utils/logger');
+const { createSalesVoucherAttachmentService } = require('../salesVoucherAttachmentService');
 const { resolveSaleSettlement } = require('./salesSettlement');
 
 const createScanWriteSales = ({
@@ -26,6 +27,8 @@ const createScanWriteSales = ({
   positiveInteger, sessionKeyOf, scheduleSaleRest, markSaleWriteFailed,
   waitForPendingSaleBackgrounds,
 }) => {
+  const voucherAttachment = createSalesVoucherAttachmentService({ gateway });
+
   const submitSale = async ({
     // 参数与金额/支付口径的逐字说明见 docs/scan-write-sales.md（为文件大小门禁搬出，未改逻辑）
     openId, operatorOpenId = '', submitKey, payments: paymentRows = [], lineAmounts = [],
@@ -497,6 +500,13 @@ const createScanWriteSales = ({
           finalize_ms: Number(timing?.finalize_ms) || 0,
         } : {}),
         stock_requested: stock.requested, stock_delivered: stock.delivered, request_id: requestId,
+      });
+      // 2026-12-18：销售写入成功 → 同模板 digital 彩色的「销售凭证」写入销售主表附件字段。
+      // 失败只 warn，不回滚销售成功。
+      await voucherAttachment.ensureAfterSaleSuccess({
+        recordId: salesEntryRecordId,
+        orderNo: summary.order_no,
+        correlation,
       });
       return {
         ok: true, reused: false, stock, ...summary,

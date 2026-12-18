@@ -14,7 +14,7 @@ const { renderSalesVoucher, renderSalesVoucherPdf } = require('../src/services/s
 const { normalizeRequest, requestKeyOf, createLabelPrintQueueService } = require('../src/services/labelPrintQueueService');
 const { LabelPrintJobStore } = require('../src/infrastructure/labelPrintJobStore');
 const { LABEL_PRINT_QUEUE } = require('../src/config/labelPrintQueue');
-const { SALES_VOUCHER_PRINT } = require('../src/config/salesVoucherPrint');
+const { SALES_VOUCHER_PRINT, SALES_VOUCHER_THEMES } = require('../src/config/salesVoucherPrint');
 
 const t = (value) => ({ text: value, type: 'text' });
 const ms = (iso) => Date.parse(iso);
@@ -120,6 +120,22 @@ test('SV3 80mm 渲染：单页 PDF / 宽 80mm / 高 121.5mm / 203dpi PNG / 无�
   const png = await sharp(out.pngFirst).metadata();
   assert.equal(png.width, 639);
   assert.equal(png.height, 971);
+});
+
+test('SV3b 同一模板两种配色：print 黑白 / digital 彩色；除颜色外 SVG 结构/尺寸/文案完全一致', () => {
+  const { entry, detailsById, paymentsById } = sampleRows();
+  const voucher = buildSalesVoucherView(entry, detailsById, paymentsById);
+  const printSvg = renderSalesVoucher({ voucher });
+  const digitalSvg = renderSalesVoucher({ voucher, theme: 'digital' });
+  assert.equal(printSvg.pageInfo.heightMm, digitalSvg.pageInfo.heightMm, '配色不改变高度');
+  assert.equal(printSvg.pageInfo.widthPx, digitalSvg.pageInfo.widthPx, '配色不改变宽度');
+  const normalize = (svg) => svg.replace(/#[0-9a-fA-F]{3,6}/g, '#COLOR');
+  assert.equal(normalize(printSvg.svg), normalize(digitalSvg.svg), '除颜色token外文字/structure/坐标完全一致');
+  assert.notEqual(printSvg.svg, digitalSvg.svg, 'digital 确实换了颜色');
+  assert.ok(printSvg.svg.includes(SALES_VOUCHER_THEMES.print.amount));
+  assert.ok(digitalSvg.svg.includes(SALES_VOUCHER_THEMES.digital.amount));
+  assert.ok(digitalSvg.svg.includes(SALES_VOUCHER_THEMES.digital.chipBg), 'digital 是彩色主题');
+  assert.throws(() => renderSalesVoucher({ voucher, theme: 'nope' }), /未知销售凭证主题/);
 });
 
 test('SV4 4 双商品 + 配品/退款的长单：页面高度随内容增加且不超过 300mm', () => {
@@ -243,6 +259,10 @@ test('SV8 接口：带工作台身份 /electronic 返回可解码 PNG+PDF，/job
     assert.equal(eb.filename, '销售凭证_' + voucher.orderNo + '.png');
     const png = Buffer.from(eb.png_base64, 'base64');
     const pdf = Buffer.from(eb.pdf_base64, 'base64');
+    const digitalPng = (await renderSalesVoucherPdf({ voucher, theme: 'digital' })).pngFirst;
+    const printPng = (await renderSalesVoucherPdf({ voucher })).pngFirst;
+    assert.equal(png.equals(digitalPng), true, '电子接口走 digital 彩色主题');
+    assert.equal(png.equals(printPng), false, '电子接口不再和纸质一样是黑白');
     assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG');
     assert.equal(pdf.subarray(0, 4).toString('ascii'), '%PDF');
     assert.ok(png.length > 10000 && pdf.length > 10000);

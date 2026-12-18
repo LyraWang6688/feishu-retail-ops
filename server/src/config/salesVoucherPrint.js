@@ -61,11 +61,31 @@ const SALES_VOUCHER_PRINT = Object.freeze({
   }),
 });
 
+// 2026-12-18：同一份版式，输出层只换颜色。纸质=黑白；电子单据+销售主表「销售凭证」附件=彩色。
+// 只改 palette tokens（不改 fontSize / 坐标 / 文案 / 版式）。
+const SALES_VOUCHER_THEMES = Object.freeze({
+  print: Object.freeze({
+    background: '#fff', title: '#000', caption: '#333', ink: '#000', secondary: '#333', faint: '#555',
+    rule: '#000', ruleSoft: '#777', chipBg: '#fff', chipBorder: '#000', chipInk: '#000', amount: '#000',
+    giftBg: '#fff', giftBorder: '#000', giftLabelBg: '#000', giftLabelInk: '#fff', fine: '#333',
+  }),
+  digital: Object.freeze({
+    background: '#f7faff', title: '#0f3b7a', caption: '#4b70a7', ink: '#162a45', secondary: '#465d78', faint: '#5f7691',
+    rule: '#1c3d78', ruleSoft: '#b3c8df', chipBg: '#eaf3ff', chipBorder: '#a6c2e8', chipInk: '#2559b4', amount: '#0c49a1',
+    giftBg: '#fff8e8', giftBorder: '#ecd6a4', giftLabelBg: '#f4d68d', giftLabelInk: '#5e460f', fine: '#5f7590',
+  }),
+});
+
+const SALES_VOUCHER_ATTACHMENT = Object.freeze({
+  fileNamePrefix: '销售凭证_',
+  uploadOperation: '上传销售凭证附件',
+});
+
 const SALES_VOUCHER_FIELDS = Object.freeze({
   salesEntry: Object.freeze({
     orderNo: '销售单号', recordedAt: '录单日', recorder: '录单人', salesDetails: '销售明细',
     paymentRecords: '收款明细', accessory: '配品', accessoryAmount: '配品总额', gift: '赠品说明',
-    dueAmount: '待收款', totalAmount: '总金额',
+    dueAmount: '待收款', totalAmount: '总金额', salesVoucher: '销售凭证',
   }),
   salesDetail: Object.freeze({
     itemNo: '货号', category: '品类', color: '颜色', size: '尺码', actualAmount: '实收金额',
@@ -76,4 +96,4 @@ const SALES_VOUCHER_FIELDS = Object.freeze({
   }),
 });
 
-module.exports = { SALES_VOUCHER_PRINT, SALES_VOUCHER_FIELDS };
+module.exports = { SALES_VOUCHER_PRINT, SALES_VOUCHER_FIELDS, SALES_VOUCHER_THEMES, SALES_VOUCHER_ATTACHMENT };

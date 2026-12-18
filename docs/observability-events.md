@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **622** 个事件。按前缀分组：
+共 **624** 个事件。按前缀分组：
 
 ## accessory
 
@@ -518,6 +518,8 @@
 | `sales.read.retry` | 1 | src/services/salesReadRetry.js |
 | `sales.status.write_failed` | 2 | src/services/salesStatusWriter.js |
 | `sales.status.written` | 1 | src/services/salesStatusWriter.js |
+| `sales.voucher.attachment.failed` | 1 | src/services/salesVoucherAttachmentService.js |
+| `sales.voucher.attachment.written` | 1 | src/services/salesVoucherAttachmentService.js |
 
 ## sales_order_no
 
