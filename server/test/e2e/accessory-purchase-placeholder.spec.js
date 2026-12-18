@@ -23,9 +23,9 @@ test('供应录单：鞋类 3 按钮 + 配品；货款卡对无权限用户隐�
   await page.goto('/workbench/?module=purchase&page=purchase-entry');
 
   const cards = page.locator('.domain-cards .entry-card');
-  // 2026-12-10：货款卡只对结算人展示 ⇒ 无权限时是 2 张卡（鞋类 / 配品）。
+  // 2026-12-18：货款支付卡只对结算人展示 ⇒ 无权限时是 2 张卡（鞋类 / 配品）。
   await expect(cards).toHaveCount(2);
-  await expect(page.locator('.domain-cards')).not.toContainText('货款');
+  await expect(page.locator('.domain-cards')).not.toContainText('货款支付');
 
   const shoeCard = cards.nth(0);
   await expect(shoeCard).toContainText('👟');
@@ -49,16 +49,20 @@ test('供应录单：鞋类 3 按钮 + 配品；货款卡对无权限用户隐�
   await expect(page).toHaveURL(/accessory-purchase-acceptance\.html/);
 });
 
-test('供应录单：结算人看到货款独立卡（鞋类 → 配品 → 货款），整卡跳飞书表单', async ({ page }) => {
+test('供应录单：结算人看到货款支付卡（鞋类 → 配品 → 货款支付），整卡进交易流水页', async ({ page }) => {
   await mock(page, ['purchase.payment.read']);
   await page.goto('/workbench/?module=purchase&page=purchase-entry');
 
   const cards = page.locator('.domain-cards .entry-card');
   await expect(cards).toHaveCount(3);
-  await expect(page.locator('.domain-cards .entry-card h3')).toHaveText(['鞋类', '配品', '货款']);
+  await expect(page.locator('.domain-cards .entry-card h3')).toHaveText(['鞋类', '配品', '货款支付']);
 
   const paymentCard = cards.nth(2);
   await expect(paymentCard).toContainText('💰');
-  await expect(paymentCard).toContainText('货款');
-  await expect(paymentCard).toHaveAttribute('href', /^https?:\/\//);
+  await expect(paymentCard).toContainText('货款支付');
+  await expect(paymentCard).toHaveAttribute('href', '/workbench/supplier-payment.html');
+  await paymentCard.click();
+  await expect(page).toHaveURL(/\/workbench\/supplier-payment\.html$/);
+  await expect(page.locator('[data-page-kind="supplier-balance"]')).toBeVisible();
+  await expect(page.locator('[data-sb-tab]')).toHaveCount(0);
 });
