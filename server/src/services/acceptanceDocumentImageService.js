@@ -63,6 +63,8 @@ const summarize = (rows) => {
   return { expected, actual, extra };
 };
 
+const sizeLabelOf = (row) => String(row?.size ?? '');
+
 const rowText = (text, x, y, options = {}) => '<text x="' + x + '" y="' + y + '" fill="' + (options.fill || LAYOUT.colors.text)
   + '" font-size="' + (options.fontSize || LAYOUT.bodyFontSize)
   + '" font-weight="' + (options.weight || 'normal')
@@ -126,7 +128,7 @@ const renderAcceptanceDocumentPng = async ({
       const statusLabel = LAYOUT.labels[status.key === 'extra' ? 'extraStatus' : status.key];
       pieces.push('<rect x="' + margin + '" y="' + y + '" width="' + tableWidth + '" height="' + rowHeight
         + '" fill="' + fillColor + '"/>');
-      pieces.push(rowText(row?.custom ? LAYOUT.labels.custom : String(row?.size ?? ''), cols[0].x, y + 27, {
+      pieces.push(rowText(sizeLabelOf(row), cols[0].x, y + 27, {
         fontSize: LAYOUT.bodyFontSize,
       }));
       pieces.push(rowText(String(status.expected), cols[1].x, y + 27, { fontSize: LAYOUT.bodyFontSize, anchor: 'end' }));
@@ -148,4 +150,4 @@ const renderAcceptanceDocumentPng = async ({
   return sharp(Buffer.from(svg)).png().toBuffer();
 };
 
-module.exports = { renderAcceptanceDocumentPng, statusOf, groupRows, summarize };
+module.exports = { renderAcceptanceDocumentPng, statusOf, groupRows, summarize, sizeLabelOf };

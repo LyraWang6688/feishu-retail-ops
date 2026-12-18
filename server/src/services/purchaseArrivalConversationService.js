@@ -486,6 +486,7 @@ class PurchaseArrivalConversationService {
       logInfo('purchase.arrival.reconcile.workbench_already_posted', { task_id: taskId, batch_no: batchNo });
       return {
         ok: true, reason: 'already_posted', taskId,
+        batch_record_id: String(existing.batch_record_id || ''),
         message: pageMessages.m5({ batchNo }),
       };
     }
@@ -501,6 +502,7 @@ class PurchaseArrivalConversationService {
         });
         return {
           ok: true, reason: 'already_posted', taskId,
+          batch_record_id: String(locked.batch_record_id || ''),
           message: `这批（${batchNo}）已经验收入库过了，没有重复入库`,
         };
       }
@@ -559,7 +561,10 @@ class PurchaseArrivalConversationService {
       const result = await this.confirmLocked(taskId, operatorOpenId, {}, { timing });
       const failure = result?.toast?.type === 'error';
       const message = result?.toast?.content || '';
-      return { ok: !failure, reason: failure ? 'inbound_failed' : 'posted', taskId, message };
+      return {
+        ok: !failure, reason: failure ? 'inbound_failed' : 'posted', taskId, message,
+        batch_record_id: String(batch?.batch_record_id || snapshot.batchRecordId || '').trim(),
+      };
     });
   }
 

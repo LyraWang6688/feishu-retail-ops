@@ -357,6 +357,7 @@ const createScanArrivalService = (options = {}) => {
       });
       return {
         ok: true, reused: true, ...summary,
+        batch_record_id: session.batch_record_id || '',
         message: fillText(texts.acceptAgainBody, { batchNo: session.batch_no }),
       };
     }
@@ -368,6 +369,7 @@ const createScanArrivalService = (options = {}) => {
         ok: true,
         reused: true,
         ...summary,
+        batch_record_id: session.batch_record_id || '',
         message: fillText(texts.acceptAgainBody, { batchNo: session.batch_no }),
       };
     }
@@ -432,6 +434,7 @@ const createScanArrivalService = (options = {}) => {
     }
     const posted = await store.update(session.session_id, touch({
       status: 'posted',
+      batch_record_id: result.batch_record_id || session.batch_record_id || '',
       // ⭐ P0：记住**这一把钥匙已经用掉**（下一次同钥匙 = 幂等返回）
       posted_keys: [...new Set([...(session.posted_keys || []), wantedKey].filter(Boolean))],
       posted_result: { message: result.message || '', taskId: result.taskId || '' },
@@ -446,6 +449,7 @@ const createScanArrivalService = (options = {}) => {
       reused: false,
       ...summary,
       taskId: result.taskId || '',
+      batch_record_id: result.batch_record_id || session.batch_record_id || '',
       message: result.message || fillText(texts.acceptDoneBody, {
         batchNo: session.batch_no, scanned: summary.scanned,
       }),
