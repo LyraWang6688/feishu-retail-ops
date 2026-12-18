@@ -59,7 +59,7 @@
 //   扫码页各自的领域里）⇒ 本文件**不 import 任何采购飞书表单 URL**（它们写的「信息填写」表
 //   已被业务负责人整表删除 ⇒ 是死链）。本文件里只留货品上新那一个表单外链。
 //      已经没有任何地方再引用它们了）。
-import { SUPPLIER_DIRECTORY_URL, PURCHASE_TRANSACTION_FORM_URL, LABEL_BATCH_FORM_URL, LABEL_GROUP_FORM_URL, EXPENSE_FORM_URL } from './links.js';
+import { SUPPLIER_DIRECTORY_URL, LABEL_BATCH_FORM_URL, LABEL_GROUP_FORM_URL, EXPENSE_FORM_URL, SUPPLY_OVERVIEW_PAGE_URL } from './links.js';
 
 export const DOMAIN_TABS = [
   // ── ① 销售 ────────────────────────────────────────────────────────────────
@@ -150,13 +150,13 @@ export const DOMAIN_TABS = [
               { label: '验收', href: '/workbench/accessory-purchase-acceptance.html' },
             ],
           },
-          // 2026-12-10（业务负责人）：货款单独一张卡，整卡点击直接跳飞书表单；
+          // 2026-12-18：货款卡改名「货款支付」→ 站内交易流水页（供应商名字旁「付款」跳原飞书表单）；
           //   只对「结算人」展示（管理员也不看，与每日现金同口径）。
-          //   顺序：鞋类 → 配品 → 货款。
+          //   顺序：鞋类 → 配品 → 货款支付。
           {
             icon: '💰',
-            title: '货款',
-            href: PURCHASE_TRANSACTION_FORM_URL,
+            title: '货款支付',
+            href: '/workbench/supplier-payment.html',
             fullWidth: true,
             permission: 'purchase.payment.read',
           },
@@ -241,7 +241,7 @@ export const DOMAIN_TABS = [
           //   「库存分析」改名「变动分析」（只剩库存变动 + 库存流水）。
           { id: 'inventory-status', icon: '📦', title: '实时库存', module: 'inventory-snapshot' },
           { id: 'sales-analysis', icon: '📊', title: '销售分析', module: 'sales-query' },
-          { id: 'supplier-analysis', icon: '🚚', title: '供应分析', module: 'supplier-balance' },
+          { id: 'supplier-analysis', icon: '🚚', title: '供应分析', href: SUPPLY_OVERVIEW_PAGE_URL },
           { id: 'inventory-analysis', icon: '📈', title: '库存分析', module: 'inventory-ledger' },
           { id: 'customer-funds', icon: '💰', title: '客户往来', module: 'customer-funds' },
           { id: 'supplier-directory', icon: '📇', title: '供应商名录', href: SUPPLIER_DIRECTORY_URL },

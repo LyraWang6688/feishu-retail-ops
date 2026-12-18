@@ -7,6 +7,8 @@ import { createAccessorySaleModule } from './features/accessory-sale/index.js';
 import { createSalesDraftsModule } from './features/sales-drafts/index.js';
 import { TAP_TELEMETRY } from './config/telemetry.js';
 import { SALES_DAILY_CASH_TEXTS } from './config/salesDailyCash.js';
+import { SUPPLIER_BALANCE_TEXTS } from './config/supplierBalance.js';
+import { createSupplierBalanceModule } from './features/domains/supplierBalance.js';
 
 // 独立页面注册表：key = 页面的 <body data-view="...">，value = 该页面的模块工厂。
 //   label-print.html          → 货品 tab → 标签打印（**只读**实时库存+货品信息 → 40×30mm A4 标签 → 浏览器打印）
@@ -29,6 +31,7 @@ const factories = {
   'sales-daily-cash': () => createSalesDailyCashModule(),
   'accessory-sale': () => createAccessorySaleModule(),
   'sales-drafts': () => createSalesDraftsModule(),
+  'supply-payment': () => createSupplierBalanceModule(),
 };
 
 async function start() {
@@ -56,6 +59,15 @@ async function start() {
       const permissions = Array.isArray(body?.actor?.permissions) ? body.actor.permissions : [];
       if (!permissions.includes('sales.dailyCash.read')) {
         showPageError(SALES_DAILY_CASH_TEXTS.noPermission);
+        return;
+      }
+    }
+    if (view === 'supply-payment') {
+      const response = await fetch('/api/workbench/staff/me', { credentials: 'same-origin', cache: 'no-store' });
+      const body = response.ok ? await response.json().catch(() => null) : null;
+      const permissions = Array.isArray(body?.actor?.permissions) ? body.actor.permissions : [];
+      if (!permissions.includes('purchase.payment.read')) {
+        showPageError(SUPPLIER_BALANCE_TEXTS.noPermission);
         return;
       }
     }

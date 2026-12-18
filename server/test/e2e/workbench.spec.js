@@ -10,6 +10,7 @@ const mockApi = async (page, {
   orders = [], dailyCashRecord = undefined, dailyCashPost = null,
   dailyCashReference = { date: '2026-11-20', retained_amount: 320 },
   dailyCashPostDelayMs = 0,
+  permissions = ['sales.dailyCash.read'],
 } = {}) => {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -17,7 +18,7 @@ const mockApi = async (page, {
       return route.fulfill(json({ enabled: true, authenticated: true, user: { name: 'E2E' } }));
     }
     if (path === '/api/workbench/staff/me') {
-      return route.fulfill(json({ success: true, actor: { roleNames: ['结算人'], permissions: ['sales.dailyCash.read'] } }));
+      return route.fulfill(json({ success: true, actor: { roleNames: ['结算人'], permissions } }));
     }
     if (path === '/api/workbench/sales/daily-cash') {
       if (route.request().method() === 'POST' && dailyCashPost) {
@@ -391,7 +392,7 @@ test('分析 → 客户往来是真实页面', async ({ page }) => {
   await expect(page.locator('[data-cf-card="旧客户"]')).toHaveCount(0);
 });
 
-test('分析 → 供应分析：交易流水 / 供应总览外链', async ({ page }) => {
+test('分析 → 供应分析：卡片直接打飞书供应总览外链（不再有交易流水 tab）', async ({ page }) => {
   await mockApi(page);
   await page.route('https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnsQOxVe44qxA7NSax77ygfd', async (route) => {
     await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<title>供应总览</title>' });
@@ -399,24 +400,52 @@ test('分析 → 供应分析：交易流水 / 供应总览外链', async ({ pag
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '供应', exact: true }).click();
   await expect(page.locator('.domain-cards:visible .entry-card')).toHaveCount(2);
-  await expect(page.locator('.domain-cards:visible')).toContainText('鞋类');
-  await expect(page.locator('.domain-cards:visible')).toContainText('配品');
+  await expect(page.locator('.domain-cards:visible')).not.toContainText('货款支付');
   await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
   await page.getByRole('button', { name: '分析', exact: true }).click();
-  await page.getByRole('button', { name: /供应分析/ }).click();
+  const analysisLink = page.getByRole('link', { name: /供应分析/ });
+  await expect(analysisLink).toHaveAttribute('href', 'https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnsQOxVe44qxA7NSax77ygfd');
+  await expect(page.locator('[data-analysis-module="supplier-balance"]')).toHaveCount(0);
+  await analysisLink.click();
+  await expect(page).toHaveURL('https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnsQOxVe44qxA7NSax77ygfd');
+  await expect(page).toHaveTitle('供应总览');
+});
+
+test('供应 → 货款支付：原交易流水 + 每家供应商名字旁付款链接（现行货款飞书表单）', async ({ page }) => {
+  await mockApi(page, { permissions: ['sales.dailyCash.read', 'purchase.payment.read'] });
+  await page.goto('/workbench/');
+  await page.getByRole('button', { name: '供应', exact: true }).click();
+  await expect(page.locator('.domain-cards:visible .entry-card')).toHaveCount(3);
+  const paymentCard = page.getByRole('link', { name: /货款支付/ });
+  await expect(paymentCard).toHaveAttribute('href', '/workbench/supplier-payment.html');
+  await paymentCard.click();
+  await expect(page).toHaveURL(/\/workbench\/supplier-payment\.html$/);
   await expect(page.locator('[data-page-kind="supplier-balance"]')).toBeVisible();
-  await expect(page.locator('[data-sb-tab]')).toHaveText(['交易流水', '供应总览']);
+  await expect(page.locator('.sb-page-title')).toHaveText('货款支付');
+  await expect(page.locator('[data-sb-tab]')).toHaveCount(0);
   await expect(page.locator('[data-sb-card]')).toHaveCount(2);
   await expect(page.locator('[data-sb-card]').first()).toContainText('七匹狼/吉祥鸟');
-  const overviewLink = page.locator('[data-sb-tab="overview"]');
-  await expect(overviewLink).toHaveRole('link');
-  await expect(overviewLink).toHaveAttribute('href', 'https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnsQOxVe44qxA7NSax77ygfd');
+  const pays = page.locator('[data-sb-card] .sb-pay');
+  await expect(pays).toHaveCount(2);
+  await expect(pays.first()).toHaveText('付款');
+  await expect(pays.first()).toHaveAttribute('href', 'https://scnzoiwpgxik.feishu.cn/share/base/form/shrcnkw0A6W9JW9WKXo5cmPqNEb');
+  await expect(pays.nth(1)).toHaveAttribute('href', 'https://scnzoiwpgxik.feishu.cn/share/base/form/shrcnkw0A6W9JW9WKXo5cmPqNEb');
+  await expect(pays.first()).toHaveAttribute('target', '_blank');
   await page.getByPlaceholder('搜索供应商').fill('恒安利');
   await expect(page.locator('[data-sb-card]')).toHaveCount(1);
   await expect(page.locator('[data-sb-card]')).toContainText('恒安利');
-  await overviewLink.click();
-  await expect(page).toHaveURL('https://scnzoiwpgxik.feishuapp.cn/basevibe/shrcnsQOxVe44qxA7NSax77ygfd');
-  await expect(page).toHaveTitle('供应总览');
+  const pay = page.locator('[data-sb-card] .sb-pay');
+  await expect(pay).toHaveCount(1);
+  await expect(pay).toHaveAttribute('href', 'https://scnzoiwpgxik.feishu.cn/share/base/form/shrcnkw0A6W9JW9WKXo5cmPqNEb');
+  await expect(pay).toHaveAttribute('aria-label', '给 恒安利 付款');
+});
+
+test('货款支付独立页：没有 purchase.payment.read 权限被拦下', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/workbench/supplier-payment.html');
+  await expect(page.locator('#page-error')).toBeVisible();
+  await expect(page.locator('#page-error')).toContainText('货款支付只对结算人开放');
+  await expect(page.locator('[data-sb-card]')).toHaveCount(0);
 });
 
 test('每日现金：录单子卡片、期初已填写状态', async ({ page }) => {
