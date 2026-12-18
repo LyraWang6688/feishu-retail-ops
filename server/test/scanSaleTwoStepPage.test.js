@@ -34,7 +34,7 @@ process.env.LARK_AGENT_APP_SECRET = process.env.LARK_AGENT_APP_SECRET || 'two_st
 
 const { SCAN_PAGE } = require('../src/config/scanPage');
 const { SCAN_WRITE } = require('../src/config/scanWrite');
-const { renderScanPage } = require('../src/views/scanPageRenderer');
+const { renderScanPage, renderSalePaymentStepPage } = require('../src/views/scanPageRenderer');
 const { SALE_FORM_ID } = require('../src/views/scanPage/paymentBlock');
 
 const SERVER = path.join(__dirname, '..');
@@ -131,3 +131,38 @@ test('AC-2S3 🔴 第二步页存在且能提交：三档（横向）+ 付款方
 // ⚠️ 2026-10-29：原 AC-2S4（成功页统一极简）**随成功页整件退场** ——
 //   新判据在 `test/submitToast.test.js`（统一 toast ＋ 成功页不许回来）。
 
+
+const buttonAt = (html, re) => { const m = html.match(re); return m ? m.index : -1; };
+
+test('按钮顺序：货品页 提交 → 再加一双 → 保存草稿 → 清空本单', () => {
+  const html = entryHtml();
+  const addRe = new RegExp('<button\\b[^>]*value="' + SCAN_WRITE.actions.addLine + '"');
+  const at = {
+    submit: buttonAt(html, /<button\b[^>]*\bdata-progress-submit="1"/),
+    add: buttonAt(html, addRe),
+    save: buttonAt(html, /<button\b[^>]*\bdata-save-draft/),
+  };
+  const clearLabel = '>' + SCAN_WRITE.texts.clearButton + '</button>';
+  at.clear = html.indexOf(clearLabel, at.save);
+  assert.ok(Object.values(at).every((x) => x > 0), JSON.stringify(at));
+  assert.ok(at.submit < at.add && at.add < at.save && at.save < at.clear,
+    '货品页新顺序：提交 → 再加一双 → 保存草稿 → 清空本单；实际 ' + JSON.stringify(at));
+  const hint = html.indexOf('data-draft-status', at.save);
+  assert.ok(hint > at.save, '「已保存」提示跟着保存草稿按钮一起在后');
+  const submitTag = html.slice(at.submit, html.indexOf('>', at.submit));
+  assert.match(submitTag, /btn--primary/, '提交仍是主按钮');
+});
+
+test('按钮顺序：资金页 提交 → 保存草稿', () => {
+  const html = renderSalePaymentStepPage({
+    write: { texts: {}, fields: {}, paymentRows: [{ method: '微信', amount: '' }], paymentMethods: ['微信'], defaultPaymentMethod: '微信' },
+    orderNo: 'XSD-TEST-1', postAction: '/r/TEST', submitKey: 'k', count: 1,
+  });
+  const submitRe = new RegExp('<button\\b[^>]*data-tap-target="' + SCAN_PAGE.paymentStep.payAction + '"');
+  const submit = buttonAt(html, submitRe);
+  const save = buttonAt(html, /<button\b[^>]*\bdata-save-draft/);
+  assert.ok(submit > 0 && save > submit, JSON.stringify({ submit, save }));
+  assert.equal((html.match(/<button\b[^>]*\bdata-save-draft/g) || []).length, 1, '资金页只有一颗保存草稿');
+  const submitTag = html.slice(submit, html.indexOf('>', submit));
+  assert.match(submitTag, /btn--primary/, '提交仍是主按钮');
+});
