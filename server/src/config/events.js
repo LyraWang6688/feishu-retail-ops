@@ -351,6 +351,8 @@ const EVENTS = Object.freeze([
   'sales.read.retry',
   'sales.status.write_failed',
   'sales.status.written',
+  'sales.voucher.attachment.failed',
+  'sales.voucher.attachment.written',
   'scan.accept.duplicate',
   'scan.accept.failed',
   'scan.accept.finished',

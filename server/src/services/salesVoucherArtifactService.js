@@ -9,7 +9,7 @@
  *  · 分区使用很细的分隔线 + 留白，不再用 0.45/0.7mm 黑粗线；
  *  · 整体 88% 缩进 80mm 页面的安全区，页面高度随内容扩展。
  */
-const { SALES_VOUCHER_PRINT } = require('../config/salesVoucherPrint');
+const { SALES_VOUCHER_PRINT, SALES_VOUCHER_THEMES } = require('../config/salesVoucherPrint');
 const { escapeXml, textWidthMm, mmToPx, svgToPng, pngToJpeg } = require('./labelPrintArtifactService');
 const { buildPdf } = require('./labelPrintPdf');
 
@@ -19,9 +19,11 @@ const money = (n) => Number(n || 0).toFixed(2);
 
 function esc(value) { return escapeXml(String(value ?? '')); }
 
-function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
+function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT, theme = 'print' } = {}) {
   if (!voucher || !voucher.orderNo) throw new Error('销售凭证缺少销售单号');
   const cfg = { ...SALES_VOUCHER_PRINT, ...config };
+  const C = SALES_VOUCHER_THEMES[theme];
+  if (!C) throw new Error('未知销售凭证主题：' + theme);
   const T = cfg.texts;
   const W = cfg.pageWidthMm;
   const x0 = cfg.paddingXmm;
@@ -32,7 +34,7 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
 
   const add = (s) => { parts.push(s); };
   const text = (value, x, baseline, size, extra = '') => add('<text x="' + x + '" y="' + round2(baseline) + '" font-size="' + size + '"' + (extra ? ' ' + extra : '') + '>' + esc(value) + '</text>');
-  const hline = (yLine, thickness = 0.18, color = '#000', dash = '') => {
+  const hline = (yLine, thickness = 0.18, color = C.rule, dash = '') => {
     const d = dash ? ' stroke-dasharray="' + dash + '"' : '';
     add('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + round2(yLine) + '" y2="' + round2(yLine) + '" stroke="' + color + '" stroke-width="' + thickness + '"' + d + ' />');
   };
@@ -40,13 +42,13 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
   const rightText = (value, baseline, size, extra = '') => text(value, x1, baseline, size, 'text-anchor="end"' + (extra ? ' ' + extra : ''));
 
   // ── 标题（无顶部粗横线，直接就是「销售凭证」）──────────────────────────────
-  add('<text x="' + round2(W / 2 + 0.35) + '" y="' + round2(y + 6.35) + '" text-anchor="middle" font-size="7.6" font-weight="700" letter-spacing="0.65">' + esc(T.title) + '</text>');
+  add('<text x="' + round2(W / 2 + 0.35) + '" y="' + round2(y + 6.35) + '" text-anchor="middle" font-size="7.6" font-weight="700" letter-spacing="0.65" fill="' + C.title + '">' + esc(T.title) + '</text>');
   y += 7.6 * 1.15;
   y += 1.2;
-  add('<text x="' + round2(W / 2 + 0.15) + '" y="' + round2(y + 1.85) + '" text-anchor="middle" font-size="2.25" font-weight="600" letter-spacing="0.55" fill="#333">' + esc(T.caption) + '</text>');
+  add('<text x="' + round2(W / 2 + 0.15) + '" y="' + round2(y + 1.85) + '" text-anchor="middle" font-size="2.25" font-weight="600" letter-spacing="0.55" fill="' + C.caption + '">' + esc(T.caption) + '</text>');
   y += 2.25 * 1.2;
   y += 3.7;
-  hline(y, 0.18, '#000');
+  hline(y, 0.18, C.rule);
   y += 0.18 + 2.2;
 
   // ── 销售时间：元信息只留这一行（2026-12-18：品牌行和单号都去掉）
@@ -56,12 +58,12 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
   const metaRowH = 3.05 * 1.5 + 0.9;
   for (let i = 0; i < meta.length; i += 1) {
     const base = y + 0.45 + (3.05 * 1.5 - 3.05) / 2 + 3.05 * 0.82;
-    text(meta[i], x0, base, 3.05, 'fill="#333"');
+    text(meta[i], x0, base, 3.05, 'fill="' + C.secondary + '"');
     text(metaVals[i], 26.2, base, 3.05, 'font-weight="600" font-variant-numeric="tabular-nums"');
     y += metaRowH;
   }
   y += 2.0;
-  hline(y, 0.18, '#000');
+  hline(y, 0.18, C.rule);
   y += 0.18;
 
   // ── 商品明细 ────────────────────────────────────────────────────────────
@@ -69,9 +71,9 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
   let sectionTop = y;
   const sectionBase = sectionTop + (4.3 * 1.2 - 4.3) / 2 + 4.3 * 0.82;
   text(T.itemHeading, x0, sectionBase, 4.3, 'font-weight="700" letter-spacing="0.2"');
-  rightText(T.itemCountPrefix + voucher.itemCount + T.itemCountSuffix, sectionBase - 0.35, 2.9, 'fill="#333"');
+  rightText(T.itemCountPrefix + voucher.itemCount + T.itemCountSuffix, sectionBase - 0.35, 2.9, 'fill="' + C.secondary + '"');
   y += 4.3 * 1.2 + 1.1;
-  hline(y, 0.25, '#000');
+  hline(y, 0.25, C.rule);
   y += 0.25;
 
   function addItem(it, isAccessory = false) {
@@ -84,8 +86,8 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
       if (it.category) {
         const catX = after + 1.5;
         const catW = fw(2.55, it.category) + 2.4;
-        add('<rect x="' + round2(catX) + '" y="' + round2(top + 2.5 + 0.75) + '" width="' + round2(catW) + '" height="3.5" rx="1" fill="#fff" stroke="#000" stroke-width="0.18" />');
-        text(it.category, catX + 1.2, topBase - 0.25, 2.55, 'font-weight="600"');
+        add('<rect x="' + round2(catX) + '" y="' + round2(top + 2.5 + 0.75) + '" width="' + round2(catW) + '" height="3.5" rx="1" fill="' + C.chipBg + '" stroke="' + C.chipBorder + '" stroke-width="0.18" />');
+        text(it.category, catX + 1.2, topBase - 0.25, 2.55, 'font-weight="600" fill="' + C.chipInk + '"');
         after = catX + catW;
       }
       if (it.tradeType && it.tradeType !== T.spotTradeType) {
@@ -95,23 +97,23 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
       }
       if (it.fulfillmentStatus === T.undelivered) {
         after += 1.4;
-        text(T.undelivered, after, topBase - 0.25, 2.55, 'font-weight="600" fill="#555"');
+        text(T.undelivered, after, topBase - 0.25, 2.55, 'font-weight="600" fill="' + C.faint + '"');
       }
     }
-    rightText('¥' + money(isAccessory ? voucher.accessoryAmount : it.actualAmount), topBase - 0.3, 4.1, 'font-weight="700"');
+    rightText('¥' + money(isAccessory ? voucher.accessoryAmount : it.actualAmount), topBase - 0.3, 4.1, 'font-weight="700" fill="' + C.amount + '"');
     const attrs = isAccessory
       ? (voucher.accessoryText || '')
       : [it.color, it.size ? it.size + T.sizeSuffix : '', T.quantityOne].filter(Boolean).join(' · ');
     const lowBase = top + 2.5 + 4.5 * 1.25 + 0.9 + 0.8 + 3.1 * 0.82;
-    text(attrs, x0, lowBase, 3.1, 'fill="#333"');
+    text(attrs, x0, lowBase, 3.1, 'fill="' + C.secondary + '"');
     y += 2.5 + 4.5 * 1.25 + 0.9 + 3.1 * 1.45 + 2.1;
-    hline(y, 0.15, '#777');
+    hline(y, 0.15, C.ruleSoft);
     y += 0.18;
   }
 
   if (!voucher.items.length) {
     y += 2.2;
-    text(voucher.allDetailsCount > 0 ? T.allReturned : T.noItems, x0, y + 2.6, 3.0, 'fill="#333"');
+    text(voucher.allDetailsCount > 0 ? T.allReturned : T.noItems, x0, y + 2.6, 3.0, 'fill="' + C.secondary + '"');
     y += 4.35 + 2.2;
   } else {
     for (const item of voucher.items) addItem(item);
@@ -120,25 +122,25 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
 
   if (voucher.giftText) {
     y += 2.3;
-    add('<rect x="' + x0 + '" y="' + round2(y) + '" width="' + cw + '" height="8.48" rx="1.2" fill="#fff" stroke="#000" stroke-width="0.22" />');
+    add('<rect x="' + x0 + '" y="' + round2(y) + '" width="' + cw + '" height="8.48" rx="1.2" fill="' + C.giftBg + '" stroke="' + C.giftBorder + '" stroke-width="0.22" />');
     const labelW = fw(2.6, T.giftLabel) + 2.2;
-    add('<rect x="' + (x0 + 2) + '" y="' + round2(y + 1.85) + '" width="' + round2(labelW) + '" height="3.5" rx="0.8" fill="#000" />');
-    text(T.giftLabel, x0 + 2 + round2(labelW / 2), y + 4.25, 2.6, 'text-anchor="middle" font-weight="650" fill="#fff"');
+    add('<rect x="' + (x0 + 2) + '" y="' + round2(y + 1.85) + '" width="' + round2(labelW) + '" height="3.5" rx="0.8" fill="' + C.giftLabelBg + '" />');
+    text(T.giftLabel, x0 + 2 + round2(labelW / 2), y + 4.25, 2.6, 'text-anchor="middle" font-weight="650" fill="' + C.giftLabelInk + '"');
     text(voucher.giftText, x0 + 2 + labelW + 1.5, y + 4.7, 3.2, 'font-weight="600"');
     y += 8.48;
   }
 
   // ── 页尾 ────────────────────────────────────────────────────────────────
   y += 4.2;
-  hline(y, 0.25, '#000');
+  hline(y, 0.25, C.rule);
   y += 0.25 + 2.5;
   add('<text x="' + round2(W / 2) + '" y="' + round2(y + 4.0) + '" text-anchor="middle" font-size="4.15" font-weight="700" letter-spacing="0.55">' + esc(T.brand + T.thanks) + '</text>');
   y += 4.15 * 1.3;
   y += 1.8;
   const fineSize = 2.45;
-  text(T.fine1, x0 + cw / 2, y + 1.95, fineSize, 'text-anchor="middle" fill="#333"');
+  text(T.fine1, x0 + cw / 2, y + 1.95, fineSize, 'text-anchor="middle" fill="' + C.fine + '"');
   y += fineSize * 1.65;
-  text(T.fine2, x0 + cw / 2, y + 1.95, fineSize, 'text-anchor="middle" fill="#333"');
+  text(T.fine2, x0 + cw / 2, y + 1.95, fineSize, 'text-anchor="middle" fill="' + C.fine + '"');
   y += fineSize * 1.65;
   y += cfg.paddingBottomMm;
 
@@ -148,16 +150,16 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
   const hpx = mmToPx(pageHeightMm, cfg.dpi);
   const offsetX = (W - W * cfg.designScale) / 2;
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + wpx + '" height="' + hpx + '" viewBox="0 0 ' + W + ' ' + pageHeightMm + '">'
-    + '<rect width="' + W + '" height="' + pageHeightMm + '" fill="#fff" />'
-    + '<g transform="translate(' + round2(offsetX) + ' 0) scale(' + cfg.designScale + ')" font-family="' + FONT + '" fill="#000">'
+    + '<rect width="' + W + '" height="' + pageHeightMm + '" fill="' + C.background + '" />'
+    + '<g transform="translate(' + round2(offsetX) + ' 0) scale(' + cfg.designScale + ')" font-family="' + FONT + '" fill="' + C.ink + '">'
     + parts.join('')
     + '</g></svg>';
   const pageInfo = { widthMm: W, heightMm: pageHeightMm, widthPx: wpx, heightPx: hpx };
   return { svg, pageInfo, designHeightMm: designH, buildPdfInput: pageInfo };
 }
 
-async function renderSalesVoucherPdf({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
-  const result = renderSalesVoucher({ voucher, config });
+async function renderSalesVoucherPdf({ voucher, config = SALES_VOUCHER_PRINT, theme = 'print' } = {}) {
+  const result = renderSalesVoucher({ voucher, config, theme });
   const png = await svgToPng(result.svg);
   const jpeg = await pngToJpeg(png, { quality: config.jpegQuality });
   const p = result.pageInfo;
