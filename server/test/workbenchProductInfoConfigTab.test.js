@@ -29,6 +29,14 @@ test('货品页：货品资料第一页；配置审计已删除，货品信息�
   for (const marker of ['data-pp-view="new"', 'data-pp-view="complete"', 'data-pp-view="delisted"']) {
     assert.ok(source.includes(marker), `货品信息宽卡缺少动作：${marker}`);
   }
+  assert.ok(source.includes('entry-card-actions--two'), '货品信息是 2×2 网格 ✓');
+  const infoStart = source.indexOf('data-pp-info');
+  const infoEnd = source.indexOf('data-pp-view="accessory"', infoStart);
+  const infoBlock = source.slice(infoStart, infoEnd);
+  const actionOrder = [...infoBlock.matchAll(/data-pp-view="(new|delisted|complete)"|queryActionShort/g)].map((m) => m[1] || 'query');
+  assert.deepEqual(actionOrder, ['new', 'delisted', 'complete', 'query'], '第一行上新/下架，第二行完善/查询 ✓');
+  assert.ok(infoBlock.includes('<a class="entry-card-action" href="${esc(T.queryUrl)}" target="_blank" rel="noopener">'), '查询是新窗口外链按钮 ✓');
+  assert.ok(source.includes('T.queryUrl'), '查询链接走配置 ✓');
   for (const action of ['sample-image-sync', 'voucher-catalog-sync', 'product-feature-config']) {
     assert.ok(source.includes(`data-domain-action="${action}"`), `货品资料缺少动作：${action}`);
   }
