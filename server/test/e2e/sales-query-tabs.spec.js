@@ -56,6 +56,17 @@ test('销售查询四标签：概览 / 明细 / 售后明细 / 趋势外链，�
   await expect(volumeRows.nth(1)).toContainText('未交付');
   await expect(volumeRows.nth(2)).toContainText('退货区');
   await expect(page.locator('.sq-volume-cards')).toHaveCount(0);
+  const deliveredSubs = page.locator('[data-volume-row="delivered"] .sq-volume-subitem');
+  await expect(deliveredSubs).toHaveCount(3);
+  await expect(deliveredSubs).toHaveText(['现货 1 双 · ¥258', '预定 0 双 · ¥0', '换货 0 双 · ¥0']);
+  await expect(page.locator('[data-volume-row="undelivered"] .sq-volume-subitem')).toHaveCount(2);
+  await expect(page.locator('[data-volume-row="returns"] .sq-volume-subitem')).toHaveCount(1);
+  const subBoxes = await deliveredSubs.evaluateAll((nodes) => nodes.map((node) => { const box = node.getBoundingClientRect(); return { x: box.x, y: box.y, right: box.right }; }));
+  expect(subBoxes[1].y).toBeGreaterThan(subBoxes[0].y + 2);
+  expect(subBoxes[2].y).toBeGreaterThan(subBoxes[1].y + 2);
+  for (const box of subBoxes) expect(Math.abs(box.x - subBoxes[0].x)).toBeLessThan(2);
+  const subValues = await page.locator('[data-volume-row="delivered"] .sq-volume-subvalue').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().right));
+  expect(Math.max(...subValues) - Math.min(...subValues)).toBeLessThan(2);
   await page.locator('[data-sq-tab="details"]').click();
   await expect(page.getByRole('heading', { name: '销售明细' })).toBeVisible();
   await expect(page.getByText('XSD-20261122-0003')).toBeVisible();

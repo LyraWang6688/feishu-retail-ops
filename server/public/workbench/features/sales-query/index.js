@@ -49,9 +49,11 @@ function afterSalesDetailHtml(rows) {
 
 const TABS = Array.isArray(PAGE.texts.tabs) ? PAGE.texts.tabs : [];
 
-const volumeSubItemHtml = (label, item) => '<span class="sq-volume-subitem">'
-  + escapeHtml(label) + ' ' + (Number(item?.count) || 0) + ' 双 · ' + escapeHtml(amountText(Number(item?.amount) || 0))
-  + '</span>';
+// 2026-12-18（业务负责人）：每个小类各占一行（左标签 / 右数量·金额），不再横排挤在一行。
+const volumeSubItemHtml = (label, item) => '<div class="sq-volume-subitem">'
+  + '<span class="sq-volume-subname">' + escapeHtml(label) + '</span> '
+  + '<span class="sq-volume-subvalue">' + (Number(item?.count) || 0) + ' 双 · ' + escapeHtml(amountText(Number(item?.amount) || 0)) + '</span>'
+  + '</div>';
 
 function methodsHtml(methods) {
   if (!methods.length) return `<p class="sq-empty">${escapeHtml(PAGE.texts.empty)}</p>`;
