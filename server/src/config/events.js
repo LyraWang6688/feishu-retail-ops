@@ -73,6 +73,7 @@ const EVENTS = Object.freeze([
   'feishu.write.applied',
   'feishu.write.failed',
   'feishu.write.retry',
+  'field.shortcut.resolve.failed',
   'group.scan.viewed',
   'hm.bamamei.online',
   'http.request.completed',

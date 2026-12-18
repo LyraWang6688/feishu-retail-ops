@@ -1,0 +1,20 @@
+{
+  "name": "multi-table-link-field-shortcut",
+  "version": "1.0.0",
+  "private": true,
+  "description": "飞书多维表格字段捷径：从多张目标数据表解析关联记录，支持全部/指定记录与单选/多选",
+  "scripts": {
+    "build": "lark-base-open-cli build:field",
+    "pack": "lark-base-open-cli pack:field",
+    "start": "lark-base-open-cli start:field",
+    "dev": "lark-base-open-cli dev:field",
+    "test": "npm run build && node --test test/field-shortcut.test.cjs"
+  },
+  "dependencies": {
+    "@lark-base-open/faas-sdk": "1.0.1-alpha.8"
+  },
+  "devDependencies": {
+    "@lark-base-open/cli": "1.0.1-alpha.11",
+    "normalize-path": "^3.0.0"
+  }
+}
