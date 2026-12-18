@@ -13,17 +13,47 @@ const path = require('node:path');
 const { createSalesVoucherService } = require('./salesVoucherService');
 const { renderSalesVoucherPdf } = require('./salesVoucherArtifactService');
 const { logInfo, logWarn } = require('../utils/logger');
+const { mirrorRefreshRecord } = require('./mirror/writeThrough');
 const { SALES_VOUCHER_ATTACHMENT } = require('../config/salesVoucherPrint');
 
 const voucherAttachmentFileName = (orderNo = '') => SALES_VOUCHER_ATTACHMENT.fileNamePrefix + String(orderNo || '').trim() + '.png';
+const hasPendingLookup = (voucher) => (voucher?.items || []).some((item) => {
+  const code = String(item?.code || '').trim();
+  return !code || code === '—';
+});
+const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const createSalesVoucherAttachmentService = ({ gateway, render = renderSalesVoucherPdf, loadVoucher = null } = {}) => {
+const createSalesVoucherAttachmentService = ({
+  gateway, render = renderSalesVoucherPdf, loadVoucher = null,
+  refreshLookup = mirrorRefreshRecord, now = () => Date.now(),
+  sleep = sleepMs, lookupTimeoutMs = SALES_VOUCHER_ATTACHMENT.lookupReadyTimeoutMs,
+  lookupPollMs = SALES_VOUCHER_ATTACHMENT.lookupReadyPollMs,
+} = {}) => {
   if (!gateway) throw new Error('SalesVoucherAttachmentService requires gateway');
   const reader = createSalesVoucherService({ gateway });
   const load = loadVoucher || ((query) => reader.loadVoucher(query));
 
+  // 刚成功时 Lookup（货号/品类/颜色）可能还没算完，镜像里读到空货号 → 会写出「—」快照。
+  // 用 mirrorRefreshRecord direct fresh 回读明细，等货号出来后再生 PNG；超时不写错凭证。
+  const loadWhenLookupReady = async (query) => {
+    let voucher = await load(query);
+    if (!hasPendingLookup(voucher)) return voucher;
+    const deadline = now() + Number(lookupTimeoutMs);
+    while (hasPendingLookup(voucher) && now() < deadline) {
+      const detailIds = [...new Set((voucher.items || [])
+        .filter((item) => { const code = String(item?.code || '').trim(); return !code || code === '—'; })
+        .map((item) => item.detailRecordId).filter(Boolean))];
+      if (!detailIds.length) break;
+      for (const detailId of detailIds) await refreshLookup(gateway, 'salesDetail', detailId);
+      await sleep(Number(lookupPollMs) || 0);
+      voucher = await load(query);
+    }
+    if (hasPendingLookup(voucher)) throw new Error(SALES_VOUCHER_ATTACHMENT.lookupNotReadyMessage);
+    return voucher;
+  };
+
   const writeVoucherAttachment = async ({ recordId = '', orderNo = '', correlation = {} } = {}) => {
-    const voucher = await load(recordId ? { recordId } : { orderNo });
+    const voucher = await loadWhenLookupReady(recordId ? { recordId } : { orderNo });
     const rid = String(voucher?.recordId || recordId || '').trim();
     const order = String(voucher?.orderNo || orderNo || '').trim();
     if (!rid) throw new Error('销售凭证附件缺少销售主表 record_id');

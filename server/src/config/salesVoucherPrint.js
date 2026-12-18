@@ -61,24 +61,30 @@ const SALES_VOUCHER_PRINT = Object.freeze({
   }),
 });
 
-// 2026-12-18：同一份版式，输出层只换颜色。纸质=黑白；电子单据+销售主表「销售凭证」附件=彩色。
-// 只改 palette tokens（不改 fontSize / 坐标 / 文案 / 版式）。
+// 2026-12-18：同一份版式，纸质=黑白、digital=彩色。
+// digital 同时用自己的一套上下留白：顶部 3mm（不再贴顶），底部安全区 3mm（不再留 24.2mm 切纸空白）。
+// 纸质 print 的 0.2mm / 24.2mm 是此前按 80mm 连续卷纸样张实测调过的，保持不动。
 const SALES_VOUCHER_THEMES = Object.freeze({
   print: Object.freeze({
     background: '#fff', title: '#000', caption: '#333', ink: '#000', secondary: '#333', faint: '#555',
     rule: '#000', ruleSoft: '#777', chipBg: '#fff', chipBorder: '#000', chipInk: '#000', amount: '#000',
     giftBg: '#fff', giftBorder: '#000', giftLabelBg: '#000', giftLabelInk: '#fff', fine: '#333',
+    layout: Object.freeze({ paddingTopMm: 0.2, bottomSafetyMm: 24.2 }),
   }),
   digital: Object.freeze({
     background: '#f7faff', title: '#0f3b7a', caption: '#4b70a7', ink: '#162a45', secondary: '#465d78', faint: '#5f7691',
     rule: '#1c3d78', ruleSoft: '#b3c8df', chipBg: '#eaf3ff', chipBorder: '#a6c2e8', chipInk: '#2559b4', amount: '#0c49a1',
-    giftBg: '#fff8e8', giftBorder: '#ecd6a4', giftLabelBg: '#f4d68d', giftLabelInk: '#5e460f', fine: '#5f7590',
+    giftBg: '#f4f7fb', giftBorder: '#cfdbea', giftLabelBg: '#e6eefb', giftLabelInk: '#36577f', fine: '#5f7590',
+    layout: Object.freeze({ paddingTopMm: 3, bottomSafetyMm: 3 }),
   }),
 });
 
 const SALES_VOUCHER_ATTACHMENT = Object.freeze({
   fileNamePrefix: '销售凭证_',
   uploadOperation: '上传销售凭证附件',
+  lookupReadyTimeoutMs: 10000,
+  lookupReadyPollMs: 1000,
+  lookupNotReadyMessage: '销售凭证商品货号（Lookup）尚未计算完成，暂不写入凭证附件',
 });
 
 const SALES_VOUCHER_FIELDS = Object.freeze({
