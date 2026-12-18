@@ -216,3 +216,37 @@ test('AC-PAIR-AUDIT 手工调整写入带 inventoryManual 审计关联键', asyn
   assert.equal(update.options.correlation.task_id, 'req-audit');
   assert.equal(ledger.options.correlation.audit_domain, 'inventoryManual');
 });
+
+test('AC-PAIR-MIRROR 手工新增库存后要补刷镜像：带上新增 liveInventory id，补不齐就不能算成功', async () => {
+  const make = () => fakeInventory({ counts: [] });
+  const inventory = make();
+  const origApplyChange = inventory.applyChange;
+  inventory.applyChange = async (input) => {
+    await origApplyChange(input);
+    return { liveRecordIds: ['new-live-1'] };
+  };
+  const refreshCalls = [];
+  const service = new InventoryPairAdjustmentService({
+    inventory,
+    refreshLiveInventoryMirror: async (...args) => { refreshCalls.push(args); },
+  });
+  await service.adjustPairs({
+    productRecordId: 'p1', requestId: 'req-mirror',
+    rows: [{ size: 44, state: '门盒', quantity: 1 }],
+  });
+  assert.equal(refreshCalls.length, 1, '有新增库存就必须补刷一次');
+  assert.equal(refreshCalls[0][0], inventory.gateway);
+  assert.deepEqual(refreshCalls[0][1], [{ liveRecordIds: ['new-live-1'] }]);
+
+  const failInventory = make();
+  failInventory.applyChange = async () => ({ liveRecordIds: ['new-live-1'] });
+  const failingService = new InventoryPairAdjustmentService({
+    inventory: failInventory,
+    refreshLiveInventoryMirror: async () => { throw new Error('实时库存镜像回读不完整：1 条缺少库存键/recordID'); },
+  });
+  await assert.rejects(
+    () => failingService.adjustPairs({ productRecordId: 'p1', requestId: 'req-mirror-fail', rows: [{ size: 44, state: '门盒', quantity: 1 }] }),
+    /实时库存镜像回读不完整/,
+    '镜像没补齐必须抛错，异步任务不能算成功',
+  );
+});
