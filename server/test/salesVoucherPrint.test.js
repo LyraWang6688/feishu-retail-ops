@@ -295,3 +295,13 @@ test('SV8 接口：带工作台身份 /electronic 返回可解码 PNG+PDF，/job
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('SV9 电子单据分享文案：转发客户；微信 / 企业微信都可选，不再写死企业微信', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../public/workbench/features/sales-voucher/index.js'), 'utf8');
+  assert.match(src, /sendCustomer: '转发客户'/);
+  assert.match(src, /电子单据已生成。点「转发客户」会打开系统分享，请选择微信 \/ 企业微信和要发送的顾客。/);
+  assert.match(src, /已打开分享菜单，请选择微信 \/ 企业微信并发送给顾客。/);
+  assert.match(src, /生成电子销售凭证，转发给顾客/);
+  assert.equal(src.includes('通过企业微信发送'), false, '按钮不再写死企业微信');
+  assert.equal(src.includes('请选择企业微信并发送给顾客'), false);
+});
