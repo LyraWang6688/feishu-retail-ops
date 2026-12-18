@@ -1,0 +1,253 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const sharp = require('sharp');
+
+const {
+  createSalesVoucherService, buildSalesVoucherView, receivedAmountOf,
+} = require('../src/services/salesVoucherService');
+const { renderSalesVoucher, renderSalesVoucherPdf } = require('../src/services/salesVoucherArtifactService');
+const { normalizeRequest, requestKeyOf, createLabelPrintQueueService } = require('../src/services/labelPrintQueueService');
+const { LabelPrintJobStore } = require('../src/infrastructure/labelPrintJobStore');
+const { LABEL_PRINT_QUEUE } = require('../src/config/labelPrintQueue');
+
+const t = (value) => ({ text: value, type: 'text' });
+const ms = (iso) => Date.parse(iso);
+
+function sampleRows() {
+  const entry = { record_id: 'rec_entry', fields: {
+    '销售单号': 'XSD-20261217-0007',
+    '录单日': ms('2026-12-17T18:48:51+08:00'),
+    '录单人': [{ name: '赵瑞玲' }],
+    '销售明细': [{ record_ids: ['rec_d1', 'rec_d2'], type: 'text' }],
+    '收款明细': [{ record_ids: ['rec_p1'], type: 'text' }],
+    '赠品说明': '棉垫×1、布垫×1', '配品': '', '配品总额': '0', '总金额': 460, '待收款': 0,
+  } };
+  const details = [
+    { record_id: 'rec_d1', fields: {
+      '货号': [t('76227A')], '品类': [t('休闲棉鞋')], '颜色': [t('黑色')], '尺码': [t('42')],
+      '实收金额': '211', '销售单价': [219], '交易类型': [t('现货')], '履约状态': '已交付',
+      '交付日': ms('2026-12-17T18:49:10.252+08:00'),
+    } },
+    { record_id: 'rec_d2', fields: {
+      '货号': [t('K86661')], '品类': [t('单鞋')], '颜色': [t('白蓝')], '尺码': [t('43')],
+      '实收金额': '249', '销售单价': [249], '交易类型': [t('现货')], '履约状态': '已交付',
+      '交付日': ms('2026-12-17T18:49:10.252+08:00'),
+    } },
+  ];
+  const payments = [{ record_id: 'rec_p1', fields: {
+    '支付方式': [{ text: '微信扫码' }], '钱款状态': '已收款', '收支方向': '收入',
+    '交易金额': '460', '收付日': ms('2026-12-17T18:49:06.378+08:00'),
+  } }];
+  const detailsById = new Map(details.map((r) => [r.record_id, r]));
+  const paymentsById = new Map(payments.map((r) => [r.record_id, r]));
+  return { entry, details, payments, detailsById, paymentsById };
+}
+
+test('SV1 销售凭证视图：原样读取 0007 的明细/赠品/收款与实收', () => {
+  const { entry, detailsById, paymentsById } = sampleRows();
+  const v = buildSalesVoucherView(entry, detailsById, paymentsById);
+  assert.equal(v.orderNo, 'XSD-20261217-0007');
+  assert.equal(v.recordedAtText, '2026-12-17 18:48:51');
+  assert.equal(v.deliveryText, '2026-12-17 18:49:10');
+  assert.equal(v.recorder, '赵瑞玲');
+  assert.equal(v.itemCount, 2);
+  assert.equal(v.items[0].code, '76227A');
+  assert.equal(v.items[0].actualAmount, 211);
+  assert.equal(v.items[0].listPrice, 219);
+  assert.equal(v.giftText, '棉垫×1、布垫×1');
+  assert.equal(v.receivedAmount, 460);
+  assert.equal(v.dueAmount, 0);
+  assert.equal(v.payments[0].receivedAtText, '2026-12-17 18:49:06');
+});
+
+test('SV2 售后退/换货的旧明细不进商品明细；换货新行有效；实收扣退款口径与已回填一致', () => {
+  const { entry, detailsById, paymentsById } = sampleRows();
+  detailsById.get('rec_d2').fields['履约状态'] = '已换货';
+  detailsById.get('rec_d1').fields['履约状态'] = '已退货';
+  const vAfterReturn = buildSalesVoucherView(entry, detailsById, paymentsById);
+  assert.equal(vAfterReturn.itemCount, 0, '原已退货/已换货明细不计入当前商品');
+  const d3 = { record_id: 'rec_d3', fields: { ...detailsById.get('rec_d2').fields, '交易类型': [t('换货')], '履约状态': '已交付' } };
+  detailsById.set('rec_d3', d3);
+  entry.fields['销售明细'] = [{ record_ids: ['rec_d1', 'rec_d2', 'rec_d3'], type: 'text' }];
+  const v = buildSalesVoucherView(entry, detailsById, paymentsById);
+  assert.equal(v.itemCount, 1, '换货新行（已交付）才是当前有效商品');
+  assert.equal(v.items[0].tradeType, '换货');
+  assert.equal(receivedAmountOf([
+    { status: '已收款', amount: 100 }, { status: '已抵扣', amount: 50 }, { status: '已退款', amount: 30 },
+  ]), 120);
+});
+
+test('SV3 80mm 渲染：单页 PDF / 宽 80mm / 高 169.3mm / 203dpi PNG / 无顶部粗横线', async () => {
+  const { entry, detailsById, paymentsById } = sampleRows();
+  const voucher = buildSalesVoucherView(entry, detailsById, paymentsById);
+  const rendered = renderSalesVoucher({ voucher });
+  const firstLine = rendered.svg.indexOf('<line');
+  const title = rendered.svg.indexOf('>销售凭证<');
+  assert.ok(title > 0 && (firstLine < 0 || title < firstLine), '第一块必须是「销售凭证」而不是顶部横线');
+  assert.equal(/stroke-width="0\.7".*\/>/.test(rendered.svg), false, '不能有 0.7mm 顶部粗横线');
+  for (const m of rendered.svg.matchAll(/stroke-width="([0-9.]+)"/g)) {
+    assert.ok(Number(m[1]) <= 0.3, '分隔线不能再用 0.45/0.7mm 粗线');
+  }
+  assert.match(rendered.svg, /销售凭证/);
+  assert.match(rendered.svg, /邯美皮鞋/);
+  assert.match(rendered.svg, /76227A/);
+  assert.match(rendered.svg, /微信扫码/);
+  assert.match(rendered.svg, /已收 ¥460\.00/);
+  assert.equal(rendered.pageInfo.widthMm, 80);
+  assert.equal(rendered.pageInfo.heightMm, 169.3);
+
+  const out = await renderSalesVoucherPdf({ voucher });
+  assert.equal(out.meta.page_count, 1);
+  assert.equal(out.meta.width_mm, 80);
+  assert.equal(out.meta.height_mm, 169.3);
+  assert.match(out.pdf.toString('latin1'), /\/MediaBox \[0 0 226\.7717 479\.9055\]/);
+  assert.equal((out.pdf.toString('latin1').match(/\/Type \/Page[^s]/g) || []).length, 1);
+  const png = await sharp(out.pngFirst).metadata();
+  assert.equal(png.width, 639);
+  assert.equal(png.height, 1353);
+});
+
+test('SV4 4 双商品 + 配品/退款的长单：页面高度自动超过 169.3mm 但不超过 300mm', () => {
+  const { entry, detailsById, paymentsById } = sampleRows();
+  const voucher = buildSalesVoucherView(entry, detailsById, paymentsById);
+  const four = { ...voucher, itemCount: 4, items: [...voucher.items, ...voucher.items] };
+  const r = renderSalesVoucher({ voucher: four });
+  assert.ok(r.pageInfo.heightMm > 169.3 && r.pageInfo.heightMm <= 300);
+});
+
+test('SV5 voucher 请求/指纹：不污染 single/group；同一单去重、again 强制新任务、不写标签请求表', async () => {
+  const { entry, detailsById, paymentsById } = sampleRows();
+  const voucher = buildSalesVoucherView(entry, detailsById, paymentsById);
+  assert.deepEqual(normalizeRequest({ mode: 'voucher', recordId: 'rec_entry' }), { mode: 'voucher', recordId: 'rec_entry' });
+  assert.equal(requestKeyOf({ mode: 'voucher', recordId: 'rec_entry' }), 'voucher|rec_entry');
+  assert.equal(requestKeyOf({ mode: 'single', recordId: 'rec_entry' }), 'single|record:rec_entry');
+  assert.throws(() => normalizeRequest({ mode: 'voucher' }), /缺少销售单号/);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sales-voucher-queue-test-'));
+  try {
+    const store = new LabelPrintJobStore({ dir, artifactsDir: path.join(dir, 'artifacts') });
+    let logged = 0;
+    const queue = createLabelPrintQueueService({
+      store,
+      labelPrint: {},
+      config: { ...LABEL_PRINT_QUEUE, storeDir: dir },
+      salesVoucher: { loadVoucher: async () => voucher, renderVoucher: renderSalesVoucherPdf },
+      requestLog: { record: async () => { logged += 1; } },
+    });
+    const r1 = await queue.enqueueVoucher({ orderNo: voucher.orderNo, actor: 'ou_test' });
+    assert.equal(r1.reused, undefined);
+    const job = await queue.getJob(r1.job_id);
+    assert.equal(job.source, 'voucher');
+    assert.equal(job.request.mode, 'voucher');
+    assert.equal(job.total_labels, 1);
+    assert.deepEqual(job.numbers, [voucher.orderNo]);
+    assert.equal(job.artifact.width_mm, 80);
+    assert.equal(job.artifact.page_count, 1);
+    assert.equal(fs.existsSync(queue.artifactPath(job.artifact.pdf)), true);
+    assert.equal(logged, 0, '销售凭证不写「标签打印」请求表');
+    const reused = await queue.enqueueVoucher({ orderNo: voucher.orderNo, actor: 'ou_test' });
+    assert.equal(reused.reused, true);
+    const again = await queue.enqueueVoucher({ orderNo: voucher.orderNo, actor: 'ou_test', again: true });
+    assert.notEqual(again.job_id, r1.job_id);
+    const claimed = await queue.claimNext({ deviceId: 'store-pc' });
+    assert.equal(claimed.request.mode, 'voucher');
+    const ack = await queue.ack({ jobId: r1.job_id, status: 'done', deviceId: 'store-pc' });
+    assert.equal(ack.job.status, 'done');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('SV6 列表：按日期筛 + 按单号搜索；不重写 sales query', async () => {
+  const { entry, detailsById, paymentsById } = sampleRows();
+  const fakeGateway = { listAll: async (key) => key === 'salesEntry' ? [entry] : key === 'salesDetail' ? [...detailsById.values()] : [...paymentsById.values()] };
+  const svc = createSalesVoucherService({ gateway: fakeGateway, now: () => ms('2026-12-18T09:00:00+08:00') });
+  const day = await svc.listOrders({ date: '2026-12-17' });
+  assert.equal(day.total, 1);
+  assert.equal(day.orders[0].orderNo, 'XSD-20261217-0007');
+  const query = await svc.listOrders({ q: '0007' });
+  assert.equal(query.total, 1);
+  const none = await svc.listOrders({ date: '2026-12-16' });
+  assert.equal(none.total, 0);
+});
+
+test('SV7 入口：销售凭证卡从占位变成真实链接，二维码标签三入口仍在', () => {
+  const domains = fs.readFileSync(path.join(__dirname, '../public/workbench/config/domains.js'), 'utf8');
+  const block = domains.slice(domains.indexOf("id: 'product-labels'"), domains.indexOf("id: 'product-personnel'"));
+  assert.match(block, /title: '标签二维码'/);
+  assert.match(block, /actions: \[/);
+  assert.match(block, /title: '扫码打印'/);
+  assert.match(block, /href: '\/workbench\/label-print\.html\?scan=1'/);
+  assert.match(block, /title: '批量打印'/);
+  assert.match(block, /title: '货品组打印'/);
+  assert.match(block, /title: '纸质单据'/);
+  assert.match(block, /href: '\/workbench\/sales-voucher\.html\?mode=paper'/);
+  assert.match(block, /title: '电子单据'/);
+  assert.match(block, /href: '\/workbench\/sales-voucher\.html\?mode=electronic'/);
+  assert.equal(/sales-voucher[^\n]*placeholder: true/.test(block), false);
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/workbench/standalone.js'), 'utf8'), /'sales-voucher-print': \(\) => createSalesVoucherModule\(\)/);
+});
+
+test('SV8 接口：带工作台身份 /electronic 返回可解码 PNG+PDF，/jobs 仍走 voucher 打印队列', async () => {
+  process.env.LARK_WEB_AUTH_ENABLED = 'true';
+  process.env.LARK_WEB_SESSION_SECRET = 'sales_voucher_route_test_secret';
+  process.env.LARK_AGENT_APP_ID = process.env.LARK_AGENT_APP_ID || 'cli_test_app';
+  process.env.LARK_AGENT_APP_SECRET = process.env.LARK_AGENT_APP_SECRET || 'test_secret';
+  delete process.env.WORKBENCH_ALLOWED_OPEN_IDS;
+  const express = require('express');
+  const crypto = require('node:crypto');
+  const { createSalesVoucherPrintRouter } = require('../src/routes/salesVoucherPrint');
+  const { entry, detailsById, paymentsById } = sampleRows();
+  const voucher = buildSalesVoucherView(entry, detailsById, paymentsById);
+  let sent = null;
+  const queue = {
+    enqueueVoucher: async (input) => { sent = input; return { job_id: 'job-voucher', numbers: [input.orderNo], total_labels: 1 }; },
+    status: async () => ({ online: true, last_seen_at: '', seconds_since_seen: 0, counts: {} }),
+  };
+  const reader = { listOrders: async () => ({ date: '', q: '', total: 0, orders: [] }), loadVoucher: async () => voucher };
+  const app = express();
+  app.use(express.json());
+  app.use('/api/workbench/sales-voucher', createSalesVoucherPrintRouter({ salesVoucher: reader, queue }));
+  const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  server.keepAliveTimeout = 1;
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const payload = Buffer.from(JSON.stringify({ open_id: 'ou_test_user', name: '测试用户', exp: Date.now() + 3600 * 1000 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', process.env.LARK_WEB_SESSION_SECRET).update(payload).digest('base64url');
+  const cookie = 'workbench_session=' + payload + '.' + sig;
+  try {
+    const er = await fetch(base + '/api/workbench/sales-voucher/electronic', {
+      method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ orderNo: voucher.orderNo }),
+    });
+    const eb = await er.json();
+    assert.equal(er.status, 200);
+    assert.equal(eb.success, true);
+    assert.equal(eb.order_no, voucher.orderNo);
+    assert.equal(eb.filename, '销售凭证_' + voucher.orderNo + '.png');
+    const png = Buffer.from(eb.png_base64, 'base64');
+    const pdf = Buffer.from(eb.pdf_base64, 'base64');
+    assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG');
+    assert.equal(pdf.subarray(0, 4).toString('ascii'), '%PDF');
+    assert.ok(png.length > 10000 && pdf.length > 10000);
+    assert.equal(eb.width_mm, 80);
+    const jr = await fetch(base + '/api/workbench/sales-voucher/jobs', {
+      method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ recordId: 'rec_entry', orderNo: voucher.orderNo, submit_key: 'sv-routes-1', again: true }),
+    });
+    const jb = await jr.json();
+    assert.equal(jr.status, 200);
+    assert.equal(jb.success, true);
+    assert.equal(jb.job_id, 'job-voucher');
+    assert.equal(sent.orderNo, voucher.orderNo);
+    assert.equal(sent.again, true);
+    assert.equal(sent.actor, 'ou_test_user');
+    assert.equal(jb.status.online, true);
+  } finally {
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

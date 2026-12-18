@@ -189,13 +189,24 @@ export const DOMAIN_TABS = [
         //      也退了；2026-11-12 再加一层：一级「标签二维码 / 销售凭证」，标签二维码下才是扫码打印 · 批量打印。
         //   ⚠️ 旧的筛选批量页 / 编号选择器 / `targetTemplate` 都已物理删除，不再有表单入口。
         kind: 'label-print',
-        // 四张独立卡：扫码打印 / 批量打印 / 货品组打印 / 销售凭证（占位）。
+        // 2026-12-18：三个标签入口收进一张「标签二维码」卡（三个按钮）；销售凭证卡 = 纸质单据 / 电子单据两个按钮。
         // 标签主体由后端按「货品组非空 → group，打印货号非空 → product」决定。
         cards: [
-          { id: 'label-scan', icon: '📷', title: '扫码打印', href: '/workbench/label-print.html?scan=1' },
-          { id: 'label-batch', icon: '🖨️', title: '批量打印', href: LABEL_BATCH_FORM_URL },
-          { id: 'label-group', icon: '🏷️', title: '货品组打印', href: LABEL_GROUP_FORM_URL },
-          { id: 'sales-voucher', icon: '🧾', title: '销售凭证', placeholder: true },
+          {
+            id: 'label-qr', icon: '🏷️', title: '标签二维码',
+            actions: [
+              { id: 'label-scan', title: '扫码打印', href: '/workbench/label-print.html?scan=1' },
+              { id: 'label-batch', title: '批量打印', href: LABEL_BATCH_FORM_URL },
+              { id: 'label-group', title: '货品组打印', href: LABEL_GROUP_FORM_URL },
+            ],
+          },
+          {
+            id: 'sales-voucher', icon: '🧾', title: '销售凭证',
+            actions: [
+              { id: 'sales-voucher-paper', title: '纸质单据', href: '/workbench/sales-voucher.html?mode=paper' },
+              { id: 'sales-voucher-electronic', title: '电子单据', href: '/workbench/sales-voucher.html?mode=electronic' },
+            ],
+          },
         ],
       },
       {

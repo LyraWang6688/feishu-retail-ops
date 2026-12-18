@@ -1,6 +1,7 @@
 import { requireFeishuAuth, showLoginButton } from './core/auth.js';
 import { describeError, showPageError } from './core/ui.js';
 import { createLabelPrintModule } from './features/labels/index.js';
+import { createSalesVoucherModule } from './features/sales-voucher/index.js';
 import { createSalesDailyCashModule } from './features/sales-daily-cash/index.js';
 import { createAccessorySaleModule } from './features/accessory-sale/index.js';
 import { createSalesDraftsModule } from './features/sales-drafts/index.js';
@@ -24,6 +25,7 @@ import { SALES_DAILY_CASH_TEXTS } from './config/salesDailyCash.js';
 // ⚠️ 留下来的就是**这两个**独立页；两个都**保留**（她要的）。
 const factories = {
   'label-print': () => createLabelPrintModule(),
+  'sales-voucher-print': () => createSalesVoucherModule(),
   'sales-daily-cash': () => createSalesDailyCashModule(),
   'accessory-sale': () => createAccessorySaleModule(),
   'sales-drafts': () => createSalesDraftsModule(),

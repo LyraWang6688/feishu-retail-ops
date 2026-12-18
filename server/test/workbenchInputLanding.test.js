@@ -284,6 +284,21 @@ const CHAINS = Object.freeze({
     service: 'src/services/inventoryPrintIntentService.js', serviceKey: /print_intent/,
     externalLanding: [{ tableName: '本地异步 job 文件（data/async_jobs）', column: 'print_intent / print_job_id' }],
   },
+
+  // 2026-12-18：销售凭证打印（80mm 连续卷纸）→ 只入本地打印队列，不写业务表。
+  "API + '/jobs'": {
+    fe: 'features/sales-voucher/index.js', feKey: "api.post(API + '/jobs'",
+    route: 'src/routes/salesVoucherPrint.js', routeKey: /router\.post\('\/jobs'/,
+    service: 'src/services/labelPrintQueueService.js', serviceKey: /enqueueVoucher/,
+    externalLanding: [{ tableName: '本地打印队列（server/data/label_print_jobs）', column: 'request (mode=voucher) / artifact.pdf' }],
+  },
+  // 2026-12-18：电子单据只是把凭证渲染成 PNG/PDF 交系统分享（企业微信），不写业务表。
+  "API + '/electronic'": {
+    fe: 'features/sales-voucher/index.js', feKey: "api.post(API + '/electronic'",
+    route: 'src/routes/salesVoucherPrint.js', routeKey: /router\.post\('\/electronic'/,
+    service: 'src/services/salesVoucherArtifactService.js', serviceKey: /renderSalesVoucherPdf/,
+    externalLanding: [{ tableName: '电子单据（前端系统分享 → 企业微信）', column: '不写表；生成凭证 PNG / PDF' }],
+  },
 });
 
 /**
