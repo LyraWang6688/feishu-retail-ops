@@ -195,8 +195,8 @@ ${submitKey ? `<input type="hidden" name="${escapeHtml(fields.submitKey || 'subm
 ${salesEntryRecordId ? `<input type="hidden" name="sales_entry_record_id" value="${escapeHtml(salesEntryRecordId)}">` : ''}
 ${reused ? '<input type="hidden" name="reused" value="1">' : ''}
 ${paymentFieldsHtml}
-<button type="button" class="btn" data-save-draft data-draft-step="payment" data-draft-saved="${escapeHtml(SALES_DRAFT.texts.saved)}" data-draft-failed="${escapeHtml(SALES_DRAFT.texts.failed)}">${escapeHtml(SALES_DRAFT.texts.save)}</button><span class="hint" data-draft-status></span>
 <button type="submit" class="btn btn--primary" data-tap-target="${escapeHtml(step.payAction || '')}"${submitFeedbackAttrs(write)} data-submit-feedback="${escapeHtml(submitSubmittingText(write))}" data-submitting-elapsed="${escapeHtml(submitSubmittingElapsedText(write))}">${escapeHtml(step.payButton || '')}</button>
+<button type="button" class="btn" data-save-draft data-draft-step="payment" data-draft-saved="${escapeHtml(SALES_DRAFT.texts.saved)}" data-draft-failed="${escapeHtml(SALES_DRAFT.texts.failed)}">${escapeHtml(SALES_DRAFT.texts.save)}</button><span class="hint" data-draft-status></span>
 </form>`
     : `<div class="payment-step">${paymentFieldsHtml}</div>`;
   // ⭐ 2026-10-19 业务负责人：标题和金额**同一行**（「总金额 ￥99」）；资金页**不显示销售单号**
