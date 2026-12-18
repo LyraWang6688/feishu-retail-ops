@@ -16,9 +16,13 @@ const { V1BitableGateway } = require('../services/v1BitableGateway');
 const { SALES_VOUCHER_PRINT } = require('../config/salesVoucherPrint');
 const { renderSalesVoucherPdf } = require('../services/salesVoucherArtifactService');
 const { logError } = require('../utils/logger');
+const { createRateLimit } = require('../middleware/security');
+const { SECURITY } = require('../config/security');
 
 const createSalesVoucherPrintRouter = (options = {}) => {
   const router = express.Router();
+  // CodeQL js/missing-rate-limiting：与扫码页共用同一套内存滑动窗口限流器。
+  router.use(createRateLimit({ max: SECURITY.rateLimit.scanMax, name: 'workbench_sales_voucher' }));
   router.use(requireWorkbenchAccess);
 
   let readerInstance = options.salesVoucher || null;
