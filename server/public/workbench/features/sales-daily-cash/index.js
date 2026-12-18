@@ -48,7 +48,7 @@ export function createSalesDailyCashModule() {
         ${referenceHtml}
         <div class="dc-input-row">
           <label class="dc-field">${escapeHtml(T.openingLabel)}
-            <input data-dc-opening type="number" inputmode="decimal" min="0" step="0.01" value="${hasRecord ? escapeHtml(String(record.opening_amount)) : ''}" placeholder="0.00">
+            <input data-dc-opening type="number" inputmode="decimal" min="0" step="0.01" value="${hasRecord ? escapeHtml(String(record.opening_amount)) : ''}">
           </label>
           <button class="dc-btn" type="button" data-dc-save-opening${hasRecord ? ' disabled' : ''}>${escapeHtml(hasRecord ? T.openingSaved : T.saveOpening)}</button>
         </div>
@@ -59,7 +59,7 @@ export function createSalesDailyCashModule() {
         <div class="dc-card-head"><h2>${escapeHtml(T.withdrawalTitle)}</h2></div>
         <div class="dc-input-row">
           <label class="dc-field">${escapeHtml(T.withdrawalLabel)}
-            <input data-dc-withdrawal type="number" inputmode="decimal" min="0" step="0.01" value="${hasRecord ? escapeHtml(String(record.withdrawal_amount)) : ''}" placeholder="0.00">
+            <input data-dc-withdrawal type="number" inputmode="decimal" min="0" step="0.01" value="${withdrawalSaved ? escapeHtml(String(record.withdrawal_amount)) : ''}">
           </label>
           <button class="dc-btn" type="button" data-dc-save-withdrawal${withdrawalSaved ? ' disabled' : ''}>${escapeHtml(withdrawalSaved ? T.withdrawalSaved : T.saveWithdrawal)}</button>
         </div>
