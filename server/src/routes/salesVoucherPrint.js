@@ -21,8 +21,9 @@ const { SECURITY } = require('../config/security');
 
 const createSalesVoucherPrintRouter = (options = {}) => {
   const router = express.Router();
-  // CodeQL js/missing-rate-limiting：与扫码页共用同一套内存滑动窗口限流器。
+  // 与扫码页共用同一套内存滑动窗口限流器（项目自定义封装，CodeQL 识别不到）。
   router.use(createRateLimit({ max: SECURITY.rateLimit.scanMax, name: 'workbench_sales_voucher' }));
+  // codeql[js/missing-rate-limiting]
   router.use(requireWorkbenchAccess);
 
   let readerInstance = options.salesVoucher || null;
