@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { statusOf, summarize } = require('../src/services/acceptanceDocumentImageService');
+const { statusOf, summarize, sizeLabelOf } = require('../src/services/acceptanceDocumentImageService');
 const { renderAcceptanceDocumentPng } = require('../src/services/acceptanceDocumentImageService');
 
 test('验收单渲染口径：一致 / 未到货 / 多到货 / 自定义', async () => {
@@ -20,6 +20,11 @@ test('验收单渲染口径：一致 / 未到货 / 多到货 / 自定义', async
     { key: 'extra', expected: 0, actual: 0, extra: 1 },
   ]);
   assert.deepEqual(summarize(rows), { expected: 5, actual: 4, extra: 2 });
+});
+
+test('验收单尺码列：自定义尺码显示真实尺码数字（43 不再被「自定义尺码」文案盖掉）', () => {
+  assert.equal(sizeLabelOf({ size: 43, custom: true }), '43');
+  assert.equal(sizeLabelOf({ size: 41, custom: false }), '41');
 });
 
 test('验收单渲染：生成 PNG 且包含标题/供应商/批次', async () => {

@@ -43,12 +43,16 @@ test('快递费：写 费用类型=快递费、金额整数、关联采购=批�
   const [kind, tableKey, payload] = calls[1];
   assert.equal(kind, 'create');
   assert.equal(tableKey, 'expenseLedger');
-  assert.deepEqual(payload[F().type], [EXPRESS_FEE_EXPENSE_TYPE_RECORD_ID]);
-  assert.equal(payload[F().amount], 23);
-  assert.deepEqual(payload[F().purchaseBatch], ['rec_batch']);
-  assert.ok(Array.isArray(payload[F().operator]) && payload[F().operator].length === 1);
-  for (const key of [F().feeDate, F().paymentMethod, F().note, F().salesEntry]) {
+  // gateway.create 要语义键；中文列名只用于 listAll 读回来的 fields
+  assert.deepEqual(payload.type, [EXPRESS_FEE_EXPENSE_TYPE_RECORD_ID]);
+  assert.equal(payload.amount, 23);
+  assert.deepEqual(payload.purchaseBatch, ['rec_batch']);
+  assert.ok(Array.isArray(payload.operator) && payload.operator.length === 1);
+  for (const key of ['feeDate', 'paymentMethod', 'note', 'salesEntry']) {
     assert.equal(Object.prototype.hasOwnProperty.call(payload, key), false, key + ' 不写');
+  }
+  for (const key of [F().type, F().amount, F().purchaseBatch, F().operator]) {
+    assert.equal(Object.prototype.hasOwnProperty.call(payload, key), false, '不能把中文列名传给 gateway.create: ' + key);
   }
 });
 

@@ -358,6 +358,7 @@ test('AC-A6 完成验收 ⇒ 实际到货 = 已扫合计（没扫到的行 = 0 �
     await h.arrival.addScan({ openId, productRecordId: 'prod_1', size: 38, quantity: 2 });
     const result = await h.arrival.finish({ openId, actualAmount: 1200, operatorOpenId: openId });
     assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.batch_record_id, BATCH_RECORD_ID, 'finish 成功结果带真实 batch_record_id（快递费/验收单靠它）');
     // 草稿形状 = 既有 confirmArrival 一直在等的那一份：只有实际 > 0 的行
     assert.equal(h.confirmed.length, 1);
     assert.deepEqual(h.confirmed[0].task.draft.actual, [
@@ -369,6 +370,20 @@ test('AC-A6 完成验收 ⇒ 实际到货 = 已扫合计（没扫到的行 = 0 �
     assert.deepEqual(h.arrived.map((item) => item.batchNo), [BATCH]);
     // 会话进入 posted（验收模式结束）
     assert.equal((await h.arrival.get(openId)).status, 'posted');
+    assert.equal((await h.arrival.get(openId)).batch_record_id, BATCH_RECORD_ID, '成功时 batch_record_id 记回 session');
+  } finally { h.cleanup(); }
+});
+
+test('AC-A6b 真实路由不传 batchRecordId：finish 仍从 snapshot 的批次关联返回 batch_record_id', async () => {
+  const h = createHarness();
+  try {
+    const openId = 'ou_accept_6b';
+    await h.arrival.start({ openId, batchNo: BATCH, operatorOpenId: openId });
+    assert.equal((await h.arrival.get(openId)).batch_record_id, '', 'start 没传 batchRecordId（与工作台 accept 路由一致）');
+    await h.arrival.addScan({ openId, productRecordId: 'prod_1', size: 38, quantity: 2 });
+    const result = await h.arrival.finish({ openId, actualAmount: 100, operatorOpenId: openId });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.batch_record_id, BATCH_RECORD_ID, '必须从 snapshot.batchRecordId 透传，而不是空串');
   } finally { h.cleanup(); }
 });
 
@@ -385,6 +400,7 @@ test('AC-A7 幂等：同一批再点一次【完成验收】⇒ 不重复入库�
     const again = await h.arrival.finish({ openId, actualAmount: 999, operatorOpenId: openId });
     assert.equal(again.ok, true);
     assert.equal(again.reused, true);
+    assert.equal(again.batch_record_id, BATCH_RECORD_ID, 'reused 回执也带 batch_record_id（重试写快递费可用）');
     assert.equal(h.confirmed.length, 1, '不重复入库');
   } finally { h.cleanup(); }
 });

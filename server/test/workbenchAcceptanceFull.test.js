@@ -79,7 +79,7 @@ const fakeArrival = (overrides = {}) => {
     finish: async (input) => {
       calls.push({ m: 'finish', input });
       if (overrides.finish) return overrides.finish(input, calls);
-      return { ok: true, reused: calls.filter((c) => c.m === 'finish').length > 1, order_no: '' };
+      return { ok: true, reused: calls.filter((c) => c.m === 'finish').length > 1, order_no: '', batch_record_id: 'rec_batch_1' };
     },
   };
 };
@@ -461,7 +461,6 @@ test('AC-AW-DOC3 ⭐ 后台真的写「对方单据」：runRest 不再抛 webho
 test('AC-AW-FEE 快递费：只有验收成功且金额>0才写费用流水（费用类型快递费/关联采购/录入人）；重复/0不写', async () => {
   const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
   const { EXPRESS_FEE_EXPENSE_TYPE_RECORD_ID } = require('../src/config/expenseLedger');
-  const fields = V1_BITABLE_SCHEMA.tables.expenseLedger.fields;
   let listAllCalls = 0;
   const created = [];
   const gateway = {
@@ -469,8 +468,6 @@ test('AC-AW-FEE 快递费：只有验收成功且金额>0才写费用流水（�
     async create(key, payload) { created.push([key, payload]); return { recordId: 'rec_fee' }; },
   };
   const arrival = fakeArrival();
-  const finish = arrival.finish;
-  arrival.finish = async (input) => ({ ...(await finish(input)), batch_record_id: 'rec_batch_1' });
   await withServer(appFor({ arrival, purchaseQuery: fakeQuery(ROWS), gateway }), async (base) => {
     const invalid = await postJson(base, arrivalTab.api.accept, {
       batchNo: 'BH-1', actualAmount: '100', expressFee: '1.5',
@@ -488,10 +485,10 @@ test('AC-AW-FEE 快递费：只有验收成功且金额>0才写费用流水（�
     assert.equal(created.length, 1);
     const [tableKey, payload] = created[0];
     assert.equal(tableKey, 'expenseLedger');
-    assert.deepEqual(payload[fields.type], [EXPRESS_FEE_EXPENSE_TYPE_RECORD_ID]);
-    assert.equal(payload[fields.amount], 12);
-    assert.deepEqual(payload[fields.purchaseBatch], ['rec_batch_1']);
-    assert.ok(Array.isArray(payload[fields.operator]) && payload[fields.operator].length === 1);
+    assert.deepEqual(payload.type, [EXPRESS_FEE_EXPENSE_TYPE_RECORD_ID]);
+    assert.equal(payload.amount, 12);
+    assert.deepEqual(payload.purchaseBatch, ['rec_batch_1']);
+    assert.ok(Array.isArray(payload.operator) && payload.operator.length === 1);
     assert.equal(listAllCalls, 1);
   });
 });

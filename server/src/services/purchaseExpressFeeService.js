@@ -41,12 +41,13 @@ const createPurchaseExpressFeeService = ({ gateway } = {}) => {
       return sameType && sameBatch;
     });
     if (existing) return { ok: true, created: false, recordId: existing.record_id || existing.recordId || '' };
+    // gateway.create 收的是**语义键**（它自己映射成中文列名）；读表才用 fields() 的中文列名。
     const payload = {
-      [f.type]: relation(EXPRESS_FEE_EXPENSE_TYPE_RECORD_ID),
-      [f.amount]: fee.value,
-      [f.purchaseBatch]: relation(batchId),
+      type: relation(EXPRESS_FEE_EXPENSE_TYPE_RECORD_ID),
+      amount: fee.value,
+      purchaseBatch: relation(batchId),
     };
-    if (String(operatorOpenId || '').trim()) payload[f.operator] = person(operatorOpenId);
+    if (String(operatorOpenId || '').trim()) payload.operator = person(operatorOpenId);
     const created = await gateway.create('expenseLedger', payload);
     return { ok: true, created: true, recordId: String(created?.recordId || created?.record_id || '') };
   };
