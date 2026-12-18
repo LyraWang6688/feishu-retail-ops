@@ -14,6 +14,7 @@ const { renderSalesVoucher, renderSalesVoucherPdf } = require('../src/services/s
 const { normalizeRequest, requestKeyOf, createLabelPrintQueueService } = require('../src/services/labelPrintQueueService');
 const { LabelPrintJobStore } = require('../src/infrastructure/labelPrintJobStore');
 const { LABEL_PRINT_QUEUE } = require('../src/config/labelPrintQueue');
+const { SALES_VOUCHER_PRINT } = require('../src/config/salesVoucherPrint');
 
 const t = (value) => ({ text: value, type: 'text' });
 const ms = (iso) => Date.parse(iso);
@@ -82,7 +83,7 @@ test('SV2 售后退/换货的旧明细不进商品明细；换货新行有效；
   ]), 120);
 });
 
-test('SV3 80mm 渲染：单页 PDF / 宽 80mm / 高 169.3mm / 203dpi PNG / 无顶部粗横线', async () => {
+test('SV3 80mm 渲染：单页 PDF / 宽 80mm / 高 121.5mm / 203dpi PNG / 无顶部粗横线 / 精简版', async () => {
   const { entry, detailsById, paymentsById } = sampleRows();
   const voucher = buildSalesVoucherView(entry, detailsById, paymentsById);
   const rendered = renderSalesVoucher({ voucher });
@@ -94,30 +95,42 @@ test('SV3 80mm 渲染：单页 PDF / 宽 80mm / 高 169.3mm / 203dpi PNG / 无�
     assert.ok(Number(m[1]) <= 0.3, '分隔线不能再用 0.45/0.7mm 粗线');
   }
   assert.match(rendered.svg, /销售凭证/);
-  assert.match(rendered.svg, /邯美皮鞋/);
+  assert.match(rendered.svg, /邯美皮鞋感谢您的购买/);
+  assert.equal((rendered.svg.match(/邯美皮鞋/g) || []).length, 1, '页首品牌行已去，只在页脚感谢语里出现');
+  assert.equal(rendered.svg.includes('单号'), false, '单号也已去掉');
+  assert.match(rendered.svg, /销售时间/);
   assert.match(rendered.svg, /76227A/);
   assert.match(rendered.svg, /微信扫码/);
-  assert.match(rendered.svg, /已收 ¥460\.00/);
+  assert.match(rendered.svg, /付款方式 微信扫码/);
+  assert.equal(rendered.svg.includes('销售单价'), false, '销售单价已被付款方式替换');
+  assert.equal(rendered.svg.includes('交付时间'), false, '交付时间行已删');
+  assert.equal(rendered.svg.includes('录单人'), false, '录单人行已删');
+  assert.equal(rendered.svg.includes('收款明细'), false, '收款明细整块已删');
+  assert.equal(rendered.svg.includes('已收 ¥'), false, '收款明细框内的已收不再出现');
+  assert.equal(SALES_VOUCHER_PRINT.paddingTopMm, 0.2, '顶部 padding 收到 0.2mm（首行墨迹约0.35mm）');
   assert.equal(rendered.pageInfo.widthMm, 80);
-  assert.equal(rendered.pageInfo.heightMm, 169.3);
+  assert.equal(rendered.pageInfo.heightMm, 121.5);
 
   const out = await renderSalesVoucherPdf({ voucher });
   assert.equal(out.meta.page_count, 1);
   assert.equal(out.meta.width_mm, 80);
-  assert.equal(out.meta.height_mm, 169.3);
-  assert.match(out.pdf.toString('latin1'), /\/MediaBox \[0 0 226\.7717 479\.9055\]/);
+  assert.equal(out.meta.height_mm, 121.5);
+  assert.match(out.pdf.toString('latin1'), /\/MediaBox \[0 0 226\.7717 344\.4094\]/);
   assert.equal((out.pdf.toString('latin1').match(/\/Type \/Page[^s]/g) || []).length, 1);
   const png = await sharp(out.pngFirst).metadata();
   assert.equal(png.width, 639);
-  assert.equal(png.height, 1353);
+  assert.equal(png.height, 971);
 });
 
-test('SV4 4 双商品 + 配品/退款的长单：页面高度自动超过 169.3mm 但不超过 300mm', () => {
+test('SV4 4 双商品 + 配品/退款的长单：页面高度随内容增加且不超过 300mm', () => {
   const { entry, detailsById, paymentsById } = sampleRows();
   const voucher = buildSalesVoucherView(entry, detailsById, paymentsById);
   const four = { ...voucher, itemCount: 4, items: [...voucher.items, ...voucher.items] };
   const r = renderSalesVoucher({ voucher: four });
-  assert.ok(r.pageInfo.heightMm > 169.3 && r.pageInfo.heightMm <= 300);
+  const small = renderSalesVoucher({ voucher });
+  assert.equal(small.pageInfo.heightMm, 121.5);
+  assert.equal(r.pageInfo.heightMm, 149.3);
+  assert.ok(r.pageInfo.heightMm > small.pageInfo.heightMm && r.pageInfo.heightMm <= 300);
 });
 
 test('SV5 voucher 请求/指纹：不污染 single/group；同一单去重、again 强制新任务、不写标签请求表', async () => {

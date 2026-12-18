@@ -37,6 +37,8 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
     add('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + round2(yLine) + '" y2="' + round2(yLine) + '" stroke="' + color + '" stroke-width="' + thickness + '"' + d + ' />');
   };
   const fw = (size, value) => textWidthMm(String(value ?? ''), size);
+  const paymentMethodsText = [...new Set((voucher.payments || [])
+    .map((p) => String(p.method || '').trim()).filter(Boolean))].join('、') || '—';
   const rightText = (value, baseline, size, extra = '') => text(value, x1, baseline, size, 'text-anchor="end"' + (extra ? ' ' + extra : ''));
 
   // ── 标题（无顶部粗横线，直接就是「销售凭证」）──────────────────────────────
@@ -49,20 +51,12 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
   hline(y, 0.18, '#000');
   y += 0.18 + 2.2;
 
-  // ── 品牌 / 单号（同行同基线）─────────────────────────────────────────────
-  const heroBase = y + 3.85;
-  text(T.brand, x0, heroBase, 4.2, 'font-weight="700" letter-spacing="0.15"');
-  rightText(T.orderLabel + ' ' + voucher.orderNo, heroBase, 3.05, 'font-weight="650"');
-  y += 4.2 * 1.2;
-
-  // ── 销售时间 / 交付时间 / 录单人：纵向三行 ────────────────────────────────
-  y += 2.8;
-  hline(y, 0.18, '#000');
-  y += 0.18 + 2.3;
-  const meta = [T.salesTime, T.deliveryTime, T.recorder];
-  const metaVals = [voucher.recordedAtText || '—', voucher.deliveryText || '—', voucher.recorder || '—'];
+  // ── 销售时间：元信息只留这一行（2026-12-18：品牌行和单号都去掉）
+  y += 2.3;
+  const meta = [T.salesTime];
+  const metaVals = [voucher.recordedAtText || '—'];
   const metaRowH = 3.05 * 1.5 + 0.9;
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < meta.length; i += 1) {
     const base = y + 0.45 + (3.05 * 1.5 - 3.05) / 2 + 3.05 * 0.82;
     text(meta[i], x0, base, 3.05, 'fill="#333"');
     text(metaVals[i], 26.2, base, 3.05, 'font-weight="600" font-variant-numeric="tabular-nums"');
@@ -112,7 +106,7 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
       : [it.color, it.size ? it.size + T.sizeSuffix : '', T.quantityOne].filter(Boolean).join(' · ');
     const lowBase = top + 2.5 + 4.5 * 1.25 + 0.9 + 0.8 + 3.1 * 0.82;
     text(attrs, x0, lowBase, 3.1, 'fill="#333"');
-    if (!isAccessory) rightText(T.listPricePrefix + money(it.listPrice), lowBase, 2.7, 'fill="#333"');
+    if (!isAccessory) rightText(T.paymentMethodPrefix + paymentMethodsText, lowBase, 2.7, 'fill="#333"');
     y += 2.5 + 4.5 * 1.25 + 0.9 + 3.1 * 1.45 + 2.1;
     hline(y, 0.15, '#777');
     y += 0.18;
@@ -137,76 +131,11 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
     y += 8.48;
   }
 
-  // ── 收款明细 ────────────────────────────────────────────────────────────
-  y += 3.4;
-  const boxTop = y;
-  const payLeft = x0 + 2.8;
-  const payRight = x1 - 2.8;
-  const visiblePayments = (voucher.payments || []).filter((p) => Math.abs(Number(p.amount || 0)) > 0.0001);
-  const timeVals = [...new Set((voucher.payments || []).map((p) => Number(p.receivedAt || 0)).filter((n) => n > 0))].sort((a, b) => a - b);
-  const timeValsText = timeVals.map((t) => new Date(t + 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' '));
-  let timeLine = T.receiptTimePrefix + (timeValsText.length ? timeValsText.join('、') : '—');
-  const dueText = T.duePrefix + money(voucher.dueAmount);
-  const timeSize = timeValsText.length > 1 ? 2.5 : 2.65;
-  let timeLines = [timeLine];
-  if (fw(timeSize, timeLine) + fw(timeSize, dueText) + 2.2 > cw - 5.6) {
-    // 多条时间过长：先列「收款时间」，再逐条时间；待收另起一行靠右
-    timeLines = [T.receiptTimePrefix.replace(/\s+$/, '')].concat(timeValsText.length ? timeValsText : ['—']);
-    timeLines.push(dueText);
-  } else {
-    timeLines[0] = timeLine;
-  }
-  const payRowBlock = visiblePayments.length * (2.1 + 5.05);
-  const timeLineH = timeSize * 1.5;
-  const payBoxH = 2.6 + 4.3 * 1.2 + payRowBlock + 2.2 + 0.18 + 1.5 + timeLines.length * timeLineH + 2.4;
-  add('<rect x="' + x0 + '" y="' + round2(boxTop) + '" width="' + cw + '" height="' + round2(payBoxH) + '" rx="1.5" fill="#fff" stroke="#000" stroke-width="0.3" />');
-
-  let py = boxTop + 2.6;
-  text(T.paymentHeading, payLeft, py + 4.1, 4.3, 'font-weight="700" letter-spacing="0.2"');
-  rightText(T.receivedPrefix + money(voucher.receivedAmount), py + 4.25, 4.4, 'font-weight="700"');
-  py += 4.3 * 1.2;
-  for (const p of visiblePayments) {
-    py += 2.1;
-    const base = py + 3.45;
-    const isRefund = p.status === T.paymentStatuses.refunded || p.direction === T.paymentStatuses.directionRefund;
-    const main = p.method || (p.status === T.paymentStatuses.deducted ? T.paymentStatuses.deducted : p.status === T.paymentStatuses.unpaid ? T.paymentStatuses.unpaid : p.status === T.paymentStatuses.pending ? T.paymentStatuses.pending : (p.status || T.paymentStatuses.unknownMethod));
-    add('<circle cx="' + round2(payLeft + 0.58) + '" cy="' + round2(base - 1.0) + '" r="0.55" fill="#000" />');
-    let label = main;
-    if (isRefund) label += T.refundTag;
-    else if (p.status === T.paymentStatuses.pending) label += T.pendingTag;
-    text(label, payLeft + 2.1, base, 3.25, 'font-weight="600"');
-    rightText((isRefund ? '−¥' : '¥') + money(p.amount), base, 3.55, 'font-weight="700"' + (isRefund ? ' fill="#555"' : ''));
-    py += 5.05;
-  }
-  if (!visiblePayments.length) {
-    // keep the same breathing room as one muted line in HTML
-    py += 0;
-  }
-  py += 2.2;
-  hline(py, 0.18, '#555', '0.8 0.65');
-  py += 0.18 + 1.5;
-  const dueRight = timeLines[timeLines.length - 1] === dueText && timeLines.length > 1;
-  for (let i = 0; i < timeLines.length; i += 1) {
-    const b = py + (timeSize * 1.5 - timeSize) / 2 + timeSize * 0.82;
-    if (dueRight && i === timeLines.length - 1) {
-      rightText(dueText, b, timeSize, 'fill="#333"');
-    } else {
-      text(timeLines[i], payLeft, b, timeSize, 'fill="#333"');
-    }
-    if (i === 0 && !dueRight) {
-      // same flex line as the first time line (common single-payment case)
-      rightText(dueText, b, timeSize, 'fill="#333"');
-    }
-    py += timeLineH;
-  }
-  py += 2.4;
-  y = boxTop + payBoxH;
-
   // ── 页尾 ────────────────────────────────────────────────────────────────
   y += 4.2;
   hline(y, 0.25, '#000');
   y += 0.25 + 2.5;
-  add('<text x="' + round2(W / 2) + '" y="' + round2(y + 4.0) + '" text-anchor="middle" font-size="4.15" font-weight="700" letter-spacing="0.55">' + esc(T.thanks) + '</text>');
+  add('<text x="' + round2(W / 2) + '" y="' + round2(y + 4.0) + '" text-anchor="middle" font-size="4.15" font-weight="700" letter-spacing="0.55">' + esc(T.brand + T.thanks) + '</text>');
   y += 4.15 * 1.3;
   y += 1.8;
   const fineSize = 2.45;
