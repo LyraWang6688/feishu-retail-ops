@@ -73,10 +73,12 @@ const cardsHtml = () => `
   <div class="domain-cards">
     <div class="entry-card entry-card--actions entry-card--wide" data-pp-info role="group" aria-label="${esc(T.infoTitle)}">
       <div class="entry-card-head"><span class="icon">📦</span><h3>${esc(T.infoTitle)}</h3></div>
-      <div class="entry-card-actions">
+      <!-- 2026-12-18：2×2 —— 第一行 上新/下架，第二行 完善/查询（查询是飞书外链，无下划线）。 -->
+      <div class="entry-card-actions entry-card-actions--two">
         <button class="entry-card-action" type="button" data-pp-view="new">${esc(T.newActionShort)}</button>
-        <button class="entry-card-action" type="button" data-pp-view="complete">${esc(T.completeActionShort)}</button>
         <button class="entry-card-action" type="button" data-pp-view="delisted">${esc(T.delistedActionShort)}</button>
+        <button class="entry-card-action" type="button" data-pp-view="complete">${esc(T.completeActionShort)}</button>
+        <a class="entry-card-action" href="${esc(T.queryUrl)}" target="_blank" rel="noopener">${esc(T.queryActionShort)}</a>
       </div>
     </div>
     <button class="entry-card" type="button" data-pp-view="accessory"><span class="icon">🛒</span><h3>${esc(T.accessoryTitle)}</h3></button>

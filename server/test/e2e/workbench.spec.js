@@ -268,7 +268,22 @@ test('货品 → 货品资料：货品信息宽卡 + 四张配置卡；配置审
   await page.getByRole('button', { name: '货品资料', exact: true }).click();
 
   await expect(page.locator('[data-pp-info] h3')).toHaveText('货品信息');
-  await expect(page.locator('[data-pp-info] .entry-card-action')).toHaveText(['上新', '完善', '下架']);
+  await expect(page.locator('[data-pp-info] .entry-card-action')).toHaveText(['上新', '下架', '完善', '查询']);
+  await expect(page.locator('[data-pp-info] .entry-card-actions')).toHaveClass(/entry-card-actions--two/);
+  const infoActionBoxes = await page.locator('[data-pp-info] .entry-card-action').evaluateAll((els) => els.map((el) => {
+    const box = el.getBoundingClientRect();
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  }));
+  expect(infoActionBoxes).toHaveLength(4);
+  expect(Math.abs(infoActionBoxes[0].y - infoActionBoxes[1].y)).toBeLessThan(2);
+  expect(Math.abs(infoActionBoxes[0].x - infoActionBoxes[2].x)).toBeLessThan(2);
+  expect(Math.abs(infoActionBoxes[2].y - infoActionBoxes[3].y)).toBeLessThan(2);
+  expect(infoActionBoxes[2].y).toBeGreaterThan(infoActionBoxes[0].y + 10);
+  const productQueryLink = page.locator('[data-pp-info] a.entry-card-action');
+  await expect(productQueryLink).toHaveAttribute('href', 'https://scnzoiwpgxik.feishu.cn/share/base/query/shrcnKTStyVCZ1GxvykywkTsMOg');
+  await expect(productQueryLink).toHaveAttribute('target', '_blank');
+  await expect(productQueryLink).toHaveAttribute('rel', 'noopener');
+  expect(await productQueryLink.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('none');
   expect(await page.locator('[data-pp="cards"] .entry-card h3').allTextContents())
     .toEqual(['货品信息', '配品配置', '同步云盘', '同步团购券', '产品特点配置']);
   await expect(page.getByRole('button', { name: /配品配置/ })).toBeVisible();
