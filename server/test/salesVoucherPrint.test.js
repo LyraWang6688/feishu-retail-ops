@@ -100,8 +100,8 @@ test('SV3 80mm 渲染：单页 PDF / 宽 80mm / 高 121.5mm / 203dpi PNG / 无�
   assert.equal(rendered.svg.includes('单号'), false, '单号也已去掉');
   assert.match(rendered.svg, /销售时间/);
   assert.match(rendered.svg, /76227A/);
-  assert.match(rendered.svg, /微信扫码/);
-  assert.match(rendered.svg, /付款方式 微信扫码/);
+  assert.equal(rendered.svg.includes('付款方式'), false, '付款方式按用户最新要求不写');
+  assert.equal(rendered.svg.includes('微信扫码'), false, '商品行不再显示收款方式');
   assert.equal(rendered.svg.includes('销售单价'), false, '销售单价已被付款方式替换');
   assert.equal(rendered.svg.includes('交付时间'), false, '交付时间行已删');
   assert.equal(rendered.svg.includes('录单人'), false, '录单人行已删');

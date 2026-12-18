@@ -37,8 +37,6 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
     add('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + round2(yLine) + '" y2="' + round2(yLine) + '" stroke="' + color + '" stroke-width="' + thickness + '"' + d + ' />');
   };
   const fw = (size, value) => textWidthMm(String(value ?? ''), size);
-  const paymentMethodsText = [...new Set((voucher.payments || [])
-    .map((p) => String(p.method || '').trim()).filter(Boolean))].join('、') || '—';
   const rightText = (value, baseline, size, extra = '') => text(value, x1, baseline, size, 'text-anchor="end"' + (extra ? ' ' + extra : ''));
 
   // ── 标题（无顶部粗横线，直接就是「销售凭证」）──────────────────────────────
@@ -106,7 +104,6 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT } = {}) {
       : [it.color, it.size ? it.size + T.sizeSuffix : '', T.quantityOne].filter(Boolean).join(' · ');
     const lowBase = top + 2.5 + 4.5 * 1.25 + 0.9 + 0.8 + 3.1 * 0.82;
     text(attrs, x0, lowBase, 3.1, 'fill="#333"');
-    if (!isAccessory) rightText(T.paymentMethodPrefix + paymentMethodsText, lowBase, 2.7, 'fill="#333"');
     y += 2.5 + 4.5 * 1.25 + 0.9 + 3.1 * 1.45 + 2.1;
     hline(y, 0.15, '#777');
     y += 0.18;

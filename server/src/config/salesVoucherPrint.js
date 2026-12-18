@@ -54,7 +54,6 @@ const SALES_VOUCHER_PRINT = Object.freeze({
     sizeSuffix: ' 码',
     quantityOne: '数量 1',
     listPricePrefix: '销售单价 ¥',
-    paymentMethodPrefix: '付款方式 ',
     refundTag: '（已退款）',
     pendingTag: '（待平台结算）',
     rateLimited: '请求过于频繁，请稍后再试',
