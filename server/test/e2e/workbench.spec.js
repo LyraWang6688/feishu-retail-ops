@@ -477,6 +477,8 @@ test('每日现金：录单子卡片、期初已填写状态', async ({ page }) 
   expect(dateCentered).toBe(true);
   await expect(page.locator('[data-dc-opening]')).toHaveValue('500');
   await expect(page.getByRole('button', { name: '已填写' })).toBeDisabled();
+  await expect(page.locator('[data-dc-withdrawal]')).toHaveValue('');
+  expect(await page.locator('[data-dc-withdrawal]').getAttribute('placeholder')).toBeNull();
 });
 
 test('每日现金：昨日留存一键填入并提交，走异步回执跳工作台', async ({ page }) => {
@@ -511,6 +513,23 @@ test('每日现金：拿走金额保存后按钮变已填写', async ({ page }) 
   await page.goto('/workbench/');
   await page.getByRole('button', { name: '销售', exact: true }).click();
   await page.getByRole('link', { name: /每日现金/ }).click();
+  await expect(page.locator('[data-dc-withdrawal]')).toHaveValue('200');
+  await expect(page.locator('[data-dc-save-withdrawal]')).toHaveText('已填写');
+  await expect(page.locator('[data-dc-save-withdrawal]')).toBeDisabled();
+});
+
+test('每日现金：未填就是空（无 0、无数字 placeholder）；明确保存过 0 才显示 0', async ({ page }) => {
+  await mockApi(page, {
+    dailyCashRecord: {
+      record_id: 'dc_saved_zero', date: '2026-11-21', opening_amount: 500,
+      withdrawal_amount: 0, withdrawal_saved: true, received_amount: 900,
+      realtime_amount: 1200, sales_amount: 700,
+    },
+  });
+  await page.goto('/workbench/');
+  await page.getByRole('button', { name: '销售', exact: true }).click();
+  await page.getByRole('link', { name: /每日现金/ }).click();
+  await expect(page.locator('[data-dc-withdrawal]')).toHaveValue('0');
   await expect(page.locator('[data-dc-save-withdrawal]')).toHaveText('已填写');
   await expect(page.locator('[data-dc-save-withdrawal]')).toBeDisabled();
 });
