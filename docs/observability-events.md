@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **615** 个事件。按前缀分组：
+共 **622** 个事件。按前缀分组：
 
 ## accessory
 
@@ -157,6 +157,7 @@
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
 | `inventory.adjustment.pairs.applied` | 1 | src/services/inventoryPairAdjustmentService.js |
+| `inventory.adjustment.pairs.mirror_refresh_failed` | 1 | src/services/inventoryPairAdjustmentService.js |
 | `inventory.adjustment.pairs.state_applied` | 1 | src/services/inventoryPairAdjustmentService.js |
 | `inventory.change.applied` | 4 | src/services/inventory/executeOperation.js<br>src/services/inventory/purchaseBatch.js<br>src/services/inventory/purchaseReturnBatch.js<br>…等 4 个文件 |
 | `inventory.change.failed` | 1 | src/config/alerts.js |
@@ -265,6 +266,17 @@
 | `lark.sdk.error` | 1 | src/utils/larkLogger.js |
 | `lark.sdk.info` | 1 | src/utils/larkLogger.js |
 | `lark.sdk.warn` | 1 | src/utils/larkLogger.js |
+
+## live_inventory
+
+| 事件 | 次数 | 文件 |
+| --- | --- | --- |
+| `live_inventory.mirror_refresh.completed` | 1 | src/services/mirror/liveInventoryMirrorPending.js |
+| `live_inventory.mirror_refresh.pending_queued` | 1 | src/services/mirror/liveInventoryRefresh.js |
+| `live_inventory.mirror_refresh.queue_failed` | 1 | src/services/mirror/liveInventoryRefresh.js |
+| `live_inventory.mirror_refresh.read_retry_failed` | 1 | src/services/mirror/liveInventoryMirrorPending.js |
+| `live_inventory.mirror_refresh.run_failed` | 1 | src/services/mirror/liveInventoryMirrorPending.js |
+| `live_inventory.mirror_refresh.still_pending` | 1 | src/services/mirror/liveInventoryMirrorPending.js |
 
 ## log
 

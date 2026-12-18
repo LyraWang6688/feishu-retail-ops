@@ -173,11 +173,21 @@ const arrival = {
           // ⭐ 验收那一段自造的 timing（`finish()` 传下来）⇒ 由库存层填 `inventory_ms`。
           ...(options.timing ? { timing: options.timing } : {}),
         });
-        // 必须在 job 成功前补齐镜像；否则验收后立即点打印 / 打开库存调整会读到旧数量。
-        await refreshLiveInventoryMirror(this.gateway, applied);
-        for (const entry of inboundEntries) {
+        // 2026-12-18：先把「这些库存已加过」的断点（含 liveRecordIds）落盘，再尝试回读镜像。
+        // 以前先 await 回读、失败就抛 —— 飞书公式慢时会把已写成功的验收判失败，
+        // 而且 inventory_applied 没落盘。现在回读是尽力而为（缺列会入 pending 后台补刷）。
+        for (let index = 0; index < inboundEntries.length; index += 1) {
+          const entry = inboundEntries[index];
+          const result = applied[index] || {};
+          const nextEntry = {
+            ...(appliedByKey.get(entry.key) || {}),
+            inventoryApplied: true,
+            liveRecordIds: Array.isArray(result.liveRecordIds) ? result.liveRecordIds : [],
+            productRecordId: String(entry.item.product_record_id || ''),
+          };
+          appliedByKey.set(entry.key, nextEntry);
           // eslint-disable-next-line no-await-in-loop
-          await persistEntry(entry.key, { ...(appliedByKey.get(entry.key) || {}), inventoryApplied: true });
+          await persistEntry(entry.key, nextEntry);
           inventoryAppliedKeys.push(entry.key);
         }
       } else {
@@ -185,14 +195,34 @@ const arrival = {
         //    与改动前逐字一致（第 2 条失败时，第 1 条"已加过"必须已经落盘，重试才不重复加）。
         for (const [index, payload] of inboundPayload.entries()) {
           // eslint-disable-next-line no-await-in-loop
-          await this.inventory.applyPurchase(payload, { correlation });
+          const applied = await this.inventory.applyPurchase(payload, { correlation });
           const entry = inboundEntries[index];
+          const nextEntry = {
+            ...(appliedByKey.get(entry.key) || {}),
+            inventoryApplied: true,
+            ...(Array.isArray(applied?.liveRecordIds) ? { liveRecordIds: applied.liveRecordIds } : {}),
+            productRecordId: String(entry.item.product_record_id || ''),
+          };
+          appliedByKey.set(entry.key, nextEntry);
           // eslint-disable-next-line no-await-in-loop
-          await persistEntry(entry.key, { ...(appliedByKey.get(entry.key) || {}), inventoryApplied: true });
+          await persistEntry(entry.key, nextEntry);
           inventoryAppliedKeys.push(entry.key);
         }
       }
     }
+    // 2026-12-18：无论这次有没有新写库存（包括上次失败回重试，inboundEntries=[]），
+    // 都把断点里已保存的 liveRecordIds 拿回立即回读一次；没齐入 pending，后台继续补。
+    const mirrorRefreshResults = [...appliedByKey.values()]
+      .filter((entry) => Array.isArray(entry.liveRecordIds) && entry.liveRecordIds.length)
+      .map((entry) => ({ liveRecordIds: entry.liveRecordIds, productRecordId: entry.productRecordId || '' }));
+    if (mirrorRefreshResults.length) {
+      await refreshLiveInventoryMirror(this.gateway, mirrorRefreshResults, {
+        taskId,
+        batchNo,
+        source: 'purchase_acceptance',
+      });
+    }
+
     // ⚠️ 2026-10-06：这里原先有一段**回写「报货信息」（采购申请表）**的代码——
     //   for (const request of arrival.requests) { … gateway.update('purchaseRequest', request.record_id,
     //     { arrivalStatus: status }) }   // 未到货 / 部分到货 / 全部到货 / 超额到货

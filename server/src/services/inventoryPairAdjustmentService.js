@@ -16,7 +16,7 @@
  * 与盘点调整的幂等语义一致。
  */
 const { ADJUSTMENT_BEHAVIORS } = require('./inventoryService');
-const { logInfo } = require('../utils/logger');
+const { logInfo, logWarn } = require('../utils/logger');
 const { PAIR_STATES } = require('../config/inventoryPairAdjustment');
 const { writeManualLedger } = require('./inventory/manualLedger');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
@@ -166,9 +166,18 @@ class InventoryPairAdjustmentService {
     });
     const operations = [...quantityOperations, ...(stateResult.operations || [])];
     if (createdLiveRecordIds.size) {
-      await this.refreshLiveInventoryMirror(this.inventory.gateway, [
-        { liveRecordIds: [...createdLiveRecordIds] },
-      ]);
+      const liveRecordIds = [...createdLiveRecordIds];
+      try {
+        await this.refreshLiveInventoryMirror(this.inventory.gateway, [
+          { liveRecordIds, productRecordId: product },
+        ], { source: 'inventory_pair_adjustment', taskId: source, batchNo: '' });
+      } catch (error) {
+        // 库存已经写成功：镜像补刷/入 pending 的异常只留痕，不能把这次调整判失败。
+        logWarn('inventory.adjustment.pairs.mirror_refresh_failed', {
+          request_id: source, product_record_id: product,
+          error: String(error?.message || error).slice(0, 200),
+        });
+      }
     }
     logInfo('inventory.adjustment.pairs.applied', {
       request_id: source,
