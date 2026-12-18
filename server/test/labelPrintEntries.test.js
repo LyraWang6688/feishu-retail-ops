@@ -58,6 +58,7 @@ test('AC-E1 标签打印子页：标签二维码一卡三按钮 + 销售凭证�
   const domainIndex = readWorkbench('features/domains/index.js');
   assert.match(domainIndex, /resetToCards\?\.\(\)/, '切换子 tab 时恢复一级卡片');
   assert.match(hub, /entry-card-action/, '多按钮卡复用货品资料的 entry-card-action');
+  assert.match(readWorkbench('styles/base.css'), /a\.entry-card-action\s*\{[^}]*text-decoration:\s*none/, '链接按钮不再带浏览器默认下划线');
   assert.match(hub, /PLACEHOLDER_STATUS/, '占位分支保留（本页已不渲染占位卡）');
 });
 

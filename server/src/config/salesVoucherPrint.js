@@ -5,6 +5,9 @@
  *
  * 版式来源：2026-12-18 用户确认的 80mm 黑白样张，并在当日上午再次确认：
  *   · 顶部不加粗横线，纸面正上方直接是居中的「销售凭证」；
+ *   · 2026-12-18：用户反馈还差一点顶距；实测原样张首行墨迹 1.06mm。
+ *     改多档测后取 paddingTopMm=0.2：首行墨迹约 0.35mm，字完整不切；
+ *     比原样张上移约 0.7mm。再往上是打印机固有起印空白，PDF 不能消。
  *   · 其余分隔线改细，靠留白区分区块；
  *   · 80mm 纸宽、连续卷纸，页面高度随内容变长。
  *
@@ -14,9 +17,9 @@
 const SALES_VOUCHER_PRINT = Object.freeze({
   pageWidthMm: 80,
   designScale: 0.88,
-  minPageHeightMm: 169.3,
+  minPageHeightMm: 0,
   bottomSafetyMm: 24.2,
-  paddingTopMm: 1,
+  paddingTopMm: 0.2,
   paddingXmm: 4,
   paddingBottomMm: 7,
   dpi: 203,
