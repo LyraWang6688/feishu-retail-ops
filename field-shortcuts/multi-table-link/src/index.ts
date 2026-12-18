@@ -179,7 +179,7 @@ basekit.addField({
   resultType: {
     type: FieldType.Object,
     extra: {
-      icon: { light: 'https://lf3-static.bytednsdoc.com/obj/eden-cn/eqgeh7upeubqnulog/chatbot.svg' },
+      icon: { light: 'https://api.bamamei.online/workbench/assets/field-shortcut/multi-table-link-icon.png' },
       properties: [
         { key: 'summary', type: FieldType.Text, label: t('summaryLabel'), primary: true },
         { key: 'count', type: FieldType.Number, label: t('countLabel') },

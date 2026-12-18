@@ -1,5 +1,7 @@
 # 多表关联字段捷径（Feishu Base Field Shortcut · FaaS）
 
+![多表关联字段图标](assets/multi-table-link-icon-512.png)
+
 仿照飞书原生「单向/双向关联」的配置体验，但**目标数据表可以选择多张**：
 
 - 配置可选 1–20 张目标数据表（TableSelect 多选）
