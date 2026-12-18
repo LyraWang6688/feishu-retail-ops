@@ -72,9 +72,16 @@ test('AC-SQ11 销售数量：三行（已交付/未交付/退货区），同按�
   assert.match(volume, /<span class="sq-volume-name">已交付<\/span>\s*<strong class="sq-volume-count">3 双<\/strong>\s*<span class="sq-volume-amount">¥240<\/span>/);
   assert.match(volume, /<span class="sq-volume-name">未交付<\/span>\s*<strong class="sq-volume-count">1 双<\/strong>\s*<span class="sq-volume-amount">¥60<\/span>/);
   assert.match(volume, /<span class="sq-volume-name">退货区<\/span>\s*<strong class="sq-volume-count">1 双<\/strong><span class="sq-volume-amount">¥40<\/span>/);
-  for (const item of ['现货 2 双 · ¥160', '预定 0 双 · ¥0', '换货 1 双 · ¥80', '预定 1 双 · ¥60', '换货 0 双 · ¥0', '退货 1 双 · ¥40']) {
-    assert.ok(volume.includes('>' + item + '</span>'), '小类带金额: ' + item);
+  for (const [label, value] of [['现货', '2 双 · ¥160'], ['预定', '0 双 · ¥0'], ['换货', '1 双 · ¥80'], ['预定', '1 双 · ¥60'], ['换货', '0 双 · ¥0'], ['退货', '1 双 · ¥40']]) {
+    const sub = `<div class="sq-volume-subitem"><span class="sq-volume-subname">${label}</span> <span class="sq-volume-subvalue">${value}</span></div>`;
+    assert.ok(volume.includes(sub), '小类各自一行带金额: ' + label + ' ' + value);
   }
+  const deliveredBlock = volume.slice(volume.indexOf('data-volume-row="delivered"'), volume.indexOf('data-volume-row="undelivered"'));
+  const undeliveredBlock = volume.slice(volume.indexOf('data-volume-row="undelivered"'), volume.indexOf('data-volume-row="returns"'));
+  const returnsBlock = volume.slice(volume.indexOf('data-volume-row="returns"'));
+  assert.equal((deliveredBlock.match(/class="sq-volume-subitem"/g) || []).length, 3, '已交付：现货/预定/换货各一行');
+  assert.equal((undeliveredBlock.match(/class="sq-volume-subitem"/g) || []).length, 2, '未交付：预定/换货各一行');
+  assert.equal((returnsBlock.match(/class="sq-volume-subitem"/g) || []).length, 1, '退货区：退货一行');
   assert.doesNotMatch(volume, /sq-volume-cards/, '不再用三列小卡片');
   assert.doesNotMatch(volume, /预定未交付/, '旧「预定未交付」标题被拆掉');
   assert.doesNotMatch(volume, /退换货/, '旧退换货卡不再单独出现');

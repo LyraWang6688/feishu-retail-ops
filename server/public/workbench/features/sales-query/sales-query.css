@@ -42,8 +42,9 @@
 .sq-volume-name { font-weight:var(--weight-normal); color:var(--text); }
 .sq-volume-count { font-weight:var(--weight-medium); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .sq-volume-amount { color:var(--text-secondary); font-variant-numeric:tabular-nums; white-space:nowrap; }
-.sq-volume-subs { display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:4px; color:var(--text-secondary); font-size:var(--font-size-xs); line-height:1.5; }
-.sq-volume-subitem { white-space:nowrap; }
+.sq-volume-subs { display:grid; gap:2px; margin-top:4px; color:var(--text-secondary); font-size:var(--font-size-xs); line-height:1.5; }
+.sq-volume-subitem { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; column-gap:12px; padding-left:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.sq-volume-subvalue { text-align:right; }
 
 /* ⭐ 2026-12-03：售后情况（与金额/数量同级；只做总数）。 */
 .sq-after-sales { display:grid; gap:6px; padding:12px; margin-bottom:var(--space-3); border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface-soft); }
