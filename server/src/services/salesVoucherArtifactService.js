@@ -24,13 +24,16 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT, theme = 'pr
   const cfg = { ...SALES_VOUCHER_PRINT, ...config };
   const C = SALES_VOUCHER_THEMES[theme];
   if (!C) throw new Error('未知销售凭证主题：' + theme);
+  const layout = C.layout || {};
+  const paddingTopMm = layout.paddingTopMm ?? cfg.paddingTopMm;
+  const bottomSafetyMm = layout.bottomSafetyMm ?? cfg.bottomSafetyMm;
   const T = cfg.texts;
   const W = cfg.pageWidthMm;
   const x0 = cfg.paddingXmm;
   const x1 = W - cfg.paddingXmm;
   const cw = x1 - x0;
   const parts = [];
-  let y = cfg.paddingTopMm;
+  let y = paddingTopMm;
 
   const add = (s) => { parts.push(s); };
   const text = (value, x, baseline, size, extra = '') => add('<text x="' + x + '" y="' + round2(baseline) + '" font-size="' + size + '"' + (extra ? ' ' + extra : '') + '>' + esc(value) + '</text>');
@@ -145,7 +148,7 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT, theme = 'pr
   y += cfg.paddingBottomMm;
 
   const designH = Math.ceil(y * 10) / 10;
-  const pageHeightMm = Math.max(cfg.minPageHeightMm, Math.ceil((designH * cfg.designScale + cfg.bottomSafetyMm) * 10) / 10);
+  const pageHeightMm = Math.max(cfg.minPageHeightMm, Math.ceil((designH * cfg.designScale + bottomSafetyMm) * 10) / 10);
   const wpx = mmToPx(W, cfg.dpi);
   const hpx = mmToPx(pageHeightMm, cfg.dpi);
   const offsetX = (W - W * cfg.designScale) / 2;

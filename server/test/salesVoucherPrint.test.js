@@ -58,6 +58,7 @@ test('SV1 销售凭证视图：原样读取 0007 的明细/赠品/收款与实�
   assert.equal(v.recorder, '赵瑞玲');
   assert.equal(v.itemCount, 2);
   assert.equal(v.items[0].code, '76227A');
+  assert.equal(v.items[0].detailRecordId, 'rec_d1');
   assert.equal(v.items[0].actualAmount, 211);
   assert.equal(v.items[0].listPrice, 219);
   assert.equal(v.giftText, '棉垫×1、布垫×1');
@@ -122,22 +123,32 @@ test('SV3 80mm 渲染：单页 PDF / 宽 80mm / 高 121.5mm / 203dpi PNG / 无�
   assert.equal(png.height, 971);
 });
 
-test('SV3b 同一模板两种配色：print 黑白 / digital 彩色；除颜色外 SVG 结构/尺寸/文案完全一致', () => {
+test('SV3b 同一模板两种主题：print 黑白；digital 彩色 + 自己更紧的上下留白', () => {
   const { entry, detailsById, paymentsById } = sampleRows();
   const voucher = buildSalesVoucherView(entry, detailsById, paymentsById);
   const printSvg = renderSalesVoucher({ voucher });
   const digitalSvg = renderSalesVoucher({ voucher, theme: 'digital' });
-  assert.equal(printSvg.pageInfo.heightMm, digitalSvg.pageInfo.heightMm, '配色不改变高度');
-  assert.equal(printSvg.pageInfo.widthPx, digitalSvg.pageInfo.widthPx, '配色不改变宽度');
-  const normalize = (svg) => svg.replace(/#[0-9a-fA-F]{3,6}/g, '#COLOR');
-  assert.equal(normalize(printSvg.svg), normalize(digitalSvg.svg), '除颜色token外文字/structure/坐标完全一致');
+  assert.equal(SALES_VOUCHER_THEMES.print.layout.paddingTopMm, 0.2, 'print 顶部保持原值');
+  assert.equal(SALES_VOUCHER_THEMES.print.layout.bottomSafetyMm, 24.2, 'print 纸尾安全区保持原值');
+  assert.equal(SALES_VOUCHER_THEMES.digital.layout.paddingTopMm, 3, 'digital 顶部 3mm，不再贴顶');
+  assert.equal(SALES_VOUCHER_THEMES.digital.layout.bottomSafetyMm, 3, 'digital 不再留 24.2mm 切纸空白');
+  assert.equal(printSvg.pageInfo.heightMm, 121.5, 'print 高度不变');
+  assert.equal(digitalSvg.pageInfo.heightMm, 102.8, 'digital 新高度：3mm 顶距 + 3mm 底安全区');
+  assert.equal(printSvg.pageInfo.widthPx, digitalSvg.pageInfo.widthPx, '两种主题宽度一致');
+  assert.ok(digitalSvg.pageInfo.heightPx < printSvg.pageInfo.heightPx, 'digital 比 print 短');
+  const texts = (svg) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]).join('|');
+  assert.equal(texts(printSvg.svg), texts(digitalSvg.svg), '两种主题文案和顺序一致');
   assert.notEqual(printSvg.svg, digitalSvg.svg, 'digital 确实换了颜色');
   assert.ok(printSvg.svg.includes(SALES_VOUCHER_THEMES.print.amount));
   assert.ok(digitalSvg.svg.includes(SALES_VOUCHER_THEMES.digital.amount));
   assert.ok(digitalSvg.svg.includes(SALES_VOUCHER_THEMES.digital.chipBg), 'digital 是彩色主题');
+  assert.equal(SALES_VOUCHER_THEMES.digital.giftBg, '#f4f7fb', '赠品背景改浅灰蓝');
+  assert.equal(SALES_VOUCHER_THEMES.digital.giftBorder, '#cfdbea');
+  assert.equal(SALES_VOUCHER_THEMES.digital.giftLabelBg, '#e6eefb', '赠品标签不再亮黄');
+  assert.equal(SALES_VOUCHER_THEMES.digital.giftLabelInk, '#36577f');
+  assert.equal(digitalSvg.svg.includes('#fff8e8'), false, '旧的亮黄赠品背景不能回来');
   assert.throws(() => renderSalesVoucher({ voucher, theme: 'nope' }), /未知销售凭证主题/);
 });
-
 test('SV4 4 双商品 + 配品/退款的长单：页面高度随内容增加且不超过 300mm', () => {
   const { entry, detailsById, paymentsById } = sampleRows();
   const voucher = buildSalesVoucherView(entry, detailsById, paymentsById);

@@ -68,6 +68,7 @@ function buildSalesVoucherView(entry, detailsById, paymentsById) {
   const allDetails = linkedRecordIds(fields[SALES_VOUCHER_FIELDS.salesEntry.salesDetails]).map((id) => detailsById.get(id)).filter(Boolean);
   const activeDetails = allDetails.filter((d) => !AFTER_SALES_FULFILLMENT_EXCLUDED.includes(cellText(d.fields?.[SALES_VOUCHER_FIELDS.salesDetail.fulfillmentStatus]).trim()));
   const itemRows = activeDetails.map((d) => ({
+    detailRecordId: d.record_id,
     code: cellText(d.fields?.[SALES_VOUCHER_FIELDS.salesDetail.itemNo]).trim() || '—',
     category: cellText(d.fields?.[SALES_VOUCHER_FIELDS.salesDetail.category]).trim(),
     color: cellText(d.fields?.[SALES_VOUCHER_FIELDS.salesDetail.color]).trim(),
