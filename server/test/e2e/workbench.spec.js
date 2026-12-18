@@ -217,7 +217,7 @@ const mockApi = async (page, {
 
 test.beforeEach(async ({ page }) => { await mockApi(page); });
 
-test('五个领域 tab + 销售录单卡片', async ({ page }) => {
+test('五个领域 tab + 销售录单分组卡片', async ({ page }) => {
   const orderRequests = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/workbench/sales/orders') orderRequests.push(request.url());
@@ -225,14 +225,18 @@ test('五个领域 tab + 销售录单卡片', async ({ page }) => {
   await page.goto('/workbench/');
   await expect(page).toHaveTitle('邯美工作台 · E2E');
   await expect(page.locator('.main-tab')).toHaveText(['销售', '供应', '库存', '分析', '配置']);
-  await expect(page.locator('.domain-cards .entry-card')).toHaveCount(8);
-  await expect(page.locator('.domain-cards .entry-card h3')).toHaveText([
-    '鞋类销售', '售后单', '配品销售', '每日现金', '交割单', '确认单', '草稿单', '费用填写',
-  ]);
+  const groups = page.locator('[data-scan-group]');
+  await expect(groups).toHaveCount(3);
+  await expect(page.locator('.scan-group-title')).toHaveText(['鞋类', '配品', '资金']);
+  await expect(page.locator('.domain-cards .entry-card')).toHaveCount(6);
+  await expect(groups.nth(0).locator('.entry-card h3')).toHaveText(['首次销售', '售后']);
+  await expect(groups.nth(0).locator('[role="group"][aria-label="鞋类操作"] .entry-card-action')).toHaveText(['钱货交割', '录单修改', '草稿箱']);
+  await expect(groups.nth(1).locator('.entry-card h3')).toHaveText(['配品销售']);
+  await expect(groups.nth(2).locator('.entry-card h3')).toHaveText(['每日现金', '费用填写']);
   expect(orderRequests).toHaveLength(0);
 
-  // 「交割单」卡片跳独立页。
-  await page.getByRole('link', { name: /交割单/ }).click();
+  // 「钱货交割」按钮跳独立页。
+  await page.getByRole('button', { name: '钱货交割' }).click();
   await expect(page).toHaveURL(/\/workbench\/sales-delivery\.html/);
   await expect(page.locator('[data-sd-tab]')).toHaveCount(3);
   expect(orderRequests, '原型页不请求订单接口').toHaveLength(0);

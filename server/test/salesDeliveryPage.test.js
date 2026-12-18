@@ -373,9 +373,9 @@ test('AC-SD-P3 写边界：只允许交付/付款两个 POST；CSS 只用 tokens
   assert.doesNotMatch(css, /\brgba?\(/, 'CSS 里不许写死 rgb/rgba 颜色');
 });
 
-test('AC-SD-P4 工作台入口：「交割单」卡片跳独立页，供应验收 mode=purchase 不受影响', () => {
+test('AC-SD-P4 工作台入口：「钱货交割」按钮跳独立页，供应验收 mode=purchase 不受影响', () => {
   const domains = read('config/domains.js');
-  assert.match(domains, /title: '交割单', href: '\/workbench\/sales-delivery\.html'/);
+  assert.match(domains, /label: '钱货交割', href: '\/workbench\/sales-delivery\.html'/);
   const config = read('config/orders.js');
   assert.equal(config.includes('SALES_DELIVERY_PAGE'), false, '旧销售订单配置已清理');
   const orders = read('features/orders/index.js');
