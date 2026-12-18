@@ -1,4 +1,4 @@
-/** 「供应 → 供应分析」：交易流水（供应商最新余额 + 最近 30 天 P 交易） / 供应总览外链。 */
+/** 「供应 → 货款支付」：交易流水（供应商最新余额 + 最近 30 天 P 交易）+ 每家「付款」→ 当前飞书表单。 */
 import { api } from '../../core/api-client.js';
 import { SUPPLIER_BALANCE_API, SUPPLIER_BALANCE_TEXTS as T } from '../../config/supplierBalance.js';
 import { showPageError } from '../../core/ui.js';
@@ -48,7 +48,10 @@ const cardHtml = (supplier) => `
   <article class="sb-card" data-sb-card data-sb-id="${esc(supplier.recordId)}" data-name="${esc(supplier.name)}">
     <div class="sb-card-head">
       <div class="sb-card-name">
-        <h3>${esc(supplier.name)}</h3>
+        <div class="sb-name-line">
+          <h3>${esc(supplier.name)}</h3>
+          <a class="sb-pay" href="${esc(T.payFormUrl)}" target="_blank" rel="noopener" aria-label="${esc(fill(T.payAria, { name: supplier.name }))}">${esc(T.payAction)}</a>
+        </div>
       </div>
       <div class="sb-card-balance ${balanceClass(supplier.balance)}">
         <strong>${money(supplier.balance)}</strong>
@@ -61,22 +64,12 @@ const cardHtml = (supplier) => `
     </div>
   </article>`;
 
-const TABS = Array.isArray(T.tabs) ? T.tabs : [];
-const tabsHtml = () => TABS.map((tab) => {
-  if (tab.href) {
-    return `<a class="sb-tab sb-tab-link" href="${esc(tab.href)}" data-sb-tab="${esc(tab.id)}">${esc(tab.label)}</a>`;
-  }
-  return `<button class="sb-tab${tab.id === 'transactions' ? ' active' : ''}" type="button" role="tab" data-sb-tab="${esc(tab.id)}" aria-selected="${tab.id === 'transactions'}">${esc(tab.label)}</button>`;
-}).join('');
-
 export function createSupplierBalanceModule() {
   return {
     mount(host) {
       host.innerHTML = `
         <div class="domain-page" data-page-kind="supplier-balance">
-          <div class="sb-sticky-head">
-            <div class="sb-tabs" role="tablist" aria-label="${esc(T.tabsLabel)}">${tabsHtml()}</div>
-          </div>
+          <div class="sb-sticky-head"><h1 class="sb-page-title">${esc(T.pageTitle)}</h1></div>
           <div data-sb-panel="transactions">
             <div class="pp-search">
               <input data-sb-search type="search" placeholder="${esc(T.searchPlaceholder)}" autocomplete="off">
@@ -117,19 +110,6 @@ export function createSupplierBalanceModule() {
           showPageError(T.failed);
         }
       };
-      host.querySelector('.sb-tabs')?.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-sb-tab]');
-        if (!button || button.hasAttribute('href')) return;
-        const id = button.dataset.sbTab || 'transactions';
-        host.querySelectorAll('[data-sb-tab]').forEach((tab) => {
-          const selected = tab.dataset.sbTab === id;
-          tab.classList.toggle('active', selected);
-          tab.setAttribute('aria-selected', String(selected));
-        });
-        host.querySelectorAll('[data-sb-panel]').forEach((panel) => {
-          panel.hidden = panel.dataset.sbPanel !== id;
-        });
-      });
       input?.addEventListener('input', render);
       load();
     },

@@ -55,8 +55,9 @@ test('新 IA：销售 / 供应直接是卡片；分析 5 张卡；库存直接�
   assert.match(supplyBlock, /label: '采购', href: '\/workbench\/procurement\.html'/, '采购必须打开采购页');
   assert.match(supplyBlock, /label: '验收', href: '\/workbench\/purchase-acceptance\.html'/, '验收必须跳独立验收页');
   assert.match(supplyBlock, /label: '退货', href: '\/workbench\/return\.html'/, '退货进入退货工作台页，不再一点就扫码');
-  assert.match(supplyBlock, /title: '货款'[\s\S]*?href: PURCHASE_TRANSACTION_FORM_URL/, '货款是独立卡、直接跳表单');
-  assert.match(supplyBlock, /title: '货款'[\s\S]*?permission: 'purchase\.payment\.read'/, '货款只对结算人');
+  assert.match(supplyBlock, /title: '货款支付'[\s\S]*?href: '\/workbench\/supplier-payment\.html'/, '货款支付独立卡 → 站内交易流水页');
+  assert.match(supplyBlock, /title: '货款支付'[\s\S]*?permission: 'purchase\.payment\.read'/, '货款支付只对结算人');
+  assert.equal(supplyBlock.includes('PURCHASE_TRANSACTION_FORM_URL'), false, '货款支付卡不再直接跳表单（付款链接在供应商旁）');
   const actionLabels = ['采购', '验收', '退货'].map((label) => supplyBlock.indexOf("label: '" + label + "'"));
   assert.deepEqual(actionLabels, [...actionLabels].sort((a, b) => a - b), '鞋类按钮顺序必须是采购/验收/退货');
   assert.equal(supplyBlock.includes("label: '货款'"), false, '货款已拆成独立卡，不在鞋类按钮里');
@@ -76,8 +77,10 @@ test('新 IA：销售 / 供应直接是卡片；分析 5 张卡；库存直接�
   }
   assert.ok(domains.includes("kind: 'analysis-hub'"), '分析必须是 hub');
   assert.equal((domains.match(/kind: 'analysis-hub'/g) || []).length, 1, '分析只有一个页面');
-  assert.ok(domains.includes("module: 'sales-query'") && domains.includes("module: 'supplier-balance'")
+  assert.ok(domains.includes("module: 'sales-query'")
     && domains.includes("module: 'inventory-ledger'") && domains.includes("module: 'customer-funds'"), '分析卡片必须接既有模块');
+  assert.ok(domains.includes("title: '供应分析', href: SUPPLY_OVERVIEW_PAGE_URL"), '供应分析点一下直接外链飞书供应总览');
+  assert.equal(domains.includes("module: 'supplier-balance'"), false, '交易流水已从分析移走，不在分析模块里');
 
   const render = read('public/workbench/features/procurement/render.js');
   assert.equal(render.includes('data-pr-scan-disabled'), false, '采购扫一扫占位已移除');
