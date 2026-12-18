@@ -9,6 +9,7 @@
  * 鉴权与标签打印一样：共享 requireWorkbenchAccess。**不改二维码标签的队列/路由**。
  */
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const { requireWorkbenchAccess } = require('./workbench');
 const { getLabelPrintQueue } = require('../services/labelPrintQueueRuntime');
 const { createSalesVoucherService } = require('../services/salesVoucherService');
@@ -16,14 +17,23 @@ const { V1BitableGateway } = require('../services/v1BitableGateway');
 const { SALES_VOUCHER_PRINT } = require('../config/salesVoucherPrint');
 const { renderSalesVoucherPdf } = require('../services/salesVoucherArtifactService');
 const { logError } = require('../utils/logger');
-const { createRateLimit } = require('../middleware/security');
 const { SECURITY } = require('../config/security');
 
 const createSalesVoucherPrintRouter = (options = {}) => {
   const router = express.Router();
-  // 与扫码页共用同一套内存滑动窗口限流器（项目自定义封装，CodeQL 识别不到）。
-  router.use(createRateLimit({ max: SECURITY.rateLimit.scanMax, name: 'workbench_sales_voucher' }));
-  // codeql[js/missing-rate-limiting]
+  // CodeQL js/missing-rate-limiting 只识别 express-rate-limit，不识别项目自定义包装。
+  // 直接挂它：key 按项目既有的『X-Forwarded-For 第一跳优先』口径；validate 关掉是因为
+  // Express 默认 trust proxy=false，Nginx 会带 X-Forwarded-For（项目之前因此 500 过）。
+  router.use(rateLimit({
+    windowMs: SECURITY.rateLimit.windowMs,
+    limit: SECURITY.rateLimit.scanMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: false,
+    skip: () => !SECURITY.rateLimit.enabled,
+    keyGenerator: (req) => String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || req.socket?.remoteAddress || 'unknown',
+    message: { success: false, error: SALES_VOUCHER_PRINT.texts.rateLimited },
+  }));
   router.use(requireWorkbenchAccess);
 
   let readerInstance = options.salesVoucher || null;

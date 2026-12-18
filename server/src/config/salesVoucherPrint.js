@@ -53,6 +53,7 @@ const SALES_VOUCHER_PRINT = Object.freeze({
     listPricePrefix: '销售单价 ¥',
     refundTag: '（已退款）',
     pendingTag: '（待平台结算）',
+    rateLimited: '请求过于频繁，请稍后再试',
     paymentStatuses: Object.freeze({ paid: '已收款', deducted: '已抵扣', refunded: '已退款', directionRefund: '退回', unpaid: '未收款', pending: '待平台结算', unknownMethod: '未标明方式' }),
   }),
 });
