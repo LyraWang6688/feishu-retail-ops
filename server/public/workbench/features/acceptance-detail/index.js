@@ -13,6 +13,8 @@ import {
 } from '../orders/acceptanceDoc.js';
 import { openSampleChoiceModal } from '../orders/sampleChoice.js';
 import { ensureProcurementAuth } from '../procurement/auth.js';
+import { createCustomSizeModal, customSizeModalHtml } from '../procurement/customSizeModal.js';
+import { customRowsError } from '../procurement/customSize.js';
 import { createAcceptanceDraftStore, acceptanceDraftSnapshot } from './draft.js';
 import { ARRIVAL_CONFIRM, ARRIVAL_FULL_API, ARRIVAL_FULL_TEXTS, ORDERS_TEXTS } from '../../config/orders.js';
 import { ACCEPTANCE_CHAT } from '../../config/acceptanceChat.js';
@@ -67,7 +69,7 @@ const groupLabel = (group) => {
 };
 
 const rowHtml = (row) => {
-  const label = escapeHtml(String(row.size ?? ''));
+  const label = escapeHtml(sizeText(row.size));
   const actual = row.actual == null ? '' : String(row.actual);
   const stepper = '<div class="pr-stepper">'
     + '<button type="button" data-action="arrival-step" data-delta="-1" data-row-uid="' + escapeHtml(row.uid) + '">−</button>'
@@ -75,18 +77,16 @@ const rowHtml = (row) => {
     + ' inputmode="numeric" value="' + escapeHtml(actual) + '" aria-label="' + escapeHtml(ARRIVAL_FULL_TEXTS.actualQuantityLabel) + '">'
     + '<button type="button" data-action="arrival-step" data-delta="1" data-row-uid="' + escapeHtml(row.uid) + '">+</button>'
     + '</div>';
-  if (row.custom) {
-    return '<div class="arrival-custom-row" data-row-uid="' + escapeHtml(row.uid) + '">'
-      + '<input class="arrival-custom-size" data-field="custom-size" data-row-uid="' + escapeHtml(row.uid) + '"'
-      + ' inputmode="numeric" value="' + label + '" placeholder="' + escapeHtml(ARRIVAL_FULL_TEXTS.customSizeLabel) + '"'
-      + ' aria-label="' + escapeHtml(ARRIVAL_FULL_TEXTS.customSizeLabel) + '">'
-      + stepper
-      + '<button class="del" type="button" data-remove-size="' + escapeHtml(row.uid) + '">删</button>'
-      + '</div>';
-  }
+  // 2026-12-18：弹窗保存后的自定义尺码和普通尺码同一套行样式（大号尺码 + 应到 + stepper）；
+  // 不再出现被窄屏挤扁的「尺码输入框」。删除沿用采购的自定义尺码小圆 ×。
+  const remove = row.custom
+    ? '<button type="button" class="pr-custom-size-remove" data-remove-size="' + escapeHtml(row.uid) + '"'
+      + ' aria-label="' + escapeHtml(ARRIVAL_FULL_TEXTS.customSizeRemove) + '">×</button>'
+    : '';
   return '<div class="pr-size-row arrival-size-row" data-row-uid="' + escapeHtml(row.uid) + '">'
     + '<div class="pr-size-row-head"><div class="pr-size">' + label + '</div>'
-    + '<small class="arrival-declared">' + escapeHtml(fill(ARRIVAL_FULL_TEXTS.summaryExpected, { count: row.declared })) + '</small></div>'
+    + '<small class="arrival-declared">' + escapeHtml(fill(ARRIVAL_FULL_TEXTS.summaryExpected, { count: row.declared })) + '</small>'
+    + remove + '</div>'
     + stepper
     + '</div>';
 };
@@ -162,7 +162,8 @@ const shellHtml = () => '<div class="pr-sticky-head arrival-sticky-head">'
   + '<div class="pr-picked"><span>' + escapeHtml(ARRIVAL_FULL_TEXTS.bottomArrival) + '</span>'
   + '<b data-view="arrival-total">0 双</b></div>'
   + '<button class="pr-submit" type="button" data-view="arrival-submit">' + escapeHtml(ORDERS_TEXTS.arrivalSubmit) + '</button>'
-  + '</div></div>';
+  + '</div></div>'
+  + customSizeModalHtml({ texts: ARRIVAL_FULL_TEXTS });
 
 export function mountPurchaseAcceptanceDetail(host) {
   if (!host) return undefined;
@@ -173,6 +174,7 @@ export function mountPurchaseAcceptanceDetail(host) {
   const state = { host, batchNo, supplierRecordId, supplierName, rows: [], submitting: false, activeTab: 'accept', checkedProducts: new Set(), draftCleared: false };
   let draftStore = null;
   let draftSaveTimer = null;
+  let sizeModal = null;
 
   const groups = () => groupRows(state.rows);
   const totalsOf = () => {
@@ -257,27 +259,52 @@ export function mountPurchaseAcceptanceDetail(host) {
     }
     renderSummary();
   };
-  const addSize = (productId) => {
+  const openCustomSizeModal = (productId) => {
     const parent = state.rows.find((row) => row.productId === productId);
-    if (!parent) return;
-    const row = {
-      uid: 'custom_' + crypto.randomUUID(),
-      productId: parent.productId,
-      product_record_id: parent.productId,
-      itemNo: parent.itemNo,
-      color: parent.color,
-      number: parent.number,
-      size: '',
-      declared: 0,
-      actual: 1,
-      cost: Number(parent.cost) || 0,
-      custom: true,
-      needsSampleChoice: parent.needsSampleChoice,
-    };
-    state.rows.push(row);
-    renderProducts();
-    const input = host.querySelector('[data-field="custom-size"][data-row-uid="' + row.uid + '"]');
-    input?.focus();
+    if (!parent || !sizeModal) return;
+    sizeModal.open(productId, (recordId, rows) => {
+      const existingCustomSizes = state.rows
+        .filter((row) => row.custom && row.productId === recordId)
+        .map((row) => sizeText(row.size));
+      const error = customRowsError({
+        group: {},
+        draft: { customSizes: { [recordId]: existingCustomSizes } },
+        recordId,
+        rows,
+        store: { customSizesOf: (draft, id) => draft?.customSizes?.[id] || [] },
+      });
+      if (error) {
+        return { error: error === 'duplicate'
+          ? ARRIVAL_FULL_TEXTS.customSizeDuplicate
+          : (error === 'required' ? ARRIVAL_FULL_TEXTS.customSizeRequired : ARRIVAL_FULL_TEXTS.customSizeInvalid) };
+      }
+      for (const inputRow of rows) {
+        const size = sizeText(inputRow.size);
+        const quantity = Number(inputRow.quantity);
+        const existing = state.rows.find((row) => row.productId === recordId && sizeText(row.size) === size);
+        if (existing) {
+          // 同采购口径：填到已有标准尺码 ⇒ 并回那一行（不新增重复行）。
+          existing.actual = quantity;
+        } else {
+          state.rows.push({
+            uid: 'custom_' + crypto.randomUUID(),
+            productId: recordId,
+            product_record_id: recordId,
+            itemNo: parent.itemNo,
+            color: parent.color,
+            number: parent.number,
+            size,
+            declared: 0,
+            actual: quantity,
+            cost: Number(parent.cost) || 0,
+            custom: true,
+            needsSampleChoice: parent.needsSampleChoice,
+          });
+        }
+      }
+      renderProducts();
+      return {};
+    });
   };
   const removeSize = (uid) => {
     const row = rowOf(uid);
@@ -497,6 +524,7 @@ export function mountPurchaseAcceptanceDetail(host) {
       const savedDraft = draftStore?.load();
       restoreDraftRows(savedDraft);
       host.innerHTML = shellHtml();
+      sizeModal = createCustomSizeModal({ host, config: { texts: ARRIVAL_FULL_TEXTS } });
       renderProducts();
       applyDraftToDom(savedDraft);
       // 刷新/关闭前把 150ms 内的最后一次输入也落盘（否则刚改完就刷新会丢）。
@@ -511,12 +539,6 @@ export function mountPurchaseAcceptanceDetail(host) {
         if (event.target.closest?.('[data-field="arrival-express-fee"]')) scheduleDraftSave();
         const input = event.target.closest?.('[data-field="arrival-actual"]');
         if (input) updateActual(input.dataset.rowUid, input.value);
-        if (event.target.closest?.('[data-field="custom-size"]')) {
-          const row = rowOf(event.target.closest('[data-field="custom-size"]').dataset.rowUid);
-          if (row) row.size = String(event.target.value || '').trim();
-          renderPreview();
-          scheduleDraftSave();
-        }
         if (event.target.closest?.('[data-field="arrival-doc"]')) {
           updateArrivalDocHint(event.target, ARRIVAL_FULL_TEXTS);
         }
@@ -544,7 +566,7 @@ export function mountPurchaseAcceptanceDetail(host) {
         const tabButton = event.target.closest?.('[data-arrival-tab]');
         if (tabButton) { applyTab(tabButton.dataset.arrivalTab); return; }
         const add = event.target.closest?.('[data-add-size]');
-        if (add) { addSize(add.dataset.addSize); return; }
+        if (add) { openCustomSizeModal(add.dataset.addSize); return; }
         const remove = event.target.closest?.('[data-remove-size]');
         if (remove) { removeSize(remove.dataset.removeSize); return; }
         const step = event.target.closest?.('[data-action="arrival-step"]');

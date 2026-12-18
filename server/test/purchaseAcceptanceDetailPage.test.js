@@ -42,6 +42,12 @@ test('AC-PAD3 自定义尺码重复 / 非法在本页提交前拦住', () => {
   assert.ok(src.includes('duplicateSize'), '重复尺码拦截 ✓');
   assert.ok(src.includes('customSizeInvalid'), '非法尺码拦截 ✓');
   assert.ok(src.includes('validateRows()'), '提交前执行行校验 ✓');
+  assert.ok(src.includes('createCustomSizeModal'), '复用采购的自定义尺码弹窗 ✓');
+  assert.ok(src.includes('customSizeModalHtml'), '复用采购弹窗 HTML ✓');
+  assert.ok(src.includes('customRowsError'), '复用采购自定义尺码校验 ✓');
+  assert.equal(src.includes('data-field="custom-size"'), false, '旧的内嵌尺码输入框已删除');
+  const css = read('public/workbench/features/acceptance-detail/detail.css');
+  assert.equal(css.includes('.arrival-custom-row'), false, '旧的自定义尺码行样式已删除');
 });
 
 test('AC-PAD4 验收页未提交修改有本地草稿，提交成功才清空', () => {
