@@ -743,6 +743,63 @@ test('扫码精确读 filter 遇到 1254607 ⇒ 复用 withTransientRetry 自动
   assert.equal(data.labels[0].number, '66133-15|咖色|女');
 });
 
+test('扫码精确读遇缺列：先补刷同一货品的 pending 再筛；仍缺报「同步中」不是「没库存」', async () => {
+  const os = require('node:os');
+  const refreshModule = require('../src/services/mirror/liveInventoryRefresh');
+  const pendingModule = require('../src/services/mirror/liveInventoryMirrorPending');
+  const realAttempt = refreshModule.attemptLiveInventoryMirrorRefresh;
+  const previousEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  const store = pendingModule.createLiveInventoryMirrorPendingStore({
+    dir: fs.mkdtempSync(path.join(os.tmpdir(), 'label-mirror-pending-')),
+  });
+  pendingModule.setLiveInventoryMirrorPendingStoreForTests(store);
+  try {
+    await pendingModule.recordPendingLiveInventoryMirrorRefresh(['live1'], {
+      store, now: 1, productRecordIdByLiveId: { live1: 'prod1' },
+    });
+    let filterCalls = 0;
+    let stocked = false;
+    const inventory = [record('live1', { stockKey: '66133-15|咖色|女|37', state: '门盒' })];
+    const products = [{ record_id: 'prod1', fields: { [P.number]: '66133-15|咖色|女' } }];
+    const gateway = {
+      async get() { return products[0]; },
+      async listByFilter() { filterCalls += 1; return stocked ? inventory : []; },
+      async listAll() { throw new Error('精确读链路不许整表读'); },
+    };
+    refreshModule.attemptLiveInventoryMirrorRefresh = async () => {
+      stocked = true;
+      return { doneIds: ['live1'], pendingIds: [] };
+    };
+    const service = createLabelPrintService(gateway);
+    const data = await service.labelForRecord('prod1');
+    assert.equal(filterCalls, 1, '补刷在首次 listByFilter 之前完成；随后只筛一次就能拿到库存');
+    assert.equal(data.labels[0].sizes.find((s) => s.size === 37)?.qty, 1, '不能返回没有数量的“新品假标签”');
+    assert.equal(data.labels.length, 1);
+    assert.equal((await store.list()).length, 0, '补上后 pending 清掉');
+
+    await pendingModule.recordPendingLiveInventoryMirrorRefresh(['live2'], {
+      store, now: 1, productRecordIdByLiveId: { live2: 'prod2' },
+    });
+    refreshModule.attemptLiveInventoryMirrorRefresh = async () => ({ doneIds: [], pendingIds: ['live2'] });
+    const gateway2 = {
+      async get() { return { record_id: 'prod2', fields: { [P.number]: '22222-1|黑色|男' } }; },
+      async listByFilter() { return []; },
+      async listAll() { throw new Error('精确读链路不许整表读'); },
+    };
+    const service2 = createLabelPrintService(gateway2);
+    await assert.rejects(
+      () => service2.labelForRecord('prod2'),
+      (error) => error?.statusCode === 400 && /库存资料还在同步/.test(error.message),
+      '仍缺列必须说「同步中」，不能误报「没有库存」',
+    );
+  } finally {
+    refreshModule.attemptLiveInventoryMirrorRefresh = realAttempt;
+    pendingModule.setLiveInventoryMirrorPendingStoreForTests(null);
+    if (previousEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previousEnv;
+  }
+});
+
 test('扫码打印「精确读」失败 ⇒ 直接报错（**不再回退整表读**）', async () => {
   const products = [{ record_id: 'prod1', fields: { [P.number]: '66133-15|咖色|女' } }];
   const gateway = {

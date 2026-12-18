@@ -771,11 +771,11 @@ const createLabelPrintService = (gateway, options = {}) => {
     if (!recordIdLookupField) {
       throw new Error('「实时库存」缺少「recordID」字段映射（v1BitableSchema.liveInventory.fields.recordId）');
     }
-    if (typeof gateway.listByFilter !== 'function') {
-      throw new Error('打印服务不支持按记录 ID 精确读（gateway 缺少 listByFilter）');
-    }
+    if (typeof gateway.listByFilter !== 'function') throw new Error('打印服务不支持按记录 ID 精确读（gateway 缺少 listByFilter）');
     const filter = equalsFormula(recordIdLookupField, id);
     if (!filter) throw new Error(`记录 ID 含有不能拼进筛选公式的字符：${id}`);
+    const { assertLiveInventoryMirrorReadyForLabel } = require('./mirror/liveInventoryMirrorPending');
+    await assertLiveInventoryMirrorReadyForLabel(gateway, id, texts.stockSyncing); // 缺列≠无库存
     const stockRecords = await gateway.listByFilter('liveInventory', filter, { retry: transientRetry });
     const data = await buildLabelsFromTables(stockRecords, [record], { keyword: itemNo });
     const exact = (data.labels || []).filter((label) => label.number === number);

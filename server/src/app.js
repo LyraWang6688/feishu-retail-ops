@@ -300,6 +300,8 @@ if (require.main === module) {
       .then(() => require('./services/inventoryPrintIntentRuntime').recoverInventoryPrintIntents())
       // 库存成功后下架：进程重启/部署后补做“已成功还没执行”的下架意图。
       .then(() => require('./services/stockDelistIntentRuntime').recoverStockDelistIntents())
+      // 2026-12-18：验收后飞书公式列（库存键 / recordID）慢算时，pending 落盘、后台继续补刷。
+      .then(() => require('./services/mirror/liveInventoryMirrorPending').startLiveInventoryMirrorRefreshRuntime())
       .catch((error) => logWarn('async_job.start.failed', { error: String(error?.message || error) }));
   });
 
