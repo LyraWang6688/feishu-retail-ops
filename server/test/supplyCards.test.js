@@ -52,6 +52,15 @@ test('AC-SUP-2b 货款支付独立页：原交易流水 + 每供应商「付款�
   assert.match(standalone, /permissions\.includes\('purchase\.payment\.read'\)/, '独立页保留结算人权限门');
 });
 
+test('AC-SUP-2c 交易流水搬到货款支付后：旧 tab 的 DOM/CSS 死代码已删干净', () => {
+  const module = fs.readFileSync(path.join(__dirname, '..', 'public/workbench/features/domains/supplierBalance.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public/workbench/features/domains/domains.css'), 'utf8');
+  assert.equal(module.includes('data-sb-tab'), false, '旧交易流水 tab 的 DOM 代码应已删');
+  assert.equal(module.includes('T.tabs'), false, '旧 tabs 配置引用应已删');
+  assert.equal(/\.sb-tabs?[ ,{.:]/.test(css), false, '旧 sb-tab 的 CSS 死代码应已删');
+  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'public/workbench/config/supplierBalance.js'), 'utf8').includes('tabsLabel'), false, '旧 tabsLabel 配置应已删');
+});
+
 test('AC-SUP-3 权限矩阵：只有结算人有 purchase.payment.read', () => {
   assert.equal(canAny(['结算人'], 'purchase.payment.read'), true);
   for (const role of ['管理员', '店员', '考勤人', '']) {
