@@ -71,36 +71,57 @@ export const DOMAIN_TABS = [
         id: 'sales-entry',
         label: '录单',
         kind: 'scan-cards',
-        // 2026-12-04：销售录单全部是整行卡片；订单列表的卡全部并入这里。
-        cards: [
-          // 2026-12-04（业务负责人）：鞋类销售 / 售后单各合并成一张整行宽卡，
-          //   卡内两个按钮（扫描二维码 / 输入货号），与「配品」同形。
+        // 2026-12-18：销售 tab 按 鞋类 → 配品 → 资金 三个分组容器排（用户确认）。
+        //   只改入口分组/文案；所有 href / scanRealm / permission 原样复用。
+        groups: [
           {
-            icon: '👟',
-            title: '鞋类销售',
-            fullWidth: true,
-            actions: [
-              { label: '扫描二维码', scanRealm: 'sales' },
-              { label: '输入货号', href: '/workbench/manual-entry.html?realm=sales' },
+            id: 'sales-shoes',
+            title: '鞋类',
+            cards: [
+              {
+                icon: '👟',
+                title: '首次销售',
+                fullWidth: true,
+                actions: [
+                  { label: '扫描二维码', scanRealm: 'sales' },
+                  { label: '输入货号', href: '/workbench/manual-entry.html?realm=sales' },
+                ],
+              },
+              {
+                icon: '🛠️',
+                title: '售后',
+                fullWidth: true,
+                actions: [
+                  { label: '扫描二维码', scanAfterSales: true },
+                  { label: '输入货号', href: '/workbench/manual-entry.html?realm=afterSales' },
+                ],
+              },
+              {
+                ariaLabel: '鞋类操作',
+                fullWidth: true,
+                actions: [
+                  { label: '钱货交割', href: '/workbench/sales-delivery.html' },
+                  { label: '录单修改', href: '/workbench/sales-confirm.html' },
+                  { label: '草稿箱', href: '/workbench/sales-drafts.html' },
+                ],
+              },
             ],
           },
           {
-            icon: '🛠️',
-            title: '售后单',
-            fullWidth: true,
-            actions: [
-              { label: '扫描二维码', scanAfterSales: true },
-              { label: '输入货号', href: '/workbench/manual-entry.html?realm=afterSales' },
+            id: 'sales-accessory',
+            title: '配品',
+            cards: [
+              { icon: '🛒', title: '配品销售', href: '/workbench/accessory-sale.html', fullWidth: true },
             ],
           },
-          // 2026-12-10（业务负责人）：配品销售与交割单**对调**（配品销售在上、交割单在下，每日现金不动）。
-          { icon: '🛒', title: '配品销售', href: '/workbench/accessory-sale.html', fullWidth: true },
-          { icon: '💵', title: '每日现金', href: '/workbench/sales-daily-cash.html', permission: 'sales.dailyCash.read', fullWidth: true },
-          { icon: '🧾', title: '交割单', href: '/workbench/sales-delivery.html', fullWidth: true },
-          { icon: '✅', title: '确认单', href: '/workbench/sales-confirm.html', fullWidth: true },
-          { icon: '📝', title: '草稿单', href: '/workbench/sales-drafts.html', fullWidth: true },
-          // 2026-12-15（业务负责人）：销售新增「费用填写」卡片，打开费用流水飞书表单。
-          { icon: '💸', title: '费用填写', href: EXPENSE_FORM_URL, fullWidth: true },
+          {
+            id: 'sales-funds',
+            title: '资金',
+            cards: [
+              { icon: '💵', title: '每日现金', href: '/workbench/sales-daily-cash.html', permission: 'sales.dailyCash.read', fullWidth: true },
+              { icon: '💸', title: '费用填写', href: EXPENSE_FORM_URL, fullWidth: true },
+            ],
+          },
         ],
       },
     ],

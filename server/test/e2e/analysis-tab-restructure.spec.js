@@ -29,20 +29,29 @@ const mock = async (page, { permission = true } = {}) => {
   });
 };
 
-test('销售录单：8 张卡，全部整行铺（配品销售在每日现金前）', async ({ page }) => {
+test('销售录单：鞋类/配品/资金 3 组 6 张卡；鞋类含首次销售、售后、三按钮操作卡', async ({ page }) => {
   await mock(page);
   await page.goto('/workbench/?module=sales&page=sales-entry');
 
+  await expect(page.locator('[data-scan-group]')).toHaveCount(3);
+  await expect(page.locator('.scan-group-title')).toHaveText(['鞋类', '配品', '资金']);
   const cards = page.locator('.domain-cards .entry-card');
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(6);
   await expect(page.locator('.domain-cards .entry-card h3')).toHaveText([
-    '鞋类销售', '售后单', '配品销售', '每日现金', '交割单', '确认单', '草稿单', '费用填写',
+    '首次销售', '售后', '配品销售', '每日现金', '费用填写',
   ]);
+  const shoes = page.locator('[data-scan-group="sales-shoes"]');
+  await expect(shoes.locator('.entry-card')).toHaveCount(3);
+  const ops = shoes.locator('[role="group"][aria-label="鞋类操作"]');
+  await expect(ops).toHaveCount(1);
+  await expect(ops.locator('.entry-card-action')).toHaveText(['钱货交割', '录单修改', '草稿箱']);
+  await expect(page.locator('[data-scan-group="sales-accessory"] .entry-card h3')).toHaveText(['配品销售']);
+  await expect(page.locator('[data-scan-group="sales-funds"] .entry-card h3')).toHaveText(['每日现金', '费用填写']);
   await expect(page.locator('[data-view="domain-subtabs"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '扫描二维码' })).toHaveCount(2);
   await expect(page.getByRole('button', { name: '输入货号' })).toHaveCount(2);
 
-  const boxes = await Promise.all(Array.from({ length: 8 }, (_, i) => cards.nth(i).boundingBox()));
+  const boxes = await Promise.all(Array.from({ length: 6 }, (_, i) => cards.nth(i).boundingBox()));
   for (const box of boxes) {
     expect(Math.abs(box.x - boxes[0].x)).toBeLessThanOrEqual(1);
     expect(Math.abs(box.width - boxes[0].width)).toBeLessThanOrEqual(1);

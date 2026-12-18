@@ -112,15 +112,17 @@ const actionButtonHtml = (action = {}) => {
 };
 
 const cardsHtml = (cards = []) => cards.map((card) => {
-  const body = `<span class="icon">${escapeHtml(card.icon || '')}</span>
-      <h3>${escapeHtml(card.title || '')}</h3>`;
+  const hasHead = Boolean(card.icon || card.title);
+  const body = hasHead ? `<span class="icon">${escapeHtml(card.icon || '')}</span>
+      <h3>${escapeHtml(card.title || '')}</h3>` : '';
   if (card.disabled) {
     return `<div class="entry-card disabled-card" aria-disabled="true" data-scan-disabled="true">${body}</div>`;
   }
   if (Array.isArray(card.actions) && card.actions.length) {
     const twoColumns = Number(card.actionColumns) === 2 ? ' entry-card-actions--two' : '';
-    return `<div class="entry-card entry-card--actions${card.fullWidth ? ' entry-card--wide' : ''}" data-card-actions>
-      <div class="entry-card-head">${body}</div>
+    const aria = card.ariaLabel ? ` role="group" aria-label="${escapeHtml(card.ariaLabel)}"` : '';
+    return `<div class="entry-card entry-card--actions${card.fullWidth ? ' entry-card--wide' : ''}" data-card-actions${aria}>
+      ${hasHead ? `<div class="entry-card-head">${body}</div>` : ''}
       <div class="entry-card-actions${twoColumns}">${card.actions.map(actionButtonHtml).join('')}</div>
     </div>`;
   }
@@ -136,11 +138,20 @@ const cardsHtml = (cards = []) => cards.map((card) => {
   return `<a class="entry-card" href="${escapeHtml(card.href || '')}" rel="noopener" data-tap-target="${escapeHtml('link:' + (card.title || ''))}">${body}</a>`;
 }).join('\n');
 
+const groupsHtml = (groups = []) => groups.map((group) => `
+    <section class="scan-group" data-scan-group="${escapeHtml(group.id || '')}" aria-label="${escapeHtml(group.title || '')}">
+      <h2 class="scan-group-title">${escapeHtml(group.title || '')}</h2>
+      <div class="domain-cards">${cardsHtml(group.cards || [])}</div>
+    </section>`).join('\n');
+
 export const scanCardsPageHtml = (page = {}) => {
   const cards = page.cards || [];
+  const content = Array.isArray(page.groups)
+    ? `<div class="scan-groups">${groupsHtml(page.groups)}</div>`
+    : `<div class="domain-cards">${cardsHtml(cards)}</div>`;
   return `
   <div class="domain-page" data-page-kind="scan-cards">
-    <div class="domain-cards">${cardsHtml(cards)}</div>
+    ${content}
     <p class="hint" data-view="scan-launch-notice" role="status" aria-live="polite"></p>
   </div>`;
 };
@@ -159,10 +170,18 @@ export function createScanCardsModule(page = {}) {
       if (!container) return;
       const permissions = Array.isArray(window.__WORKBENCH_ACTOR?.permissions)
         ? window.__WORKBENCH_ACTOR.permissions : [];
-      const visibleCards = (page.cards || []).filter((card) => (
+      const visibleCards = (cards = []) => cards.filter((card) => (
         !card.permission || permissions.includes(card.permission)
       ));
-      container.innerHTML = scanCardsPageHtml({ ...page, cards: visibleCards });
+      const visiblePage = Array.isArray(page.groups)
+        ? {
+          ...page,
+          groups: page.groups
+            .map((group) => ({ ...group, cards: visibleCards(group.cards) }))
+            .filter((group) => group.cards.length),
+        }
+        : { ...page, cards: visibleCards(page.cards) };
+      container.innerHTML = scanCardsPageHtml(visiblePage);
       const notice = container.querySelector('[data-view="scan-launch-notice"]');
       let noticeTimer = null;
       // 扫描中的状态保持；取消/失败/超时只短暂提示，避免一行提示长期占着页面。

@@ -18,7 +18,8 @@ const DOMAINS = fs.readFileSync(
 );
 
 test('AC-SUP-1 鞋类恰好 3 个动作：采购 / 验收 / 退货，且不再含「货款」', () => {
-  const block = DOMAINS.match(/title: '鞋类',([\s\S]*?)\n          \},\n/);
+  const supply = DOMAINS.slice(DOMAINS.indexOf('// ── ③ 供应'), DOMAINS.indexOf('// ── ④ 配置'));
+  const block = supply.match(/title: '鞋类',([\s\S]*?)\n          \},\n/);
   assert.ok(block, '必须能找到鞋类卡片配置');
   const body = block[1];
   assert.match(body, /label: '采购'/);
@@ -75,12 +76,17 @@ test('AC-SUP-4 渲染层按 permission 过滤（不是页面里写死角色名�
   );
   assert.match(launch, /permissions\.includes\(card\.permission\)/);
 });
-test('AC-SUP-5 销售 tab 卡顺序：配品销售 → 每日现金 → 交割单（2026-12-10 对调）', () => {
+test('AC-SUP-5 销售 tab 分组顺序：鞋类 → 配品 → 资金；首次销售/售后/钱货交割/录单修改/草稿箱', () => {
   const block = DOMAINS.slice(DOMAINS.indexOf("label: '销售'"), DOMAINS.indexOf('// ── ② 库存'));
-  const at = (title) => block.indexOf("title: '" + title + "'");
-  assert.ok(at('配品销售') > 0 && at('每日现金') > 0 && at('交割单') > 0, '三张卡都要在');
-  assert.ok(at('配品销售') < at('每日现金'), '配品销售要在每日现金之前');
-  assert.ok(at('每日现金') < at('交割单'), '每日现金要在交割单之前（等于配品销售与交割单对调）');
+  for (const id of ['sales-shoes', 'sales-accessory', 'sales-funds']) assert.ok(block.includes("id: '" + id + "'"), '缺分组：' + id);
+  for (const title of ['鞋类', '配品', '资金']) assert.ok(block.includes("title: '" + title + "'"), '缺分组标题：' + title);
+  assert.ok(block.indexOf("id: 'sales-shoes'") < block.indexOf("id: 'sales-accessory'"), '鞋类在配品前');
+  assert.ok(block.indexOf("id: 'sales-accessory'") < block.indexOf("id: 'sales-funds'"), '配品在资金前');
+  for (const title of ['首次销售', '售后', '钱货交割', '录单修改', '草稿箱']) assert.ok(block.includes("label: '" + title + "'") || block.includes("title: '" + title + "'"), '缺核心入口：' + title);
+  assert.equal(block.includes("title: '鞋类销售'"), false, '旧鞋类销售已改名首次销售');
+  assert.equal(block.includes("title: '售后单'"), false, '旧售后单已改名售后');
+  assert.equal(block.includes("title: '交割单'"), false, '旧交割单已改名钱货交割');
+  assert.match(block, /ariaLabel: '鞋类操作',[\s\S]*?钱货交割[\s\S]*?录单修改[\s\S]*?草稿箱/, '三按钮在同一张卡');
 });
 test('AC-SUP-6 供应 tab 卡顺序：鞋类 → 配品 → 货款支付（2026-12-18 改名）', () => {
   const block = DOMAINS.slice(DOMAINS.indexOf('// ── ③ 供应'), DOMAINS.indexOf('// ── ④ 配置'));

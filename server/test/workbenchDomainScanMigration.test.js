@@ -31,14 +31,20 @@ test('新 IA：一级 tab = 销售 · 供应 · 库存 · 分析 · 配置，没
 
 test('新 IA：销售 / 供应直接是卡片；分析 5 张卡；库存直接是调整模块', () => {
   const domains = read('public/workbench/config/domains.js');
-  // 销售：8 张卡，无订单列表子 tab
-  // 2026-12-10（业务负责人）：配品销售与交割单对调 ⇒ 配品销售 → 每日现金 → 交割单。
-  const salesTitles = ['鞋类销售', '售后单', '配品销售', '每日现金', '交割单', '确认单', '草稿单', '费用填写'];
-  for (const title of salesTitles) {
-    assert.ok(domains.includes("title: '" + title + "'"), '销售缺卡片：' + title);
-  }
-  const positions = salesTitles.map((title) => domains.indexOf("title: '" + title + "'"));
+  // 2026-12-18：销售 tab = 鞋类 / 配品 / 资金 三个分组容器 + 三按钮操作卡
+  const salesBlock = domains.slice(domains.indexOf("id: 'sales'"), domains.indexOf('// ── ② 库存'));
+  const salesTitles = ['首次销售', '售后', '配品销售', '每日现金', '费用填写'];
+  for (const title of salesTitles) assert.ok(salesBlock.includes("title: '" + title + "'"), '销售缺卡片：' + title);
+  const positions = salesTitles.map((title) => salesBlock.indexOf("title: '" + title + "'"));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), '销售卡片顺序必须稳定');
+  assert.ok(salesBlock.includes('groups: ['), '销售改用 groups 分组容器');
+  assert.match(salesBlock, /id: 'sales-shoes',[\s\S]*?title: '鞋类'/, '鞋类分组');
+  assert.match(salesBlock, /id: 'sales-accessory',[\s\S]*?title: '配品'/, '配品分组');
+  assert.match(salesBlock, /id: 'sales-funds',[\s\S]*?title: '资金'/, '资金分组');
+  const groupIds = ['sales-shoes', 'sales-accessory', 'sales-funds'].map((id) => salesBlock.indexOf("id: '" + id + "'"));
+  assert.deepEqual(groupIds, [...groupIds].sort((a, b) => a - b), '分组顺序：鞋类 → 配品 → 资金');
+  for (const label of ['钱货交割', '录单修改', '草稿箱']) assert.ok(salesBlock.includes("label: '" + label + "'"), '缺操作按钮：' + label);
+  assert.match(salesBlock, /ariaLabel: '鞋类操作',[\s\S]*?钱货交割[\s\S]*?录单修改[\s\S]*?草稿箱/, '三按钮同一张卡');
   assert.match(domains, /label: '扫描二维码', scanRealm: 'sales'/, '鞋类销售卡必须有扫码按钮');
   assert.match(domains, /label: '扫描二维码', scanAfterSales: true/, '售后单卡必须有扫码按钮');
   assert.match(domains, /label: '输入货号', href: '\/workbench\/manual-entry\.html\?realm=sales'/, '鞋类销售卡必须有输入货号按钮');
