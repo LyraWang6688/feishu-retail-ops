@@ -21,7 +21,7 @@ const stripComments = (source) => source
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/(^|[^:])\/\/.*$/gm, '$1');
 
-test('AC-E1 标签打印子页：四张独立卡（扫码 / 批量 / 货品组 / 销售凭证）', () => {
+test('AC-E1 标签打印子页：标签二维码一卡三按钮 + 销售凭证一卡两按钮', () => {
   const domains = readWorkbench('config/domains.js');
   const start = domains.indexOf("id: 'product-labels'");
   const end = domains.indexOf("id: 'product-personnel'");
@@ -31,14 +31,18 @@ test('AC-E1 标签打印子页：四张独立卡（扫码 / 批量 / 货品组 /
   assert.match(block, /kind: 'label-print'/, '标签打印是两级卡片页');
   assert.equal(/targetTemplate|numberPicker|fieldLabel|buttonLabel/.test(block), false,
     '旧的「选择编号打印」入口字段（落点模板 / 编号选择器 / 输入框）必须删干净');
-  assert.equal(/title: '标签二维码'/.test(block), false, '不再保留标签二维码二级卡');
+  assert.match(block, /title: '标签二维码'/, '三个标签入口收进一张「标签二维码」卡');
+  assert.match(block, /actions: \[/, '卡片内用 actions 三按钮（与货品资料的上新/完善/下架同一套）');
   assert.match(block, /title: '销售凭证'/);
+  assert.match(block, /title: '纸质单据'/);
+  assert.match(block, /title: '电子单据'/);
+  assert.match(block, /sales-voucher\.html\?mode=electronic/);
   assert.match(block, /title: '扫码打印'/);
   assert.match(block, /href: '\/workbench\/label-print\.html\?scan=1'/);
   assert.match(block, /title: '批量打印'/);
   assert.match(block, /title: '货品组打印'/);
   assert.match(block, /href: LABEL_GROUP_FORM_URL/);
-  assert.match(block, /placeholder: true/, '销售凭证是占位卡');
+  assert.equal(/sales-voucher[^\n]*placeholder: true/.test(block), false, '销售凭证 placeholder 已移除');
 
   const links = readWorkbench('config/links.js');
   const formUrl = (links.match(/LABEL_BATCH_FORM_URL =\s*\n?\s*'([^']+)'/) || [])[1];
@@ -48,12 +52,13 @@ test('AC-E1 标签打印子页：四张独立卡（扫码 / 批量 / 货品组 /
   const hub = readWorkbench('features/labels/hub.js');
   assert.match(hub, /data-label-card/, '卡片可点击');
   assert.equal(/candidate-card-actions/.test(hub), false, '不再有二级动作展开');
-  assert.match(hub, /href="\$\{escapeHtml\(card\.href/, '有 href 的卡片直接是链接');
+  assert.match(hub, /escapeHtml\(card\.href/, '有 href 的卡片直接是链接');
   assert.match(hub, /resetToCards/, '兼容既有 resetToCards 调用');
   assert.match(hub, /pageshow/, 'bfcache 返回也重绘');
   const domainIndex = readWorkbench('features/domains/index.js');
   assert.match(domainIndex, /resetToCards\?\.\(\)/, '切换子 tab 时恢复一级卡片');
-  assert.match(hub, /PLACEHOLDER_STATUS/, '销售凭证占位使用统一占位标记');
+  assert.match(hub, /entry-card-action/, '多按钮卡复用货品资料的 entry-card-action');
+  assert.match(hub, /PLACEHOLDER_STATUS/, '占位分支保留（本页已不渲染占位卡）');
 });
 
 test('AC-E2 删掉的东西真的不在了（文件 / 端点 / 页面引用 / 扫码页旧链接）', () => {

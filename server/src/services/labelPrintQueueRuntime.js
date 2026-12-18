@@ -17,6 +17,8 @@ const { LabelPrintJobStore } = require('../infrastructure/labelPrintJobStore');
 const { createLabelPrintService } = require('./labelPrintService');
 const { createLabelPrintQueueService } = require('./labelPrintQueueService');
 const { createLabelPrintRequestLogService } = require('./labelPrintRequestLogService');
+const { createSalesVoucherService } = require('./salesVoucherService');
+const { renderSalesVoucherPdf } = require('./salesVoucherArtifactService');
 const { V1BitableGateway } = require('./v1BitableGateway');
 
 let shared = null;
@@ -30,6 +32,7 @@ const getLabelPrintQueue = (options = {}) => {
   if (shared) return shared;
   const config = options.config || resolveLabelPrintQueueConfig();
   const gateway = options.gateway || new V1BitableGateway();
+  const voucherReader = options.salesVoucher || createSalesVoucherService({ gateway });
   const store = new LabelPrintJobStore({
     dir: config.storeDir,
     artifactsDir: artifactsDirOf(config),
@@ -37,6 +40,10 @@ const getLabelPrintQueue = (options = {}) => {
   shared = createLabelPrintQueueService({
     store,
     labelPrint: options.labelPrint || createLabelPrintService(gateway),
+    // 销售凭证读取 / 80mm 渲染（仅 voucher 模式用；标签 single/group 完全走原路）。
+    salesVoucher: options.salesVoucher && options.salesVoucher.renderVoucher
+      ? options.salesVoucher
+      : { ...voucherReader, renderVoucher: options.salesVoucher?.renderVoucher || renderSalesVoucherPdf },
     // ⭐ 2026-11-17：新建打印任务时，把「打印请求」写进飞书「标签打印」表（best-effort）。
     requestLog: options.requestLog || createLabelPrintRequestLogService({ gateway }),
     config,

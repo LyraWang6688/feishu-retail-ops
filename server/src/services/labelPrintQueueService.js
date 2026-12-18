@@ -47,6 +47,12 @@ const ISO = (ms) => new Date(ms).toISOString();
  */
 const normalizeRequest = (input = {}) => {
   const mode = String(input.mode || '').trim();
+  if (mode === 'voucher') {
+    const recordId = String(input.recordId || '').trim();
+    const orderNo = String(input.orderNo || '').trim();
+    if (!recordId && !orderNo) throw userError('缺少销售单号');
+    return { mode: 'voucher', ...(recordId ? { recordId } : {}), ...(orderNo ? { orderNo } : {}) };
+  }
   if (mode === 'group') {
     const groupId = String(input.groupId || '').trim();
     if (!groupId) throw userError('缺少「货品组」记录 ID');
@@ -81,6 +87,7 @@ const requestKeyOf = (request, rotate, canvas) => {
       : `single|${request.number}${suffix}`;
   }
   if (request.mode === 'group') return `group|${request.groupId}${suffix}`;
+  if (request.mode === 'voucher') return `voucher|${request.recordId || request.orderNo}${suffix}`;
 };
 
 const createLabelPrintQueueService = (deps = {}) => {
@@ -98,8 +105,11 @@ const createLabelPrintQueueService = (deps = {}) => {
   // ⭐ 2026-11-17：打印请求记录（写飞书「标签打印」表）。可注入；不注入 = 不写。
   //   ⚠️ best-effort：写失败只记日志，**绝不阻塞/回滚打印**；队列落盘才是唯一事实源。
   const requestLog = deps.requestLog || null;
+  const salesVoucher = deps.salesVoucher || null;
   const logPrintRequest = (job) => {
     if (!requestLog || typeof requestLog.record !== 'function') return;
+    // 销售凭证不是标签；不写「标签打印」请求表（那张表的一行 = 一张标签）。
+    if (job?.request?.mode === 'voucher') return;
     void Promise.resolve()
       .then(() => requestLog.record(job))
       .catch((error) => logWarn('label_print.request_log.dispatch_failed', {
@@ -271,6 +281,19 @@ const createLabelPrintQueueService = (deps = {}) => {
     ({ data, rendered, labels } = built);
 
     async function buildArtifact() {
+    if (request.mode === 'voucher') {
+      if (!salesVoucher || typeof salesVoucher.loadVoucher !== 'function' || typeof salesVoucher.renderVoucher !== 'function') {
+        throw systemError('打印服务不支持「销售凭证打印」（部署的版本太旧）');
+      }
+      data = await salesVoucher.loadVoucher({ recordId: request.recordId, orderNo: request.orderNo });
+      let renderedVoucher;
+      try {
+        renderedVoucher = await salesVoucher.renderVoucher({ voucher: data, config: { dpi: artifactConfig.dpi, jpegQuality: artifactConfig.jpegQuality } });
+      } catch (error) {
+        throw systemError('销售凭证打印文件生成失败：' + error.message);
+      }
+      return { data, rendered: renderedVoucher, labels: [{ number: data.orderNo, key: 'voucher:' + data.recordId }] };
+    }
     if (request.mode === 'group') {
       if (typeof labelPrint.labelForGroup !== 'function') {
         throw systemError('打印服务不支持「按货品组打印」（部署的版本太旧）');
@@ -427,6 +450,17 @@ const createLabelPrintQueueService = (deps = {}) => {
 
     return enqueuedOf(job);
   };
+
+  /** 销售凭证：单张（80mm 连续卷纸）—— 与标签 single/group 并列，不改它们的输入/语义。 */
+  const enqueueVoucher = (input = {}) => enqueue(
+    { mode: 'voucher', recordId: input.recordId, orderNo: input.orderNo },
+    {
+      actor: input.actor,
+      source: input.source || SOURCES.voucher,
+      submitKey: input.submitKey,
+      again: input.again,
+    },
+  );
 
   /** 手机侧：按**编号**打这一款（扫码页「货品」领域那颗【打印这一款】）。 */
   const enqueueSingle = (input = {}) => enqueue(
@@ -733,6 +767,7 @@ const createLabelPrintQueueService = (deps = {}) => {
   return {
     enqueue,
     enqueueSingle,
+    enqueueVoucher,
     getJob,
     listJobs,
     listPending,

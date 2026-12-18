@@ -64,6 +64,8 @@ const SOURCES = Object.freeze({
   sale: 'sale',
   // ⭐ 2026-11-17：验收到货提交后的「打印最新库存标签」。
   acceptance: 'acceptance',
+  // 销售凭证（80mm 连续卷纸）—— 与标签是两种纸，不是新的标签来源。
+  voucher: 'voucher',
 });
 
 const LABEL_PRINT_QUEUE = Object.freeze({
