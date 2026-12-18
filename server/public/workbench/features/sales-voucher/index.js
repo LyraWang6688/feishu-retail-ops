@@ -9,7 +9,7 @@ const COPY = {
     action: '打印销售凭证', busy: '提交中…',
   },
   electronic: {
-    kicker: '电子单据', lead: '生成电子销售凭证，通过企业微信发送给顾客',
+    kicker: '电子单据', lead: '生成电子销售凭证，转发给顾客',
     action: '生成电子单据', busy: '生成中…',
   },
 };
@@ -23,9 +23,9 @@ const T = {
   emptyQ: '没有找到匹配这条单号的销售记录。',
   submitted: '已交给店里打印小助手', queued: '已排队。打印电脑现在未连接，等它上线后会自动打印。',
   reused: '这一单刚刚已经提交过，未重复出纸；要补打请点「再打一张」。',
-  electronicReady: '电子单据已生成。点「通过企业微信发送」会打开系统分享，请选择企业微信和要发送的顾客。',
-  sendWecom: '通过企业微信发送', shareTitle: '销售凭证 ', shareText: '请查收这张销售凭证',
-  shareDone: '已打开分享菜单，请选择企业微信并发送给顾客。',
+  electronicReady: '电子单据已生成。点「转发客户」会打开系统分享，请选择微信 / 企业微信和要发送的顾客。',
+  sendCustomer: '转发客户', shareTitle: '销售凭证 ', shareText: '请查收这张销售凭证',
+  shareDone: '已打开分享菜单，请选择微信 / 企业微信并发送给顾客。',
   shareFallback: '当前浏览器不能直接调起分享，已保存电子单据图片，请在微信 / 企业微信里发给顾客。',
   shareCancelled: '已取消分享。', generated: '电子单据已生成。',
   downloadPng: '保存图片', downloadPdf: '保存 PDF', generatedFailed: '电子单据生成失败',
@@ -100,7 +100,7 @@ export function createSalesVoucherModule() {
     electronicEl.innerHTML = '<div class="sv-electronic"><h2>' + esc(e.orderNo) + ' · 电子单据</h2>'
       + '<img class="sv-electronic__preview" src="' + esc(e.previewUrl) + '" alt="' + esc(e.orderNo) + ' 销售凭证电子单据预览">'
       + '<p>' + T.electronicReady + '</p><div class="sv-electronic__actions">'
-      + '<button class="btn sv-electronic__send" type="button" data-voucher-share>' + T.sendWecom + '</button>'
+      + '<button class="btn sv-electronic__send" type="button" data-voucher-share>' + T.sendCustomer + '</button>'
       + '<button class="btn" type="button" data-voucher-download-png>' + T.downloadPng + '</button>'
       + '<button class="btn" type="button" data-voucher-download-pdf>' + T.downloadPdf + '</button>'
       + '</div></div>';

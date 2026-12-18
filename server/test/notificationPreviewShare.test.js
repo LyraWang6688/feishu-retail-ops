@@ -15,7 +15,7 @@ test('消息通知图片：缩略图可点开全屏预览，含保存/转发按�
   assert.equal(src.includes('data-wn-save='), false, '卡片上不再有内联保存按钮');
 });
 
-test('消息通知图片：转发微信走飞书 tt.share image + wx 渠道，先取图转 base64', () => {
+test('消息通知图片：转发供应商走飞书 tt.share image + system 渠道，先取图转 base64', () => {
   has("channelType: ['system']");
   has("contentType: 'image'");
   has("const JS_API_LIST = ['downloadFile', 'saveImageToPhotosAlbum', 'share']");
@@ -25,6 +25,10 @@ test('消息通知图片：转发微信走飞书 tt.share image + wx 渠道，�
   has("typeof win.tt?.share !== 'function'");
   has('请用手机飞书打开');
   has('转发失败：');
+  has('>转发供应商</button>');
+  has("shareBtn.textContent = '转发供应商'");
+  has('请选择微信 / 企业微信发送给供应商');
+  assert.equal(src.includes('转发微信'), false, '按钮/提示不再写死微信');
 });
 
 test('图片保存：原生 downloadFile 用带短时签名的下载地址（不带登录 cookie 也能取到图）', () => {

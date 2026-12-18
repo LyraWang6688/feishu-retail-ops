@@ -69,7 +69,7 @@ export const imageUrlToShareBase64 = async (url) => {
   return dataUrl.replace(/^data:[^;]+;base64,/, '');
 };
 
-/** 飞书 H5 JSAPI tt.share（Android/iOS 飞书 V5.14.0+）：内容为图片、渠道为微信好友。 */
+/** 飞书 H5 JSAPI tt.share（Android/iOS 飞书 V5.14.0+）：内容为图片，拉起系统分享（可选微信 / 企业微信）。 */
 export const shareImageToWeChat = async (url, { h5 } = {}) => {
   const win = h5 || window;
   const ua = win.navigator?.userAgent || '';
@@ -180,7 +180,7 @@ export const createWorkbenchNotificationsModule = () => {
         <img src="${esc(image.url)}" alt="${esc(image.name)}">
         <div class="wn-preview-bar">
           <button class="wn-preview-btn" type="button" data-wn-preview-save>保存到相册</button>
-          <button class="wn-preview-btn primary" type="button" data-wn-preview-share>转发微信</button>
+          <button class="wn-preview-btn primary" type="button" data-wn-preview-share>转发供应商</button>
         </div>
         <div class="wn-preview-msg" data-wn-preview-msg></div>`;
       modal.addEventListener('click', (event) => { if (event.target === modal) modal.remove(); });
@@ -196,8 +196,8 @@ export const createWorkbenchNotificationsModule = () => {
       const shareBtn = modal.querySelector('[data-wn-preview-share]');
       shareBtn?.addEventListener('click', async () => {
         shareBtn.disabled = true; shareBtn.textContent = '转发中…'; say('');
-        try { await shareImageToWeChat(image.url); shareBtn.textContent = '转发微信'; say('已打开系统分享，请选择微信'); }
-        catch (error) { shareBtn.textContent = '转发微信'; say('转发失败：' + String(error?.errMsg || error?.message || error)); }
+        try { await shareImageToWeChat(image.url); shareBtn.textContent = '转发供应商'; say('已打开系统分享，请选择微信 / 企业微信发送给供应商'); }
+        catch (error) { shareBtn.textContent = '转发供应商'; say('转发失败：' + String(error?.errMsg || error?.message || error)); }
         finally { shareBtn.disabled = false; }
       });
       host.appendChild(modal);

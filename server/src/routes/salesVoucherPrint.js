@@ -53,7 +53,7 @@ const createSalesVoucherPrintRouter = (options = {}) => {
     }
   });
 
-  // 电子单据：同一张 80mm 凭证 → PNG 长图 + PDF；前端用系统分享（可调起企业微信）发给顾客。
+  // 电子单据：同一张 80mm 凭证 → PNG 长图 + PDF；前端用系统分享（可选微信 / 企业微信）发给顾客。
   // 不在服务端猜收件人：销售表没有客户的企业微信 external_userid（2026-12-18 只读核对 380/381 为空）。
   router.post('/electronic', async (req, res) => {
     try {
