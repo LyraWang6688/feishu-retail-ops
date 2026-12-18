@@ -22,6 +22,7 @@ const { writeManualLedger } = require('./inventory/manualLedger');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { personPatch } = require('./personFieldService');
 const { textValue } = require('./v1BitableGateway');
+const { refreshLiveInventoryMirror } = require('./mirror/liveInventoryRefresh');
 const { CRITICAL_READ_RETRY } = require('../config/gatewayReadRetry');
 const { createKeyedLock } = require('../utils/keyedLock');
 
@@ -82,6 +83,8 @@ class InventoryPairAdjustmentService {
   constructor(options = {}) {
     if (!options.inventory) throw new Error('InventoryPairAdjustmentService requires inventory');
     this.inventory = options.inventory;
+    this.refreshLiveInventoryMirror = typeof options.refreshLiveInventoryMirror === 'function'
+      ? options.refreshLiveInventoryMirror : refreshLiveInventoryMirror;
   }
 
   /** 公开入口：同款串行（按 product_record_id 加进程内锁），不同款并行。 */
@@ -114,6 +117,7 @@ class InventoryPairAdjustmentService {
     const recordsBySizeMap = await recordsBySize(this.inventory, product, raw);
     const sizeKeys = new Set([...desiredTotals.keys(), ...recordsBySizeMap.keys()]);
     const quantityOperations = [];
+    const createdLiveRecordIds = new Set();
 
     // 第一阶段：先把每个尺码的**记录总数**调到目标总数（只做新增/删除）。
     // 这里不按状态做增减 —— 状态不参与库存数量，按状态算增减会被 FIFO 删错行。
@@ -123,7 +127,7 @@ class InventoryPairAdjustmentService {
       if (delta === 0) continue;
       const increase = delta > 0;
       const targetState = (desiredStatesBySize.get(size) || []).find((row) => row.quantity > 0)?.state || PAIR_STATES[0];
-      await this.inventory.applyChange({
+      const applied = await this.inventory.applyChange({
         kind: increase ? ADJUSTMENT_BEHAVIORS.MANUAL_INCREASE : ADJUSTMENT_BEHAVIORS.MANUAL_DECREASE,
         productRecordId: product,
         size,
@@ -135,6 +139,12 @@ class InventoryPairAdjustmentService {
         statePolicy: 'explicit',
         correlation,
       });
+      if (increase) {
+        for (const id of applied?.liveRecordIds || []) {
+          const value = String(id || '').trim();
+          if (value) createdLiveRecordIds.add(value);
+        }
+      }
       quantityOperations.push({ size, state: targetState, delta });
     }
 
@@ -155,6 +165,11 @@ class InventoryPairAdjustmentService {
       correlation,
     });
     const operations = [...quantityOperations, ...(stateResult.operations || [])];
+    if (createdLiveRecordIds.size) {
+      await this.refreshLiveInventoryMirror(this.inventory.gateway, [
+        { liveRecordIds: [...createdLiveRecordIds] },
+      ]);
+    }
     logInfo('inventory.adjustment.pairs.applied', {
       request_id: source,
       product_record_id: product,

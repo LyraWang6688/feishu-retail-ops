@@ -2,8 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
-const arrival = require('../src/services/purchase/arrival');
-const { refreshArrivalLiveInventoryMirror } = arrival.__private;
+const { refreshLiveInventoryMirror } = require('../src/services/mirror/liveInventoryRefresh');
 
 const liveFields = V1_BITABLE_SCHEMA.tables.liveInventory.fields;
 
@@ -31,7 +30,7 @@ test('验收镜像回读：等新建 liveInventory 的库存键/recordID 齐了�
     }
     return true;
   };
-  await withProduction(() => refreshArrivalLiveInventoryMirror(
+  await withProduction(() => refreshLiveInventoryMirror(
     {},
     [{ liveRecordIds: ['l1', 'l2'] }, { liveRecordIds: ['l1'] }],
     { getMirror, mirrorRefreshRecord, sleep: async () => {}, retryDelaysMs: [0, 0, 0] },
@@ -44,10 +43,10 @@ test('验收镜像回读：重试后仍缺库存键/recordID 就抛错，不把�
   const rows = { l1: { fields: {} } };
   const getMirror = () => ({ get: (_table, id) => rows[id] });
   await withProduction(() => assert.rejects(
-    () => refreshArrivalLiveInventoryMirror({}, [{ liveRecordIds: ['l1'] }], {
+    () => refreshLiveInventoryMirror({}, [{ liveRecordIds: ['l1'] }], {
       getMirror, mirrorRefreshRecord: async () => true, sleep: async () => {}, retryDelaysMs: [0, 0],
     }),
-    /验收实时库存镜像回读不完整/,
+    /实时库存镜像回读不完整/,
   ));
 });
 
@@ -56,7 +55,7 @@ test('验收镜像回读：测试环境不加载/不刷新真实镜像', async (
   process.env.NODE_ENV = 'test';
   let called = false;
   try {
-    await refreshArrivalLiveInventoryMirror({}, [{ liveRecordIds: ['l1'] }], {
+    await refreshLiveInventoryMirror({}, [{ liveRecordIds: ['l1'] }], {
       getMirror: () => null,
       mirrorRefreshRecord: async () => { called = true; return true; },
       sleep: async () => {}, retryDelaysMs: [0],
