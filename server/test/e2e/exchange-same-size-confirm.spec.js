@@ -65,6 +65,7 @@ test('换尺码：读取中 / 未选码 / 选样品未补样品时不出现确�
   await page.locator('[data-as-size-value="42"]').click();
   await expect(page.locator('[data-as-sample-size]')).toBeVisible();
   await expect(page.locator('[data-as-exchange-form] button[type="submit"]')).toHaveCount(0);
-  await page.locator('[data-as-sample-size]').selectOption('43');
+  await page.locator('[data-as-sample-size]').selectOption('p1:43');
+  await expect(page.locator('[data-as-exchange-form] input[name="samplePromotionSize"]')).toHaveValue('p1:43');
   await expect(page.locator('[data-as-exchange-form] button[type="submit"]')).toBeVisible();
 });

@@ -91,11 +91,17 @@ class AfterSalesExchangeService {
     out.newSize = newSize;
     const samplePromotionRaw = String(payload.samplePromotionSize || payload.sample_promotion_size || '').trim();
     if (samplePromotionRaw) {
-      const samplePromotionSize = Number(samplePromotionRaw);
+      // 2026-12-19：补样品选择必须是「货品recordId:尺码」（与扫码销售同一格式）。
+      // 不再接受纯尺码：否则补样品不知道要补哪个货品的样品（货品组下会补错）。
+      const match = /^([^:\s]+):([1-9]\d*)$/.exec(samplePromotionRaw);
+      if (!match) throw badRequest(this.texts.samplePromotionInvalid);
+      const samplePromotionSize = Number(match[2]);
       if (!Number.isFinite(samplePromotionSize) || samplePromotionSize <= 0) throw badRequest(this.texts.samplePromotionInvalid);
       out.samplePromotionSize = samplePromotionSize;
+      out.samplePromotionProductId = match[1];
     } else {
       out.samplePromotionSize = 0;
+      out.samplePromotionProductId = '';
     }
     return out;
   }
@@ -154,6 +160,9 @@ class AfterSalesExchangeService {
       if (!newProduct) throw badRequest(this.texts.newProductNotFound);
       newAmount = shaped.newAmount;
       diff = Number((newAmount - originalAmount).toFixed(2));
+    }
+    if (shaped.samplePromotionSize && shaped.samplePromotionProductId !== newProductRecordId) {
+      throw badRequest(this.texts.samplePromotionInvalid);
     }
 
     // ⭐ 换到「只有样品」的尺码：必须让用户选另一个尺码补样品（复用销售补样品口径）。
@@ -327,7 +336,7 @@ class AfterSalesExchangeService {
     if (newStock && Number(newStock.sampleConsumedQuantity) > 0 && prepared.samplePromotionSize && !skipOriginalPromotion) {
       try {
         const promoted = await this.samples.promote({
-          productRecordId: prepared.newProductRecordId,
+          productRecordId: prepared.samplePromotionProductId,
           size: prepared.samplePromotionSize,
           salesDetailRecordId: newDetailRecordId,
           salesEntryRecordId: prepared.salesEntryRecordId,

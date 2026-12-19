@@ -240,7 +240,7 @@ test('AC-EX6b 原尺码当前无库存 ⇒ 无条件进入候选；选中时回�
     },
     samples: { promote: async (input) => { promoted.push(input); return { ok: true }; } },
   });
-  const result = await service.execute(basePayload({ newSize: 41, samplePromotionSize: 40 }));
+  const result = await service.execute(basePayload({ newSize: 41, samplePromotionSize: 'product_old:40' }));
   assert.equal(result.newDetail.record_id, 'new_salesDetail_1');
   assert.equal(inventoryCalls[0].input.state, '样品', '原尺码回库直接是样品');
   assert.equal(inventoryCalls[0].options.statePolicy, 'explicit');
@@ -279,7 +279,7 @@ test('AC-EX6 换到只有样品的尺码：要求选另一个尺码补样品，�
   ));
   assert.equal(inventoryCalls.length, 0, '没选补样品尺码时零库存写入');
 
-  const result = await service.execute(basePayload({ newSize: 41, samplePromotionSize: 42 }));
+  const result = await service.execute(basePayload({ newSize: 41, samplePromotionSize: 'product_old:42' }));
   assert.equal(result.newDetail.record_id, 'new_salesDetail_1');
   assert.equal(inventoryCalls[0].state, '门盒', '原尺码没被选 ⇒ 回库门盒');
   assert.equal(promoted.length, 1, '扣掉样品后补一个样品');
@@ -304,4 +304,15 @@ test('AC-EX9 失败重试不重复建换货明细（同一 requestId 断点续�
   fail = false;
   await h.service.execute(payload);
   assert.equal(h.state.details.length, 2, '重试必须复用，不得再建第二条');
+});
+
+test('AC-EX6c 补样品尺码严格使用 货品recordId:尺码 —— 纯数字不兼容，货品ID不符也拒绝', async () => {
+  const h = makeService();
+  const shaped = h.service.validateShape(basePayload({ samplePromotionSize: 'product_old:42' }));
+  assert.equal(shaped.samplePromotionSize, 42);
+  assert.equal(shaped.samplePromotionProductId, 'product_old');
+  assert.throws(() => h.service.validateShape(basePayload({ samplePromotionSize: '42' })), /补样品尺码必须/, '纯尺码旧格式不再接受');
+  assert.throws(() => h.service.validateShape(basePayload({ samplePromotionSize: 'product_old:0' })), /补样品尺码必须/);
+  assert.throws(() => h.service.validateShape(basePayload({ samplePromotionSize: 'product_old' })), /补样品尺码必须/);
+  await assert.rejects(h.service.prepare(basePayload({ samplePromotionSize: 'product_new:42' })), /补样品尺码必须/, '货品ID不是本单新货品要拒绝');
 });
