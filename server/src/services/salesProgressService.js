@@ -73,7 +73,8 @@ const progressFromRecords = (details, receipts, detailFields, paymentFields, acc
     const value = cents(textValue(receipt.fields?.[paymentFields.amount]), '收款金额');
     if (status === '待平台结算') platformPendingCents += value;
     else if (status === '未收款') continue;
-    // 已收款 / 已收清 / 已结清 = 钱到了；已退款 / 已留存 = 售后已经处理完（口径见文件头注释）。
+    // 已收款 / 已收清 / 已结清 = 钱到了；已退款 / 已留存 / 已抵扣 = 已结清（口径见 config/afterSalesStatus.js）。
+    // ⚠️「已抵扣」不是新现金，不计营业额；这里只用于判断订单有没有收齐。
     else if (status === '已收款' || status === '已收清' || status === '已结清'
       || isSettledAfterSalesPaymentStatus(status)) paidCents += value;
     else throw new Error(`未知收款状态：${status}`);
