@@ -37,23 +37,28 @@ test('workbench groups pending payment and delivery by one sales order', async (
 //    —— 兜底不该被用来把"本该算得出来"的单吞掉。本用例钉的是语义层这一半。
 // ⚠️ 这里只造"收款行被改成已退款"这一件事：**明细**的售后状态（已退货/已换货/已赔货）
 //    是另一处（曾经也缺）的口径 —— 已在 2026-10-08 的小修里堵上，见下面的用例。
-test('⭐ 原单的收款被售后退货改成「已退款」后，跟进查询仍然出得来（不再是未知收款状态）', async () => {
+test('⭐ 退货后：原收款行在 + 新增已退款行，应收取主表鞋类总额、已退款冲减，订单正常出得来', async () => {
   const records = {
-    salesEntry: [{ record_id: 'order_1', fields: { 写入状态: '成功', 销售单号: 'XSD-001' } }],
+    salesEntry: [{ record_id: 'order_1', fields: { 写入状态: '成功', 销售单号: 'XSD-RET', 鞋类总额: 79, 配品总额: 0, 售后次数: 1, 售后类型: ['退货'] } }],
     salesDetail: [
-      { record_id: 'detail_1', fields: { 销售单号: [{ record_ids: ['order_1'] }], 编号: [{ record_ids: ['product_1'] }], 尺码: [{ record_ids: ['size_38'] }], 履约状态: '已交付', 实收金额: 89 } },
+      { record_id: 'detail_1', fields: { 销售单号: [{ record_ids: ['order_1'] }], 编号: [{ record_ids: ['product_1'] }], 尺码: [{ record_ids: ['size_38'] }], 履约状态: '已交付', 实收金额: 79 } },
+      { record_id: 'detail_2', fields: { 销售单号: [{ record_ids: ['order_1'] }], 编号: [{ record_ids: ['product_2'] }], 尺码: [{ record_ids: ['size_39'] }], 履约状态: '已退货', 实收金额: 79 } },
     ],
-    sizeManagement: [{ record_id: 'size_38', fields: { 尺码: 38 } }],
-    // 退货口径：**原收款行**的状态被改成「已退款」（金额 / 方向 / 交易方式都不动）
-    paymentRecord: [{ record_id: 'receipt_1', fields: { 关联销售单: [{ record_ids: ['order_1'] }], 交易金额: 89, 钱款状态: '已退款', 支付方式: [{ record_ids: ['method_1'] }] } }],
-    paymentMethod: [{ record_id: 'method_1', fields: { 交易方式: '微信' } }],
-    product: [{ record_id: 'product_1', fields: { 编号: 'P1' } }],
+    sizeManagement: [38, 39].map((size) => ({ record_id: `size_${size}`, fields: { 尺码: size } })),
+    paymentRecord: [
+      { record_id: 'receipt_1', fields: { 关联销售单: [{ record_ids: ['order_1'] }], 交易金额: 158, 钱款状态: '已收款', 支付方式: [{ record_ids: ['method_1'] }] } },
+      { record_id: 'receipt_2', fields: { 关联销售单: [{ record_ids: ['order_1'] }], 交易金额: 79, 钱款状态: '已退款', 支付方式: [{ record_ids: ['method_2'] }] } },
+    ],
+    paymentMethod: [{ record_id: 'method_1', fields: { 交易方式: '微信' } }, { record_id: 'method_2', fields: { 交易方式: '现金' } }],
+    product: [1, 2].map((index) => ({ record_id: `product_${index}`, fields: { 编号: `P${index}` } })),
   };
   const gateway = { listAll: async (key) => records[key] || [], table: (key) => V1_BITABLE_SCHEMA.tables[key] };
   const result = await new SalesFollowupService({ gateway }).listOrders();
-  assert.equal(result.orders.length, 1);
-  assert.equal(result.orders[0].paid_amount, 89, '按已结清算（口径见 config/afterSales 的注释）');
+  assert.equal(result.orders.length, 1, '不应再 order_skipped');
+  assert.equal(result.orders[0].receivable_amount, 79);
+  assert.equal(result.orders[0].paid_amount, 79, '158 − 79 = 净收 79');
   assert.equal(result.orders[0].pending_amount, 0);
+  assert.equal(result.orders[0].payment_status, '已收款');
 });
 
 // ⭐ 2026-10-08 小修（业务负责人批准的"小修"）：**含售后明细的单不再让整页失败**。
@@ -129,7 +134,7 @@ test('⭐ 单条订单数据不自洽时：跳过该单 + 记 warn（含单号�
 
 test('配品金额计入实收后：明细89+配品1、收款90的订单不再被录单修改列表跳过', async () => {
   const records = {
-    salesEntry: [{ record_id: 'order_0012', fields: { 写入状态: '成功', 销售单号: 'XSD-20261218-0012', 配品总额: 1 } }],
+    salesEntry: [{ record_id: 'order_0012', fields: { 写入状态: '成功', 销售单号: 'XSD-20261218-0012', 鞋类总额: 89, 配品总额: 1, 售后次数: 0 } }],
     salesDetail: [{ record_id: 'detail_0012', fields: { 销售单号: [{ record_ids: ['order_0012'] }], 编号: [{ record_ids: ['product_1'] }], 尺码: [{ record_ids: ['size_41'] }], 履约状态: '已交付', 实收金额: 89 } }],
     sizeManagement: [{ record_id: 'size_41', fields: { 尺码: 41 } }],
     paymentRecord: [{ record_id: 'receipt_0012', fields: { 关联销售单: [{ record_ids: ['order_0012'] }], 交易金额: 90, 钱款状态: '已收款', 支付方式: [{ record_ids: ['method_1'] }] } }],
