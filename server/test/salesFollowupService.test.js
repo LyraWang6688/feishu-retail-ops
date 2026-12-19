@@ -145,3 +145,21 @@ test('配品金额计入实收后：明细89+配品1、收款90的订单不再�
   assert.equal(result.orders[0].pending_amount, 0);
   assert.equal(result.orders[0].payment_status, '已收款');
 });
+
+test('已抵扣的收款状态不再让订单被 order_skipped（留存被消费，订单已收齐）', async () => {
+  const records = {
+    salesEntry: [{ record_id: 'order_deducted', fields: { 写入状态: '成功', 销售单号: 'XSD-DEDUCTED' } }],
+    salesDetail: [{ record_id: 'detail_deducted', fields: { 销售单号: [{ record_ids: ['order_deducted'] }], 编号: [{ record_ids: ['product_1'] }], 尺码: [{ record_ids: ['size_41'] }], 履约状态: '已交付', 实收金额: 79 } }],
+    sizeManagement: [{ record_id: 'size_41', fields: { 尺码: 41 } }],
+    paymentRecord: [{ record_id: 'receipt_deducted', fields: { 关联销售单: [{ record_ids: ['order_deducted'] }], 交易金额: 79, 钱款状态: '已抵扣', 支付方式: [{ record_ids: ['method_1'] }] } }],
+    paymentMethod: [{ record_id: 'method_1', fields: { 交易方式: '微信' } }],
+    product: [{ record_id: 'product_1', fields: { 编号: '9001' } }],
+  };
+  const gateway = { listAll: async (key) => records[key] || [], table: (key) => V1_BITABLE_SCHEMA.tables[key] };
+  const result = await new SalesFollowupService({ gateway }).listOrders();
+  assert.equal(result.orders.length, 1, '已抵扣必须被认成合法收款状态，不能抛未知状态后跳过');
+  assert.equal(result.orders[0].order_no, 'XSD-DEDUCTED');
+  assert.equal(result.orders[0].paid_amount, 79);
+  assert.equal(result.orders[0].pending_amount, 0);
+  assert.equal(result.orders[0].payment_status, '已收款');
+});

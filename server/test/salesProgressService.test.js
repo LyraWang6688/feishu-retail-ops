@@ -145,3 +145,12 @@ test('SalesProgressService.forOrder 也把主表配品总额计入实收（89+1=
   assert.equal(result.pendingAmount, 0);
   assert.equal(result.paymentStatus, '已收款');
 });
+
+test('⭐「已抵扣」按已结清算（留存被消费），不再是未知收款状态；营业额仍不能把它当现金', () => {
+  const result = progressFromRecords([shoe(79, true)], [receipt(79, '已抵扣')], detailFields, paymentFields);
+  assert.equal(result.paidAmount, 79);
+  assert.equal(result.pendingAmount, 0);
+  assert.equal(result.paymentStatus, '已收款');
+  const { SALES_QUERY } = require('../src/config/salesQuery');
+  assert.equal(SALES_QUERY.paymentStatuses.includes('已抵扣'), false, '已抵扣不是现金收入，不计营业额');
+});
