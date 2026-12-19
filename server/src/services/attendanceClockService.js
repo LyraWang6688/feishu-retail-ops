@@ -1,12 +1,14 @@
 'use strict';
 
 /**
- * 考勤上下班的共享读取 / 下班逻辑（2026-11-29）。
- *
- * 路由 POST /workbench/staff/attendance/clock-out 和飞书卡片「下班」按钮共用这一份，
- * 避免两处各写一遍「找今天未结束记录 / 算工时 / 写 endAt」。
+ * 考勤打卡状态读写（2026-12-19 业务负责人新口径）。
+ * · 只打上班卡，不再打下班卡、不算工时；
+ * · 表内 考勤记录.打卡状态：上班 / 不上班 / 未打卡；
+ * · 一个人一天一条状态记录；当天没有记录 ⇒ 页面显示「未打卡」。
  */
 const { shanghaiDayOf, shanghaiDayStart } = require('../utils/shanghaiDay');
+const { ATTENDANCE_STATUS, attendanceStatusLabel } = require('../config/attendanceStatus');
+const { relation } = require('./v1ReferenceResolver');
 
 const firstCell = (value) => (Array.isArray(value) ? value[0] : value);
 const linkedIdOf = (value) => {
@@ -16,87 +18,101 @@ const linkedIdOf = (value) => {
   return String((Array.isArray(ids) ? ids[0] : ids) || '').trim();
 };
 
-/** 考勤记录 → 页面/服务用的统一形状。 */
+/** 考勤记录 → 页面/服务用的统一形状（状态固定三态；表内部存 上班/不上班）。 */
 const mapAttendance = (row, fields) => {
   const user = firstCell(row?.fields?.[fields.staffUser]) || {};
+  const rawStatus = String(row?.fields?.[fields.status] ?? '').trim();
   return {
     recordId: row?.record_id,
     staffRecordId: linkedIdOf(row?.fields?.[fields.staff]),
     // 「考勤人」= 实际操作人（谁点的就写谁），不是被考勤对象。
     operatorOpenId: String(user.id || '').trim(),
     date: Number(row?.fields?.[fields.date]) || 0,
-    startAt: Number(row?.fields?.[fields.startAt]) || 0,
-    endAt: Number(row?.fields?.[fields.endAt]) || 0,
-    hours: Number(row?.fields?.[fields.hours]) || 0,
+    status: rawStatus || ATTENDANCE_STATUS.MISSING,
+    statusLabel: attendanceStatusLabel(rawStatus),
   };
 };
 
-/** 某个人的未结束记录（dayStart 为 null 时不限日期），按开始时间倒序。 */
-const openRecordsOf = async (gateway, staffRecordId, dayStart = null) => {
+/** 某人某天的全部记录（正常只有 1 条）。 */
+const recordsOfDay = async (gateway, staffRecordId, dayStart) => {
   const fields = gateway.table('attendance').fields;
   const rows = await gateway.listAll('attendance');
   return (rows || [])
     .map((row) => mapAttendance(row, fields))
-    .filter((row) => row.staffRecordId === staffRecordId && !row.endAt
-      && (dayStart == null || row.date === dayStart))
-    .sort((left, right) => right.startAt - left.startAt);
+    .filter((row) => row.staffRecordId === staffRecordId && row.date === dayStart);
 };
 
-const todayOpenOf = async (gateway, staffRecordId, now = Date.now()) => {
-  const todayStart = shanghaiDayStart(shanghaiDayOf(now));
-  return (await openRecordsOf(gateway, staffRecordId, todayStart))[0] || null;
-};
-
-/** 今天的全部记录（含已结束、含“今天不上班”哨兵）。 */
+/** 今天的全部记录（兼容旧调用名）。 */
 const todayRecordsOf = async (gateway, staffRecordId, now = Date.now()) => {
-  const fields = gateway.table('attendance').fields;
   const todayStart = shanghaiDayStart(shanghaiDayOf(now));
-  const rows = await gateway.listAll('attendance');
-  return (rows || [])
-    .map((row) => mapAttendance(row, fields))
-    .filter((row) => row.staffRecordId === staffRecordId && row.date === todayStart)
-    .sort((left, right) => left.startAt - right.startAt);
+  return recordsOfDay(gateway, staffRecordId, todayStart);
 };
 
-/** “今天不上班”哨兵：开始=结束=当天 00:00、工时 0，不占用正常上下班。 */
-const isNotWorkingRecord = (row) => Boolean(row)
-  && Number(row.hours) === 0
-  && Number(row.startAt) > 0
-  && Number(row.startAt) === Number(row.endAt);
-
-/** 本人后来又上班时，清掉当天的“不上班”哨兵。 */
-const clearNotWorkingToday = async ({ gateway, staffRecordId, now = Date.now() } = {}) => {
-  const todayStart = shanghaiDayStart(shanghaiDayOf(now));
-  const fields = gateway.table('attendance').fields;
-  const rows = await gateway.listAll('attendance');
-  const sentinels = (rows || [])
-    .map((row) => mapAttendance(row, fields))
-    .filter((row) => row.staffRecordId === staffRecordId && row.date === todayStart && isNotWorkingRecord(row));
-  for (const row of sentinels) await gateway.delete('attendance', row.recordId);
-  return sentinels.map((row) => row.recordId);
-};
-
-const latestOpenOf = async (gateway, staffRecordId) => (
-  (await openRecordsOf(gateway, staffRecordId, null))[0] || null
-);
+const isPresentAttendance = (row) => Boolean(row) && String(row.status || '').trim() === ATTENDANCE_STATUS.PRESENT;
+/** 当天已经处理过（已上班 或 未上班）——9 点弹窗不再催。 */
+const isHandledAttendance = (row) => Boolean(row) && [ATTENDANCE_STATUS.PRESENT, ATTENDANCE_STATUS.ABSENT].includes(String(row.status || '').trim());
 
 /**
- * 给某个人打下班卡（只收今天；昨天未结束的旧记录不碰）。
- * ok=true 时返回 recordId/endAt/hours；否则 reason = no_open / old_open / bad_time。
+ * 打上班卡：
+ * · 今天已上班 ⇒ { ok:false, reason:'already' }（不重复建）；
+ * · 今天未上班 / 未打卡 已有记录 ⇒ 改同一条为上班（不新建重复）；
+ * · 今天无记录 ⇒ 新建 上班 记录（只写 出勤日/姓名/考勤人/打卡状态）。
  */
-const clockOutToday = async ({ gateway, staffRecordId, now = Date.now() } = {}) => {
-  const open = await todayOpenOf(gateway, staffRecordId, now);
-  if (!open) {
-    const older = await latestOpenOf(gateway, staffRecordId);
-    return { ok: false, reason: older ? 'old_open' : 'no_open' };
+const clockInToday = async ({ gateway, staffRecordId, operatorOpenId = '', now = Date.now() } = {}) => {
+  const todayStart = shanghaiDayStart(shanghaiDayOf(now));
+  const existing = await recordsOfDay(gateway, staffRecordId, todayStart);
+  if (existing.some(isPresentAttendance)) return { ok: false, reason: 'already' };
+  const target = existing.find((row) => row.status === ATTENDANCE_STATUS.ABSENT)
+    || existing.find((row) => row.status === ATTENDANCE_STATUS.MISSING)
+    || existing[0]
+    || null;
+  if (target) {
+    await gateway.update('attendance', target.recordId, {
+      status: ATTENDANCE_STATUS.PRESENT,
+      staffUser: [{ id: operatorOpenId }],
+    });
+    return { ok: true, recordId: target.recordId, updated: true, status: ATTENDANCE_STATUS.PRESENT };
   }
-  if (now <= open.startAt) return { ok: false, reason: 'bad_time' };
-  const hours = Math.round(((now - open.startAt) / 3600000) * 10) / 10;
-  await gateway.update('attendance', open.recordId, { endAt: now, hours });
-  return { ok: true, recordId: open.recordId, endAt: now, hours };
+  const created = await gateway.create('attendance', {
+    staff: relation(staffRecordId),
+    // 谁点的就写谁：本人点=本人；考勤人代打卡=考勤人。
+    staffUser: [{ id: operatorOpenId }],
+    date: todayStart,
+    status: ATTENDANCE_STATUS.PRESENT,
+  });
+  return { ok: true, recordId: created.recordId, updated: false, status: ATTENDANCE_STATUS.PRESENT };
+};
+
+/**
+ * 标记未上班：
+ * · 今天已上班 ⇒ { ok:false, reason:'already_present' }；
+ * · 今天已是不上班 ⇒ 幂等复用；
+ * · 今天有未打卡记录 ⇒ 改同一条；没有记录 ⇒ 新建 不上班。
+ */
+const markNotWorkingToday = async ({ gateway, staffRecordId, operatorOpenId = '', now = Date.now() } = {}) => {
+  const todayStart = shanghaiDayStart(shanghaiDayOf(now));
+  const existing = await recordsOfDay(gateway, staffRecordId, todayStart);
+  if (existing.some(isPresentAttendance)) return { ok: false, reason: 'already_present' };
+  const absent = existing.find((row) => row.status === ATTENDANCE_STATUS.ABSENT);
+  if (absent) return { ok: true, recordId: absent.recordId, reused: true, status: ATTENDANCE_STATUS.ABSENT };
+  const target = existing.find((row) => row.status === ATTENDANCE_STATUS.MISSING) || existing[0] || null;
+  if (target) {
+    await gateway.update('attendance', target.recordId, {
+      status: ATTENDANCE_STATUS.ABSENT,
+      staffUser: [{ id: operatorOpenId }],
+    });
+    return { ok: true, recordId: target.recordId, reused: false, status: ATTENDANCE_STATUS.ABSENT };
+  }
+  const created = await gateway.create('attendance', {
+    staff: relation(staffRecordId),
+    staffUser: [{ id: operatorOpenId }],
+    date: todayStart,
+    status: ATTENDANCE_STATUS.ABSENT,
+  });
+  return { ok: true, recordId: created.recordId, reused: false, status: ATTENDANCE_STATUS.ABSENT };
 };
 
 module.exports = {
-  mapAttendance, openRecordsOf, todayOpenOf, latestOpenOf, clockOutToday,
-  todayRecordsOf, isNotWorkingRecord, clearNotWorkingToday,
+  mapAttendance, recordsOfDay, todayRecordsOf, clockInToday, markNotWorkingToday,
+  isPresentAttendance, isHandledAttendance,
 };

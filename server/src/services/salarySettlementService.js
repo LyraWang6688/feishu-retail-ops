@@ -1,7 +1,7 @@
 'use strict';
 
 const { StaffDirectoryService } = require('./staffDirectoryService');
-const { mapAttendance } = require('./attendanceClockService');
+const { mapAttendance, isPresentAttendance } = require('./attendanceClockService');
 const { linkedRecordIds } = require('./v1BitableGateway');
 const { relation } = require('./v1ReferenceResolver');
 const { SALARY_TEXTS } = require('../config/workbenchSalary');
@@ -40,7 +40,7 @@ const createSalarySettlementService = ({ gateway, directory } = {}) => {
       const item = mapAttendance(row, fields);
       if (item.staffRecordId !== staffRecordId) continue;
       if (item.date < startAt || item.date > endAt) continue;
-      if (item.hours > 0) days.add(item.date);
+      if (isPresentAttendance(item)) days.add(item.date);
     }
     return days.size;
   };

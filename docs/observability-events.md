@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **624** 个事件。按前缀分组：
+共 **613** 个事件。按前缀分组：
 
 ## accessory
 
@@ -38,12 +38,6 @@
 
 | 事件 | 次数 | 文件 |
 | --- | --- | --- |
-| `attendance.card.clock.out` | 1 | src/services/attendanceCardActionService.js |
-| `attendance.card.update.failed` | 2 | src/services/attendanceCardActionService.js |
-| `attendance.clock_out_reminder.failed` | 1 | src/services/attendanceReminderService.js |
-| `attendance.clock_out_reminder.sent` | 1 | src/services/attendanceReminderService.js |
-| `attendance.clock_out_reminder.started` | 1 | src/app.js |
-| `attendance.clock_out_reminder.tick_failed` | 1 | src/app.js |
 | `attendance.clock.any` | 1 | src/config/permissions.js |
 | `attendance.clock.self` | 1 | src/config/permissions.js |
 | `attendance.read.all` | 1 | src/config/permissions.js |
@@ -238,9 +232,6 @@
 | --- | --- | --- |
 | `lark.bitable.record_changed` | 1 | src/routes/larkEvents.js |
 | `lark.bitable.record_changed.base_unconfigured` | 1 | src/routes/larkEvents.js |
-| `lark.card.failed` | 1 | src/routes/larkEvents.js |
-| `lark.card.handled` | 1 | src/routes/larkEvents.js |
-| `lark.card.received` | 1 | src/routes/larkEvents.js |
 | `lark.event.challenge` | 1 | src/routes/larkEvents.js |
 | `lark.event.challenge_rejected` | 1 | src/routes/larkEvents.js |
 | `lark.event.encrypt_key_missing` | 1 | src/routes/larkEvents.js |
@@ -849,7 +840,5 @@
 | `workbench.staff.attendance.updated` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.clock.in` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.clock.in.failed` | 1 | src/routes/workbench/staff.js |
-| `workbench.staff.clock.out` | 1 | src/routes/workbench/staff.js |
-| `workbench.staff.clock.out.failed` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.list.failed` | 1 | src/routes/workbench/staff.js |
 | `workbench.staff.prompt.failed` | 1 | src/routes/workbench/staff.js |

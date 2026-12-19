@@ -6,56 +6,43 @@ import { showToast, showErrorToast } from '../shared/toast.js';
 const dayOf = (offsetDays) => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(new Date(Date.now() + offsetDays * 86400000));
-const timeText = (ms) => (ms ? new Intl.DateTimeFormat('zh-CN', {
-  timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false,
-}).format(new Date(ms)) : '');
 const dayText = (ms) => (ms ? new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(new Date(ms)) : '');
-const hoursText = (value) => Number(value || 0).toFixed(1) + ' ' + T.hoursUnit;
-
-// “今天不上班”哨兵：开始=结束、工时 0；不显示成 00:00 - 00:00。
-const isNotWorking = (record) => Number(record?.hours) === 0
-  && Number(record?.startAt) > 0
-  && Number(record?.startAt) === Number(record?.endAt);
-
 const isToday = (record) => dayText(record.date) === dayOf(0);
 
+const statusClass = (record) => record?.status === '上班' ? 'work' : record?.status === '不上班' ? 'off' : 'missing';
+
 const recordHtml = (record, canWrite) => {
-  const notWorking = isNotWorking(record);
   const editable = canWrite && isToday(record);
   const actions = editable
-    ? (notWorking ? '' : '<button class="staff-mini" type="button" data-staff-edit="' + escapeHtml(record.recordId) + '">' + escapeHtml(T.edit) + '</button>')
+    ? '<button class="staff-mini" type="button" data-staff-edit="' + escapeHtml(record.recordId) + '">' + escapeHtml(T.edit) + '</button>'
       + '<button class="staff-mini danger" type="button" data-staff-delete="' + escapeHtml(record.recordId) + '">' + escapeHtml(T.remove) + '</button>'
-    : '';
-  const range = notWorking
-    ? T.notWorking
-    : timeText(record.startAt) + ' - ' + (record.endAt ? timeText(record.endAt) : T.ongoing);
-  const hours = record.endAt && !notWorking
-    ? '<span class="staff-hours">' + escapeHtml(hoursText(record.hours)) + '</span>'
     : '';
   return '<div class="staff-row">'
     + '<span class="staff-day">' + escapeHtml(dayText(record.date)) + '</span>'
-    + '<span class="staff-range">' + escapeHtml(range) + '</span>'
-    + hours + actions + '</div>';
+    + '<span class="staff-status staff-status--' + statusClass(record) + '">' + escapeHtml(record.statusLabel || T.notClocked) + '</span>'
+    + actions + '</div>';
 };
 
 const formHtml = (editing) => '<form class="staff-form" data-staff-form data-staff-id="' + escapeHtml(editing.staffRecordId) + '" data-record-id="' + escapeHtml(editing.recordId || '') + '">'
-  + '<input type="date" name="date" value="' + escapeHtml(editing.date) + '" required' + (editing.recordId ? ' readonly' : '') + '>'
-  + '<input type="time" name="start" value="' + escapeHtml(editing.start) + '" required>'
-  + '<input type="time" name="end" value="' + escapeHtml(editing.end) + '">'
+  + '<label>' + escapeHtml(T.date) + '<input type="date" name="date" value="' + escapeHtml(editing.date) + '" required' + (editing.recordId ? ' readonly' : '') + '></label>'
+  + '<label>' + escapeHtml(T.status) + '<select name="status" required>'
+  + [['上班', T.statePresent], ['不上班', T.stateAbsent]].map(([value, label]) => '<option value="' + value + '"' + (editing.status === value ? ' selected' : '') + '>' + escapeHtml(label) + '</option>').join('')
+  + '</select></label>'
   + '<button class="btn small primary" type="submit">' + escapeHtml(T.save) + '</button>'
   + '<button class="btn small" type="button" data-staff-cancel>' + escapeHtml(T.cancel) + '</button>'
   + '</form>';
 
 const staffCardHtml = (member, records, canWrite, canClock, editing) => {
-  // 只把【今天】的未结束记录算作可下班；昨天的旧记录由管理员补卡，
-  // 否则按钮会显示「下班」，点了却被后端拒绝。
-  const openRecord = records.find((record) => !record.endAt && dayText(record.date) === dayOf(0));
-  const clockButton = canClock && member.active
-    ? (openRecord
-      ? '<button class="btn small primary" type="button" data-staff-clock-out="' + escapeHtml(member.recordId) + '">' + escapeHtml(T.clockOut) + '</button>'
-      : '<button class="btn small primary" type="button" data-staff-clock-in="' + escapeHtml(member.recordId) + '">' + escapeHtml(T.clockIn) + '</button>')
+  const todayRecord = records.find(isToday) || null;
+  const currentLabel = todayRecord?.statusLabel || T.notClocked;
+  const canClockThis = canClock && member.active;
+  const clockButton = canClockThis && (!todayRecord || todayRecord.status !== '上班')
+    ? '<button class="btn small primary" type="button" data-staff-clock-in="' + escapeHtml(member.recordId) + '">' + escapeHtml(T.clockIn) + '</button>'
+    : '';
+  const notWorkingButton = canClockThis && (!todayRecord || todayRecord.status === '未打卡')
+    ? '<button class="btn small" type="button" data-staff-not-working="' + escapeHtml(member.recordId) + '">' + escapeHtml(T.notWorking) + '</button>'
     : '';
   const addButton = canWrite && member.active
     ? '<button class="btn small" type="button" data-staff-add="' + escapeHtml(member.recordId) + '">' + escapeHtml(T.custom) + '</button>'
@@ -65,7 +52,9 @@ const staffCardHtml = (member, records, canWrite, canClock, editing) => {
     : '<p class="staff-empty">' + escapeHtml(T.emptyAttendance) + '</p>';
   const form = editing && editing.staffRecordId === member.recordId ? formHtml(editing) : '';
   return '<section class="staff-card" data-staff-card="' + escapeHtml(member.recordId) + '">'
-    + '<div class="staff-card-head"><b>' + escapeHtml(member.name || '-') + '</b>' + clockButton + addButton + '</div>'
+    + '<div class="staff-card-head"><b>' + escapeHtml(member.name || '-') + '</b>'
+    + '<span class="staff-status staff-status--' + (todayRecord ? statusClass(todayRecord) : 'missing') + '" data-staff-state="' + escapeHtml(member.recordId) + '">' + escapeHtml(currentLabel) + '</span>'
+    + clockButton + notWorkingButton + addButton + '</div>'
     + '<div class="staff-records">' + rows + '</div>'
     + form
     + '</section>';
@@ -74,7 +63,7 @@ const staffCardHtml = (member, records, canWrite, canClock, editing) => {
 const panelHtml = (state) => {
   const permissions = state.actor.permissions || [];
   const canWrite = permissions.includes('attendance.write');
-  // 考勤人只给「看全员 + 代打卡」，没有 write；clock.any 也能让所有人的上下班按钮出现。
+  // 考勤人只给「看全员 + 代打卡」，没有 write；clock.any 也能让所有人的上班按钮出现。
   const canClock = permissions.includes('attendance.clock.self') || permissions.includes('attendance.clock.any');
   const cards = state.staff.length
     ? state.staff.map((member) => staffCardHtml(
@@ -133,8 +122,7 @@ export function openStaffPanel(host) {
     const body = {
       staffRecordId,
       date: String(form.elements.date?.value || ''),
-      start: String(form.elements.start?.value || ''),
-      end: String(form.elements.end?.value || ''),
+      status: String(form.elements.status?.value || ''),
     };
     try {
       await (recordId ? api.patch(T.api.attendance + '/' + encodeURIComponent(recordId), body) : api.post(T.api.attendance, body));
@@ -158,11 +146,11 @@ export function openStaffPanel(host) {
       }
       return;
     }
-    const clockOut = event.target.closest?.('[data-staff-clock-out]');
-    if (clockOut) {
+    const notWorking = event.target.closest?.('[data-staff-not-working]');
+    if (notWorking) {
       try {
-        await api.post(T.api.clockOut, { staffRecordId: clockOut.dataset.staffClockOut });
-        showToast(T.saved);
+        await api.post(T.api.notWorking, { staffRecordId: notWorking.dataset.staffNotWorking });
+        showToast(T.notWorkingDone);
         await load();
       } catch (error) {
         showErrorToast(error?.message || T.saveFailed);
@@ -171,8 +159,8 @@ export function openStaffPanel(host) {
     }
     const add = event.target.closest?.('[data-staff-add]');
     if (add) {
-      // 自定义时间：上下班分开填，不预填任何时间（18:00 只是提醒阈值，不是默认下班时间）。
-      state.editing = { staffRecordId: add.dataset.staffAdd, recordId: '', date: state.to, start: '', end: '' };
+      // 补记/修改：只选 日期 + 打卡状态（上班 / 不上班）。
+      state.editing = { staffRecordId: add.dataset.staffAdd, recordId: '', date: state.to, status: '上班' };
       render();
       return;
     }
@@ -183,7 +171,7 @@ export function openStaffPanel(host) {
       state.editing = {
         staffRecordId: record.staffRecordId, recordId: record.recordId,
         date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(record.date)),
-        start: timeText(record.startAt), end: timeText(record.endAt),
+        status: record.status === '未打卡' ? '上班' : record.status,
       };
       render();
       return;

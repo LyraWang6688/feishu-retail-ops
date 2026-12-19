@@ -212,15 +212,15 @@ test('AC-7 ⭐⭐ 反方向：采购发布链路 / 表变更入口仍在（能�
 });
 
 // ⭐ 2026-10-28：旧卡片动作骨架 / 未知动作兜底 / 「确认成交」按钮 / 群话题进展服务都退场。
-// ⭐ 2026-11-29：只为 18:00 考勤提醒恢复**一个** action（attendance_clock_out），其他仍不许复活。
-test('AC-8 ⭐⭐ 反方向：旧卡片动作骨架已退场；只保留考勤下班 action', () => {
+// ⭐ 2026-12-19：考勤下班 action 也已退场；旧卡片动作骨架仍不许复活。
+test('AC-8 ⭐⭐ 反方向：旧卡片动作骨架与考勤下班 action 均已退场', () => {
   const lark = read('server/src/services/larkMvpService.js');
   // ⚠️ 只认**方法定义/调用**（行首），历史注释里提到方法名不算复活。
   assert.equal(/^\s*(async\s+)?handleCardAction\s*\(/m.test(lark), false, '⛔ 旧卡片动作入口不许复活 ✗');
   assert.equal(exists('server/src/config/unknownCardAction.js'), false, '⛔ 未知动作兜底配置不许复活 ✗');
   const events = read('server/src/routes/larkEvents.js');
-  assert.match(events, /'card\.action\.trigger'\s*:/, '考勤下班卡片回调必须注册');
-  assert.match(events, /attendance_clock_out/, '只允许考勤下班 action');
+  assert.equal(/'card\.action\.trigger'\s*:/.test(events), false, '考勤下班卡片回调必须移除');
+  assert.equal(/attendance_clock_out/.test(events), false, '考勤下班 action 必须移除');
   // 「确认成交」那条卡动作（她 2026-10-07 拍板的甲）仍随旧卡片退场
   assert.equal(/completeDealFromCard\s*\(|SALES_CONFIRM_DEAL_ACTIONS/.test(lark), false,
     '⛔ 确认成交卡动作不许复活 ✗');

@@ -55,26 +55,10 @@ const createRealService = (client) => new LarkMvpService({
   botOpenId: 'ou_test_bot',
 });
 
-// 2026-10-28 曾整体删除卡片回调；2026-11-29 只为 18:00 考勤提醒的「下班」按钮恢复这一个 action。
-// 其他卡片 action 仍一律忽略，旧的群卡片链路不复活。
-
-test('卡片回调只处理考勤下班；其他 action 忽略', async () => {
-  const calls = [];
-  const handlers = createLarkEventHandlers({}, {
-    attendanceCardAction: { handle: async (args) => { calls.push(args); return { ok: true, toast: { type: 'success', content: 'ok' } }; } },
-  });
-  assert.equal(typeof handlers['card.action.trigger'], 'function', '考勤下班卡片回调必须注册');
-  const unknown = handlers['card.action.trigger']({ action: { value: { action: 'something_else' } } });
-  assert.deepEqual(unknown, {}, '其他 action 不许处理');
-  const immediate = handlers['card.action.trigger']({
-    action: { value: { action: 'attendance_clock_out' } },
-    operator: { operator_id: { open_id: 'ou_emp' } },
-  });
-  assert.equal(immediate.toast.type, 'info', '必须同步回一个 toast');
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].openId, 'ou_emp');
-  // 另外两个入口必须还在：消息守卫 ＋ 多维表格记录变更。
+// 2026-12-19：下班卡不再使用 ⇒ 考勤下班卡片回调已移除；消息入口和表变更入口仍在。
+test('旧考勤下班卡片回调已移除；消息入口与表变更入口仍在', () => {
+  const handlers = createLarkEventHandlers({}, {});
+  assert.equal(handlers['card.action.trigger'], undefined, '考勤下班卡回调必须已移除');
   assert.equal(typeof handlers['im.message.receive_v1'], 'function', '消息事件入口必须在（守卫在 service 里）');
   assert.equal(typeof handlers['drive.file.bitable_record_changed_v1'], 'function',
     '表变更事件入口必须在（货品信息 → 标签二维码仍在用）');

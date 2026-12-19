@@ -409,6 +409,12 @@
 .staff-day{font-weight:600;min-width:96px}
 .staff-range{color:var(--text-secondary)}
 .staff-hours{margin-left:auto;color:var(--text-secondary);font-size:12px}
+.staff-status{display:inline-block;padding:1px 7px;border-radius:999px;background:var(--surface-soft);color:var(--text-secondary);font-size:12px}
+.staff-status--work{color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent)}
+.staff-status--off{color:var(--text-secondary);background:var(--surface-soft)}
+.staff-status--missing{opacity:.75}
+.staff-row .staff-status{margin-left:auto}
+.staff-form select{border:1px solid var(--control-border);border-radius:8px;padding:8px;font-size:14px;background:var(--surface);color:var(--text)}
 .staff-mini{border:0;background:none;color:var(--primary);font-size:12px;padding:2px 4px;cursor:pointer}
 .staff-mini.danger{color:var(--danger)}
 .staff-form{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-light)}

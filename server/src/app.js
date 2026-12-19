@@ -46,8 +46,6 @@ const { createVoucherSettlementConfig } = require('./config/voucherSettlement');
 const { createVoucherSettlementService } = require('./services/voucherSettlementService');
 const { PaymentService } = require('./services/paymentService');
 const { createDefaultNotificationService } = require('./services/notificationService');
-const { createAttendanceReminderService } = require('./services/attendanceReminderService');
-const { ATTENDANCE_REMINDER } = require('./config/attendanceReminder');
 const { createLaikeClient } = require('./services/douyin');
 // 扫码页的挂载点（`/r`）与它的配置：**与二维码里的 URL 同源**
 // （`config/tagQrCode.js` 的 `scanUrl.recordIdTemplate` = `https://hm.bamamei.online/r/{recordId}`）。
@@ -256,22 +254,6 @@ if (require.main === module) {
     });
   } else {
     logInfo('voucher.settlement.disabled', { env: 'VOUCHER_SETTLEMENT_ENABLED' });
-  }
-
-  // 2026-11-27：18:00 后仍未打下班卡 → 私聊提醒本人（每天一次）。
-  // ⚠️ 18:00 只是提醒阈值：不写结束时间，也不代表默认 18:00 下班。
-  if (ATTENDANCE_REMINDER.enabled) {
-    const attendanceReminder = createAttendanceReminderService({
-      gateway: new V1BitableGateway(),
-      notifications: createDefaultNotificationService(),
-      config: ATTENDANCE_REMINDER,
-    });
-    startShanghaiDailyScheduler({
-      run: () => attendanceReminder.run(),
-      eventPrefix: 'attendance.clock_out_reminder',
-      hour: ATTENDANCE_REMINDER.hour,
-      intervalMs: ATTENDANCE_REMINDER.intervalMs,
-    });
   }
 
   // 2026-12-14：天气记录（Open-Meteo → 「天气记录」表）每日 00:10 后写昨天。

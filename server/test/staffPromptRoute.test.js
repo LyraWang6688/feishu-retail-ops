@@ -28,7 +28,7 @@ test('考勤弹窗接口：本人/考勤人/无关管理员都能取到自己的
   });
 });
 
-test('今天不上班：本人不再弹，考勤人列表里也不再出现', async () => {
+test('未上班：本人不再弹，考勤人列表里也不再出现', async () => {
   const gateway = makeGateway();
   gateway.attendance.push({
     record_id: 'att_leave',
@@ -36,9 +36,7 @@ test('今天不上班：本人不再弹，考勤人列表里也不再出现', as
       姓名: [{ record_ids: ['staff_emp'] }],
       考勤人: [{ id: 'ou_emp' }],
       出勤日: todayStart(),
-      开始时间: todayStart(),
-      结束时间: todayStart(),
-      工时: 0,
+      打卡状态: '不上班',
     },
   });
   await withServer(makeApp(gateway), async (base) => {

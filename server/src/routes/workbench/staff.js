@@ -6,13 +6,13 @@
  * 权限：actor 由父 router 的 loadWorkbenchActor 注入；写操作走 requirePermission。
  * 口径：
  *   · 管理员：读写全员；
- *   · 考勤人：看全员 + 替别人上班/下班打卡（不给改/删）；
+ *   · 考勤人：看全员 + 替别人打上班卡/标未上班（不给改/删）；
  *   · 店员：只读本人、只打本人的卡（服务端强制，不信任前端传的 staffRecordId）。
  *
  * 2026-11-27：
  *   · 一人多角色 ⇒ 用 canAny(actor.roleNames, …) 判断，不再看 actor.role 单值；
  *   · 考勤记录的「考勤人」= 实际操作人（代打卡写考勤人，不写被考勤人）；
- *   · 上班/下班/下班提醒只看今天，旧记录不再把工时算成几十小时。
+ *   · 只打上班卡：三种状态 未打卡 / 已上班 / 未上班；不再计算工时或下班打卡。
  */
 const express = require('express');
 const { V1BitableGateway } = require('../../services/v1BitableGateway');
@@ -23,18 +23,14 @@ const { canAny, ROLES } = require('../../config/permissions');
 const { ATTENDANCE_PROMPT } = require('../../config/attendancePrompt');
 const { evaluateAttendancePrompt, shanghaiHour } = require('../../services/attendancePromptService');
 const {
-  mapAttendance, todayOpenOf, clockOutToday,
-  todayRecordsOf, isNotWorkingRecord, clearNotWorkingToday,
+  mapAttendance, clockInToday, markNotWorkingToday,
 } = require('../../services/attendanceClockService');
+const { ATTENDANCE_STATUS } = require('../../config/attendanceStatus');
 const { STAFF_TEXTS } = require('../../config/workbenchStaff');
 const { shanghaiDayOf, shanghaiDayStart, addDays } = require('../../utils/shanghaiDay');
 const { logInfo, logError } = require('../../utils/logger');
 
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
-const epochOf = (date, time) => {
-  const ms = Date.parse(`${date}T${time}:00+08:00`);
-  return Number.isFinite(ms) ? ms : null;
-};
 const isDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
 
 const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
@@ -91,7 +87,7 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
       } else if (req.query.staffRecordId) {
         list = list.filter((row) => row.staffRecordId === String(req.query.staffRecordId));
       }
-      list.sort((left, right) => left.date - right.date || left.startAt - right.startAt);
+      list.sort((left, right) => left.date - right.date || String(left.recordId).localeCompare(String(right.recordId)));
       return res.json({ success: true, from, to, attendance: list });
     } catch (error) {
       logError('workbench.staff.attendance.list.failed', { error: error.message });
@@ -118,7 +114,8 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
       }
       const rows = await gateway.listAll('attendance');
       const clockedInIds = new Set((rows || []).map((row) => mapAttendance(row, attendanceFields()))
-        .filter((row) => row.date === todayStart && row.startAt > 0)
+        .filter((row) => row.date === todayStart
+          && [ATTENDANCE_STATUS.PRESENT, ATTENDANCE_STATUS.ABSENT].includes(row.status))
         .map((row) => row.staffRecordId));
       const staff = await directory.listStaff();
       const data = evaluateAttendancePrompt({
@@ -131,24 +128,15 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
     }
   });
 
-  const readPayload = (body = {}) => {
+  const readStatus = (body = {}) => {
+    const status = String(body.status || '').trim();
+    if (![ATTENDANCE_STATUS.PRESENT, ATTENDANCE_STATUS.ABSENT].includes(status)) throw badRequest(STAFF_TEXTS.badStatus);
+    return status;
+  };
+  const readDateStatus = (body = {}) => {
     const date = String(body.date || '').trim();
-    const start = String(body.start || '').trim();
-    const end = String(body.end || '').trim();
     if (!isDay(date)) throw badRequest(STAFF_TEXTS.badRange);
-    if (!/^\d{2}:\d{2}$/.test(start)) throw badRequest(STAFF_TEXTS.badTime);
-    const dateAt = shanghaiDayStart(date);
-    const startAt = epochOf(date, start);
-    if (!Number.isFinite(dateAt) || startAt == null) throw badRequest(STAFF_TEXTS.badTime);
-    let endAt = 0;
-    let hours = 0;
-    if (end) {
-      if (!/^\d{2}:\d{2}$/.test(end)) throw badRequest(STAFF_TEXTS.badTime);
-      endAt = epochOf(date, end);
-      if (endAt == null || endAt <= startAt) throw badRequest(STAFF_TEXTS.badTime);
-      hours = Math.round(((endAt - startAt) / 3600000) * 10) / 10;
-    }
-    return { date, dateAt, startAt, endAt, hours };
+    return { date, dateAt: shanghaiDayStart(date), status: readStatus(body) };
   };
 
   const targetStaffOf = async (req, staffRecordId) => {
@@ -174,74 +162,34 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
   router.post('/attendance/clock-in', requirePermission('attendance.clock.self'), async (req, res) => {
     try {
       const staff = await targetStaffOf(req, req.body?.staffRecordId);
-      const now = Date.now();
-      const todayStart = shanghaiDayStart(shanghaiDayOf(now));
-      if (await todayOpenOf(gateway, staff.recordId, now)) throw badRequest(STAFF_TEXTS.alreadyClockedIn);
-      // 如果今天先被标了“不上班”，本人后来真来上班，先清掉哨兵再建正常记录。
-      await clearNotWorkingToday({ gateway, staffRecordId: staff.recordId, now });
       const actor = req.workbenchActor;
-      const created = await gateway.create('attendance', {
-        staff: relation(staff.recordId),
-        // 谁点的就写谁：本人点=本人；考勤人代打卡=考勤人。
-        staffUser: [{ id: actor.openId }],
-        date: todayStart,
-        startAt: now,
+      const result = await clockInToday({ gateway, staffRecordId: staff.recordId, operatorOpenId: actor.openId, now: Date.now() });
+      if (!result.ok) throw badRequest(STAFF_TEXTS.alreadyClockedIn);
+      logInfo('workbench.staff.clock.in', {
+        record_id: result.recordId, staff_record_id: staff.recordId, updated: result.updated === true,
       });
-      logInfo('workbench.staff.clock.in', { record_id: created.recordId, staff_record_id: staff.recordId });
-      return res.status(201).json({ success: true, recordId: created.recordId, startAt: now });
+      return res.status(result.updated ? 200 : 201).json({
+        success: true, recordId: result.recordId, status: ATTENDANCE_STATUS.PRESENT,
+      });
     } catch (error) {
       logError('workbench.staff.clock.in.failed', { error: error.message });
       return res.status(error.statusCode || 502).json({ success: false, error: error.message });
     }
   });
 
-  router.post('/attendance/clock-out', requirePermission('attendance.clock.self'), async (req, res) => {
-    try {
-      const staff = await targetStaffOf(req, req.body?.staffRecordId);
-      const now = Date.now();
-      const result = await clockOutToday({ gateway, staffRecordId: staff.recordId, now });
-      if (!result.ok) {
-        if (result.reason === 'old_open') throw badRequest(STAFF_TEXTS.oldOpenAttendance);
-        if (result.reason === 'bad_time') throw badRequest(STAFF_TEXTS.badTime);
-        throw badRequest(STAFF_TEXTS.noOpenAttendance);
-      }
-      logInfo('workbench.staff.clock.out', {
-        record_id: result.recordId, staff_record_id: staff.recordId, hours: result.hours,
-      });
-      return res.json({ success: true, recordId: result.recordId, endAt: result.endAt, hours: result.hours });
-    } catch (error) {
-      logError('workbench.staff.clock.out.failed', { error: error.message });
-      return res.status(error.statusCode || 502).json({ success: false, error: error.message });
-    }
-  });
-
-  // 「今天不上班」= 请假：写一条零时长哨兵（开始=结束=当天 00:00、工时 0），
-  // 不写正常上下班时间；本人/考勤人都可以点，重复点幂等。
+  // 「未上班」：写一条 打卡状态=不上班（同一天一人一条；已上班则不能改未上班）。
   router.post('/attendance/not-working', requirePermission('attendance.clock.self'), async (req, res) => {
     try {
       const staff = await targetStaffOf(req, req.body?.staffRecordId);
-      const now = Date.now();
-      const todayStart = shanghaiDayStart(shanghaiDayOf(now));
-      const existing = await todayRecordsOf(gateway, staff.recordId, now);
-      const normal = existing.filter((row) => !isNotWorkingRecord(row));
-      if (normal.length) throw badRequest(STAFF_TEXTS.hasAttendanceToday);
-      const sentinel = existing.find(isNotWorkingRecord);
-      if (sentinel) {
-        return res.json({ success: true, recordId: sentinel.recordId, reused: true });
-      }
       const actor = req.workbenchActor;
-      const created = await gateway.create('attendance', {
-        staff: relation(staff.recordId),
-        staffUser: [{ id: actor.openId }],
-        date: todayStart,
-        startAt: todayStart,
-        endAt: todayStart,
-        hours: 0,
-      });
+      const result = await markNotWorkingToday({ gateway, staffRecordId: staff.recordId, operatorOpenId: actor.openId, now: Date.now() });
+      if (!result.ok) throw badRequest(STAFF_TEXTS.hasAttendanceToday);
       logInfo('workbench.staff.attendance.not_working', {
-        record_id: created.recordId, staff_record_id: staff.recordId, operator_open_id: actor.openId,
+        record_id: result.recordId, staff_record_id: staff.recordId, operator_open_id: actor.openId, reused: result.reused === true,
       });
-      return res.status(201).json({ success: true, recordId: created.recordId, reused: false });
+      return res.status(result.reused ? 200 : 201).json({
+        success: true, recordId: result.recordId, reused: result.reused === true, status: ATTENDANCE_STATUS.ABSENT,
+      });
     } catch (error) {
       logError('workbench.staff.attendance.not_working.failed', { error: error.message });
       return res.status(error.statusCode || 502).json({ success: false, error: error.message });
@@ -251,19 +199,18 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
   router.post('/attendance', requirePermission('attendance.write'), async (req, res) => {
     try {
       const staff = await activeStaffOf(req.body?.staffRecordId);
-      const payload = readPayload(req.body);
+      const payload = readDateStatus(req.body);
       const actor = req.workbenchActor;
       const created = await gateway.create('attendance', {
         staff: relation(staff.recordId),
         staffUser: [{ id: actor.openId }],
         date: payload.dateAt,
-        startAt: payload.startAt,
-        ...(payload.endAt ? { endAt: payload.endAt, hours: payload.hours } : {}),
+        status: payload.status,
       });
       logInfo('workbench.staff.attendance.created', {
-        record_id: created.recordId, staff_record_id: staff.recordId, date: payload.date, hours: payload.hours,
+        record_id: created.recordId, staff_record_id: staff.recordId, date: payload.date, status: payload.status,
       });
-      return res.status(201).json({ success: true, recordId: created.recordId, hours: payload.hours });
+      return res.status(201).json({ success: true, recordId: created.recordId, status: payload.status });
     } catch (error) {
       logError('workbench.staff.attendance.create.failed', { error: error.message });
       return res.status(error.statusCode || 502).json({ success: false, error: error.message });
@@ -279,24 +226,10 @@ const createWorkbenchStaffRoutes = ({ options = {} } = {}) => {
       if (mapAttendance(existing, attendanceFields()).date !== todayStart) {
         throw badRequest(STAFF_TEXTS.onlyTodayEditable);
       }
-      const payload = readPayload(req.body);
-      if (payload.dateAt !== todayStart) throw badRequest(STAFF_TEXTS.onlyTodayEditable);
-      const hasEndField = Object.prototype.hasOwnProperty.call(req.body || {}, 'end');
-      const patch = { date: payload.dateAt, startAt: payload.startAt };
-      if (payload.endAt) {
-        patch.endAt = payload.endAt;
-        patch.hours = payload.hours;
-      } else if (hasEndField) {
-        // 编辑时把结束时间清空 ⇒ 真正改回“进行中”，不能沿用旧的 endAt/hours。
-        // 飞书「更新记录」把字段设为 null 即清空（日期/数字都适用）。
-        patch.endAt = null;
-        patch.hours = null;
-      }
-      await gateway.update('attendance', recordId, patch);
-      logInfo('workbench.staff.attendance.updated', {
-        record_id: recordId, date: payload.date, hours: patch.hours,
-      });
-      return res.json({ success: true, recordId, hours: patch.hours });
+      const status = readStatus(req.body);
+      await gateway.update('attendance', recordId, { status });
+      logInfo('workbench.staff.attendance.updated', { record_id: recordId, status });
+      return res.json({ success: true, recordId, status });
     } catch (error) {
       logError('workbench.staff.attendance.update.failed', { error: error.message });
       return res.status(error.statusCode || 502).json({ success: false, error: error.message });
