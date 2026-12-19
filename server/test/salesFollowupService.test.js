@@ -126,3 +126,22 @@ test('⭐ 单条订单数据不自洽时：跳过该单 + 记 warn（含单号�
   assert.match(skipped[0], /XSD-BAD/);
   assert.match(skipped[0], /未知销售明细履约状态：已撤单/);
 });
+
+test('配品金额计入实收后：明细89+配品1、收款90的订单不再被录单修改列表跳过', async () => {
+  const records = {
+    salesEntry: [{ record_id: 'order_0012', fields: { 写入状态: '成功', 销售单号: 'XSD-20261218-0012', 配品总额: 1 } }],
+    salesDetail: [{ record_id: 'detail_0012', fields: { 销售单号: [{ record_ids: ['order_0012'] }], 编号: [{ record_ids: ['product_1'] }], 尺码: [{ record_ids: ['size_41'] }], 履约状态: '已交付', 实收金额: 89 } }],
+    sizeManagement: [{ record_id: 'size_41', fields: { 尺码: 41 } }],
+    paymentRecord: [{ record_id: 'receipt_0012', fields: { 关联销售单: [{ record_ids: ['order_0012'] }], 交易金额: 90, 钱款状态: '已收款', 支付方式: [{ record_ids: ['method_1'] }] } }],
+    paymentMethod: [{ record_id: 'method_1', fields: { 交易方式: '微信' } }],
+    product: [{ record_id: 'product_1', fields: { 编号: '9001' } }],
+  };
+  const gateway = { listAll: async (key) => records[key] || [], table: (key) => V1_BITABLE_SCHEMA.tables[key] };
+  const result = await new SalesFollowupService({ gateway }).listOrders();
+  assert.equal(result.orders.length, 1, '配品金额没算进实收时这单会被 order_skipped 掉');
+  assert.equal(result.orders[0].order_no, 'XSD-20261218-0012');
+  assert.equal(result.orders[0].receivable_amount, 90);
+  assert.equal(result.orders[0].paid_amount, 90);
+  assert.equal(result.orders[0].pending_amount, 0);
+  assert.equal(result.orders[0].payment_status, '已收款');
+});
