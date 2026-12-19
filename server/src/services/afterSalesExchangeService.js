@@ -24,6 +24,7 @@ const { createSamplePromotionService } = require('./samplePromotionService');
 const { AFTER_SALES_EXCHANGE: EX } = require('../config/afterSalesExchange');
 const { AFTER_SALES_SETTLEMENT } = require('../config/afterSalesSettlement');
 const { logInfo, logWarn } = require('../utils/logger');
+const { refreshLiveInventoryMirror } = require('./mirror/liveInventoryRefresh');
 
 const DEFAULT_STORE_DIR = path.join(__dirname, '../../data/after_sales_exchanges');
 const REQUEST_ID_PATTERN = /^[0-9a-f-]{36}$/i;
@@ -52,6 +53,8 @@ class AfterSalesExchangeService {
     this.references = options.references || new V1ReferenceResolver(this.gateway);
     this.paymentMethods = options.paymentMethods || createPaymentMethodsService(this.gateway);
     this.samples = options.samples || createSamplePromotionService({ inventory: this.inventory });
+    this.refreshLiveInventoryMirror = typeof options.refreshLiveInventoryMirror === 'function'
+      ? options.refreshLiveInventoryMirror : refreshLiveInventoryMirror;
     this.now = options.now || (() => Date.now());
     this.store = options.store || new JsonTaskStore({
       dir: options.dir || EX.jobsDir || DEFAULT_STORE_DIR,
@@ -329,6 +332,18 @@ class AfterSalesExchangeService {
       salesEntryRecordId: prepared.salesEntryRecordId,
     }, { correlation: options.correlation });
     await save({ status: 'stock_applied', stock: { restock, new: newStock } });
+    // 2026-12-19：加回库存的 liveInventory 新行可能有公式列（库存键/recordID）晚算；
+    // 复用现有补刷（立即回读 + 缺列入 pending 重试）。只对 restock（增加库存）刷，
+    // 不能用 newStock（减少/删除）的 liveRecordIds。补刷失败只 warn，不影响已成功的换货。
+    try {
+      const restockLiveIds = restock && Array.isArray(restock.liveRecordIds) ? restock.liveRecordIds : [];
+      if (restockLiveIds.length) {
+        await this.refreshLiveInventoryMirror(this.gateway, [{ liveRecordIds: restockLiveIds, productRecordId: restock.productRecordId || '' }],
+          { source: 'after_sales_exchange', taskId: requestId, batchNo: '' });
+      }
+    } catch (error) {
+      logWarn('live_inventory.mirror_refresh.run_failed', { request_id: requestId, source: 'after_sales_exchange', error: String(error?.message || error).slice(0, 300) });
+    }
 
     // ③b 换到只有样品的尺码：扣掉样品后，按用户选的尺码补回一个样品。
     //     补样品失败只 warn，不回滚已经成功的换货（与销售补样品同一口径）。

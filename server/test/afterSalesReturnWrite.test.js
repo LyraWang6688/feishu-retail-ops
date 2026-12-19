@@ -131,6 +131,7 @@ const buildService = (options = {}) => {
     gateway, inventory, store,
     paymentMethods: options.paymentMethods || makePaymentMethods(),
     now: () => Date.UTC(2026, 9, 28, 4, 0, 0),
+    ...(typeof options.refreshLiveInventoryMirror === 'function' ? { refreshLiveInventoryMirror: options.refreshLiveInventoryMirror } : {}),
   });
   return { service, gateway, state, inventory, store, dir };
 };
@@ -335,4 +336,27 @@ test('AC-RW6 配置口径：售后类型写「退货」、门盒默认、行为�
   assert.equal(AFTER_SALES_DERIVED.money.statusByMode.retained, '已留存');
   // 生产「行为管理」里的编码（只读核对过）
   assert.equal(AFTER_SALES_DERIVED.stockBehaviorCode, 'STOCK_SALE_INCREASE');
+});
+
+test('AC-RW10 退货加回库存后复用 liveInventory 补刷（liveRecordIds + productRecordId + source）', async () => {
+  const refreshCalls = [];
+  const inventory = makeInventory();
+  inventory.applyChange = async (input, options) => {
+    inventory.calls.push({ input, options });
+    return { liveRecordIds: ['live-return-1'], productRecordId: input.productRecordId, sampleConsumedQuantity: 0 };
+  };
+  const h = buildService({ inventory, refreshLiveInventoryMirror: async (...args) => { refreshCalls.push(args); } });
+  const payload = payloadOf();
+  await h.service.execute(payload);
+  assert.equal(refreshCalls.length, 1, '退货加回库存后要补刷一次');
+  assert.deepEqual(refreshCalls[0][1], [{ liveRecordIds: ['live-return-1'], productRecordId: PRODUCT }]);
+  assert.equal(refreshCalls[0][2].source, 'after_sales_return');
+  assert.equal(refreshCalls[0][2].taskId, payload.requestId);
+});
+
+test('AC-RW10b 退货已写成功后：镜像补刷抛错只 warn，不把退货判失败', async () => {
+  const inventory = makeInventory();
+  inventory.applyChange = async (input, options) => { inventory.calls.push({ input, options }); return { liveRecordIds: ['live-return-1'], productRecordId: input.productRecordId, sampleConsumedQuantity: 0 }; };
+  const h = buildService({ inventory, refreshLiveInventoryMirror: async () => { throw new Error('mirror refresh boom'); } });
+  await assert.doesNotReject(() => h.service.execute(payloadOf()));
 });
