@@ -40,6 +40,7 @@ const makeService = (overrides = {}) => {
         return [{ behaviorCode: input.kind, state: input.state, quantity: input.quantity }];
       },
     },
+    ...(typeof overrides.refreshLiveInventoryMirror === 'function' ? { refreshLiveInventoryMirror: overrides.refreshLiveInventoryMirror } : {}),
   });
   return { service, state: h.state, inventoryCalls, paymentMethods: h.paymentMethods };
 };
@@ -315,4 +316,27 @@ test('AC-EX6c 补样品尺码严格使用 货品recordId:尺码 —— 纯数字
   assert.throws(() => h.service.validateShape(basePayload({ samplePromotionSize: 'product_old:0' })), /补样品尺码必须/);
   assert.throws(() => h.service.validateShape(basePayload({ samplePromotionSize: 'product_old' })), /补样品尺码必须/);
   await assert.rejects(h.service.prepare(basePayload({ samplePromotionSize: 'product_new:42' })), /补样品尺码必须/, '货品ID不是本单新货品要拒绝');
+});
+
+test('AC-EX10 换货加回库存后复用 liveInventory 补刷：只刷 restock 的 liveRecordIds，不刷 newStock 扣减', async () => {
+  const refreshCalls = [];
+  const inventory = { applyChange: async (input) => ({
+    liveRecordIds: [input.kind === 'STOCK_SALE_INCREASE' ? 'live-restock-1' : 'live-removed-not-refresh'],
+    productRecordId: 'product_old', sampleConsumedQuantity: 0,
+  }) };
+  const h = makeService({ inventory, refreshLiveInventoryMirror: async (...args) => { refreshCalls.push(args); } });
+  const payload = basePayload();
+  await h.service.execute(payload);
+  assert.equal(refreshCalls.length, 1, '只对加回库存的 restock 刷一次');
+  assert.deepEqual(refreshCalls[0][1], [{ liveRecordIds: ['live-restock-1'], productRecordId: 'product_old' }]);
+  assert.equal(refreshCalls[0][2].source, 'after_sales_exchange');
+  assert.equal(refreshCalls[0][2].taskId, payload.requestId);
+});
+
+test('AC-EX10b 换货已写成功后：镜像补刷抛错只 warn，不把换货判失败', async () => {
+  const inventory = { applyChange: async (input) => ({
+    liveRecordIds: ['live-restock-1'], productRecordId: 'product_old', sampleConsumedQuantity: 0,
+  }) };
+  const h = makeService({ inventory, refreshLiveInventoryMirror: async () => { throw new Error('mirror refresh boom'); } });
+  await assert.doesNotReject(() => h.service.execute(basePayload()));
 });

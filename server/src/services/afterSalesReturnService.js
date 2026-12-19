@@ -26,6 +26,7 @@ const { planReturnSettlement } = require('./afterSalesSettlementPlan');
 const { createPaymentMethodsService } = require('./paymentMethodsService');
 const { AFTER_SALES_DERIVED } = require('../config/afterSalesDerived');
 const { logInfo, logWarn } = require('../utils/logger');
+const { refreshLiveInventoryMirror } = require('./mirror/liveInventoryRefresh');
 
 const DEFAULT_STORE_DIR = path.join(__dirname, '../../data/after_sales_returns');
 const REQUEST_ID_PATTERN = /^[0-9a-f-]{36}$/i;
@@ -55,6 +56,8 @@ class AfterSalesReturnService {
     this.inventory = options.inventory || new InventoryService({ gateway: this.gateway });
     this.references = options.references || new V1ReferenceResolver(this.gateway);
     this.paymentMethods = options.paymentMethods || createPaymentMethodsService(this.gateway);
+    this.refreshLiveInventoryMirror = typeof options.refreshLiveInventoryMirror === 'function'
+      ? options.refreshLiveInventoryMirror : refreshLiveInventoryMirror;
     this.now = options.now || (() => Date.now());
     this.store = options.store || new JsonTaskStore({
       dir: options.dir || AFTER_SALES_DERIVED.jobsDir || DEFAULT_STORE_DIR,
@@ -219,6 +222,16 @@ class AfterSalesReturnService {
       salesEntryRecordId: prepared.salesEntryRecordId,
     }, { correlation: options.correlation });
     await save({ status: 'stock_applied', stock });
+    // 2026-12-19：退货把鞋加回库存后，新 liveInventory 行的公式列可能晚算；复用现有补刷。
+    try {
+      const stockLiveIds = stock && Array.isArray(stock.liveRecordIds) ? stock.liveRecordIds : [];
+      if (stockLiveIds.length) {
+        await this.refreshLiveInventoryMirror(this.gateway, [{ liveRecordIds: stockLiveIds, productRecordId: stock.productRecordId || '' }],
+          { source: 'after_sales_return', taskId: requestId, batchNo: '' });
+      }
+    } catch (error) {
+      logWarn('live_inventory.mirror_refresh.run_failed', { request_id: requestId, source: 'after_sales_return', error: String(error?.message || error).slice(0, 300) });
+    }
 
     // ③ 钱：新建一条 S交易明细（退款 / 留存）
     let money = progress.money || null;
