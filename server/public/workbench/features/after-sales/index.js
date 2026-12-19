@@ -151,8 +151,11 @@ export function mountAfterSalesPage(container, options = {}) {
     if (!candidates.length) {
       return '<p class="as-modal-error">' + escapeHtml(AFTER_SALES_PAGE.samplePromotionUnavailable) + '</p>';
     }
-    const options = candidates.map((size) => '<option value="' + escapeHtml(size) + '"'
-      + (String(modal.samplePromotionSize) === size ? ' selected' : '') + '>' + escapeHtml(size) + ' 码</option>').join('');
+    const options = candidates.map((size) => {
+      const value = productRecordId + ':' + size;
+      return '<option value="' + escapeHtml(value) + '"'
+        + (String(modal.samplePromotionSize) === value ? ' selected' : '') + '>' + escapeHtml(size) + ' 码</option>';
+    }).join('');
     return '<label class="as-modal-line as-modal-field"><span class="as-modal-label">'
       + escapeHtml(AFTER_SALES_PAGE.samplePromotionLabel)
       + '</span><select class="as-modal-select" data-as-sample-size><option value="">'
