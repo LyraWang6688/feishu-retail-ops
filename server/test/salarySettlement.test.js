@@ -11,7 +11,7 @@ const post = (base, path, openId, body) => fetch(base + path, {
   body: JSON.stringify(body || {}),
 });
 
-const addAttendance = (gateway, recordId, day, hours) => {
+const addAttendance = (gateway, recordId, day, status = '上班') => {
   gateway.attendance.push({
     record_id: recordId,
     fields: {
@@ -20,18 +20,19 @@ const addAttendance = (gateway, recordId, day, hours) => {
       出勤日: DAY(day),
       开始时间: DAY(day) + 9 * 3600000,
       结束时间: DAY(day) + 18 * 3600000,
-      工时: hours,
+      打卡状态: status,
     },
   });
 };
 
-test('工资预览：同一出勤日多条只算 1 天，工时 0 不算', async () => {
+test('工资预览：同一出勤日多条只算 1 天，只看 打卡状态=上班（未上班/未打卡不算）', async () => {
   const gateway = makeGateway();
   gateway.attendance.length = 0;
-  addAttendance(gateway, 'att_day1', '2026-11-24', 8);
-  addAttendance(gateway, 'att_day2a', '2026-11-26', 3.5);
-  addAttendance(gateway, 'att_day2b', '2026-11-26', 2);
-  addAttendance(gateway, 'att_zero', '2026-11-25', 0);
+  addAttendance(gateway, 'att_day1', '2026-11-24');
+  addAttendance(gateway, 'att_day2a', '2026-11-26');
+  addAttendance(gateway, 'att_day2b', '2026-11-26');
+  addAttendance(gateway, 'att_off', '2026-11-25', '不上班');
+  addAttendance(gateway, 'att_missing', '2026-11-25', '未打卡');
   await withServer(makeApp(gateway), async (base) => {
     const res = await get(base, '/salary/preview?staffRecordId=staff_emp&start=2026-11-24&end=2026-11-26', 'ou_settle');
     assert.equal(res.status, 200);
@@ -46,8 +47,8 @@ test('工资预览：同一出勤日多条只算 1 天，工时 0 不算', async
 test('工资结算：应发自动、扣除手填、实发自动，写工资结算表', async () => {
   const gateway = makeGateway();
   gateway.attendance.length = 0;
-  addAttendance(gateway, 'att_day1', '2026-11-24', 8);
-  addAttendance(gateway, 'att_day2', '2026-11-26', 8);
+  addAttendance(gateway, 'att_day1', '2026-11-24');
+  addAttendance(gateway, 'att_day2', '2026-11-26');
   await withServer(makeApp(gateway), async (base) => {
     const res = await post(base, '/salary/settlements', 'ou_settle', {
       staffRecordId: 'staff_emp', start: '2026-11-24', end: '2026-11-26',
@@ -105,7 +106,7 @@ test('工资权限：店员只看本人，结算人可看全员并结算', async
 test('工资结算：同员工同周期重复拒绝；扣除超额/缺说明拒绝', async () => {
   const gateway = makeGateway();
   gateway.attendance.length = 0;
-  addAttendance(gateway, 'att_day1', '2026-11-24', 8);
+  addAttendance(gateway, 'att_day1', '2026-11-24');
   await withServer(makeApp(gateway), async (base) => {
     const first = await post(base, '/salary/settlements', 'ou_settle', {
       staffRecordId: 'staff_emp', start: '2026-11-24', end: '2026-11-24', deduction: 0,

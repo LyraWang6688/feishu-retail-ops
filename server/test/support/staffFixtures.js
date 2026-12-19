@@ -31,13 +31,13 @@ const makeGateway = () => {
   ];
   const salarySettlement = [];
   const attendance = [
-    { record_id: 'att_admin', fields: { 姓名: [{ record_ids: ['staff_admin'] }], 考勤人: [{ id: 'ou_admin' }], 出勤日: DAY('2026-11-25'), 开始时间: AT('2026-11-25T09:00:00'), 结束时间: AT('2026-11-25T18:00:00'), 工时: 9 } },
-    { record_id: 'att_emp', fields: { 姓名: [{ record_ids: ['staff_emp'] }], 考勤人: [{ id: 'ou_emp' }], 出勤日: DAY('2026-11-25'), 开始时间: AT('2026-11-25T10:00:00'), 结束时间: AT('2026-11-25T16:00:00'), 工时: 6 } },
+    { record_id: 'att_admin', fields: { 姓名: [{ record_ids: ['staff_admin'] }], 考勤人: [{ id: 'ou_admin' }], 出勤日: DAY('2026-11-25'), 打卡状态: '上班' } },
+    { record_id: 'att_emp', fields: { 姓名: [{ record_ids: ['staff_emp'] }], 考勤人: [{ id: 'ou_emp' }], 出勤日: DAY('2026-11-25'), 打卡状态: '上班' } },
   ];
   const tables = {
     staff: { fields: { name: '姓名', role: '角色', active: '在职', attendance: '是否考勤', dailyWage: '日薪' } },
     staffRole: { fields: { name: '角色', note: '权限说明' } },
-    attendance: { fields: { date: '出勤日', hours: '工时', startAt: '开始时间', endAt: '结束时间', staff: '姓名', staffUser: '考勤人' } },
+    attendance: { fields: { date: '出勤日', staff: '姓名', staffUser: '考勤人', status: '打卡状态' } },
     salarySettlement: { fields: { settlementDate: '结算日', periodStart: '结算开始日', periodEnd: '结算结束日', grossAmount: '应发金额', nextPayDate: '下一个计薪日', staff: '姓名', deduction: '扣除金额', netAmount: '实发金额', deductionNote: '扣除说明' } },
   };
   return {

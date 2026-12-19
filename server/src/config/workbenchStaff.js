@@ -13,26 +13,13 @@ const STAFF_TEXTS = Object.freeze({
   staffMissing: '花名册里没有这个人员',
   staffInactive: '该人员已离职',
   staffNotAttending: '该人员未开启考勤',
-  alreadyClockedIn: '当前已有进行中的考勤，请先打下班卡',
-  noOpenAttendance: '还没有上班记录，请先打上班卡',
-  oldOpenAttendance: '有更早的未下班记录，请先在人员管理里补卡',
+  alreadyClockedIn: '已打上班卡',
   badRange: '日期范围不对',
-  badTime: '开始/结束时间不对',
   needStaff: '请选择人员',
   recordNotFound: '考勤记录不存在',
-  hasAttendanceToday: '今天已有考勤记录，不能标记不上班',
+  hasAttendanceToday: '当天已打上班卡，不能标记为未上班',
+  badStatus: '打卡状态只能是上班或不上班',
   onlyTodayEditable: '只能修改或删除今天的考勤记录',
 });
 
-// 18:00 考勤提醒卡片（用户可见文案；service 里不写中文）
-const ATTENDANCE_CARD_TEXTS = Object.freeze({
-  button: '下班',
-  processing: '已收到，正在下班…',
-  noActor: '没有识别到操作人',
-  notYours: '这张卡不是你的，不能替别人下班',
-  doneText: '今天的下班卡已打好。',
-  doneLine: '已下班：{time} · 工时 {hours} 小时',
-  success: '已下班 {time} · 工时 {hours} 小时',
-});
-
-module.exports = { STAFF_API, STAFF_TEXTS, ATTENDANCE_CARD_TEXTS };
+module.exports = { STAFF_API, STAFF_TEXTS };

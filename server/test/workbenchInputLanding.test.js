@@ -136,8 +136,7 @@ const CHAINS = Object.freeze({
     route: 'src/routes/workbench/staff.js', routeKey: /router\.post\('\/attendance'/,
     service: 'src/routes/workbench/staff.js', serviceKey: /gateway\.create\('attendance'/,
     landing: [
-      ['attendance', 'date'], ['attendance', 'startAt'], ['attendance', 'endAt'],
-      ['attendance', 'hours'], ['attendance', 'staff'], ['attendance', 'staffUser'],
+      ['attendance', 'date'], ['attendance', 'status'], ['attendance', 'staff'], ['attendance', 'staffUser'],
     ],
   },
 
@@ -146,7 +145,7 @@ const CHAINS = Object.freeze({
     route: 'src/routes/workbench/staff.js', routeKey: /router\.post\('\/attendance\/clock-in'/,
     service: 'src/routes/workbench/staff.js', serviceKey: /gateway\.create\('attendance'/,
     landing: [
-      ['attendance', 'date'], ['attendance', 'startAt'], ['attendance', 'staff'], ['attendance', 'staffUser'],
+      ['attendance', 'date'], ['attendance', 'status'], ['attendance', 'staff'], ['attendance', 'staffUser'],
     ],
   },
 
@@ -155,8 +154,7 @@ const CHAINS = Object.freeze({
     route: 'src/routes/workbench/staff.js', routeKey: /router\.post\('\/attendance\/not-working'/,
     service: 'src/routes/workbench/staff.js', serviceKey: /gateway\.create\('attendance'/,
     landing: [
-      ['attendance', 'date'], ['attendance', 'startAt'], ['attendance', 'endAt'],
-      ['attendance', 'hours'], ['attendance', 'staff'], ['attendance', 'staffUser'],
+      ['attendance', 'date'], ['attendance', 'status'], ['attendance', 'staff'], ['attendance', 'staffUser'],
     ],
   },
 
@@ -171,13 +169,6 @@ const CHAINS = Object.freeze({
       ['salarySettlement', 'deduction'], ['salarySettlement', 'netAmount'],
       ['salarySettlement', 'deductionNote'],
     ],
-  },
-
-  'T.api.clockOut': {
-    fe: 'features/domains/staff.js', feKey: 'api.post(T.api.clockOut',
-    route: 'src/routes/workbench/staff.js', routeKey: /router\.post\('\/attendance\/clock-out'/,
-    service: 'src/routes/workbench/staff.js', serviceKey: /gateway\.update\('attendance'/,
-    landing: [['attendance', 'endAt'], ['attendance', 'hours']],
   },
 
   'DATA_CONFIG_API.sampleImageSync': {

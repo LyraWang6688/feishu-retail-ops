@@ -245,14 +245,14 @@ test('④ `LarkMvpService.sendCard`（open_id 口径的卡片发送器，全仓�
 
 ;
 
-test('④ 路由不再注册机器人菜单事件；卡片回调只为考勤下班恢复，消息入口还在', () => {
+test('④ 路由不再注册机器人菜单事件；考勤下班卡片回调已移除，消息入口还在', () => {
   const handlers = createLarkEventHandlers({
     sendText: async () => undefined,
   });
   assert.equal(handlers['application.bot.menu_v6'], undefined);
   assert.equal(typeof handlers['im.message.receive_v1'], 'function');
-  // 2026-11-29：只为 18:00 考勤提醒的「下班」按钮恢复一个 action。
-  assert.equal(typeof handlers['card.action.trigger'], 'function', '考勤下班卡片回调必须注册');
+  // 2026-12-19：下班卡不再使用 ⇒ 该回调已移除。
+  assert.equal(handlers['card.action.trigger'], undefined, '考勤下班卡片回调必须已移除');
 });
 
 ;

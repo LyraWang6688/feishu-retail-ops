@@ -2,24 +2,24 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { todayKey, todayStart, yesterdayStart, makeGateway, makeApp, withServer } = require('./support/staffFixtures');
+const { todayStart, yesterdayStart, makeGateway, makeApp, withServer } = require('./support/staffFixtures');
 
 const post = (base, path, openId, body) => fetch(base + path, {
-  method: 'POST',
-  headers: { 'x-test-openid': openId, 'content-type': 'application/json' },
+  method: 'POST', headers: { 'x-test-openid': openId, 'content-type': 'application/json' },
   body: JSON.stringify(body || {}),
 });
 const patch = (base, path, openId, body) => fetch(base + path, {
-  method: 'PATCH',
-  headers: { 'x-test-openid': openId, 'content-type': 'application/json' },
+  method: 'PATCH', headers: { 'x-test-openid': openId, 'content-type': 'application/json' },
   body: JSON.stringify(body || {}),
 });
-const del = (base, path, openId) => fetch(base + path, {
-  method: 'DELETE',
-  headers: { 'x-test-openid': openId },
+const del = (base, path, openId) => fetch(base + path, { method: 'DELETE', headers: { 'x-test-openid': openId } });
+
+const dayRow = (id, staffId, date, status, operator = 'ou_emp') => ({
+  record_id: id,
+  fields: { 姓名: [{ record_ids: [staffId] }], 考勤人: [{ id: operator }], 出勤日: date, 打卡状态: status },
 });
 
-test('纯考勤人可代打卡：写被考勤人的记录，考勤人字段写操作人', async () => {
+test('纯考勤人可代打上班卡：写被考勤人的记录，考勤人字段写操作人', async () => {
   const gateway = makeGateway();
   await withServer(makeApp(gateway), async (base) => {
     const created = await post(base, '/staff/attendance/clock-in', 'ou_att_only', { staffRecordId: 'staff_emp' });
@@ -27,6 +27,7 @@ test('纯考勤人可代打卡：写被考勤人的记录，考勤人字段写�
     assert.equal(gateway.calls.create.length, 1);
     assert.equal(gateway.calls.create[0].fields.staff[0], 'staff_emp');
     assert.equal(gateway.calls.create[0].fields.staffUser[0].id, 'ou_att_only', '代打卡写操作人');
+    assert.equal(gateway.calls.create[0].fields.status, '上班');
     assert.equal(gateway.calls.create[0].fields.date, todayStart());
   });
 });
@@ -34,201 +35,119 @@ test('纯考勤人可代打卡：写被考勤人的记录，考勤人字段写�
 test('纯考勤人没有 attendance.write：不能手工新增考勤', async () => {
   const gateway = makeGateway();
   await withServer(makeApp(gateway), async (base) => {
-    const denied = await post(base, '/staff/attendance', 'ou_att_only', {
-      staffRecordId: 'staff_emp', date: '2026-11-25', start: '09:00', end: '18:00',
-    });
+    const denied = await post(base, '/staff/attendance', 'ou_att_only', { staffRecordId: 'staff_emp', date: '2026-11-25', status: '上班' });
     assert.equal(denied.status, 403);
     assert.equal(gateway.calls.create.length, 0);
   });
 });
 
-test('自定义新增：结束留空 => 只记上班（进行中），不写默认下班时间', async () => {
+test('上班：只写打卡状态=上班（不写开始/结束/工时）；今天已上班再点提示已打过上班卡', async () => {
   const gateway = makeGateway();
   await withServer(makeApp(gateway), async (base) => {
-    const created = await post(base, '/staff/attendance', 'ou_admin', {
-      staffRecordId: 'staff_emp', date: todayKey(), start: '09:00', end: '',
-    });
-    assert.equal(created.status, 201);
-    assert.equal(gateway.calls.create[0].fields.endAt, undefined);
+    const created = await post(base, '/staff/attendance/clock-in', 'ou_emp', { staffRecordId: 'staff_noatt' });
+    assert.equal(created.status, 201, '店员只能给自己打上班卡，body 里的别人被忽略');
+    assert.equal(gateway.calls.create[0].fields.staff[0], 'staff_emp');
+    assert.equal(gateway.calls.create[0].fields.status, '上班');
+    assert.equal(gateway.calls.create[0].fields.startAt, undefined);
     assert.equal(gateway.calls.create[0].fields.hours, undefined);
+    gateway.attendance.push(dayRow('att_present', 'staff_emp', todayStart(), '上班'));
+    const again = await post(base, '/staff/attendance/clock-in', 'ou_emp', {});
+    assert.equal(again.status, 400);
+    assert.match((await again.json()).error, /已打上班卡/);
+    assert.equal(gateway.calls.create.length, 1, '重复点不新建');
   });
 });
 
-test('编辑清空结束时间 => 真正改回进行中（endAt/hours 置空）', async () => {
+test('未上班 -> 上班：直接更新同一天的记录为上班，不新建/不删除', async () => {
   const gateway = makeGateway();
-  gateway.attendance.push({
-    record_id: 'att_closed',
-    fields: {
-      姓名: [{ record_ids: ['staff_emp'] }],
-      考勤人: [{ id: 'ou_emp' }],
-      出勤日: todayStart(),
-      开始时间: todayStart() + 9 * 3600000,
-      结束时间: todayStart() + 18 * 3600000,
-      工时: 9,
-    },
-  });
+  gateway.attendance.push(dayRow('att_absent', 'staff_emp', todayStart(), '不上班'));
   await withServer(makeApp(gateway), async (base) => {
-    const res = await fetch(base + '/staff/attendance/att_closed', {
-      method: 'PATCH',
-      headers: { 'x-test-openid': 'ou_admin', 'content-type': 'application/json' },
-      body: JSON.stringify({ staffRecordId: 'staff_emp', date: todayKey(), start: '09:00', end: '' }),
-    });
+    const res = await post(base, '/staff/attendance/clock-in', 'ou_emp', {});
     assert.equal(res.status, 200);
-    const update = gateway.calls.update.find((item) => item.key === 'attendance' && item.id === 'att_closed');
-    assert.ok(update);
-    assert.equal(update.fields.endAt, null, '结束时间要真正清空');
-    assert.equal(update.fields.hours, null, '工时也要清空');
+    assert.equal(gateway.calls.create.length, 0);
+    assert.equal(gateway.calls.delete.length, 0);
+    assert.equal(gateway.calls.update.length, 1);
+    assert.equal(gateway.calls.update[0].id, 'att_absent');
+    assert.equal(gateway.calls.update[0].fields.status, '上班');
   });
 });
 
-
-test('今天不上班：本人写零时长哨兵（开始=结束=当天 00:00、工时 0）', async () => {
+test('未打卡 -> 未上班：写 打卡状态=不上班（不再写零时长哨兵）', async () => {
   const gateway = makeGateway();
   await withServer(makeApp(gateway), async (base) => {
     const created = await post(base, '/staff/attendance/not-working', 'ou_emp', {});
     assert.equal(created.status, 201);
-    assert.equal(gateway.calls.create.length, 1);
-    const fields = gateway.calls.create[0].fields;
-    assert.equal(fields.staff[0], 'staff_emp');
-    assert.equal(fields.staffUser[0].id, 'ou_emp');
-    assert.equal(fields.date, todayStart());
-    assert.equal(fields.startAt, todayStart());
-    assert.equal(fields.endAt, todayStart());
-    assert.equal(fields.hours, 0);
+    assert.equal(gateway.calls.create[0].fields.status, '不上班');
+    assert.equal(gateway.calls.create[0].fields.startAt, undefined);
+    assert.equal(gateway.calls.create[0].fields.hours, undefined);
   });
 });
 
-test('今天不上班：代打卡人给被考勤人写，考勤人字段写操作人', async () => {
+test('未上班：代打卡人给被考勤人写，考勤人字段写操作人；重复点幂等', async () => {
   const gateway = makeGateway();
   await withServer(makeApp(gateway), async (base) => {
     const created = await post(base, '/staff/attendance/not-working', 'ou_att_only', { staffRecordId: 'staff_emp' });
     assert.equal(created.status, 201);
     assert.equal(gateway.calls.create[0].fields.staff[0], 'staff_emp');
+    assert.equal(gateway.calls.create[0].fields.status, '不上班');
     assert.equal(gateway.calls.create[0].fields.staffUser[0].id, 'ou_att_only');
-  });
-});
-
-test('今天不上班：重复点幂等；已有正常考勤则拒绝', async () => {
-  const gateway = makeGateway();
-  gateway.attendance.push({
-    record_id: 'att_leave',
-    fields: {
-      姓名: [{ record_ids: ['staff_emp'] }],
-      考勤人: [{ id: 'ou_emp' }],
-      出勤日: todayStart(),
-      开始时间: todayStart(),
-      结束时间: todayStart(),
-      工时: 0,
-    },
-  });
-  await withServer(makeApp(gateway), async (base) => {
+    gateway.attendance.push(dayRow('att_leave', 'staff_emp', todayStart(), '不上班'));
     const reused = await post(base, '/staff/attendance/not-working', 'ou_emp', {});
     assert.equal(reused.status, 200);
     assert.equal((await reused.json()).reused, true);
-    assert.equal(gateway.calls.create.length, 0);
+    assert.equal(gateway.calls.create.length, 1);
+  });
+});
 
-    gateway.attendance.push({
-      record_id: 'att_normal',
-      fields: {
-        姓名: [{ record_ids: ['staff_emp'] }],
-        考勤人: [{ id: 'ou_emp' }],
-        出勤日: todayStart(),
-        开始时间: todayStart() + 9 * 3600000,
-      },
-    });
+test('已上班不能再标未上班；未上班后再上班用同一条记录', async () => {
+  const gateway = makeGateway();
+  gateway.attendance.push(dayRow('att_present', 'staff_emp', todayStart(), '上班'));
+  await withServer(makeApp(gateway), async (base) => {
     const denied = await post(base, '/staff/attendance/not-working', 'ou_emp', {});
     assert.equal(denied.status, 400);
-    assert.match((await denied.json()).error, /已有考勤记录/);
+    assert.match((await denied.json()).error, /已打上班卡|未上班/);
+    gateway.attendance[gateway.attendance.length - 1].fields.打卡状态 = '不上班';
+    const created = await post(base, '/staff/attendance/clock-in', 'ou_emp', {});
+    assert.equal(created.status, 200);
+    assert.equal(gateway.calls.update[0].fields.status, '上班');
     assert.equal(gateway.calls.create.length, 0);
   });
 });
 
-test('今天不上班后本人又来上班：先清哨兵，再建正常上班记录', async () => {
+test('管理补记/修改：date + status（不再有开始/结束时间）；历史只读，今天可改可删', async () => {
   const gateway = makeGateway();
-  gateway.attendance.push({
-    record_id: 'att_leave',
-    fields: {
-      姓名: [{ record_ids: ['staff_emp'] }],
-      考勤人: [{ id: 'ou_emp' }],
-      出勤日: todayStart(),
-      开始时间: todayStart(),
-      结束时间: todayStart(),
-      工时: 0,
-    },
-  });
+  gateway.attendance.push(dayRow('att_yesterday', 'staff_emp', yesterdayStart(), '上班'));
+  gateway.attendance.push(dayRow('att_today', 'staff_emp', todayStart(), '上班'));
   await withServer(makeApp(gateway), async (base) => {
-    const created = await post(base, '/staff/attendance/clock-in', 'ou_emp', {});
-    assert.equal(created.status, 201);
-    assert.deepEqual(gateway.calls.delete, [{ key: 'attendance', id: 'att_leave' }]);
-    assert.equal(gateway.calls.create.length, 1);
-    assert.equal(gateway.calls.create[0].fields.startAt > todayStart(), true);
-    assert.equal(gateway.calls.create[0].fields.endAt, undefined);
-  });
-});
-
-test('考勤编辑/删除窗口：只有今天可改，历史只读，且不能把今天改成历史日期', async () => {
-  const gateway = makeGateway();
-  gateway.attendance.push({
-    record_id: 'att_yesterday',
-    fields: {
-      姓名: [{ record_ids: ['staff_emp'] }], 考勤人: [{ id: 'ou_admin' }],
-      出勤日: yesterdayStart(), 开始时间: yesterdayStart() + 9 * 3600000,
-      结束时间: yesterdayStart() + 18 * 3600000, 工时: 9,
-    },
-  });
-  gateway.attendance.push({
-    record_id: 'att_today',
-    fields: {
-      姓名: [{ record_ids: ['staff_emp'] }], 考勤人: [{ id: 'ou_admin' }],
-      出勤日: todayStart(), 开始时间: todayStart() + 9 * 3600000,
-      结束时间: todayStart() + 18 * 3600000, 工时: 9,
-    },
-  });
-  await withServer(makeApp(gateway), async (base) => {
-    const oldEdit = await patch(base, '/staff/attendance/att_yesterday', 'ou_admin', {
-      staffRecordId: 'staff_emp', date: todayKey(), start: '09:00', end: '18:00',
-    });
+    const add = await post(base, '/staff/attendance', 'ou_admin', { staffRecordId: 'staff_emp', date: '2026-11-25', status: '上班' });
+    assert.equal(add.status, 201);
+    assert.equal(gateway.calls.create[0].fields.status, '上班');
+    assert.equal(gateway.calls.create[0].fields.startAt, undefined);
+    assert.equal(gateway.calls.create[0].fields.hours, undefined);
+    const bad = await post(base, '/staff/attendance', 'ou_admin', { staffRecordId: 'staff_emp', date: '2026-11-24', status: '未打卡' });
+    assert.equal(bad.status, 400);
+    const oldEdit = await patch(base, '/staff/attendance/att_yesterday', 'ou_admin', { status: '不上班' });
     assert.equal(oldEdit.status, 400);
     assert.match((await oldEdit.json()).error, /只能修改或删除今天/);
-
     const oldDelete = await del(base, '/staff/attendance/att_yesterday', 'ou_admin');
     assert.equal(oldDelete.status, 400);
-
-    const moveToday = await patch(base, '/staff/attendance/att_today', 'ou_admin', {
-      staffRecordId: 'staff_emp', date: todayKey().replace(/\d{2}$/, '01'), start: '09:00', end: '18:00',
-    });
-    assert.equal(moveToday.status, 400, '不能把今天的记录改成历史日期');
-
-    const todayEdit = await patch(base, '/staff/attendance/att_today', 'ou_admin', {
-      staffRecordId: 'staff_emp', date: todayKey(), start: '10:00', end: '19:00',
-    });
+    const todayEdit = await patch(base, '/staff/attendance/att_today', 'ou_admin', { status: '不上班' });
     assert.equal(todayEdit.status, 200);
-
+    assert.equal(gateway.calls.update[0].fields.status, '不上班');
     const todayDelete = await del(base, '/staff/attendance/att_today', 'ou_admin');
     assert.equal(todayDelete.status, 200);
     assert.ok(gateway.calls.delete.some((item) => item.id === 'att_today'));
   });
 });
 
-test('昨天有未下班记录不挡今天上班；下班只收今天', async () => {
+test('昨天有已上班记录不挡今天上班；下班接口已删除', async () => {
   const gateway = makeGateway();
-  gateway.attendance.push({
-    record_id: 'att_old',
-    fields: {
-      姓名: [{ record_ids: ['staff_emp'] }],
-      考勤人: [{ id: 'ou_emp' }],
-      出勤日: yesterdayStart(),
-      开始时间: yesterdayStart() + 9 * 3600000,
-    },
-  });
+  gateway.attendance.push(dayRow('att_old', 'staff_emp', yesterdayStart(), '上班'));
   await withServer(makeApp(gateway), async (base) => {
     const created = await post(base, '/staff/attendance/clock-in', 'ou_emp', {});
-    assert.equal(created.status, 201, '昨天未下班不再挡住今天上班');
+    assert.equal(created.status, 201);
     assert.equal(gateway.calls.create[0].fields.date, todayStart());
-
     const done = await post(base, '/staff/attendance/clock-out', 'ou_emp', {});
-    assert.equal(done.status, 400, '没有今天的上班记录，不能拿昨天的记录算工时');
-    assert.match((await done.json()).error, /更早的未下班记录/);
-    assert.equal(gateway.calls.update.length, 0);
+    assert.equal(done.status, 404, '下班接口已删除');
   });
 });

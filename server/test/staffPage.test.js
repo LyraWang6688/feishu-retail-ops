@@ -36,12 +36,14 @@ test('人员管理页面：按权限判断编辑，不写死角色', () => {
   assert.ok(page.includes('data-staff-from') && page.includes('data-staff-to'), '日期范围');
   assert.ok(page.includes('data-staff-form'), '时间段编辑表单');
   assert.ok(page.includes('api.delete'), '删除考勤');
-  // 自定义时间：上下班分开填，不预填下班时间；只有今天的未结束记录才算可下班。
-  assert.ok(page.includes("start: '', end: ''"), '自定义不预填时间');
-  assert.equal(page.includes("end: '18:00'"), false, '不再有默认 18:00 下班时间');
-  assert.ok(page.includes('dayText(record.date) === dayOf(0)'), '下班按钮只看今天');
+  // 三态模型：补记只选 日期 + 状态；不再有上下班时间/工时字段。
+  assert.ok(page.includes("status: '上班'"), '补记默认选中上班');
+  assert.ok(page.includes('form.elements.status'), '保存只提交打卡状态');
+  assert.equal(page.includes('startAt'), false, '不再用开始时间');
+  assert.equal(page.includes('endAt'), false, '不再用结束时间');
   assert.ok(page.includes('canWrite && isToday(record)'), '修改/删除只对今天显示');
   assert.ok(page.includes("editing.recordId ? ' readonly'"), '编辑时日期锁定');
+  assert.ok(page.includes('record.statusLabel'), '显示 未打卡/已上班/未上班 三态');
 });
 
 test('9 点考勤弹窗：主入口调用 + 代打卡权限 + 文案', () => {
@@ -56,15 +58,17 @@ test('9 点考勤弹窗：主入口调用 + 代打卡权限 + 文案', () => {
   assert.ok(page.includes("'attendance.clock.any'"), '代打卡权限也能显示上下班按钮');
 });
 
-test('今天不上班：走服务端状态，不再只写本机 localStorage', () => {
+test('未上班：走服务端状态；人员管理显示 未打卡/已上班/未上班 三态', () => {
   const prompt = read('features/domains/attendancePrompt.js');
   const config = read('config/staffPage.js');
   const page = read('features/domains/staff.js');
   assert.ok(prompt.includes('api.post(T.api.notWorking'), '点不上班要写服务端');
   assert.equal(prompt.includes('localStorage'), false, '不再只写本机 localStorage');
   assert.ok(config.includes("notWorking: '/api/workbench/staff/attendance/not-working'"), '新接口');
-  assert.ok(config.includes("notWorking: '今天不上班'"), '列表显示文案');
+  assert.ok(config.includes("notWorking: '未上班'"), '状态文案是未上班（不是今天不上班）');
+  assert.ok(config.includes("notClocked: '未打卡'") && config.includes("statePresent: '已上班'") && config.includes("stateAbsent: '未上班'"), '三种固定状态');
   assert.ok(config.includes('notWorkingDone') && config.includes('proxyNotWorkingDone'), '本人/代打卡提示');
-  assert.ok(page.includes('isNotWorking'), '人员管理识别零时长哨兵');
-  assert.ok(page.includes('T.notWorking'), '人员管理显示今天不上班');
+  assert.ok(page.includes('statusLabel'), '人员管理显示 未打卡/已上班/未上班');
+  assert.ok(page.includes('T.notWorking'), '人员管理显示未上班按钮');
+  assert.equal(config.includes('今天不上班'), false, '不再用相对今天的文案');
 });

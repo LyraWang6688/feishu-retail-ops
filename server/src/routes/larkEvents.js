@@ -12,8 +12,6 @@ const { larkLogger } = require('../utils/larkLogger');
 const { LarkEventHeartbeat } = require('../infrastructure/larkEventHeartbeat');
 const { evaluateLarkEventHeartbeat, resolveStaleMinutes } = require('../config/larkEventHeartbeat');
 const { createLabelPrintFormIntakeService } = require('../services/labelPrintFormIntakeService');
-const { createAttendanceCardActionService } = require('../services/attendanceCardActionService');
-const { ATTENDANCE_CARD_TEXTS } = require('../config/workbenchStaff');
 const { invalidateProductSearchSnapshot } = require('../services/productSearchSnapshot');
 const { createCustomerFundsSyncService } = require('../services/customerFundsSyncService');
 const { MIRROR_TABLE_KEYS } = require('../config/mirrorTables');
@@ -51,15 +49,6 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
   const labelPrintFormIntake = options.labelPrintFormIntake
     || service?.labelPrintFormIntake
     || createLabelPrintFormIntakeService();
-  // 考勤卡片的「下班」按钮：只在真正点时构造（没点击就不建通知 client）。
-  let attendanceCardAction = options.attendanceCardAction || null;
-  const attendanceCardActionOf = () => {
-    if (attendanceCardAction) return attendanceCardAction;
-    const gateway = options.gateway || service?.gateway;
-    if (!gateway) throw new Error('考勤卡片回调缺少 gateway');
-    attendanceCardAction = createAttendanceCardActionService({ gateway, notifications: options.notifications });
-    return attendanceCardAction;
-  };
   // 本地镜像：记录变更 → 回读一条写本地（只处理已同步的表）。按事件懒构造。
   let mirrorSync = options.mirrorSync || null;
   const mirrorSyncOf = () => {
@@ -113,32 +102,6 @@ const createLarkEventHandlers = (service, { heartbeat, ...options } = {}) => {
       });
     });
     return {};
-  },
-  // 2026-11-29：只为「18:00 考勤提醒」的「下班」按钮恢复卡片回调；其他 action 一律忽略。
-  'card.action.trigger': (event) => {
-    recordBusinessHeartbeat(heartbeat);
-    const value = event?.action?.value || event?.event?.action?.value || {};
-    if (value.action !== 'attendance_clock_out') return {};
-    const openId = event?.operator?.operator_id?.open_id
-      || event?.operator?.open_id
-      || event?.event?.operator?.operator_id?.open_id;
-    logInfo('lark.card.received', {
-      action: value.action,
-      card_message_id: event?.context?.open_message_id || event?.open_message_id,
-      operator_open_id: openId,
-    });
-    setImmediate(() => {
-      attendanceCardActionOf().handle({ openId, staffRecordId: value.staff_record_id }).then((result) => {
-        logInfo('lark.card.handled', {
-          action: value.action,
-          outcome: result?.toast?.type || 'unknown',
-          result: result?.toast?.content,
-        });
-      }).catch((error) => {
-        logError('lark.card.failed', { action: value.action, error: error.message });
-      });
-    });
-    return { toast: { type: 'info', content: ATTENDANCE_CARD_TEXTS.processing } };
   },
   // 2026-10-28 曾整块删除卡片回调；2026-11-29 只为上面「考勤提醒下班」这一个 action 恢复。
   // 其他卡片动作仍一律忽略；本文件不重新引入旧的群卡片链路。
