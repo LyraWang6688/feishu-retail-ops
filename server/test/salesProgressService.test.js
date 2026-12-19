@@ -67,20 +67,50 @@ test('an old detail with no actual amount is not shown as zero-amount debt', () 
 // ⭐ 2026-10-08 售后退货口径：退货"改原收款状态"会把**原单**的收款行改成 已退款 / 已留存
 //（业务负责人逐字：「把收款改成"已退款"……用户留存，那就是已留存」）。
 // 这两个取值必须被进度口径**认出来**，否则原单的每一次进度计算都会抛「未知收款状态」。
-test('⭐ 售后的「已退款 / 已留存」不再是"未知收款状态"（按已结清算，且不制造假欠款）', () => {
+test('⭐ 退货：应收取主表鞋类总额，已退款 / 已留存冲减已收（原已收款行仍保留）', () => {
+  const returned = (amount) => ({ fields: { 实收金额: amount, 履约状态: '已退货' } });
   for (const status of ['已退款', '已留存']) {
-    const result = progressFromRecords([shoe(250, true)], [receipt(250, status)], detailFields, paymentFields);
-    assert.equal(result.paidAmount, 250, `${status}：金额仍算作已结清（与改动前一致）`);
-    assert.equal(result.pendingAmount, 0, `${status}：不许把退过款的单算成"客户还欠钱"`);
+    const result = progressFromRecords([shoe(79, true), returned(79)],
+      [receipt(158, '已收款'), receipt(79, status)], detailFields, paymentFields,
+      { shoeTotal: 79, accessoryAmount: 0, afterSalesCount: 1 });
+    assert.equal(result.receivableAmount, 79, `${status}：应收只看主表 79，不算已退货那行的 79`);
+    assert.equal(result.paidAmount, 79, `${status}：158 − 79 = 净收 79`);
+    assert.equal(result.pendingAmount, 0);
     assert.equal(result.paymentStatus, '已收款');
   }
-  // 混合：一笔已退款 + 一笔未收款占位 → 只把占位算成待收（退款那笔不参与待收）
-  const mixed = progressFromRecords([shoe(300)],
-    [receipt(300, '已退款'), receipt(0, '未收款')], detailFields, paymentFields);
-  assert.equal(mixed.pendingAmount, 0);
-  // 别的取值仍然要**大声抛**（不许把未知状态当成已知）
+  const allReturned = progressFromRecords([returned(200)],
+    [receipt(200, '已收款'), receipt(200, '已退款')], detailFields, paymentFields,
+    { shoeTotal: 0, afterSalesCount: 1 });
+  assert.equal(allReturned.receivableAmount, 0);
+  assert.equal(allReturned.paidAmount, 0);
+  assert.equal(allReturned.pendingAmount, 0);
+  assert.equal(allReturned.paymentStatus, '已收款');
   assert.throws(() => progressFromRecords([shoe(250, true)], [receipt(250, '红包')], detailFields, paymentFields),
     /未知收款状态：红包/);
+});
+
+test('⭐ 混合 已换货+已退货+已交付：应收以主表鞋类总额 59 为准，不从明细拼 177', () => {
+  const inStatus = (amount, status) => ({ fields: { 实收金额: amount, 履约状态: status } });
+  const result = progressFromRecords([inStatus(59, '已换货'), inStatus(59, '已退货'), inStatus(59, '已交付')],
+    [receipt(118, '已收款'), receipt(59, '已退款')], detailFields, paymentFields,
+    { shoeTotal: 59, afterSalesCount: 1 });
+  assert.equal(result.receivableAmount, 59);
+  assert.equal(result.paidAmount, 59, '118 − 59 = 59');
+  assert.equal(result.pendingAmount, 0);
+  assert.equal(result.paymentStatus, '已收款');
+});
+
+test('⭐ 已抵扣：新单算已收；售后原单里它是原已收款转留存又用掉，要冲减（否则仍会超收）', () => {
+  const fresh = progressFromRecords([shoe(79, true)], [receipt(79, '已抵扣')], detailFields, paymentFields,
+    { shoeTotal: 79, afterSalesCount: 0 });
+  assert.equal(fresh.paidAmount, 79);
+  assert.equal(fresh.pendingAmount, 0);
+  const originalAfterReturn = progressFromRecords([shoe(79, false)],
+    [receipt(79, '已收款'), receipt(79, '已抵扣')], detailFields, paymentFields,
+    { shoeTotal: 0, afterSalesCount: 1 });
+  assert.equal(originalAfterReturn.receivableAmount, 0);
+  assert.equal(originalAfterReturn.paidAmount, 0, '79 已收款 − 79 已抵扣 = 0');
+  assert.equal(originalAfterReturn.pendingAmount, 0);
 });
 
 // ⭐ 2026-10-08 小修（线上工单 bug，业务负责人批准的"小修"）：
@@ -116,7 +146,7 @@ test('⭐ 售后的「已退货 / 已换货 / 已赔货」不再是"未知销售
 });
 
 test('配品金额也属于实收金额：明细89 + 配品1 = 90，收款90不超收', () => {
-  const result = progressFromRecords([shoe(89, true)], [receipt(90, '已收款')], detailFields, paymentFields, 1);
+  const result = progressFromRecords([shoe(89, true)], [receipt(90, '已收款')], detailFields, paymentFields, { accessoryAmount: 1 });
   assert.equal(result.receivableAmount, 90);
   assert.equal(result.paidAmount, 90);
   assert.equal(result.pendingAmount, 0);
@@ -124,7 +154,7 @@ test('配品金额也属于实收金额：明细89 + 配品1 = 90，收款90不�
 });
 
 test('加上配品后仍拒绝真正超收：明细89 + 配品1，收款91要抛错', () => {
-  assert.throws(() => progressFromRecords([shoe(89, true)], [receipt(91, '已收款')], detailFields, paymentFields, 1),
+  assert.throws(() => progressFromRecords([shoe(89, true)], [receipt(91, '已收款')], detailFields, paymentFields, { accessoryAmount: 1 }),
     /累计收款及待平台结算金额超过实收金额/);
 });
 

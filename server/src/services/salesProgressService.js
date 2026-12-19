@@ -3,22 +3,22 @@ const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { readSaleLinkedRecord } = require('./salesRecordReader');
 const { withSalesReadRetry } = require('./salesReadRetry');
 const { SALES_CORRECTION } = require('../config/salesCorrection');
-// ⭐ 2026-10-08：售后"退货改原收款状态"那一支会往「收款明细.收款状态」写 **已退款 / 已留存**
-//（业务负责人的退货口径，取值与理由见 `config/afterSales.js`）。
-// 这两个取值必须在这里被**认出来**：否则**原单**的任何一次进度计算都会抛「未知收款状态」
-// ——查单 / 跟进 / 待处理候选会跟着一起挂（改动前原单的收款行一直是已收款，所以以前不会）。
-// ⚠️ 口径选择见 config/afterSales.js 里 `AFTER_SALES_SETTLED_PAYMENT_STATUSES` 的注释
-//    （按"已结清"算 = 与改动前一致，且不会把退过款的单又算成"客户还欠钱"）。
+// ⭐ 2026-10-08：售后退货会在收款记录里出现 **已退款 / 已留存**，不认会抛「未知收款状态」。
+// ⚠️ 2026-12-19 金额口径纠正：现行退货流程保留原「已收款」行，另新建退款/留存行
+//    （afterSalesReturnService）；所以：
+//      · 应收取销售主表「总金额」= 鞋类总额 + 配品总额（售后已更新，含配品）；
+//      · 已退款 / 已留存 要冲减已收，不能再当已收款加（否则 158 + 79 = 237 被误判超收）；
+//      · 已抵扣：普通新单算已结清；售后原单（afterSalesCount>0）里它是原已收款转留存
+//        又用掉，同一笔不能再加（原已收款行还在）⇒ 售后原单冲减。
+//    （没传 shoeTotal 的纯函数调用仍按 明细实收 + 配品总额 兜底。）
 //
 // ⭐ 2026-10-08 小修（线上工单 bug，业务负责人批准"小修一下"）：
-//   同一件事还有**履约状态**那一半 —— 售后会把**原「销售明细」行**的「履约状态」改成
-//   `已退货 / 已换货 / 已赔货`（见 config/afterSales.js 的 `AFTER_SALES_FULFILLMENT` 与
-//   `AFTER_SALES_ACTION_SPECS.<action>.originalFulfillmentStatus`）。
-//   这三种取值以前会走到下面的 throw ⇒ **一条明细把整页工作台订单列表打成 500**：
-//     2026-10-08 01:41（+8）level=error event=workbench.sales.orders.failed
-//     request_id=fe605d92-b824-4e4f-b86c-ab3c44502829 error="未知销售明细履约状态：已换货"
-//   ⚠️ 判据只从 `config/afterSales` 取（`isAfterSalesFulfillment`）——本文件**不新造一份中文**。
-const { isAfterSalesFulfillment, isSettledAfterSalesPaymentStatus } = require('../config/afterSalesStatus');
+//   售后会把**原「销售明细」行**的「履约状态」改成 `已退货 / 已换货 / 已赔货`
+//   （见 config/afterSalesStatus）。这三种以前会 throw，导致订单列表 500：
+//     2026-10-08 01:41（+8）error「未知销售明细履约状态：已换货」
+//   ⇒ 履约这一维仍按「已结清」= 已交付算（别和钱那一维混）。
+const { isAfterSalesFulfillment, AFTER_SALES_PAYMENT_STATUS } = require('../config/afterSalesStatus');
+const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 
 const cents = (value, label) => {
   const number = Number(value);
@@ -28,10 +28,17 @@ const cents = (value, label) => {
   return Math.round(number * 100);
 };
 
-const progressFromRecords = (details, receipts, detailFields, paymentFields, accessoryAmount = 0) => {
+const progressFromRecords = (details, receipts, detailFields, paymentFields, context = {}) => {
   // 2026-12-19：销售主表「配品总额」也是实收金额；只算销售明细会误报超收并跳过整单。
-  const accessoryRaw = textValue(accessoryAmount).trim();
+  const accessoryRaw = textValue(context.accessoryAmount).trim();
   const accessoryCents = accessoryRaw ? cents(accessoryRaw, SALES_CORRECTION.labels.accessoryAmount) : 0;
+  // 鞋类总额（主表）：售后（退货/换货）会更新它；有值时 应收 = 鞋类总额 + 配品总额（= 公式总金额），
+  // 不再从明细逐行拼（已退货/已换货的旧明细还在，会把已退的鞋又算成应收）。
+  const shoeTotalRaw = textValue(context.shoeTotal).trim();
+  const shoeTotalCents = shoeTotalRaw
+    ? cents(shoeTotalRaw, V1_BITABLE_SCHEMA.tables.salesEntry.fields.totalAmount)
+    : null;
+  const afterSalesCount = Number(context.afterSalesCount) || 0;
   let amountCents = 0;
   let quantity = 0;
   let delivered = 0;
@@ -51,8 +58,7 @@ const progressFromRecords = (details, receipts, detailFields, paymentFields, acc
     //     · 归「已交付」⇒ 这一条对 `pendingDeliveryQuantity` 的贡献 **= 0**（与"跳过"完全相同，
     //       "待交付"的数字不动），同时不会把一张**全是售后件**的单算成 `quantity = 0`
     //       （那样它会显示成"未交付"，与事实相反）；
-    //     · 与钱那一维的做法**同一个口径**：`已退款 / 已留存` 收款状态在这里按"已结清"算
-    //       （见上面文件的注释），履约这一维的"已结清"就是已交付。
+    //     · 履约这一维按"已结清"算 ⇒ 归到「已交付」档（钱那一维的应收/已收见文件头）。
     // ⚠️ 这**不兜底吞错**：预期之外的履约状态（例：'已撤单'）照旧在下一行**大声抛**。
     // ⭐ 2026-10-11（B/C）：**配品行**（`config/sellableKinds` 里 `requiresFulfillment: false`
     //    的配品）在写单时就是「已交付」⇒ 它对 `pendingDeliveryQuantity` 的贡献**恒为 0**，
@@ -64,7 +70,8 @@ const progressFromRecords = (details, receipts, detailFields, paymentFields, acc
     quantity += 1;
     if (status === '已交付') delivered += 1;
   }
-  amountCents += accessoryCents;
+  if (shoeTotalCents !== null) { amountCents = shoeTotalCents + accessoryCents; amountKnown = true; }
+  else amountCents += accessoryCents;
 
   let paidCents = 0;
   let platformPendingCents = 0;
@@ -73,10 +80,17 @@ const progressFromRecords = (details, receipts, detailFields, paymentFields, acc
     const value = cents(textValue(receipt.fields?.[paymentFields.amount]), '收款金额');
     if (status === '待平台结算') platformPendingCents += value;
     else if (status === '未收款') continue;
-    // 已收款 / 已收清 / 已结清 = 钱到了；已退款 / 已留存 / 已抵扣 = 已结清（口径见 config/afterSalesStatus.js）。
-    // ⚠️「已抵扣」不是新现金，不计营业额；这里只用于判断订单有没有收齐。
-    else if (status === '已收款' || status === '已收清' || status === '已结清'
-      || isSettledAfterSalesPaymentStatus(status)) paidCents += value;
+    // 已收款 / 已收清 / 已结清 = 钱到了。
+    else if (status === '已收款' || status === '已收清' || status === '已结清') paidCents += value;
+    // 2026-12-19：现行退货流程保留原「已收款」行，再新建「已退款 / 已留存」行 ⇒ 要冲减已收。
+    else if (status === AFTER_SALES_PAYMENT_STATUS.REFUNDED || status === AFTER_SALES_PAYMENT_STATUS.RETAINED) {
+      paidCents -= value;
+    }
+    // 已抵扣：新单是拿客户留存款付款（算已结清）；售后原单里它是原已收款转留存又用掉，
+    // 同一笔不能再加一次（原已收款行还在）⇒ 售后原单按冲减。不是新现金，不计营业额。
+    else if (status === AFTER_SALES_PAYMENT_STATUS.DEDUCTED) {
+      paidCents += afterSalesCount > 0 ? -value : value;
+    }
     else throw new Error(`未知收款状态：${status}`);
   }
   if (amountKnown && paidCents + platformPendingCents > amountCents) {
@@ -140,8 +154,12 @@ class SalesProgressService {
     }
     const details = [...detailsById.values()];
     const receipts = [...receiptsById.values()];
-    return progressFromRecords(details, receipts, detailFields, paymentFields,
-      salesEntry?.fields?.[this.gateway.table('salesEntry').fields.accessoryAmount]);
+    const entryFields = this.gateway.table('salesEntry').fields;
+    return progressFromRecords(details, receipts, detailFields, paymentFields, {
+      accessoryAmount: salesEntry?.fields?.[entryFields.accessoryAmount],
+      shoeTotal: salesEntry?.fields?.[entryFields.totalAmount],
+      afterSalesCount: salesEntry?.fields?.[entryFields.afterSalesCount],
+    });
   }
 
   async sync(salesEntryRecordId, expected = {}) {
