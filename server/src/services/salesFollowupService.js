@@ -214,7 +214,8 @@ class SalesFollowupService {
           try {
             const orderDetails = details.filter((detail) => strictLinkedRecordIds(detail.fields?.[detailFields.salesEntry]).includes(order.record_id));
             const orderPayments = payments.filter((payment) => strictLinkedRecordIds(payment.fields?.[paymentFields.salesEntry]).includes(order.record_id));
-            const progress = progressFromRecords(orderDetails, orderPayments, detailFields, paymentFields);
+            const progress = progressFromRecords(orderDetails, orderPayments, detailFields, paymentFields,
+              order.fields?.[orderFields.accessoryAmount]);
             // ⭐⭐ 2026-10-11：先把明细那一行算完 —— 待补样品待办要拿**明细的 ID + 尺码**去对。
             const detailRows = await Promise.all(orderDetails
                 .map(async (detail) => {

@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { progressFromRecords } = require('../src/services/salesProgressService');
+const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 
 const detailFields = { actualAmount: '实收金额', fulfillmentStatus: '履约状态' };
 const paymentFields = { amount: '交易金额', status: '钱款状态' };
@@ -112,4 +113,35 @@ test('⭐ 售后的「已退货 / 已换货 / 已赔货」不再是"未知销售
   // ⚠️ 但**预期之外**的履约状态仍然要**大声抛**（不许把"兜底"做进计算器）。
   assert.throws(() => progressFromRecords([shoe(250, true), inStatus(120, '已撤单')], [], detailFields, paymentFields),
     /未知销售明细履约状态：已撤单/);
+});
+
+test('配品金额也属于实收金额：明细89 + 配品1 = 90，收款90不超收', () => {
+  const result = progressFromRecords([shoe(89, true)], [receipt(90, '已收款')], detailFields, paymentFields, 1);
+  assert.equal(result.receivableAmount, 90);
+  assert.equal(result.paidAmount, 90);
+  assert.equal(result.pendingAmount, 0);
+  assert.equal(result.paymentStatus, '已收款');
+});
+
+test('加上配品后仍拒绝真正超收：明细89 + 配品1，收款91要抛错', () => {
+  assert.throws(() => progressFromRecords([shoe(89, true)], [receipt(91, '已收款')], detailFields, paymentFields, 1),
+    /累计收款及待平台结算金额超过实收金额/);
+});
+
+test('SalesProgressService.forOrder 也把主表配品总额计入实收（89+1=90，收款90），不再误判超收', async () => {
+  const tables = V1_BITABLE_SCHEMA.tables;
+  const gateway = {
+    table: (key) => tables[key],
+    listAll: async (key) => ({
+      salesDetail: [{ record_id: 'detail_0012', fields: { 销售单号: [{ record_ids: ['order_0012'] }], 实收金额: 89, 履约状态: '已交付' } }],
+      paymentRecord: [{ record_id: 'receipt_0012', fields: { 关联销售单: [{ record_ids: ['order_0012'] }], 交易金额: 90, 钱款状态: '已收款' } }],
+    }[key] || []),
+    get: async (key, id) => { assert.equal(key, 'salesEntry'); return { record_id: id, fields: { 配品总额: 1 } }; },
+  };
+  const { SalesProgressService } = require('../src/services/salesProgressService');
+  const result = await new SalesProgressService({ gateway }).forOrder('order_0012');
+  assert.equal(result.receivableAmount, 90);
+  assert.equal(result.paidAmount, 90);
+  assert.equal(result.pendingAmount, 0);
+  assert.equal(result.paymentStatus, '已收款');
 });

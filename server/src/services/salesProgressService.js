@@ -2,6 +2,7 @@ const {textValue} = require('./v1BitableGateway');
 const { strictLinkedRecordIds } = require('./strictLinkIds');
 const { readSaleLinkedRecord } = require('./salesRecordReader');
 const { withSalesReadRetry } = require('./salesReadRetry');
+const { SALES_CORRECTION } = require('../config/salesCorrection');
 // ⭐ 2026-10-08：售后"退货改原收款状态"那一支会往「收款明细.收款状态」写 **已退款 / 已留存**
 //（业务负责人的退货口径，取值与理由见 `config/afterSales.js`）。
 // 这两个取值必须在这里被**认出来**：否则**原单**的任何一次进度计算都会抛「未知收款状态」
@@ -27,7 +28,10 @@ const cents = (value, label) => {
   return Math.round(number * 100);
 };
 
-const progressFromRecords = (details, receipts, detailFields, paymentFields) => {
+const progressFromRecords = (details, receipts, detailFields, paymentFields, accessoryAmount = 0) => {
+  // 2026-12-19：销售主表「配品总额」也是实收金额；只算销售明细会误报超收并跳过整单。
+  const accessoryRaw = textValue(accessoryAmount).trim();
+  const accessoryCents = accessoryRaw ? cents(accessoryRaw, SALES_CORRECTION.labels.accessoryAmount) : 0;
   let amountCents = 0;
   let quantity = 0;
   let delivered = 0;
@@ -60,6 +64,8 @@ const progressFromRecords = (details, receipts, detailFields, paymentFields) => 
     quantity += 1;
     if (status === '已交付') delivered += 1;
   }
+  amountCents += accessoryCents;
+
   let paidCents = 0;
   let platformPendingCents = 0;
   for (const receipt of receipts) {
@@ -107,8 +113,9 @@ class SalesProgressService {
   }
 
   async _forOrder(salesEntryRecordId, expected = {}) {
-    const [allDetails, allReceipts] = await Promise.all([
+    const [allDetails, allReceipts, salesEntry] = await Promise.all([
       this.gateway.listAll('salesDetail'), this.gateway.listAll('paymentRecord'),
+      this.gateway.get('salesEntry', salesEntryRecordId),
     ]);
     const detailFields = this.gateway.table('salesDetail').fields;
     const paymentFields = this.gateway.table('paymentRecord').fields;
@@ -132,7 +139,8 @@ class SalesProgressService {
     }
     const details = [...detailsById.values()];
     const receipts = [...receiptsById.values()];
-    return progressFromRecords(details, receipts, detailFields, paymentFields);
+    return progressFromRecords(details, receipts, detailFields, paymentFields,
+      salesEntry?.fields?.[this.gateway.table('salesEntry').fields.accessoryAmount]);
   }
 
   async sync(salesEntryRecordId, expected = {}) {
