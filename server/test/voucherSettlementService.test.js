@@ -4,7 +4,7 @@
  * 抖音团购券 · 平台结算到账（**按每张券自己的「结算规则」**，三方金额一分不差才改）。
  *
  * AC（业务负责人 2026-11-08 + 2026-11-10 口径）：
- *   AC-VS1  ⭐ 三方金额全等 + 券规则 5 天 ⇒ 结清并通知；
+ *   AC-VS1  ⭐ 三方金额全等 + 券规则 5 天 ⇒ 结清（不发通知）；
  *   AC-VS2  ⭐ 差 1 分 ⇒ 一笔都不改，只报差异；
  *   AC-VS3  ⭐ 没到结算日 ⇒ 不查平台、不结；
  *   AC-VS4  ⭐ 提现记录缺失 ⇒ 不结；
@@ -12,10 +12,9 @@
  *   AC-VS6  ⭐ 开关关掉 ⇒ 连表都不读；
  *   AC-VS7  ⭐ 上海自然日边界；
  *   AC-VS8  ⭐ 没有创建时间 ⇒ 跳过；
- *   AC-VS9  ⭐ 没配群 ⇒ 业务照做、只记 chat_missing；
  *   AC-VS10 ⭐ 没配 accountId ⇒ 不执行；
- *   AC-VS11 ⭐ 平台账单查询失败 ⇒ 不结、按差异报；
- *   AC-VS12 ⭐ 单笔结清失败 ⇒ 其余照常、失败笔点名；
+ *   AC-VS11 ⭐ 平台账单查询失败 ⇒ 不结、记 mismatch；
+ *   AC-VS12 ⭐ 单笔结清失败 ⇒ 其余照常、记 failed；
  *   AC-VS13 ⭐ 金额换算；
  *   AC-VS14 ⭐ 配置默认 14:00（不再有全局结算天数）；
  *   AC-VS15 ⭐ **两张券不同规则**（5 天 / 7 天）⇒ 各按各的结算日；
@@ -24,6 +23,8 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const {
   createVoucherSettlementService, shanghaiDayOf, addDays, toCents, parseSettleDays,
@@ -43,18 +44,12 @@ const config = (overrides = {}) => ({
   accountId: '7365018427183990825',
   pendingStatus: '待平台结算',
   settledStatus: '已收款',
-  chatId: 'oc_ops_group',
   texts: {
-    groupTitle: '【团购券已结算】',
-    lineOf: {
-      day: '· 创建 {day}（结算 {settleDay}）：{count} 笔 · ¥{amount}（账单 ¥{bill} / 提现 ¥{withdraw}）',
-      mismatch: '⚠️ 差异未结 · 创建 {day}（结算 {settleDay}）：我方 ¥{amount} / 账单 ¥{bill} / 提现 ¥{withdraw}',
-      failed: '⚠️ {count} 笔没结清（下次自动重试）：{ids}',
-      ruleMissing: '⚠️ 未配置结算规则（未结清）：{ids}',
-      footer: '已改为「已收款」并写入收付日',
-    },
-    accountMissing: '没配账号',
-    chatMissing: '没配群',
+    day: '· 创建 {day}（结算 {settleDay}）：{count} 笔 · ¥{amount}（账单 ¥{bill} / 提现 ¥{withdraw}）',
+    mismatch: '⚠️ 差异未结 · 创建 {day}（结算 {settleDay}）：我方 ¥{amount} / 账单 ¥{bill} / 提现 ¥{withdraw}',
+    failed: '⚠️ {count} 笔没结清（下次自动重试）：{ids}',
+    ruleMissing: '⚠️ 未配置结算规则（未结清）：{ids}',
+    footer: '已改为「已收款」并写入收付日',
   },
   ...overrides,
 });
@@ -86,9 +81,9 @@ const build = ({
   settleImpl, now = shanghai(2026, 11, 6, 14),
 } = {}) => {
   const settled = [];
-  const sent = [];
   const billCalls = [];
   const withdrawCalls = [];
+  const inbox = [];
   const tables = {
     paymentRecord: { fields: PAY_FIELDS },
     paymentMethod: { fields: METHOD_FIELDS },
@@ -119,9 +114,9 @@ const build = ({
   };
   const service = createVoucherSettlementService({
     gateway, payments, laike, config: cfg, now: () => now,
-    sendText: async (chatId, text) => { sent.push({ chatId, text }); },
+    notifications: { send: async (event, data) => { inbox.push({ event, data }); return { ok: true, target: 'inbox' }; } },
   });
-  return { service, settled, sent, billCalls, withdrawCalls };
+  return { service, settled, billCalls, withdrawCalls, inbox };
 };
 
 const billOf = (...entries) => ({
@@ -133,9 +128,9 @@ const billOf = (...entries) => ({
 });
 const withdrawOf = (...amounts) => ({ bill_withdraw_records: amounts.map((amount) => ({ amount })) });
 
-test('AC-VS1 ⭐ 三方全等 + 券规则 5 天 ⇒ 结清并通知', async () => {
+test('AC-VS1 ⭐ 三方全等 + 券规则 5 天 ⇒ 结清并写入消息通知', async () => {
   const created = shanghai(2026, 11, 1, 12);
-  const { service, settled, sent, billCalls, withdrawCalls } = build({
+  const { service, settled, billCalls, withdrawCalls, inbox } = build({
     records: [payment('rec_1', { createdAt: created }), payment('rec_2', { createdAt: created, amount: '47.4', method: '抖音代金券（49.9）' })],
     methods: [methodRow('m1', '抖音代金券（89.9）', 'v1'), methodRow('m2', '抖音代金券（49.9）', 'v2')],
     vouchers: [voucherRow('v1', '5'), voucherRow('v2', '5')],
@@ -147,12 +142,15 @@ test('AC-VS1 ⭐ 三方全等 + 券规则 5 天 ⇒ 结清并通知', async () =
   assert.equal(settled.length, 2);
   assert.equal(billCalls[0].billDate, '2026-11-01');
   assert.equal(withdrawCalls[0].startDate, '2026-11-06');
-  assert.match(sent[0].text, /2 笔 · ¥132\.80/);
+  assert.equal(out.notified, true);
+  assert.equal(inbox.length, 1, '一批只写一条消息通知');
+  assert.equal(inbox[0].event, 'voucher_settlement');
+  assert.match(inbox[0].data.text, /2 笔 · ¥132\.80/);
 });
 
-test('AC-VS2 ⭐ 差 1 分 ⇒ 一笔都不改', async () => {
+test('AC-VS2 ⭐ 差 1 分 ⇒ 一笔都不改，只写差异消息通知', async () => {
   const created = shanghai(2026, 11, 1, 12);
-  const { service, settled, sent } = build({
+  const { service, settled, inbox } = build({
     records: [payment('rec_1', { createdAt: created })],
     bills: { '2026-11-01': billOf(8541) },
     withdraws: { '2026-11-06': withdrawOf(8540) },
@@ -161,7 +159,8 @@ test('AC-VS2 ⭐ 差 1 分 ⇒ 一笔都不改', async () => {
   assert.equal(out.settledCount, 0);
   assert.equal(out.mismatchCount, 1);
   assert.equal(settled.length, 0);
-  assert.match(sent[0].text, /差异未结/);
+  assert.equal(out.notified, true);
+  assert.match(inbox[0].data.text, /差异未结/);
 });
 
 test('AC-VS3 ⭐ 没到结算日 ⇒ 不查平台、不结', async () => {
@@ -203,6 +202,7 @@ test('AC-VS6 ⭐ 开关关掉 ⇒ 连表都不读', async () => {
     gateway: { table: () => ({ fields: PAY_FIELDS }), listAll: async () => { read += 1; return []; } },
     payments: { settlePlatformReceipt: async () => ({}) },
     laike: { settleBill: async () => ok({}), settleWithdraw: async () => ok({}) },
+    notifications: { send: async () => ({ ok: true, target: 'inbox' }) },
     config: config({ enabled: false }),
   });
   const out = await service.run();
@@ -224,9 +224,10 @@ test('AC-VS8 ⭐ 没有创建时间 ⇒ 跳过', async () => {
   assert.equal(settled.length, 0);
 });
 
-test('AC-VS9 ⭐ 没配群 ⇒ 业务照做、只记 chat_missing', async () => {
-  const warnings = [];
+test('AC-VS9 结算只写工作台消息通知（inbox）：一次 voucher_settlement 事件+正文，不发群', async () => {
   const created = shanghai(2026, 11, 1, 12);
+  const logs = [];
+  const inbox = [];
   const service = createVoucherSettlementService({
     gateway: {
       table: (k) => ({ paymentRecord: { fields: PAY_FIELDS }, paymentMethod: { fields: METHOD_FIELDS }, groupBuyVoucher: { fields: VOUCHER_FIELDS } })[k],
@@ -238,14 +239,26 @@ test('AC-VS9 ⭐ 没配群 ⇒ 业务照做、只记 chat_missing', async () => 
     },
     payments: { settlePlatformReceipt: async () => ({}) },
     laike: { settleBill: async () => ok(billOf({ sku: 'sku-v1', goods: 8540 })), settleWithdraw: async () => ok(withdrawOf(8540)) },
-    config: config({ chatId: '' }),
+    config: config(),
     now: () => shanghai(2026, 11, 6, 14),
-    logger: { logInfo: () => {}, logWarn: (...args) => warnings.push(args) },
+    notifications: { send: async (event, data) => { inbox.push({ event, data }); return { ok: true, target: 'inbox' }; } },
+    logger: { logInfo: (...args) => logs.push(args), logWarn: (...args) => logs.push(args) },
   });
   const out = await service.run();
   assert.equal(out.settledCount, 1);
-  assert.equal(out.notified, false);
-  assert.ok(warnings.some(([event]) => event === 'voucher.settlement.chat_missing'));
+  assert.equal(out.notified, true);
+  assert.equal(inbox.length, 1);
+  assert.equal(inbox[0].event, 'voucher_settlement');
+  assert.match(inbox[0].data.text, /1 笔 · ¥85\.40/);
+  assert.ok(logs.some(([event]) => event === 'voucher.settlement.notified'));
+  assert.doesNotMatch(logs.map(([event]) => String(event)).join(' '), /chat_missing|notify_failed/);
+});
+
+test('AC-VS23 旧群通知模块已删除；结算只调 inbox 通知（防复活/防断线）', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/services/voucherSettlementService.js'), 'utf8');
+  assert.equal(fs.existsSync(path.join(__dirname, '../src/services/voucherSettlementMessages.js')), false);
+  assert.doesNotMatch(source, /voucherSettlementMessages|createSettlementMessages|sendText|chatId|chat_missing/);
+  assert.match(source, /notifications\.send\('voucher_settlement', \{ text \}\)/);
 });
 
 test('AC-VS10 ⭐ 没配 accountId ⇒ 不执行', async () => {
@@ -258,17 +271,17 @@ test('AC-VS10 ⭐ 没配 accountId ⇒ 不执行', async () => {
 
 test('AC-VS11 ⭐ 平台账单查询失败 ⇒ 不结、按差异报', async () => {
   const created = shanghai(2026, 11, 1, 12);
-  const { service, settled, sent } = build({ records: [payment('rec_1', { createdAt: created })], billFail: true });
+  const { service, settled, inbox } = build({ records: [payment('rec_1', { createdAt: created })], billFail: true });
   const out = await service.run();
   assert.equal(out.settledCount, 0);
   assert.equal(out.mismatchCount, 1);
   assert.equal(settled.length, 0);
-  assert.match(sent[0].text, /差异未结/);
+  assert.match(inbox[0].data.text, /差异未结/);
 });
 
 test('AC-VS12 ⭐ 单笔结清失败 ⇒ 其余照常、失败笔点名', async () => {
   const created = shanghai(2026, 11, 1, 12);
-  const { service, sent } = build({
+  const { service, inbox } = build({
     records: [payment('rec_ok', { createdAt: created }), payment('rec_bad', { createdAt: created })],
     bills: { '2026-11-01': billOf({ sku: 'sku-v1', goods: 17080 }) },
     withdraws: { '2026-11-06': withdrawOf(17080) },
@@ -280,7 +293,7 @@ test('AC-VS12 ⭐ 单笔结清失败 ⇒ 其余照常、失败笔点名', async 
   const out = await service.run();
   assert.equal(out.settledCount, 1);
   assert.equal(out.failedCount, 1);
-  assert.match(sent[0].text, /⚠️ 1 笔没结清/);
+  assert.match(inbox[0].data.text, /⚠️ 1 笔没结清/);
 });
 
 test('AC-VS13 ⭐ 金额换算', () => {
@@ -304,7 +317,7 @@ test('AC-VS14 ⭐ 配置默认 14:00（不再有全局结算天数）', () => {
 
 test('AC-VS15 ⭐ 两张券不同规则（5 天 / 7 天）⇒ 各按各的结算日', async () => {
   const created = shanghai(2026, 11, 1, 12);
-  const { service, settled, withdrawCalls, sent } = build({
+  const { service, settled, withdrawCalls, inbox } = build({
     records: [
       payment('rec_a', { createdAt: created }), // 券 v1：5 天 ⇒ 11-06
       payment('rec_b', { createdAt: created, method: '抖音代金券（49.9）' }), // 券 v2：7 天 ⇒ 11-08
@@ -319,13 +332,13 @@ test('AC-VS15 ⭐ 两张券不同规则（5 天 / 7 天）⇒ 各按各的结算
   assert.equal(out.settledCount, 2, JSON.stringify(out));
   const days = withdrawCalls.map((c) => c.startDate).sort();
   assert.deepEqual(days, ['2026-11-06', '2026-11-08'], '5 天券和 7 天券各查各的结算日');
-  assert.match(sent[0].text, /创建 2026-11-01（结算 2026-11-06）/);
-  assert.match(sent[0].text, /创建 2026-11-01（结算 2026-11-08）/);
+  assert.match(inbox[0].data.text, /创建 2026-11-01（结算 2026-11-06）/);
+  assert.match(inbox[0].data.text, /创建 2026-11-01（结算 2026-11-08）/);
 });
 
 test('AC-VS16 ⭐ 规则解析不出 ⇒ 不结、报「未配置结算规则」', async () => {
   const created = shanghai(2026, 11, 1, 12);
-  const { service, settled, sent, billCalls } = build({
+  const { service, settled, billCalls, inbox } = build({
     records: [payment('rec_1', { createdAt: created })],
     vouchers: [voucherRow('v1', '')],
   });
@@ -334,12 +347,12 @@ test('AC-VS16 ⭐ 规则解析不出 ⇒ 不结、报「未配置结算规则」
   assert.equal(out.ruleMissingCount, 1);
   assert.equal(billCalls.length, 0, '没有规则 ⇒ 不去查平台');
   assert.equal(settled.length, 0);
-  assert.match(sent[0].text, /未配置结算规则/);
+  assert.match(inbox[0].data.text, /未配置结算规则/);
 });
 
 test('AC-VS17 ⭐ 券方式未映射 ⇒ 不结、不猜', async () => {
   const created = shanghai(2026, 11, 1, 12);
-  const { service, settled, sent } = build({
+  const { service, settled, inbox } = build({
     records: [payment('rec_1', { createdAt: created, method: '未知方式' })],
   });
   const out = await service.run();
@@ -347,7 +360,7 @@ test('AC-VS17 ⭐ 券方式未映射 ⇒ 不结、不猜', async () => {
   assert.equal(out.ruleMissingCount, 1);
   assert.equal(out.ruleMissing[0].reason, 'voucher_unmapped');
   assert.equal(settled.length, 0);
-  assert.match(sent[0].text, /未配置结算规则/);
+  assert.match(inbox[0].data.text, /未配置结算规则/);
 });
 
 test('AC-VS18 ⭐ 规则文本解析', () => {

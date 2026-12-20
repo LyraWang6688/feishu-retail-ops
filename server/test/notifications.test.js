@@ -18,7 +18,7 @@ test('通知目标只有 private/group；事件默认目标正确，且**没有�
   assert.equal(NOTIFICATION_EVENTS.observability_alert.target, 'private');
   assert.equal(NOTIFICATION_EVENTS.lark_event_heartbeat.target, 'private');
   assert.equal(NOTIFICATION_EVENTS.purchase_request_created.target, 'inbox');
-  assert.equal(NOTIFICATION_EVENTS.voucher_settlement.target, 'inbox');
+  assert.equal(NOTIFICATION_EVENTS.voucher_settlement.target, 'inbox', '团购券结算只走工作台消息通知');
 });
 
 test('resolveNotification：主 env / fallback / 缺失 / 未知事件（**单事件开关已移除**）', () => {
@@ -184,4 +184,23 @@ test('普通文本格式：purchase_request_created 发 text，并可回复进�
   assert.equal(reply.data.reply_in_thread, true);
   assert.equal(JSON.parse(reply.data.content).text.includes('三星'), true);
   assert.equal(client.calls.some(([kind]) => kind === 'message.create'), false);
+});
+
+test('voucher_settlement → inbox：团购券结算写工作台消息通知，不调用飞书客户端', async () => {
+  const calls = [];
+  const wb = require('../src/services/workbenchNotificationService');
+  const original = wb.getSharedWorkbenchNotificationService;
+  wb.getSharedWorkbenchNotificationService = () => ({ add: (entry) => { calls.push(entry); return entry; } });
+  try {
+    const service = createNotificationService({ client: null, logger: { logInfo: () => {}, logWarn: () => {} } });
+    const result = await service.send('voucher_settlement', { text: '· 创建 2026-12-20（结算 2026-12-25）：1 笔 · ¥85.40' });
+    assert.equal(result.ok, true);
+    assert.equal(result.target, 'inbox');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].title, '【团购券已结算】');
+    assert.match(calls[0].text, /1 笔 · ¥85\.40/);
+    assert.equal(calls[0].toOpenId, '');
+  } finally {
+    wb.getSharedWorkbenchNotificationService = original;
+  }
 });

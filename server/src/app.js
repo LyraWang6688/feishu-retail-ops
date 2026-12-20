@@ -229,15 +229,16 @@ if (require.main === module) {
   // ── 抖音团购券「待平台结算 → 已收款」（业务负责人 2026-11-08 口径）────────────
   //    · 按日期汇总：我方「创建日」待结算合计 === 平台账单（bill_date=创建日, amount.goods）
   //      === 平台提现（withdraw_time 在「创建日+5」那天）——**一分不差**才改；
-  //    · 差 1 分也不改，只在运营群报差异；跑的时间 14:00（`VOUCHER_SETTLEMENT_HOUR`）。
+  //    · 差 1 分也不改，只写工作台「消息通知」；跑的时间 14:00（`VOUCHER_SETTLEMENT_HOUR`）。
   const voucherSettlement = createVoucherSettlementConfig();
   if (voucherSettlement.enabled) {
     const voucherGateway = new V1BitableGateway();
-    // 2026-12-15：群通知链路已删除；团购券结算只做结算，不再发群消息。
+    // 2026-12-20：旧群通知已删除；团购券结算结果只写工作台「消息通知」(inbox)，不再发飞书群。
     const voucherSettlementService = createVoucherSettlementService({
       gateway: voucherGateway,
       payments: new PaymentService({ gateway: voucherGateway }),
       laike: createLaikeClient(),
+      notifications: createDefaultNotificationService(),
       config: voucherSettlement,
     });
     startShanghaiDailyScheduler({

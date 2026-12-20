@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **613** 个事件。按前缀分组：
+共 **612** 个事件。按前缀分组：
 
 ## accessory
 
@@ -676,15 +676,14 @@
 | `voucher.settlement.batch_done_failed` | 2 | src/services/voucherSettlementService.js |
 | `voucher.settlement.batch_read_failed` | 1 | src/services/voucherSettlementBatches.js |
 | `voucher.settlement.batch_save_failed` | 1 | src/services/voucherSettlementService.js |
-| `voucher.settlement.chat_missing` | 1 | src/services/voucherSettlementMessages.js |
 | `voucher.settlement.disabled` | 1 | src/app.js |
 | `voucher.settlement.done` | 1 | src/services/voucherSettlementService.js |
 | `voucher.settlement.item_failed` | 1 | src/services/voucherSettlementService.js |
 | `voucher.settlement.item_settled` | 1 | src/services/voucherSettlementService.js |
 | `voucher.settlement.methods_unreadable` | 1 | src/services/voucherSettlementRules.js |
 | `voucher.settlement.mismatch` | 1 | src/services/voucherSettlementService.js |
-| `voucher.settlement.notified` | 1 | src/services/voucherSettlementMessages.js |
-| `voucher.settlement.notify_failed` | 1 | src/services/voucherSettlementMessages.js |
+| `voucher.settlement.notified` | 1 | src/services/voucherSettlementService.js |
+| `voucher.settlement.notify_failed` | 2 | src/services/voucherSettlementService.js |
 | `voucher.settlement.page_limit_reached` | 1 | src/services/voucherSettlementPaging.js |
 | `voucher.settlement.pagination_unknown` | 1 | src/services/voucherSettlementPaging.js |
 | `voucher.settlement.platform_query_failed` | 1 | src/services/voucherSettlementService.js |

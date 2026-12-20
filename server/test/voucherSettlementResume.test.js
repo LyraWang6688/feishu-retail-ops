@@ -25,19 +25,14 @@ const config = (overrides = {}) => ({
   accountId: '7365018427183990825',
   pendingStatus: '待平台结算',
   settledStatus: '已收款',
-  chatId: 'oc_ops_group',
   texts: {
-    groupTitle: '【团购券已结算】',
-    lineOf: {
-      day: '· 创建 {day}（结算 {settleDay}）：{count} 笔 · ¥{amount}（账单 ¥{bill} / 提现 ¥{withdraw}）',
-      mismatch: '⚠️ 差异未结 · 创建 {day}（结算 {settleDay}）：我方 ¥{amount} / 账单 ¥{bill} / 提现 ¥{withdraw}',
-      failed: '⚠️ {count} 笔没结清（下次自动重试）：{ids}',
-      ruleMissing: '⚠️ 未配置结算规则（未结清）：{ids}',
-      footer: '已改为「已收款」并写入收付日',
-    },
-    accountMissing: '没配账号',
-    chatMissing: '没配群',
+    day: '· 创建 {day}（结算 {settleDay}）：{count} 笔 · ¥{amount}（账单 ¥{bill} / 提现 ¥{withdraw}）',
+    mismatch: '⚠️ 差异未结 · 创建 {day}（结算 {settleDay}）：我方 ¥{amount} / 账单 ¥{bill} / 提现 ¥{withdraw}',
+    failed: '⚠️ {count} 笔没结清（下次自动重试）：{ids}',
+    ruleMissing: '⚠️ 未配置结算规则（未结清）：{ids}',
+    footer: '已改为「已收款」并写入收付日',
   },
+
   ...overrides,
 });
 
@@ -64,8 +59,9 @@ const billOf = (...entries) => ({
 });
 const withdrawOf = (...amounts) => ({ bill_withdraw_records: amounts.map((amount) => ({ amount })) });
 
-const buildService = ({ rows, laike, settleImpl, cfg = config(), now = shanghai(2026, 11, 6, 14), sent = [] }) => {
+const buildService = ({ rows, laike, settleImpl, cfg = config(), now = shanghai(2026, 11, 6, 14) }) => {
   const settled = [];
+  const inbox = [];
   const service = createVoucherSettlementService({
     gateway: { table: (key) => TABLES[key], listAll: async (key) => rows[key] || [] },
     payments: {
@@ -77,10 +73,10 @@ const buildService = ({ rows, laike, settleImpl, cfg = config(), now = shanghai(
     laike,
     config: cfg,
     now: () => now,
-    sendText: async (chatId, text) => sent.push(text),
+    notifications: { send: async (event, data) => { inbox.push({ event, data }); return { ok: true, target: 'inbox' }; } },
     logger: { logInfo: () => {}, logWarn: () => {} },
   });
-  return { service, settled };
+  return { service, settled, inbox };
 };
 
 // ── 2026-11-14：部分成功后仍能续对账 + 平台分页（对应审计 P1 三处）──────────

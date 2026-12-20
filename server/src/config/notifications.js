@@ -54,13 +54,14 @@ const NOTIFICATION_EVENTS = Object.freeze({
   purchase_return_created: Object.freeze({
     target: 'inbox', format: 'text', card: 'purchase_return_created', title: '【采购退货】',
   }),
-  voucher_settlement: Object.freeze({
-    target: 'inbox', format: 'card', card: 'voucher_settlement', title: '【团购券结算】',
-  }),
   // ⭐ 2026-11-09（业务负责人定）：「批量打印」表单自动打印时**失败 / 跳过**的汇总通知
-  //   （同一条表单记录汇总成**一条**，发运营群；文本格式，不建卡片）。
+  //   （同一条表单记录汇总成**一条**，写工作台消息通知；文本格式，不建卡片）。
   label_print_failed: Object.freeze({
     target: 'inbox', format: 'text', card: 'label_print_failed', title: '【标签打印】',
+  }),
+  // 2026-12-20：团购券平台结算结果只写工作台消息通知（无操作人 → 系统级 inbox）。
+  voucher_settlement: Object.freeze({
+    target: 'inbox', format: 'text', card: 'voucher_settlement', title: '【团购券已结算】',
   }),
 });
 
