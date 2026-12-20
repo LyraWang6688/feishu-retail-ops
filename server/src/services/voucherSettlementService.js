@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * 抖音团购券 · **平台结算到账**（业务负责人 2026-11-08 口径）。
+ * 抖音团购券 · **平台结算到账**（业务负责人 2026-11-08 口径；2026-12-15 起不再发通知）。
  *
  * 判据（**按日期汇总，三个金额一分不差才改**）：
  *   ① 我方：该「创建日」下所有「待平台结算」记录的「交易金额」合计；
@@ -10,12 +10,12 @@
  *      **结算日 = 创建日 + 该券自己的结算规则**（读「团购券管理.结算规则」，如「核销日+5个自然日」；
  *      业务负责人 2026-11-10：「结算日不要硬编码，按照团购券里的配置来」）；
  *   ⇒ ①②③ **完全相等（精确到分）** 才把该批记录改成「已收款」+ 写「收付日」；
- *     差 **1 分**都不改，只在运营群报差异（业务负责人 2026-11-08：「必须一分不差」）。
+ *     差 **1 分**都不改，只记差异日志（业务负责人 2026-11-08：「必须一分不差」）。
  *
  * 三条硬约束：
  *   · **只碰「待平台结算」**：未收款 / 已收款一个字不动；
  *   · **对不上不动数据**：宁可晚结，也不提前把没收到的钱记成已收；
- *   · **单笔失败不中断**：其余照常结清，失败笔在群里点名、下次自动重试。
+ *   · **单笔失败不中断**：其余照常结清，失败笔记入 failed、下次自动重试。
  *
  * ⭐ 2026-11-14（补两处真缺口）：
  *   · **部分成功后仍可续对账**：对平通过时先把「记录 id → 金额」落盘
@@ -30,7 +30,6 @@ const { createVoucherSettlementConfig } = require('../config/voucherSettlement')
 const { parseSettleDays, sumBillCents, createSettlementRuleLoader } = require('./voucherSettlementRules');
 const { createVoucherSettlementBatchStore, loadActiveBatches } = require('./voucherSettlementBatches');
 const { createSettlementPaging } = require('./voucherSettlementPaging');
-const { createSettlementMessages } = require('./voucherSettlementMessages');
 const { toCentsOrZero } = require('../utils/money');
 const { shanghaiDayOf: shanghaiDayOfMs, addDays: addDaysUtil } = require('../utils/shanghaiDay');
 
@@ -52,7 +51,7 @@ const shanghaiDayOf = (epochMs) => shanghaiDayOfMs(epochMs);
 /** `YYYY-MM-DD` + N 天（唯一实现：utils/shanghaiDay）。 */
 const addDays = (dayKey, days) => addDaysUtil(dayKey, days);
 
-/** 金额 → 分（整数）。取不到按 0（群里如实显示，不编）。唯一解析：utils/money。 */
+/** 金额 → 分（整数）。取不到按 0（消息通知里如实显示，不编）。唯一解析：utils/money。 */
 const toCents = (value) => toCentsOrZero(
   (typeof value === 'string' || typeof value === 'number') ? value : textOf(value),
 );
@@ -63,11 +62,38 @@ const sumWithdrawCents = (withdrawData) => {
   return records.reduce((sum, record) => sum + Number(record?.amount || 0), 0);
 };
 
+const fillTemplate = (template, values) => String(template || '').replace(/\{(\w+)\}/g, (match, key) => (
+  Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match
+));
+const moneyText = (cents) => (Number(cents || 0) / 100).toFixed(2);
+
+/** 结算结果 → 工作台「消息通知」正文（只写站内通知，不再发群）。 */
+const renderInboxText = (texts, { settledGroups, mismatches, failed, ruleMissing, batchFailed = [] }) => {
+  const lines = [];
+  settledGroups.forEach((group) => {
+    lines.push(fillTemplate(texts.day, {
+      day: group.day, settleDay: group.settleDay, count: group.count,
+      amount: moneyText(group.amountCents), bill: moneyText(group.billCents), withdraw: moneyText(group.withdrawCents),
+    }));
+  });
+  mismatches.forEach((item) => {
+    lines.push(fillTemplate(texts.mismatch, {
+      day: item.day, settleDay: item.settleDay,
+      amount: moneyText(item.amountCents), bill: moneyText(item.billCents), withdraw: moneyText(item.withdrawCents),
+    }));
+  });
+  if (ruleMissing.length) lines.push(fillTemplate(texts.ruleMissing, { ids: ruleMissing.map((item) => item.receiptId || item.recordId).join('、') }));
+  if (failed.length) lines.push(fillTemplate(texts.failed, { count: failed.length, ids: failed.map((item) => item.receiptId || item.recordId).join('、') }));
+  if (batchFailed.length) lines.push(fillTemplate(texts.batchFailed, { ids: batchFailed.map((item) => item.day || item.settleDay).join('、') }));
+  if (settledGroups.length) lines.push(String(texts.footer || ''));
+  return lines.filter(Boolean).join('\n');
+};
+
 const createVoucherSettlementService = ({
   gateway,
   payments,
   laike,
-  sendText,
+  notifications,
   batchStore,
   config = createVoucherSettlementConfig(),
   now = () => Date.now(),
@@ -80,6 +106,9 @@ const createVoucherSettlementService = ({
   if (!laike || typeof laike.settleBill !== 'function' || typeof laike.settleWithdraw !== 'function') {
     throw new Error('VoucherSettlementService requires laike.settleBill / laike.settleWithdraw');
   }
+  if (!notifications || typeof notifications.send !== 'function') {
+    throw new Error('VoucherSettlementService requires notifications.send');
+  }
 
   const loadSettlementRules = createSettlementRuleLoader({ gateway, logger });
   const settlements = batchStore || createVoucherSettlementBatchStore({ dir: config.batchDir });
@@ -90,7 +119,6 @@ const createVoucherSettlementService = ({
     pageLimit: config.pageLimit,
   });
 
-  const { renderMessage, notify } = createSettlementMessages({ config, sendText, logger });
 
   /**
    * 把「待平台结算」按「创建日 + 结算天数」分组。
@@ -311,13 +339,28 @@ const createVoucherSettlementService = ({
     logger.logInfo('voucher.settlement.done', summary);
 
     const hasNews = settledGroups.length || mismatches.length || failed.length || ruleMissing.length || batchFailed.length;
-    const notified = hasNews
-      ? await notify({ settledGroups, mismatches, failed, ruleMissing, batchFailed })
-      : { sent: false };
-    return { ok: true, ...summary, mismatches, ruleMissing, notified: notified.sent === true };
+    let notified = false;
+    if (hasNews) {
+      const text = renderInboxText(config.texts || {}, { settledGroups, mismatches, failed, ruleMissing, batchFailed });
+      try {
+        const result = await notifications.send('voucher_settlement', { text });
+        notified = result?.ok === true;
+        if (notified) {
+          logger.logInfo('voucher.settlement.notified', {
+            today: todayKey, settled_count: summary.settledCount, mismatch_count: summary.mismatchCount,
+            failed_count: summary.failedCount, text_length: text.length,
+          });
+        } else {
+          logger.logWarn('voucher.settlement.notify_failed', { reason: result?.reason || 'unknown' });
+        }
+      } catch (error) {
+        logger.logWarn('voucher.settlement.notify_failed', { error: String(error?.message || error).slice(0, 200) });
+      }
+    }
+    return { ok: true, ...summary, mismatches, ruleMissing, notified };
   };
 
-  return { run, groupPending, loadSettlementRules, renderMessage, shanghaiDayOf, addDays, toCents, parseSettleDays };
+  return { run, groupPending, loadSettlementRules, shanghaiDayOf, addDays, toCents, parseSettleDays };
 };
 
 module.exports = {

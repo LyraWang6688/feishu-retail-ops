@@ -462,7 +462,6 @@ const EVENTS = Object.freeze([
   'voucher.settlement.batch_done_failed',
   'voucher.settlement.batch_read_failed',
   'voucher.settlement.batch_save_failed',
-  'voucher.settlement.chat_missing',
   'voucher.settlement.disabled',
   'voucher.settlement.done',
   'voucher.settlement.item_failed',
