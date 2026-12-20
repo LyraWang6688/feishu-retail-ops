@@ -108,6 +108,7 @@ test('SV3 80mm 渲染：单页 PDF / 宽 80mm / 高 121.5mm / 203dpi PNG / 无�
   assert.equal(rendered.svg.includes('录单人'), false, '录单人行已删');
   assert.equal(rendered.svg.includes('收款明细'), false, '收款明细整块已删');
   assert.equal(rendered.svg.includes('已收 ¥'), false, '收款明细框内的已收不再出现');
+  assert.equal(rendered.svg.includes('待收 ¥'), false, '无欠款时凭证不出现待收金额');
   assert.equal(SALES_VOUCHER_PRINT.paddingTopMm, 0.2, '顶部 padding 收到 0.2mm（首行墨迹约0.35mm）');
   assert.equal(rendered.pageInfo.widthMm, 80);
   assert.equal(rendered.pageInfo.heightMm, 121.5);
@@ -121,6 +122,23 @@ test('SV3 80mm 渲染：单页 PDF / 宽 80mm / 高 121.5mm / 203dpi PNG / 无�
   const png = await sharp(out.pngFirst).metadata();
   assert.equal(png.width, 639);
   assert.equal(png.height, 971);
+});
+
+test('SV3a 有欠款时印「待收 ¥xx.xx」；待收为 0 不印', () => {
+  const { entry, detailsById, paymentsById } = sampleRows();
+  const paid = buildSalesVoucherView(entry, detailsById, paymentsById);
+  const paidRendered = renderSalesVoucher({ voucher: paid });
+  const paidSvg = paidRendered.svg;
+  assert.equal(paidSvg.includes('待收 ¥'), false, '待收=0 不显示');
+  const dueEntry = { ...entry, fields: { ...entry.fields, 待收款: 268 } };
+  const due = buildSalesVoucherView(dueEntry, detailsById, paymentsById);
+  assert.equal(due.dueAmount, 268);
+  const dueRendered = renderSalesVoucher({ voucher: due });
+  const dueDigital = renderSalesVoucher({ voucher: due, theme: 'digital' });
+  assert.match(dueRendered.svg, />待收 ¥268\.00</, '有待收 268 时印出来');
+  assert.match(dueDigital.svg, />待收 ¥268\.00</, '电子凭证同样印');
+  assert.ok(dueRendered.pageInfo.heightMm > paidRendered.pageInfo.heightMm, '有欠款时页面按内容长高');
+  assert.equal((dueRendered.svg.match(/待收 ¥/g) || []).length, 1, '只出现一次');
 });
 
 test('SV3b 同一模板两种主题：print 黑白；digital 彩色 + 自己更紧的上下留白', () => {

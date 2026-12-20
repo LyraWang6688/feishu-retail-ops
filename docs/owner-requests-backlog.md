@@ -213,3 +213,11 @@
 | # | 她的原话（逐字） | 日期（上海） | 状态 | owner | 判据（能真红） | 落点（文件:行 / PR） |
 | --- | --- | --- | --- | --- | --- | --- |
 | **R-53** | 「关于打卡的不用打下班卡了，就是打上班卡……不用计算工时了，就是按照上班就计算工资」＋「不用写“今天不上班”或者“今天已上班”。因为对 19 号来说今天是今天，但到了 20 号，19 号就是昨天了」＋「一共就三种状态：未打卡、已上班、未上班」＋「工资只看“已上班”，不看工时，我的数据表结构也调整了」 | **2026-12-19** | **在做** | Lead | 考勤表新字段=出勤日/姓名/考勤人/打卡状态（上班/不上班/未打卡）；只打一次上班卡，三态显示=未打卡/已上班/未上班；无下班按钮/接口/18 点提醒；工资天数只数 打卡状态=上班 的去重出勤日；上线验证前仍未部署 | `server/src/config/attendanceStatus.js` · `server/src/services/attendanceClockService.js` · `server/src/routes/workbench/staff.js` · `server/src/services/salarySettlementService.js` · **本次 PR 待开（未部署）** |
+
+---
+
+## 2026-12-20 · 销售凭证：有欠款时显示待收金额（R-54）
+
+| # | 她的原话（逐字） | 日期（上海） | 状态 | owner | 判据（能真红） | 落点（文件:行 / PR） |
+| --- | --- | --- | --- | --- | --- | --- |
+| **R-54** | 「如果这笔有未付款的时候，需要把未付款给出来」＋确认文案「待收就行」 | **2026-12-20** | **在做** | Lead | 销售凭证 80mm 版面在 `dueAmount > 0` 时印出 `待收 ¥xx.xx`；`dueAmount = 0` 时完全不出现；print / digital 两种主题都一致；不改数据来源 | `server/src/services/salesVoucherArtifactService.js` · `server/test/salesVoucherPrint.test.js` · **本 PR 待开（未部署）** |
