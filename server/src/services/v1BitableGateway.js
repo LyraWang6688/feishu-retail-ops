@@ -443,7 +443,7 @@ class V1BitableGateway {
   }
   async get(tableKey, recordId, options = {}) {
     // 本地镜像优先（有数据才用；没有就回退飞书）。
-    const mirrored = mirrorGet(this, tableKey, recordId);
+    const mirrored = mirrorGet(this, tableKey, recordId, options);
     if (mirrored !== undefined) return mirrored;
     const table = this.tableWithId(tableKey);
     return readWithRetry(`get:${tableKey}:${recordId}`, async () => {
@@ -542,7 +542,7 @@ class V1BitableGateway {
       .map((id) => String(id || '').trim()).filter(Boolean);
     if (!wanted.length) return [];
     // 本地镜像优先：全部命中才返回；缺任何一条都回退飞书整批读（绝不返回半截）。
-    const mirrored = mirrorGetBatch(this, tableKey, wanted);
+    const mirrored = mirrorGetBatch(this, tableKey, wanted, options);
     if (mirrored !== undefined) return mirrored;
     const correlation = correlationFields(options.correlation);
     return readWithRetry(`get_batch:${tableKey}`, () => getBatchRecords({
@@ -730,7 +730,7 @@ class V1BitableGateway {
     const table = this.tableWithId(tableKey);
     const expression = String(filter ?? '').trim();
     // 没有可用的条件 ⇒ 语义上等价于"整表读"（调用方一般不会走到这里，走到了也不该炸）。
-    if (!expression) return this.listAll(tableKey);
+    if (!expression) return this.listAll(tableKey, options);
     // 本地镜像优先：公式能解析就本地筛；不认识的公式返回 null ⇒ 回退飞书。
     const mirrored = mirrorListByFilter(this, tableKey, expression, options);
     if (mirrored) return mirrored;
