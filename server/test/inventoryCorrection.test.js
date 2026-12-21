@@ -36,7 +36,9 @@ test('库存尺码更正：现货→现货只对调一条实时库存行 + 原�
     toInStock: true,
     correctionId: 'correction_1',
   });
-  assert.deepEqual(result, { inventory: 'row_swapped', ledger: 'updated' });
+  assert.deepEqual(result, {
+    inventory: 'row_swapped', ledger: 'updated', liveRecordIds: ['live_43'], ledgerRecordId: 'ledger_1',
+  });
   assert.ok(writes.some((write) => write.key === 'liveInventory' && write.id === 'live_43'
     && JSON.stringify(write.values) === JSON.stringify({ size: ['size_42'] })));
   assert.ok(writes.some((write) => write.key === 'inventoryLedger' && write.id === 'ledger_1'

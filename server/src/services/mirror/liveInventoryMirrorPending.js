@@ -38,6 +38,8 @@ const createLiveInventoryMirrorPendingStore = ({ dir = LIVE_INVENTORY_MIRROR_REF
           attempts: 0,
           next_attempt_at: now + retryDelayMsFor(0),
           last_error: '',
+          ...(Array.isArray(context.followUpRecords) && context.followUpRecords.length
+            ? { follow_up_records: context.followUpRecords } : {}),
         });
         if (created) added += 1;
       }
@@ -83,7 +85,7 @@ const runPendingLiveInventoryMirrorRefreshOnce = async ({
   now = Date.now(),
   deps = {},
 } = {}) => {
-  const { attemptLiveInventoryMirrorRefresh } = require('./liveInventoryRefresh');
+  const { attemptLiveInventoryMirrorRefresh, refreshFollowUpRecords } = require('./liveInventoryRefresh');
   const all = await store.list();
   const due = all.filter((row) => Number(row.next_attempt_at || 0) <= Number(now));
   let completed = 0;
@@ -96,6 +98,7 @@ const runPendingLiveInventoryMirrorRefreshOnce = async ({
       productRecordId: row.product_record_id || '',
     }], deps);
     if (!outcome.pendingIds.length) {
+      await refreshFollowUpRecords(gateway, row.follow_up_records, deps);
       await store.remove(id);
       completed += 1;
       logInfo('live_inventory.mirror_refresh.completed', {
@@ -117,7 +120,7 @@ const runPendingLiveInventoryMirrorRefreshOnce = async ({
 const retryPendingLiveInventoryMirrorRefreshForProduct = async (gateway, productRecordId, deps = {}) => {
   if (process.env.NODE_ENV !== 'production') return { matched: 0, completed: 0, stillPending: 0 };
   const store = deps.store || getLiveInventoryMirrorPendingStore();
-  const { attemptLiveInventoryMirrorRefresh } = require('./liveInventoryRefresh');
+  const { attemptLiveInventoryMirrorRefresh, refreshFollowUpRecords } = require('./liveInventoryRefresh');
   const pid = String(productRecordId || '').trim();
   if (!pid) return { matched: 0, completed: 0, stillPending: 0 };
   const rows = (await store.list()).filter((row) => String(row.product_record_id || '') === pid);
@@ -128,6 +131,7 @@ const retryPendingLiveInventoryMirrorRefreshForProduct = async (gateway, product
       liveRecordIds: [row.live_record_id], productRecordId: row.product_record_id || '',
     }], deps);
     if (!outcome.pendingIds.length) {
+      await refreshFollowUpRecords(gateway, row.follow_up_records, deps);
       await store.remove(row.live_record_id);
       completed += 1;
     } else {
