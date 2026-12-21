@@ -30,6 +30,7 @@ const { saleSizeGroups } = require('../views/scanPageRealm');
 const { salesTradeTypeForStock } = require('../config/salesTradeTypePolicy');
 const { SALES_CORRECTION } = require('../config/salesCorrection');
 const { logInfo, logWarn } = require('../utils/logger');
+const { refreshLiveInventoryMirror } = require('./mirror/liveInventoryRefresh');
 
 const money = (value, label) => {
   const text = String(value ?? '').trim();
@@ -61,6 +62,7 @@ class SalesCorrectionService {
     store, auditDir, now = () => Date.now(), references,
     // 2026-12-09：配品/赠品写入件可注入（用例替身）；不注入 = 懒建真件。
     accessorySales, giftRecords,
+    refreshLiveInventoryMirror: refreshMirror,
   } = {}) {
     if (!gateway) throw new Error('SalesCorrectionService requires gateway');
     if (!followup) throw new Error('SalesCorrectionService requires followup');
@@ -75,6 +77,7 @@ class SalesCorrectionService {
     // 可注入（用例替身）；不注入就懒建真件 —— 与 `salesOrderService` 的接线同一套口径。
     this.accessorySales = accessorySales || null;
     this.giftRecords = giftRecords || null;
+    this.refreshLiveInventoryMirror = typeof refreshMirror === 'function' ? refreshMirror : refreshLiveInventoryMirror;
     this.store = store || new JsonTaskStore({
       dir: path.join(__dirname, '../../data/sales_corrections'),
       idField: 'task_id',
@@ -298,6 +301,12 @@ class SalesCorrectionService {
     // 先冻结任务，再写；失败保留 failed 状态，重试会拒绝以免半截数据被当成新请求。
     await this.store.create({ task_id: taskId, fingerprint, status: 'pending' });
     const audit = { task_id: taskId, request_id: requestId, operator: actor.openId || actor.open_id || '', at: new Date().toISOString(), sales_entry_record_id: salesEntryRecordId, details: [], payments: [] };
+    const mirrorRefreshResults = [];
+    const mirrorFollowUps = new Map();
+    const addMirrorFollowUp = (tableKey, recordId) => {
+      const id = String(recordId || '').trim();
+      if (id) mirrorFollowUps.set(tableKey + ':' + id, { tableKey, recordId: id });
+    };
     try {
       for (const item of changedDetails) {
         if (String(item.nextSize) !== String(item.currentSize.size)) {
@@ -314,6 +323,10 @@ class SalesCorrectionService {
             correlation: { request_id: requestId, sales_entry_record_id: salesEntryRecordId, task_id: taskId },
           });
           audit.details.push({ record_id: item.row.record_id, kind: 'size', from: item.currentSize.size, to: item.nextSize, from_in_stock: item.fromInStock, to_in_stock: item.toInStock, stock });
+          if (Array.isArray(stock.liveRecordIds) && stock.liveRecordIds.length) {
+            mirrorRefreshResults.push({ liveRecordIds: stock.liveRecordIds, productRecordId: item.productRecordId });
+          }
+          addMirrorFollowUp('inventoryLedger', stock.ledgerRecordId);
         }
         const df = this.gateway.table('salesDetail').fields;
         const nextSize = await this.inventory.sizeReferences.resolveByNumber(item.nextSize);
@@ -357,6 +370,20 @@ class SalesCorrectionService {
           requestId,
         });
         audit.gift_rows = nextGiftRows.map((row) => ({ accessory_record_id: row.accessoryRecordId, quantity: row.quantity }));
+      }
+      if (mirrorRefreshResults.length || mirrorFollowUps.size) {
+        addMirrorFollowUp('salesEntry', salesEntryRecordId);
+        try {
+          await this.refreshLiveInventoryMirror(this.gateway, mirrorRefreshResults, {
+            source: 'sales_correction', taskId,
+            ...(mirrorFollowUps.size ? { followUpRecords: [...mirrorFollowUps.values()] } : {}),
+          });
+        } catch (error) {
+          logWarn('live_inventory.mirror_refresh.run_failed', {
+            request_id: requestId, task_id: taskId, source: 'sales_correction',
+            error: String(error?.message || error).slice(0, 300),
+          });
+        }
       }
       await fs.promises.mkdir(this.auditDir, { recursive: true });
       await fs.promises.writeFile(path.join(this.auditDir, `${taskId}.audit.json`), JSON.stringify(audit, null, 2));

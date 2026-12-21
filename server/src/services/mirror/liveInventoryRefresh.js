@@ -15,6 +15,30 @@ const { V1_BITABLE_SCHEMA } = require('../../config/v1BitableSchema');
 const { textValue } = require('../v1BitableGateway');
 const { logInfo, logWarn } = require('../../utils/logger');
 
+/**
+ * 主指标（库存键 / recordID）补齐后，顺手回读因公式变化而滞后的从属记录（库存流水 / 主表）。
+ * 只做一次读取；失败只 warn，不把已成功的业务操作判失败。
+ */
+const refreshFollowUpRecords = async (gateway, records = [], deps = {}) => {
+  const refresh = deps.mirrorRefreshRecord || require('../mirror/writeThrough').mirrorRefreshRecord;
+  for (const item of Array.isArray(records) ? records : []) {
+    const tableKey = String(item?.tableKey || '').trim();
+    const recordId = String(item?.recordId || '').trim();
+    if (!tableKey || !recordId) continue;
+    try {
+      const ok = await refresh(gateway, tableKey, recordId);
+      if (ok === false) logWarn('live_inventory.mirror_refresh.run_failed', {
+        stage: 'follow_up_not_refreshed', table_key: tableKey, record_id: recordId,
+      });
+    } catch (error) {
+      logWarn('live_inventory.mirror_refresh.run_failed', {
+        stage: 'follow_up_refresh', table_key: tableKey, record_id: recordId,
+        error: String(error?.message || error).slice(0, 300),
+      });
+    }
+  }
+};
+
 const liveRecordIdsOf = (results = []) => [...new Set((results || []).flatMap((row) => (
   Array.isArray(row?.liveRecordIds) ? row.liveRecordIds : []
 )).map((id) => String(id || '').trim()).filter(Boolean))];
@@ -51,7 +75,10 @@ const attemptLiveInventoryMirrorRefresh = async (gateway, results = [], deps = {
  */
 const refreshLiveInventoryMirror = async (gateway, results = [], deps = {}) => {
   const outcome = await attemptLiveInventoryMirrorRefresh(gateway, results, deps);
-  if (!outcome.pendingIds.length) return outcome;
+  if (!outcome.pendingIds.length) {
+    await refreshFollowUpRecords(gateway, deps.followUpRecords, deps);
+    return outcome;
+  }
   try {
     const record = deps.recordPendingLiveInventoryMirrorRefresh
       || require('./liveInventoryMirrorPending').recordPendingLiveInventoryMirrorRefresh;
@@ -68,6 +95,8 @@ const refreshLiveInventoryMirror = async (gateway, results = [], deps = {}) => {
       source: deps.source || 'acceptance',
       productRecordIdByLiveId,
       store: deps.pendingStore,
+      ...(Array.isArray(deps.followUpRecords) && deps.followUpRecords.length
+        ? { followUpRecords: deps.followUpRecords } : {}),
     });
     logInfo('live_inventory.mirror_refresh.pending_queued', {
       pending_count: outcome.pendingIds.length,
@@ -86,6 +115,7 @@ const refreshLiveInventoryMirror = async (gateway, results = [], deps = {}) => {
 
 module.exports = {
   attemptLiveInventoryMirrorRefresh,
+  refreshFollowUpRecords,
   refreshLiveInventoryMirror,
   liveRecordIdsOf,
 };

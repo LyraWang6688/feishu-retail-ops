@@ -91,3 +91,33 @@ test('读标签兜底：只对同货品的 pending 立即重试，忽略 next_at
   assert.equal(fixed.completed, 1);
   assert.equal((await store.list()).length, 1);
 });
+
+test('pending 保存 follow_up_records：库存键齐后回读库存流水和主表', async () => {
+  const store = tmpStore();
+  const followUpRecords = [
+    { tableKey: 'inventoryLedger', recordId: 'ledger_1' },
+    { tableKey: 'salesEntry', recordId: 'sale_1' },
+  ];
+  await recordPendingLiveInventoryMirrorRefresh(['l1'], {
+    taskId: 't1', store, now: 1000, followUpRecords,
+  });
+  const row = (await store.list())[0];
+  assert.deepEqual(row.follow_up_records, followUpRecords);
+
+  const rows = { l1: { fields: {} } };
+  const calls = [];
+  const deps = {
+    getMirror: () => ({ get: (_table, id) => rows[id] }),
+    mirrorRefreshRecord: async (_gateway, tableKey, id) => {
+      calls.push(tableKey + ':' + id);
+      if (tableKey === 'liveInventory') complete(rows.l1);
+      return true;
+    },
+  };
+  const outcome = await withProduction(() => runPendingLiveInventoryMirrorRefreshOnce({
+    gateway: {}, store, now: row.next_attempt_at, deps,
+  }));
+  assert.equal(outcome.completed, 1);
+  assert.deepEqual(calls, ['liveInventory:l1', 'inventoryLedger:ledger_1', 'salesEntry:sale_1']);
+  assert.equal((await store.list()).length, 0);
+});

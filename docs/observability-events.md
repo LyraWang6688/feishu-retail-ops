@@ -266,7 +266,7 @@
 | `live_inventory.mirror_refresh.pending_queued` | 1 | src/services/mirror/liveInventoryRefresh.js |
 | `live_inventory.mirror_refresh.queue_failed` | 1 | src/services/mirror/liveInventoryRefresh.js |
 | `live_inventory.mirror_refresh.read_retry_failed` | 1 | src/services/mirror/liveInventoryMirrorPending.js |
-| `live_inventory.mirror_refresh.run_failed` | 3 | src/services/afterSalesExchangeService.js<br>src/services/afterSalesReturnService.js<br>src/services/mirror/liveInventoryMirrorPending.js |
+| `live_inventory.mirror_refresh.run_failed` | 6 | src/services/afterSalesExchangeService.js<br>src/services/afterSalesReturnService.js<br>src/services/mirror/liveInventoryMirrorPending.js<br>…等 5 个文件 |
 | `live_inventory.mirror_refresh.still_pending` | 1 | src/services/mirror/liveInventoryMirrorPending.js |
 
 ## log

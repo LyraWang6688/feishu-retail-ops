@@ -143,3 +143,53 @@ test('确认单：同 submitKey 重放不重复写；窗口按上海自然日计
   assert.equal(shanghaiStartOfWindow(NOW, 5), Date.parse('2026-11-24T00:00:00+08:00'));
   assert.deepEqual(personOpenIds([{ id: 'ou_a' }, { open_id: 'ou_b' }]), ['ou_a', 'ou_b']);
 });
+
+const makeSize43Harness = (refresh) => {
+  const h = makeHarness();
+  const DF = F.salesDetail.fields;
+  h.rows.salesDetail[0].fields[DF.size] = [{ record_ids: ['size_43'] }];
+  h.rows.behavior.push({ record_id: 'beh_cash', fields: { [F.behavior.fields.code]: 'SALE_CASH' } });
+  h.rows.salesDetail[0].fields[DF.tradeType] = [{ record_ids: ['beh_cash'] }];
+  h.service.inventory.sizeReferences.resolveLinkedCell = async (cell) => {
+    const id = (cell || [])[0]?.record_ids?.[0] || '';
+    return { size: Number(id.replace('size_', '')), recordId: id };
+  };
+  h.service.scanPageService = { lookup: async () => ({
+    number: '33772-2|黑色|男', rows: [{ size_text: '42', total: 1 }, { size_text: '43', total: 0 }],
+    columns: [], sizes_degraded: false,
+  }) };
+  const calls = [];
+  h.service.refreshLiveInventoryMirror = refresh || (async (...args) => { calls.push(args); });
+  h.service.inventory.correctSaleDetailSize = async (input) => ({
+    inventory: 'row_swapped', ledger: 'updated', ledgerRecordId: 'ledger_1',
+    liveRecordIds: ['live_43'], input,
+  });
+  return { ...h, calls };
+};
+
+const sizeCorrectionPayload = {
+  submitKey: 'correction-key-size', salesEntryRecordId: 'sale_1',
+  details: [{ recordId: 'detail_1', size: '42', actualAmount: '180' }],
+  payments: [], gift: '', accessory: '', accessoryTotal: '0',
+};
+
+test('确认单：43→42 尺码更正后复用 liveInventory 补刷，并带库存流水/主表 followUp', async () => {
+  const h = makeSize43Harness();
+  const result = await h.service.correct(sizeCorrectionPayload, { actor: { openId: 'ou_a' }, requestId: 'req-size' });
+  assert.equal(result.ok, true);
+  assert.equal(h.calls.length, 1, '一次改单只调用一次补刷');
+  assert.deepEqual(h.calls[0][1], [{ liveRecordIds: ['live_43'], productRecordId: 'prod_1' }]);
+  assert.equal(h.calls[0][2].source, 'sales_correction');
+  assert.equal(h.calls[0][2].taskId, result.audit.task_id);
+  assert.deepEqual(h.calls[0][2].followUpRecords, [
+    { tableKey: 'inventoryLedger', recordId: 'ledger_1' },
+    { tableKey: 'salesEntry', recordId: 'sale_1' },
+  ]);
+});
+
+test('确认单：补刷抛错只 warn，已成功的尺码更正不能判失败', async () => {
+  const h = makeSize43Harness(async () => { throw new Error('mirror refresh boom'); });
+  await assert.doesNotReject(() => h.service.correct(sizeCorrectionPayload, { actor: { openId: 'ou_a' }, requestId: 'req-size-err' }));
+  const stored = await h.service.store.get('sales_correction_' + require('node:crypto').createHash('sha256').update(sizeCorrectionPayload.submitKey).digest('hex').slice(0, 24));
+  assert.equal(stored.status, 'completed');
+});

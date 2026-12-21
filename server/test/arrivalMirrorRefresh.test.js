@@ -88,3 +88,27 @@ test('测试环境不加载/不刷新真实镜像', async () => {
   }
   assert.equal(called, false);
 });
+
+test('follow-up：立即齐了也回读从属记录；没齐则随 pending 上下文保留', async () => {
+  const calls = [];
+  const followUpRecords = [
+    { tableKey: 'inventoryLedger', recordId: 'ledger_1' },
+    { tableKey: 'salesEntry', recordId: 'sale_1' },
+  ];
+  const outcome = await withProduction(() => refreshLiveInventoryMirror({}, [{ liveRecordIds: ['l1'] }], {
+    getMirror: () => ({ get: () => fullLive('l1') }),
+    mirrorRefreshRecord: async (_gateway, tableKey, id) => { calls.push(tableKey + ':' + id); return true; },
+    followUpRecords,
+  }));
+  assert.deepEqual(outcome.pendingIds, []);
+  assert.deepEqual(calls, ['liveInventory:l1', 'inventoryLedger:ledger_1', 'salesEntry:sale_1']);
+
+  const recorded = [];
+  await withProduction(() => refreshLiveInventoryMirror({}, [{ liveRecordIds: ['l2'] }], {
+    getMirror: () => ({ get: () => ({ fields: {} }) }),
+    mirrorRefreshRecord: async () => true,
+    recordPendingLiveInventoryMirrorRefresh: async (ids, ctx) => { recorded.push({ ids, ctx }); },
+    followUpRecords,
+  }));
+  assert.deepEqual(recorded[0].ctx.followUpRecords, followUpRecords);
+});
