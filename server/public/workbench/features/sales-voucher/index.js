@@ -1,4 +1,5 @@
 import { api } from '../../core/api-client.js';
+import { shareImageToWeChat } from '../domains/notifications.js';
 
 const API = '/api/workbench/sales-voucher';
 const MODE = new URLSearchParams(window.location.search).get('mode') === 'electronic' ? 'electronic' : 'paper';
@@ -24,9 +25,9 @@ const T = {
   submitted: '已交给店里打印小助手', queued: '已排队。打印电脑现在未连接，等它上线后会自动打印。',
   reused: '这一单刚刚已经提交过，未重复出纸；要补打请点「再打一张」。',
   electronicReady: '电子单据已生成。点「转发客户」会打开系统分享，请选择微信 / 企业微信和要发送的顾客。',
-  sendCustomer: '转发客户', shareTitle: '销售凭证 ', shareText: '请查收这张销售凭证',
+  sendCustomer: '转发客户',
   shareDone: '已打开分享菜单，请选择微信 / 企业微信并发送给顾客。',
-  shareFallback: '当前浏览器不能直接调起分享，已保存电子单据图片，请在微信 / 企业微信里发给顾客。',
+  shareFallback: '当前环境不能直接转发图片，已保存电子单据图片，请在微信 / 企业微信里发给顾客。',
   shareCancelled: '已取消分享。', generated: '电子单据已生成。',
   downloadPng: '保存图片', downloadPdf: '保存 PDF', generatedFailed: '电子单据生成失败',
 };
@@ -201,19 +202,16 @@ export function createSalesVoucherModule() {
 
   const shareElectronic = async () => {
     const e = state.electronic; if (!e) return;
-    const payload = { files: [e.file], title: T.shareTitle + e.orderNo, text: T.shareText };
     try {
-      if (navigator.share && (!navigator.canShare || navigator.canShare(payload))) {
-        await navigator.share(payload);
-        setNotice(T.shareDone, false);
-      } else {
-        downloadBlob(e.file, e.filename);
-        setNotice(T.shareFallback, false);
-      }
+      // 复用工作台通知的飞书 H5 JSAPI 图片分享：tt.share contentType=image（纯 base64）。
+      // 不再用 navigator.share 传 File —— 有些浏览器只转发 title/text，图片会被丢掉。
+      await shareImageToWeChat(e.previewUrl);
+      setNotice(T.shareDone, false);
     } catch (error) {
-      if (error && error.name === 'AbortError') { setNotice(T.shareCancelled, false); return; }
+      const message = String(error?.errMsg || error?.message || error || '');
+      if (/取消|cancel/i.test(message)) { setNotice(T.shareCancelled, false); return; }
       try { downloadBlob(e.file, e.filename); setNotice(T.shareFallback, false); }
-      catch (fallbackError) { setNotice((error && error.message) || '分享没有成功', true); }
+      catch (fallbackError) { setNotice(message || '分享没有成功', true); }
     }
   };
 
