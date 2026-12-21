@@ -46,6 +46,10 @@ const LABEL_PRINT_REQUEST_LOG = Object.freeze({
   formSourceLabel: '表单打印',
   // 日志里给排查用的人话（service 层不写中文）。
   texts: Object.freeze({}),
+  events: Object.freeze({
+    created: 'label_print.request_log.created',
+    failed: 'label_print.request_log.failed',
+  }),
 });
 
 module.exports = { LABEL_PRINT_REQUEST_LOG };

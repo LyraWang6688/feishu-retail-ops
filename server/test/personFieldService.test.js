@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 const { PERSON_FIELDS, DEFAULT_BLOCKED_OPEN_IDS } = require('../src/config/personFields');
 const { personPatch, appendPerson, isBlockedOperator } = require('../src/services/personFieldService');
 
-test('9 个人员字段全部登记，且模式正确', () => {
+test('10 个人员字段全部登记，且模式正确', () => {
   assert.deepEqual(Object.keys(PERSON_FIELDS).sort(), [
     'accessorySale', 'afterSalesLedger', 'inventoryLedger', 'labelPrintRequest',
-    'liveInventory', 'purchaseOrderBatch', 'salesEntry',
+    'liveInventory', 'purchaseOrderBatch', 'salesEntry', 'voucherPrintLog',
   ]);
   assert.equal(PERSON_FIELDS.accessorySale.operator.mode, 'set');
   assert.equal(PERSON_FIELDS.inventoryLedger.operator.mode, 'set');
@@ -18,6 +18,7 @@ test('9 个人员字段全部登记，且模式正确', () => {
   assert.equal(PERSON_FIELDS.purchaseOrderBatch.acceptedBy.mode, 'set');
   assert.equal(PERSON_FIELDS.liveInventory.warehouseStaff.mode, 'set');
   assert.equal(PERSON_FIELDS.afterSalesLedger.afterSalesBy.mode, 'set');
+  assert.equal(PERSON_FIELDS.voucherPrintLog.printedBy.mode, 'set');
 });
 
 test('人员字段：设置 / 追加 / 去重 / 空操作人不写', () => {

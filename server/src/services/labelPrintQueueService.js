@@ -105,16 +105,23 @@ const createLabelPrintQueueService = (deps = {}) => {
   // ⭐ 2026-11-17：打印请求记录（写飞书「标签打印」表）。可注入；不注入 = 不写。
   //   ⚠️ best-effort：写失败只记日志，**绝不阻塞/回滚打印**；队列落盘才是唯一事实源。
   const requestLog = deps.requestLog || null;
+  const voucherRequestLog = deps.voucherRequestLog || null;
   const salesVoucher = deps.salesVoucher || null;
   const logPrintRequest = (job) => {
-    if (!requestLog || typeof requestLog.record !== 'function') return;
-    // 销售凭证不是标签；不写「标签打印」请求表（那张表的一行 = 一张标签）。
-    if (job?.request?.mode === 'voucher') return;
+    const isVoucher = job?.request?.mode === 'voucher';
+    // 销售凭证不能写「标签打印」表（那张表的一行 = 一张标签、还接着表单监听）；
+    // 2026-12-21 起改走独立的「凭证打印」表，由 voucherRequestLog 负责。
+    const sink = isVoucher ? voucherRequestLog : requestLog;
+    if (!sink || typeof sink.record !== 'function') return;
     void Promise.resolve()
-      .then(() => requestLog.record(job))
-      .catch((error) => logWarn('label_print.request_log.dispatch_failed', {
-        job_id: job?.job_id, error: error.message,
-      }));
+      .then(() => sink.record(job))
+      .catch((error) => {
+        if (isVoucher) {
+          logWarn('voucher_print.request_log.dispatch_failed', { job_id: job?.job_id, error: error.message });
+        } else {
+          logWarn('label_print.request_log.dispatch_failed', { job_id: job?.job_id, error: error.message });
+        }
+      });
   };
 
   // SSE 订阅者（每个长连接一个；小助手断开时自己摘掉）。
