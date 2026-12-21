@@ -196,15 +196,20 @@ test('SV5 voucher 请求/指纹：不污染 single/group；同一单去重、aga
   try {
     const store = new LabelPrintJobStore({ dir, artifactsDir: path.join(dir, 'artifacts') });
     let logged = 0;
+    const voucherLogs = [];
     const queue = createLabelPrintQueueService({
       store,
       labelPrint: {},
       config: { ...LABEL_PRINT_QUEUE, storeDir: dir },
       salesVoucher: { loadVoucher: async () => voucher, renderVoucher: renderSalesVoucherPdf },
       requestLog: { record: async () => { logged += 1; } },
+      voucherRequestLog: { record: async (job) => { voucherLogs.push(job); } },
     });
     const r1 = await queue.enqueueVoucher({ orderNo: voucher.orderNo, actor: 'ou_test' });
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(r1.reused, undefined);
+    assert.equal(voucherLogs.length, 1, '新 voucher 任务 ⇒ 写一行凭证打印记录');
+    assert.equal(voucherLogs[0].job_id, r1.job_id);
     const job = await queue.getJob(r1.job_id);
     assert.equal(job.source, 'voucher');
     assert.equal(job.request.mode, 'voucher');
@@ -215,9 +220,14 @@ test('SV5 voucher 请求/指纹：不污染 single/group；同一单去重、aga
     assert.equal(fs.existsSync(queue.artifactPath(job.artifact.pdf)), true);
     assert.equal(logged, 0, '销售凭证不写「标签打印」请求表');
     const reused = await queue.enqueueVoucher({ orderNo: voucher.orderNo, actor: 'ou_test' });
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(reused.reused, true);
+    assert.equal(voucherLogs.length, 1, '复用任务不重复写凭证打印记录');
     const again = await queue.enqueueVoucher({ orderNo: voucher.orderNo, actor: 'ou_test', again: true });
+    await new Promise((resolve) => setImmediate(resolve));
     assert.notEqual(again.job_id, r1.job_id);
+    assert.equal(voucherLogs.length, 2, 'again=1 新任务 ⇒ 再写一行');
+    assert.equal(voucherLogs[1].job_id, again.job_id);
     const claimed = await queue.claimNext({ deviceId: 'store-pc' });
     assert.equal(claimed.request.mode, 'voucher');
     const ack = await queue.ack({ jobId: r1.job_id, status: 'done', deviceId: 'store-pc' });
@@ -274,9 +284,12 @@ test('SV8 接口：带工作台身份 /electronic 返回可解码 PNG+PDF，/job
     status: async () => ({ online: true, last_seen_at: '', seconds_since_seen: 0, counts: {} }),
   };
   const reader = { listOrders: async () => ({ date: '', q: '', total: 0, orders: [] }), loadVoucher: async () => voucher };
+  const electronicLogs = [];
+  const voucherPrintLog = { recordElectronic: async (input) => { electronicLogs.push(input); return { ok: true, action: 'created', record_id: 'rec_voucher_log_1' }; } };
   const app = express();
   app.use(express.json());
-  app.use('/api/workbench/sales-voucher', createSalesVoucherPrintRouter({ salesVoucher: reader, queue }));
+  app.use((req, _res, next) => { req.requestId = req.requestId || 'sv-route-req'; next(); });
+  app.use('/api/workbench/sales-voucher', createSalesVoucherPrintRouter({ salesVoucher: reader, queue, voucherPrintLog }));
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   server.keepAliveTimeout = 1;
   const base = 'http://127.0.0.1:' + server.address().port;
@@ -288,7 +301,12 @@ test('SV8 接口：带工作台身份 /electronic 返回可解码 PNG+PDF，/job
       method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ orderNo: voucher.orderNo }),
     });
     const eb = await er.json();
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(er.status, 200);
+    assert.equal(electronicLogs.length, 1, '电子单据生成成功 ⇒ 写一行凭证打印记录（媒介=电子）');
+    assert.equal(electronicLogs[0].salesEntryRecordId, 'rec_entry');
+    assert.equal(electronicLogs[0].operatorOpenId, 'ou_test_user');
+    assert.ok(electronicLogs[0].requestId, '带请求编号做 job_id');
     assert.equal(eb.success, true);
     assert.equal(eb.order_no, voucher.orderNo);
     assert.equal(eb.filename, '销售凭证_' + voucher.orderNo + '.png');

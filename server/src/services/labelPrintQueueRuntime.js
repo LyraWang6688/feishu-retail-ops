@@ -17,6 +17,7 @@ const { LabelPrintJobStore } = require('../infrastructure/labelPrintJobStore');
 const { createLabelPrintService } = require('./labelPrintService');
 const { createLabelPrintQueueService } = require('./labelPrintQueueService');
 const { createLabelPrintRequestLogService } = require('./labelPrintRequestLogService');
+const { createVoucherPrintLogService } = require('./voucherPrintLogService');
 const { createSalesVoucherService } = require('./salesVoucherService');
 const { renderSalesVoucherPdf } = require('./salesVoucherArtifactService');
 const { V1BitableGateway } = require('./v1BitableGateway');
@@ -46,6 +47,8 @@ const getLabelPrintQueue = (options = {}) => {
       : { ...voucherReader, renderVoucher: options.salesVoucher?.renderVoucher || renderSalesVoucherPdf },
     // ⭐ 2026-11-17：新建打印任务时，把「打印请求」写进飞书「标签打印」表（best-effort）。
     requestLog: options.requestLog || createLabelPrintRequestLogService({ gateway }),
+    // 2026-12-21：销售凭证 → 独立「凭证打印」表；一次新建 voucher 任务一行（媒介=纸质）。
+    voucherRequestLog: options.voucherRequestLog || createVoucherPrintLogService({ gateway }),
     config,
   });
   if (!config.device.token) {

@@ -14,9 +14,10 @@ const { requireWorkbenchAccess } = require('./workbench');
 const { getLabelPrintQueue } = require('../services/labelPrintQueueRuntime');
 const { createSalesVoucherService } = require('../services/salesVoucherService');
 const { V1BitableGateway } = require('../services/v1BitableGateway');
+const { createVoucherPrintLogService } = require('../services/voucherPrintLogService');
 const { SALES_VOUCHER_PRINT } = require('../config/salesVoucherPrint');
 const { renderSalesVoucherPdf } = require('../services/salesVoucherArtifactService');
-const { logError } = require('../utils/logger');
+const { logError, logWarn } = require('../utils/logger');
 const { SECURITY } = require('../config/security');
 
 const createSalesVoucherPrintRouter = (options = {}) => {
@@ -41,6 +42,13 @@ const createSalesVoucherPrintRouter = (options = {}) => {
     if (!readerInstance) readerInstance = createSalesVoucherService({ gateway: options.gateway || new V1BitableGateway() });
     return readerInstance;
   };
+  let voucherPrintLog = options.voucherPrintLog || null;
+  const printLog = () => {
+    if (!voucherPrintLog) {
+      voucherPrintLog = createVoucherPrintLogService({ gateway: options.gateway || new V1BitableGateway() });
+    }
+    return voucherPrintLog;
+  };
   const queue = () => options.queue || getLabelPrintQueue(options.queueOptions || {});
 
   router.get('/orders', async (req, res) => {
@@ -60,6 +68,16 @@ const createSalesVoucherPrintRouter = (options = {}) => {
       const voucher = await reader().loadVoucher({ recordId: req.body?.recordId, orderNo: req.body?.orderNo });
       const result = await renderSalesVoucherPdf({ voucher, theme: 'digital' });
       const baseName = SALES_VOUCHER_PRINT.texts.title + '_' + voucher.orderNo;
+      // 2026-12-21：电子单据生成成功 → 「凭证打印」表记一行（媒介=电子，best-effort，不阻塞返回）。
+      void Promise.resolve()
+        .then(() => printLog().recordElectronic({
+          requestId: req.requestId || '',
+          salesEntryRecordId: voucher.recordId || req.body?.recordId || '',
+          operatorOpenId: req.workbenchUser?.open_id || '',
+        }))
+        .catch((error) => logWarn('voucher_print.request_log.dispatch_failed', {
+          job_id: req.requestId || '', error: error?.message || String(error),
+        }));
       return res.json({
         success: true,
         order_no: voucher.orderNo,

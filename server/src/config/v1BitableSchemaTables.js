@@ -750,6 +750,12 @@ const TABLES = {
         printedBy: '打印者',
       },
     },
+    // 2026-12-21：销售凭证打印（纸质队列 + 电子生成）请求留痕。独立新表，不复用标签打印。
+    voucherPrintLog: {
+      tableName: '凭证打印',
+      tableId: getEnv('FEISHU_V1_VOUCHER_PRINT_LOG_TABLE_ID'),
+      ...require('./voucherPrintLogTable').VOUCHER_PRINT_LOG_TABLE,
+    },
     liveInventory: {
       tableName: '实时库存',
       tableId: getEnv('FEISHU_V1_LIVE_INVENTORY_TABLE_ID'),

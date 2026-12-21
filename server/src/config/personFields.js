@@ -3,7 +3,7 @@
 /**
  * 人员字段统一配置（2026-11-24 业务负责人确认）。
  *
- * 只登记这 7 个字段；值只能是真实操作人的 open_id。
+ * 统一登记下表的全部人员字段；值只能是真实操作人的 open_id。
  * 历史数据不回填，配置只约束以后的新写入。
  *
  * mode:
@@ -12,7 +12,7 @@
  *
  * source 只作文档/调用方约束，不在此处远程查人：
  *   inventory_operator / sales_actor / after_sales_actor /
- *   purchase_actor / acceptance_actor / label_print_actor
+ *   purchase_actor / acceptance_actor / label_print_actor / voucher_print_actor
  */
 const PERSON_FIELDS = Object.freeze({
   inventoryLedger: Object.freeze({
@@ -21,6 +21,9 @@ const PERSON_FIELDS = Object.freeze({
   labelPrintRequest: Object.freeze({
     // 系统打印（验收/扫码/库存/销售录单）建记录时已写打印者；record_added 回填只补表单来源的空值。
     printedBy: Object.freeze({ field: 'printedBy', mode: 'set', source: 'label_print_actor', onlyWhenEmpty: true }),
+  }),
+  voucherPrintLog: Object.freeze({
+    printedBy: Object.freeze({ field: 'printedBy', mode: 'set', source: 'voucher_print_actor' }),
   }),
   salesEntry: Object.freeze({
     sender: Object.freeze({ field: 'sender', mode: 'set', source: 'sales_actor' }),
