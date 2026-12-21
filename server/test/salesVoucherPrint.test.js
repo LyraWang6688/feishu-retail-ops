@@ -328,4 +328,6 @@ test('SV9 电子单据分享文案：转发客户；微信 / 企业微信都可�
   assert.match(src, /生成电子销售凭证，转发给顾客/);
   assert.equal(src.includes('通过企业微信发送'), false, '按钮不再写死企业微信');
   assert.equal(src.includes('请选择企业微信并发送给顾客'), false);
+  assert.match(src, /shareImageToWeChat\(e\.previewUrl\)/, '转发客户复用飞书 H5 JSAPI 图片分享');
+  assert.equal(/\bnavigator\.share\s*\(/.test(src), false, '不再使用只带文字/不可靠的 Web Share 文件分享');
 });
