@@ -65,6 +65,13 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT, theme = 'pr
     text(metaVals[i], 26.2, base, 3.05, 'font-weight="600" font-variant-numeric="tabular-nums"');
     y += metaRowH;
   }
+  // 2026-12-21：有欠款时在「销售时间」下面紧跟一行「待收 ¥xx.xx」。
+  if (Number(voucher.dueAmount) > 0) {
+    const dueBase = y + 0.45 + (3.05 * 1.5 - 3.05) / 2 + 3.05 * 0.82;
+    text(T.duePrefix + money(voucher.dueAmount), x0, dueBase, 3.05, 'font-weight="700" fill="' + C.amount + '"');
+    y += metaRowH;
+  }
+
   y += 2.0;
   hline(y, 0.18, C.rule);
   y += 0.18;
@@ -131,16 +138,6 @@ function renderSalesVoucher({ voucher, config = SALES_VOUCHER_PRINT, theme = 'pr
     text(T.giftLabel, x0 + 2 + round2(labelW / 2), y + 4.25, 2.6, 'text-anchor="middle" font-weight="650" fill="' + C.giftLabelInk + '"');
     text(voucher.giftText, x0 + 2 + labelW + 1.5, y + 4.7, 3.2, 'font-weight="600"');
     y += 8.48;
-  }
-
-  // 2026-12-20：有欠款时把「待收 ¥xx.xx」单独印一行（只在本单有欠款时出现）。
-  if (Number(voucher.dueAmount) > 0) {
-    y += 3.6;
-    hline(y, 0.25, C.rule);
-    y += 0.25 + 2.4;
-    text(T.duePrefix + money(voucher.dueAmount), W / 2, y + 3.6, 4.3,
-      'text-anchor="middle" font-weight="700" fill="' + C.amount + '"');
-    y += 4.3 * 1.25;
   }
 
   // ── 页尾 ────────────────────────────────────────────────────────────────

@@ -220,4 +220,4 @@
 
 | # | 她的原话（逐字） | 日期（上海） | 状态 | owner | 判据（能真红） | 落点（文件:行 / PR） |
 | --- | --- | --- | --- | --- | --- | --- |
-| **R-54** | 「如果这笔有未付款的时候，需要把未付款给出来」＋确认文案「待收就行」 | **2026-12-20** | **在做** | Lead | 销售凭证 80mm 版面在 `dueAmount > 0` 时印出 `待收 ¥xx.xx`；`dueAmount = 0` 时完全不出现；print / digital 两种主题都一致；不改数据来源 | `server/src/services/salesVoucherArtifactService.js` · `server/test/salesVoucherPrint.test.js` · **本 PR 待开（未部署）** |
+| **R-54** | 「如果这笔有未付款的时候，需要把未付款给出来」＋确认文案「待收就行」 | **2026-12-20** | **在做** | Lead | 销售凭证 80mm 版面在 `dueAmount > 0` 时，在「销售时间」下面、「商品明细」之前印出 `待收 ¥xx.xx`；`dueAmount = 0` 时完全不出现；print / digital 两种主题都一致；不改数据来源 | `server/src/services/salesVoucherArtifactService.js` · `server/test/salesVoucherPrint.test.js` · **本 PR 待开（未部署）** |

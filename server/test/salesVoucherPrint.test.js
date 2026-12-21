@@ -135,10 +135,16 @@ test('SV3a 有欠款时印「待收 ¥xx.xx」；待收为 0 不印', () => {
   assert.equal(due.dueAmount, 268);
   const dueRendered = renderSalesVoucher({ voucher: due });
   const dueDigital = renderSalesVoucher({ voucher: due, theme: 'digital' });
-  assert.match(dueRendered.svg, />待收 ¥268\.00</, '有待收 268 时印出来');
+  const textsOf = (svg) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+  const dueTexts = textsOf(dueRendered.svg);
+  const dueIdx = dueTexts.indexOf('待收 ¥268.00');
+  assert.ok(dueIdx > 0, '有待收 268 时印出来');
+  assert.equal(dueTexts[dueIdx - 1], '2026-12-17 18:48:51', '待收紧跟在销售时间值下面');
+  assert.equal(dueTexts[dueIdx + 1], '商品明细', '待收在商品明细之前');
   assert.match(dueDigital.svg, />待收 ¥268\.00</, '电子凭证同样印');
-  assert.ok(dueRendered.pageInfo.heightMm > paidRendered.pageInfo.heightMm, '有欠款时页面按内容长高');
+  assert.ok(dueRendered.pageInfo.heightMm > paidRendered.pageInfo.heightMm, '多一行销售时间下的待收，页高增加');
   assert.equal((dueRendered.svg.match(/待收 ¥/g) || []).length, 1, '只出现一次');
+  assert.equal(/<text[^>]*text-anchor="end"[^>]*>待收/.test(dueRendered.svg), false, '不再放在右侧金额列');
 });
 
 test('SV3b 同一模板两种主题：print 黑白；digital 彩色 + 自己更紧的上下留白', () => {
