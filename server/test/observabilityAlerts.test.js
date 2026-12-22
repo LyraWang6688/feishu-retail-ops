@@ -137,12 +137,12 @@ test('app 接线：只有开关打开才挂监听器（源码哨兵）', () => {
   assert.match(logger, /监听器失败不许影响业务日志/, '监听器异常必须被隔离');
 });
 
-test('告警发送走统一通知服务（observability_alert 卡片）', async () => {
+test('告警发送走统一通知服务（observability_alert → 工作台站内通知）', async () => {
   const { createAlertNotifier } = require('../src/services/alertNotifier');
   const calls = [];
   const notifier = createAlertNotifier({
     notificationService: {
-      send: async (event, data) => { calls.push({ event, data }); return { ok: true, target: 'private', cardId: 'card_1', messageId: 'msg_1' }; },
+      send: async (event, data) => { calls.push({ event, data }); return { ok: true, target: 'inbox' }; },
     },
     logger: { logInfo: () => {}, logWarn: () => {} },
   });
