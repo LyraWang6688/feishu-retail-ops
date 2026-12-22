@@ -119,7 +119,7 @@ const createAsyncJobNotifier = ({
       warn('async_job.notify.disabled', { job_id: jobId, type });
       return { sent: false, reason: 'not_enabled' };
     }
-    // ③ 目标解析 / 发送统一由 notificationService 负责（private/group 两个固定目标）。
+    // ③ 这里只负责写工作台 inbox（2026-12-22 起没有 private/group 飞书发送目标）。
     const text = renderAsyncJobFailureMessage(job, config);
     addInbox(job, String(job.last_error || job.error || text).slice(0, 500));
     info('async_job.notify.inbox_only', { job_id: jobId, type });

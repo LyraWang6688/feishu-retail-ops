@@ -5,7 +5,7 @@
  *   · `OBSERVABILITY_ALERTS_ENABLED` 显式布尔，默认 `false` ⇒ 不挂监听器、不发任何消息；
  *   · 打开后由 `services/alertMonitor.js` 在内存窗口里判 3 条规则，命中即发飞书群；
  *   · 去重：同一条规则（同 key）`silentMinutes` 内只发一次，且每窗口最多 `maxPerWindow` 条。
- * 收发件人统一由 config/notifications.js 决定（observability_alert → private）。
+ * 收发件人统一由 config/notifications.js 决定（observability_alert → inbox（工作台站内通知））。
  */
 const { readFlag, readInt, readList, readString } = require('./envValue');
 
