@@ -126,6 +126,7 @@ test('确认单：金额更正原地改明细 + 主表总额', async () => {
   assert.ok(h.writes.some((write) => write.key === 'salesDetail' && write.id === 'detail_1' && String(write.values.actualAmount) === '150'));
   assert.ok(h.writes.some((write) => write.key === 'salesEntry' && write.id === 'sale_1' && write.values.totalAmount === 150));
   assert.ok(h.writes.some((write) => write.key === 'salesEntry' && write.id === 'sale_1' && write.values.gift === '袜子'));
+  assert.equal(h.writes.some((write) => write.key === 'salesDetail' && ('fulfillmentStatus' in (write.values || {}) || 'deliveredAt' in (write.values || {}))), false, '只改金额不动履约状态/交付日');
 });
 
 test('确认单：同 submitKey 重放不重复写；窗口按上海自然日计算', async () => {
@@ -185,6 +186,10 @@ test('确认单：43→42 尺码更正后复用 liveInventory 补刷，并带库
     { tableKey: 'inventoryLedger', recordId: 'ledger_1' },
     { tableKey: 'salesEntry', recordId: 'sale_1' },
   ]);
+  const sameTypeUpdate = h.writes.find((write) => write.key === 'salesDetail' && write.id === 'detail_1');
+  assert.ok(sameTypeUpdate);
+  assert.equal('fulfillmentStatus' in sameTypeUpdate.values, false, '同类型改码不写履约状态');
+  assert.equal('deliveredAt' in sameTypeUpdate.values, false, '同类型改码不写交付日');
 });
 
 test('确认单：补刷抛错只 warn，已成功的尺码更正不能判失败', async () => {
@@ -192,4 +197,77 @@ test('确认单：补刷抛错只 warn，已成功的尺码更正不能判失败
   await assert.doesNotReject(() => h.service.correct(sizeCorrectionPayload, { actor: { openId: 'ou_a' }, requestId: 'req-size-err' }));
   const stored = await h.service.store.get('sales_correction_' + require('node:crypto').createHash('sha256').update(sizeCorrectionPayload.submitKey).digest('hex').slice(0, 24));
   assert.equal(stored.status, 'completed');
+});
+
+const makeCrossTypeHarness = () => {
+  const h = makeHarness();
+  const DF = F.salesDetail.fields;
+  h.rows.salesDetail[0].fields[DF.size] = [{ record_ids: ['size_37'] }];
+  h.rows.salesDetail[0].fields[DF.fulfillmentStatus] = '未交付';
+  h.rows.salesDetail[0].fields[DF.deliveredAt] = null;
+  h.rows.behavior.push({ record_id: 'beh_pre', fields: { [F.behavior.fields.code]: 'SALE_PREPAID' } });
+  h.rows.salesDetail[0].fields[DF.tradeType] = [{ record_ids: ['beh_pre'] }];
+  h.service.inventory.sizeReferences.resolveLinkedCell = async (cell) => {
+    const id = (cell || [])[0]?.record_ids?.[0] || '';
+    return { size: Number(id.replace('size_', '')), recordId: id };
+  };
+  h.service.scanPageService = { lookup: async () => ({
+    number: '6266-55|黑色|女', rows: [{ size_text: '37', total: 0 }, { size_text: '39', total: 1 }],
+    columns: [], sizes_degraded: false,
+  }) };
+  const tradeCodes = [];
+  h.service.references.resolveSalesTradeType = async (code) => { tradeCodes.push(code); return { recordId: 'trade_' + code }; };
+  h.service.refreshLiveInventoryMirror = async () => {};
+  h.service.inventory.correctSaleDetailSize = async (input) => ({
+    inventory: 'row_swapped', ledger: 'created', ledgerRecordId: 'ledger_1', liveRecordIds: ['live_39'], input,
+  });
+  return { ...h, tradeCodes };
+};
+
+test('确认单：预定37→现货39时同步履约状态为已交付并写本次交付日', async () => {
+  const h = makeCrossTypeHarness();
+  const result = await h.service.correct({
+    submitKey: 'correction-key-cross-to-cash', salesEntryRecordId: 'sale_1',
+    details: [{ recordId: 'detail_1', size: '39', actualAmount: '180' }],
+    payments: [], gift: '', accessory: '', accessoryTotal: '0',
+  }, { actor: { openId: 'ou_a' }, requestId: 'req-cross-cash' });
+  assert.equal(result.ok, true);
+  assert.deepEqual(h.tradeCodes, ['SALE_CASH']);
+  const update = h.writes.find((write) => write.key === 'salesDetail' && write.id === 'detail_1');
+  assert.ok(update);
+  assert.equal(update.values.fulfillmentStatus, '已交付');
+  assert.equal(update.values.deliveredAt, NOW);
+  assert.equal(h.rows.salesDetail[0].fields[F.salesDetail.fields.fulfillmentStatus], '已交付');
+  assert.equal(h.rows.salesDetail[0].fields[F.salesDetail.fields.deliveredAt], NOW);
+  const sizeAudit = result.audit.details.find((item) => item.kind === 'size');
+  assert.equal(sizeAudit.from_fulfillment_status, '未交付');
+  assert.equal(sizeAudit.to_fulfillment_status, '已交付');
+  assert.equal(sizeAudit.from_delivered_at, null);
+  assert.equal(sizeAudit.to_delivered_at, NOW);
+});
+
+test('确认单：现货39→预定37时履约状态改未交付并清空交付日', async () => {
+  const h = makeCrossTypeHarness();
+  const DF = F.salesDetail.fields;
+  h.rows.salesDetail[0].fields[DF.size] = [{ record_ids: ['size_39'] }];
+  h.rows.salesDetail[0].fields[DF.fulfillmentStatus] = '已交付';
+  h.rows.salesDetail[0].fields[DF.deliveredAt] = 1234;
+  h.rows.behavior.push({ record_id: 'beh_cash', fields: { [F.behavior.fields.code]: 'SALE_CASH' } });
+  h.rows.salesDetail[0].fields[DF.tradeType] = [{ record_ids: ['beh_cash'] }];
+  const result = await h.service.correct({
+    submitKey: 'correction-key-cross-to-prepaid', salesEntryRecordId: 'sale_1',
+    details: [{ recordId: 'detail_1', size: '37', actualAmount: '180' }],
+    payments: [], gift: '', accessory: '', accessoryTotal: '0',
+  }, { actor: { openId: 'ou_a' }, requestId: 'req-cross-prepaid' });
+  assert.equal(result.ok, true);
+  assert.deepEqual(h.tradeCodes, ['SALE_PREPAID']);
+  const update = h.writes.find((write) => write.key === 'salesDetail' && write.id === 'detail_1');
+  assert.ok(update);
+  assert.equal(update.values.fulfillmentStatus, '未交付');
+  assert.equal(update.values.deliveredAt, null);
+  const sizeAudit = result.audit.details.find((item) => item.kind === 'size');
+  assert.equal(sizeAudit.from_fulfillment_status, '已交付');
+  assert.equal(sizeAudit.to_fulfillment_status, '未交付');
+  assert.equal(sizeAudit.from_delivered_at, 1234);
+  assert.equal(sizeAudit.to_delivered_at, null);
 });
