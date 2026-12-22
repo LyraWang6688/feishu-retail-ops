@@ -8,7 +8,7 @@ const WORKBENCH_NOTIFICATIONS = Object.freeze({
   // 花名册「角色」里出现这个名字 ⇒ 超级管理员（可看所有人的通知）。
   superAdminRoleName: '超级管理员',
   levels: Object.freeze({ info: '信息', warning: '提醒', error: '故障' }),
-  imageTitles: Object.freeze({ purchase: '采购申请', modify: '采购修改', purchaseReturn: '采购退货', modifiedNote: '已修改', acceptedNote: '已验收' }),
+  imageTitles: Object.freeze({ purchase: '采购申请', modify: '采购修改', purchaseReturn: '采购退货', modifiedNote: '已修改', acceptedNote: '已验收', acceptanceComplete: '验收完成' }),
   // 2026-12-17（业务负责人）：图片通知标题要带供应商 + 报货双数，如「采购申请 七匹狼吉祥鸟 6双」。
   // 一批只有一家供应商（业务负责人确认「不会有的」）；这里仍支持用顿号并列，纯属防御。
   imageTitleTemplate: '{title} {items}',
