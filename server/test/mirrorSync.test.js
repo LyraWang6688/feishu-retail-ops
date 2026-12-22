@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createMirrorStore } = require('../src/services/mirror/mirrorStore');
 const { createMirrorSync } = require('../src/services/mirror/sync');
-const { mirrorWriteThrough, mirrorRemove } = require('../src/services/mirror/writeThrough');
+const { mirrorWriteThrough, mirrorRemove, mirrorRefreshRecord } = require('../src/services/mirror/writeThrough');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mirror-sync-'));
@@ -94,4 +94,32 @@ test('AC-MIR-30 写后回写关联字段：字符串数组转成读形状（批�
   assert.deepEqual(row.fields['销售单号'], [{ record_ids: ['recEntry1'] }]);
   assert.ok(strictLinkedRecordIds(row.fields['销售单号']).includes('recEntry1'));
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('AC-MIR-31 mirrorRefreshRecord：record_id 必须传在 path，刷新成功并 upsert 镜像', async () => {
+  const prev = process.env.NODE_ENV;
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  store.upsert('product', { record_id: 'p1', fields: { 货号: '旧值' } });
+  let seen = null;
+  const gateway = {
+    mirror: store, schema: V1_BITABLE_SCHEMA, table: (key) => V1_BITABLE_SCHEMA.tables[key],
+    client: { bitable: { appTableRecord: { get: async (args) => {
+      seen = args;
+      if (!args?.path?.record_id) throw new Error('request miss record_id path argument');
+      return { data: { record: { record_id: 'p1', fields: { 货号: '新值' } } } };
+    } } } },
+  };
+  process.env.NODE_ENV = 'production';
+  try {
+    assert.equal(await mirrorRefreshRecord(gateway, 'product', 'p1'), true);
+    assert.equal(seen.path.record_id, 'p1');
+    assert.equal(seen.path.table_id, V1_BITABLE_SCHEMA.tables.product.tableId);
+    assert.equal(seen.params, undefined, 'record_id 不能再放 params（SDK 会拒绝）');
+    assert.equal(store.get('product', 'p1').fields['货号'], '新值');
+  } finally {
+    if (prev === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prev;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

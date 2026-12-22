@@ -94,9 +94,10 @@ const mirrorRefreshRecord = async (gateway, tableKey, recordId) => {
     const table = gateway.table(tableKey);
     if (!table?.tableId || !gateway.client?.bitable?.appTableRecord?.get) return false;
     // 直接用同一 client 读一条（不另建 gateway，避免测试替身打真网络）。
+    // ⚠️ record_id 必须在 path；放 params 会被 SDK 校验拒绝（request miss record_id path argument），
+    //    catch 吞成 false ⇒ 写后镜像刷新静默失败。
     const response = await gateway.client.bitable.appTableRecord.get({
-      path: { app_token: gateway.schema.appToken, table_id: table.tableId },
-      params: { record_id: id },
+      path: { app_token: gateway.schema.appToken, table_id: table.tableId, record_id: id },
     });
     const row = response?.data?.record;
     if (!row?.record_id) return false;
