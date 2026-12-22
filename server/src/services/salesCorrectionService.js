@@ -7,6 +7,7 @@
  *   · 只改原记录：销售主表 / 销售明细 / S交易明细 / 库存流水；
  *   · 实时库存按四象限：现货→现货对调一行、现货→预订补原码、预订→现货删新码、预订→预订不动；
  *   · 跨现货/预订时库存流水允许新增/删除一条；
+ *   · 跨现货/预订改码时履约状态随交易类型同步（现货=已交付、预定=未交付）并同步交付日；
  *   · 5 个上海自然日、写入成功、无售后；本人或管理员。
  *
  * 这里只做编排和业务校验；库存动作全部委托 InventoryService.correctSaleDetailSize。
@@ -28,6 +29,7 @@ const { syncUnpaidRow } = require('./unpaidRow');
 const { readConfigTable } = require('./mirror/configRead');
 const { saleSizeGroups } = require('../views/scanPageRealm');
 const { salesTradeTypeForStock } = require('../config/salesTradeTypePolicy');
+const { deliveryForTradeType } = require('../config/salesMovements');
 const { SALES_CORRECTION } = require('../config/salesCorrection');
 const { logInfo, logWarn } = require('../utils/logger');
 const { refreshLiveInventoryMirror } = require('./mirror/liveInventoryRefresh');
@@ -223,6 +225,7 @@ class SalesCorrectionService {
       const sizeChanged = String(nextSize) !== String(currentSize.size);
       if (!sizeChanged && String(nextAmount) === String(currentAmount)) continue;
       let nextTradeType = null;
+      let nextTradeTypeCode = '';
       let productRecordId = strictLinkedRecordIds(row.fields?.[detailFields.product])[0];
       let fromInStock = currentCode === 'SALE_CASH';
       let toInStock = false;
@@ -234,11 +237,14 @@ class SalesCorrectionService {
         if (!target) throw new Error(this.config.texts.sizeRequired);
         toInStock = groups.inStock.some((item) => String(item.size_text) === String(nextSize));
         const nextCode = salesTradeTypeForStock({ inStock: toInStock });
+        nextTradeTypeCode = nextCode;
         nextTradeType = await this.references.resolveSalesTradeType(nextCode);
       }
       changedDetails.push({
         row, currentSize, currentAmount, currentCode, nextSize, nextAmount, productRecordId,
-        fromInStock, toInStock, nextTradeType, sizeChanged,
+        fromInStock, toInStock, nextTradeType, nextTradeTypeCode, sizeChanged,
+        currentFulfillmentStatus: textValue(row.fields?.[detailFields.fulfillmentStatus]).trim(),
+        currentDeliveredAt: row.fields?.[detailFields.deliveredAt] ?? null,
       });
     }
 
@@ -309,6 +315,8 @@ class SalesCorrectionService {
     };
     try {
       for (const item of changedDetails) {
+        let fulfillmentPatch = {};
+        let fulfillmentAudit = {};
         if (String(item.nextSize) !== String(item.currentSize.size)) {
           const stock = await this.inventory.correctSaleDetailSize({
             salesDetailRecordId: item.row.record_id,
@@ -322,7 +330,22 @@ class SalesCorrectionService {
             correctionId: taskId,
             correlation: { request_id: requestId, sales_entry_record_id: salesEntryRecordId, task_id: taskId },
           });
-          audit.details.push({ record_id: item.row.record_id, kind: 'size', from: item.currentSize.size, to: item.nextSize, from_in_stock: item.fromInStock, to_in_stock: item.toInStock, stock });
+          // 履约状态归交易类型：跨类型改码时同步（同类型改码、只改金额不动履约状态）。
+          // 现货 = 已交付 + 本次更正时刻的交付日；预定 = 未交付 + 清空交付日。
+          if (item.nextTradeType && item.nextTradeTypeCode && item.nextTradeTypeCode !== item.currentCode) {
+            const nextFulfillmentStatus = deliveryForTradeType(item.nextTradeTypeCode);
+            if (nextFulfillmentStatus && nextFulfillmentStatus !== item.currentFulfillmentStatus) {
+              const nextDeliveredAt = nextFulfillmentStatus === deliveryForTradeType('SALE_CASH') ? this.now() : null;
+              fulfillmentPatch = { fulfillmentStatus: nextFulfillmentStatus, deliveredAt: nextDeliveredAt };
+              fulfillmentAudit = {
+                from_fulfillment_status: item.currentFulfillmentStatus,
+                to_fulfillment_status: nextFulfillmentStatus,
+                from_delivered_at: item.currentDeliveredAt,
+                to_delivered_at: nextDeliveredAt,
+              };
+            }
+          }
+          audit.details.push({ record_id: item.row.record_id, kind: 'size', from: item.currentSize.size, to: item.nextSize, from_in_stock: item.fromInStock, to_in_stock: item.toInStock, stock, ...fulfillmentAudit });
           if (Array.isArray(stock.liveRecordIds) && stock.liveRecordIds.length) {
             mirrorRefreshResults.push({ liveRecordIds: stock.liveRecordIds, productRecordId: item.productRecordId });
           }
@@ -334,6 +357,7 @@ class SalesCorrectionService {
           size: relation(nextSize.recordId),
           ...(item.sizeChanged && item.nextTradeType ? { tradeType: relation(item.nextTradeType.recordId) } : {}),
           ...(String(item.nextAmount) !== String(item.currentAmount) ? { actualAmount: item.nextAmount } : {}),
+          ...fulfillmentPatch,
         }, { correlation: { request_id: requestId } });
         audit.details.push({ record_id: item.row.record_id, kind: 'amount', from: item.currentAmount, to: item.nextAmount });
       }
