@@ -80,3 +80,38 @@ test('验收单追加通知：接收人改成本次验收人（openId + 姓名�
   assert.equal(appended.toOpenId, 'ou_acceptor');
   assert.equal(appended.toName, '邯美皮鞋2号');
 });
+
+test('验收单通知：原采购申请通知找不到时，新建「验收完成」通知并带验收单图', async () => {
+  const h = harness();
+  const notificationModule = require('../src/services/workbenchNotificationService');
+  const original = notificationModule.getSharedWorkbenchNotificationService;
+  let appended = null;
+  let upserted = null;
+  notificationModule.getSharedWorkbenchNotificationService = () => ({
+    appendBatchImage: (input) => { appended = input; return null; },
+    upsertBatchImages: (input) => { upserted = input; return { id: 1 }; },
+  });
+  const previousEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    await h.service.deliver({
+      batchNo: task.batch_no, batchRecordId: 'batch1', taskId: 'task1', task, supplierName: '信踏',
+      operatorOpenId: 'ou_acceptor', operatorName: '邯美皮鞋2号',
+    });
+  } finally {
+    notificationModule.getSharedWorkbenchNotificationService = original;
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+  }
+  assert.ok(appended, '先尝试追加到原采购申请通知');
+  assert.ok(upserted, 'appendBatchImage 返回 null 时必须兜底新建，不能再静默丢验收单');
+  assert.equal(upserted.batchNo, task.batch_no);
+  assert.equal(upserted.title, '验收完成');
+  assert.equal(upserted.text, task.batch_no);
+  assert.equal(upserted.note, '已验收');
+  assert.equal(upserted.images.length, 1);
+  assert.equal(upserted.images[0].name, '信踏-验收单.png');
+  assert.equal(upserted.images[0].buffer.toString(), 'png');
+  assert.equal(upserted.toOpenId, 'ou_acceptor');
+  assert.equal(upserted.toName, '邯美皮鞋2号');
+});

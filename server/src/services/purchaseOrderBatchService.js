@@ -573,8 +573,23 @@ class PurchaseOrderBatchService {
     if (!incoming.length) return { written: false, skipped: true, reason: 'no_documents' };
     const target = await this.locate({ batchNo, batchRecordId });
     if (!target) return { written: false, skipped: true, reason: 'no_batch_record' };
-    const record = await this.gateway.get('purchaseOrderBatch', target.record_id).catch(() => null);
-    if (!record) return { written: false, skipped: true, reason: 'no_batch_record' };
+    let record = null;
+    try {
+      record = await this.gateway.get('purchaseOrderBatch', target.record_id);
+    } catch (error) {
+      logWarn('purchase.batch.counterparty_document.read_failed', {
+        batch_no: batchNo, record_id: target.record_id, error: error.message,
+      });
+      // 不能把「飞书瞬时读不到」吞成「批次不存在」：原样抛出，保留 1254607 的 retry 判据，
+      // 让统一 async job 重试；否则验收成功而验收单静默丢失。
+      throw error;
+    }
+    if (!record) {
+      logWarn('purchase.batch.counterparty_document.no_record', {
+        batch_no: batchNo, record_id: target.record_id,
+      });
+      throw new Error('采购批次记录读不到（' + target.record_id + '）');
+    }
     const existing = attachmentTokens(record.fields?.[field]);
     const next = [...existing];
     for (const doc of incoming) {
@@ -586,6 +601,10 @@ class PurchaseOrderBatchService {
     await this.gateway.update('purchaseOrderBatch', target.record_id, {
       counterpartyDocument: next.map((token) => ({ file_token: token })),
     }, { correlation });
+    logInfo('purchase.batch.counterparty_document.written', {
+      batch_no: batchNo, record_id: target.record_id, added: next.length - existing.length,
+      document_count: next.length,
+    });
     return {
       written: true,
       record_id: target.record_id,

@@ -55,3 +55,42 @@ test('AC-DOC1 ⭐ 验收单追加进「对方单据」：保留已有附件、�
   assert.equal(repeat.skipped, true, '同一 file_token 重试 ⇒ 幂等跳过 ✓');
   assert.equal(writes.length, 1, '重试不重复写库 ✓');
 });
+
+test('AC-DOC2 ⭐ 读现有附件失败（1254607）必须原样抛出，不能伪装成 no_batch_record 静默跳过', async () => {
+  const error = Object.assign(new Error('Request failed with status code 400'), { code: 1254607 });
+  const writes = [];
+  const batch = { record_id: 'batch_err', fields: { 报货批次号: 'CGD-DOC-ERR', 对方单据: [] } };
+  const gateway = {
+    table,
+    listAll: async () => [batch],
+    get: async () => { throw error; },
+    update: async (...args) => { writes.push(args); },
+  };
+  const service = new PurchaseOrderBatchService({ gateway });
+  await assert.rejects(
+    () => service.writeCounterpartyDocument({
+      batchNo: 'CGD-DOC-ERR', documents: [{ fileToken: 'new_token', fileName: '验收单1.jpg' }],
+    }),
+    (err) => err === error && err.code === 1254607,
+  );
+  assert.equal(writes.length, 0, '读不到 existing 时不得继续 update（更不得假装成功）');
+});
+
+test('AC-DOC3 get 返回 null（批次读不到）也抛错，不再静默 skipped', async () => {
+  const writes = [];
+  const batch = { record_id: 'batch_null', fields: { 报货批次号: 'CGD-DOC-NULL', 对方单据: [] } };
+  const gateway = {
+    table,
+    listAll: async () => [batch],
+    get: async () => null,
+    update: async (...args) => { writes.push(args); },
+  };
+  const service = new PurchaseOrderBatchService({ gateway });
+  await assert.rejects(
+    () => service.writeCounterpartyDocument({
+      batchNo: 'CGD-DOC-NULL', documents: [{ fileToken: 'new_token', fileName: '验收单1.jpg' }],
+    }),
+    /采购批次记录读不到/,
+  );
+  assert.equal(writes.length, 0);
+});

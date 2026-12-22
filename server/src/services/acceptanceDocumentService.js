@@ -67,15 +67,30 @@ const createAcceptanceDocumentService = ({
         const { getSharedWorkbenchNotificationService } = require('./workbenchNotificationService');
         // eslint-disable-next-line global-require
         const { WORKBENCH_NOTIFICATIONS } = require('../config/workbenchNotifications');
-        getSharedWorkbenchNotificationService().appendBatchImage({
+        const inbox = getSharedWorkbenchNotificationService();
+        const documentName = String(written?.file_name || (supplierName + '-' + config.fileNameSuffix + '.png'));
+        const appended = inbox.appendBatchImage({
           batchNo: wantedNo,
-          name: String(written?.file_name || (supplierName + '-' + config.fileNameSuffix + '.png')),
+          name: documentName,
           buffer: png,
           note: WORKBENCH_NOTIFICATIONS.imageTitles.acceptedNote,
           // 谁验收的就发给谁：验收完成后这条通知从原录单人转给本次验收人。
           toOpenId: String(operatorOpenId || '').trim(),
           toName: String(operatorName || '').trim(),
         });
+        // 原来的采购申请通知可能已被手动清掉 / 不存在：不能静默丢掉验收单，新建一条验收完成通知。
+        if (!appended && typeof inbox.upsertBatchImages === 'function') {
+          const fallbackImages = [{ name: documentName, buffer: png }];
+          inbox.upsertBatchImages({
+            batchNo: wantedNo,
+            images: fallbackImages,
+            title: WORKBENCH_NOTIFICATIONS.imageTitles.acceptanceComplete,
+            text: wantedNo,
+            note: WORKBENCH_NOTIFICATIONS.imageTitles.acceptedNote,
+            toOpenId: String(operatorOpenId || '').trim(),
+            toName: String(operatorName || '').trim(),
+          });
+        }
       } catch (_) { /* 通知追加失败不影响验收单写入 */ }
     }
     if (attachmentError) {
