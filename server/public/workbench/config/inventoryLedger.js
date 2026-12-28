@@ -59,6 +59,11 @@ export const INVENTORY_LEDGER_PAGE = Object.freeze({
     categoryTitle: '品类',
     classTitle: '类别',
     supplierTitle: '供应商',
+    // 2026-12-28（业务负责人）：当季品类表 — 品类 | 合计 | 男/女（门盒 / 样品）。
+    categoryTotalTitle: '合计',
+    categoryStatesSeparator: ' / ',
+    categoryGenderHeader: '{name}（{states}）',
+    categoryGenderStates: '（{states}）',
     missingNote: '未分类：{parts}',
     missingCategory: '品类 {n} 双',
     missingClass: '类别 {n} 双',

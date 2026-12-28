@@ -79,10 +79,28 @@
 .ledger-bar i { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
 .ledger-bar-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ledger-bar-value small { margin-left: 4px; color: var(--text-muted); font-size: var(--font-size-xs); font-weight: 400; }
+/* 2026-12-28（业务负责人）：当季品类块改表格（品类 → 男/女 → 门盒/样品）。 */
+.ledger-category-block { grid-column: 1 / -1; }
+.ledger-category-table-wrap { overflow-x: auto; }
+.ledger-category-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
+.ledger-category-table th, .ledger-category-table td { padding: 6px 8px; text-align: right; white-space: nowrap; border-top: 1px solid var(--border); }
+.ledger-category-table thead th { border-top: 0; color: var(--text-muted); font-size: var(--font-size-xs); font-weight: 500; }
+.ledger-category-table tbody th { text-align: left; color: var(--text-secondary); font-weight: 500; }
+.ledger-category-table thead th:first-child { text-align: left; }
+.ledger-category-table td { font-variant-numeric: tabular-nums; }
+.ledger-category-total b { font-weight: 600; }
+.ledger-category-total small { display: block; color: var(--text-muted); font-size: var(--font-size-xs); font-weight: 400; }
+.ledger-gender-cell small { font-size: inherit; font-weight: 400; }
+@media (max-width: 480px) {
+  .ledger-category-table { font-size: var(--font-size-xs); }
+  .ledger-category-table th, .ledger-category-table td { padding: 6px 1px; }
+  .ledger-category-table thead th { white-space: normal; line-height: 1.25; word-break: keep-all; }
+  .ledger-gender-cell small { display: block; color: var(--text-muted); }
+}
 .ledger-footnote { margin: 0; color: var(--text-muted); font-size: var(--font-size-xs); line-height: 1.5; }
 @media (min-width: 700px) {
   .ledger-change-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ledger-structure { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ledger-structure { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* 2026-12-10：分析 tab「实时库存」卡（快照单独成页，无日期栏）。 */
 .ledger-page-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); margin:0 0 var(--space-2); }

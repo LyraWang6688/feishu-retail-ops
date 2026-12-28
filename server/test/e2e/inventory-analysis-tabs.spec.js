@@ -32,7 +32,28 @@ const OVERVIEW = {
       pairs: 4,
       styles: 2,
       states: [{ key: 'doorbox', label: '门盒', pairs: 3 }, { key: 'sample', label: '样品', pairs: 1 }],
-      by_category: [{ name: '单鞋', pairs: 3, styles: 1, share: 0.75 }, { name: '棉鞋', pairs: 1, styles: 1, share: 0.25 }],
+      by_category: [
+        {
+          name: '单鞋',
+          pairs: 3,
+          styles: 1,
+          share: 0.75,
+          genders: [
+            { name: '男', pairs: 2, states: [{ key: 'doorbox', label: '门盒', pairs: 1 }, { key: 'sample', label: '样品', pairs: 1 }] },
+            { name: '女', pairs: 1, states: [{ key: 'doorbox', label: '门盒', pairs: 1 }, { key: 'sample', label: '样品', pairs: 0 }] },
+          ],
+        },
+        {
+          name: '棉鞋',
+          pairs: 1,
+          styles: 1,
+          share: 0.25,
+          genders: [
+            { name: '男', pairs: 0, states: [{ key: 'doorbox', label: '门盒', pairs: 0 }, { key: 'sample', label: '样品', pairs: 0 }] },
+            { name: '女', pairs: 1, states: [{ key: 'doorbox', label: '门盒', pairs: 1 }, { key: 'sample', label: '样品', pairs: 0 }] },
+          ],
+        },
+      ],
       by_class: [{ name: '男', pairs: 3, styles: 2, share: 0.75 }, { name: '女', pairs: 1, styles: 1, share: 0.25 }],
       by_supplier: [{ name: '信踏', pairs: 4, styles: 2, share: 1 }],
     },
@@ -128,6 +149,15 @@ test('库存分析：只剩库存变动 + 库存流水；实时库存单独一�
   await expect(snapshot).toContainText('门盒');
   await expect(snapshot).toContainText('单鞋');
   await expect(snapshot).toContainText('信踏');
+  // 2026-12-28（业务负责人）：当季品类块改表格 — 品类 → 男/女 → 门盒/样品，合计保留双数/占比/款数。
+  const categoryTable = snapshot.locator('[data-category-table]');
+  await expect(categoryTable).toBeVisible();
+  await expect(categoryTable).toContainText('合计');
+  await expect(categoryTable).toContainText('男（门盒 / 样品）');
+  await expect(categoryTable).toContainText('女（门盒 / 样品）');
+  await expect(categoryTable).toContainText('3 双');
+  await expect(categoryTable).toContainText('75% · 1 款');
+  await expect(categoryTable).toContainText('2（1 / 1）');
   // 2026-12-10（业务负责人）：这行提示已删；刷新和标题同字号。
   await expect(page.getByText('实时快照，不受上方日期影响')).toHaveCount(0);
   await expect(page.locator('[data-snapshot-refresh]')).toHaveClass(/ledger-refresh-text/);

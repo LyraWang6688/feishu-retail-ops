@@ -124,6 +124,30 @@ test('库存现状：季节/状态/品类/类别/供应商口径', async () => {
     [['单鞋', 2, 1], ['棉鞋', 1, 1]],
   );
   assert.equal(snapshot.current.by_category[0].share, 0.667);
+  // 2026-12-28：当季品类 → 性别（类别）→ 门盒/样品（空状态归门盒）。
+  const categoryByName = new Map(snapshot.current.by_category.map((row) => [row.name, row]));
+  assert.deepEqual(
+    categoryByName.get('单鞋').genders.map((gender) => [
+      gender.name,
+      gender.pairs,
+      gender.states.map((state) => [state.key, state.label, state.pairs]),
+    ]),
+    [
+      ['男', 2, [['doorbox', '门盒', 1], ['sample', '样品', 1]]],
+      ['女', 0, [['doorbox', '门盒', 0], ['sample', '样品', 0]]],
+    ],
+  );
+  assert.deepEqual(
+    categoryByName.get('棉鞋').genders.map((gender) => [
+      gender.name,
+      gender.pairs,
+      gender.states.map((state) => [state.key, state.pairs]),
+    ]),
+    [
+      ['男', 0, [['doorbox', 0], ['sample', 0]]],
+      ['女', 1, [['doorbox', 1], ['sample', 0]]],
+    ],
+  );
   assert.deepEqual(
     snapshot.current.by_class.map((row) => [row.name, row.pairs]),
     [['男', 2], ['女', 1]],
@@ -134,6 +158,45 @@ test('库存现状：季节/状态/品类/类别/供应商口径', async () => {
   );
   assert.equal(snapshot.missing.supplier_pairs, 1);
   assert.equal(snapshot.missing.category_pairs, 0);
+});
+
+test('品类下钻：缺品类/缺类别归未分类，配置外状态单列其他状态', async () => {
+  const live = [
+    liveRow({ product: 'p9', season: true, state: '仓库', category: '' }),
+    liveRow({ product: 'p10', season: true, state: '样品', category: '单鞋' }),
+  ];
+  const products = [
+    { record_id: 'p9', fields: {} },
+    productRow('p10', '', ''),
+  ];
+  const service = serviceFor(gatewayFor({ live, products, suppliers: [], behaviors: [], ledger: [] }));
+  const { snapshot } = await service.getOverview({ from: '2026-11-25', to: '2026-11-25' });
+
+  const rows = new Map(snapshot.current.by_category.map((row) => [row.name, row]));
+  assert.deepEqual(
+    rows.get('未分类').genders.map((gender) => [
+      gender.name,
+      gender.pairs,
+      gender.states.map((state) => [state.key, state.label, state.pairs]),
+    ]),
+    [[
+      '未分类',
+      1,
+      [
+        ['doorbox', '门盒', 0],
+        ['sample', '样品', 0],
+        ['other', '其他状态', 1],
+      ],
+    ]],
+  );
+  assert.deepEqual(
+    rows.get('单鞋').genders.map((gender) => [
+      gender.name,
+      gender.pairs,
+      gender.states.map((state) => [state.key, state.pairs]),
+    ]),
+    [['未分类', 1, [['doorbox', 0], ['sample', 1], ['other', 0]]]],
+  );
 });
 
 test('库存变动：增加=入库 / 减少=出库；状态调整记双数（=笔数），不进进出', async () => {

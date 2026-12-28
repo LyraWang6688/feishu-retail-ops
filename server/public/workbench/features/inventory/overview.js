@@ -82,6 +82,48 @@ const structureBlock = (title, rows) => '<div class="ledger-structure-block">'
   + (Array.isArray(rows) && rows.length ? barRows(rows) : '<p class="ledger-empty-inline">—</p>')
   + '</div>';
 
+// 2026-12-28（业务负责人）：当季品类块改表格 — 品类 | 合计(双数·占比·款数) | 男/女（门盒 / 样品）。
+//   性别列与状态标签都来自接口（性别=类别维度，状态=所属状态分桶），前端不另写一份口径。
+const categoryTableHtml = (rows, states) => {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) return '<p class="ledger-empty-inline">—</p>';
+  const genders = Array.isArray(list[0] && list[0].genders) ? list[0].genders : [];
+  const stateLabels = (Array.isArray(states) && states.length
+    ? states.map((state) => state.label)
+    : (genders[0] && Array.isArray(genders[0].states) ? genders[0].states.map((state) => state.label) : []))
+    .join(T.categoryStatesSeparator);
+  const head = '<tr><th scope="col">' + escapeHtml(T.categoryTitle) + '</th>'
+    + '<th scope="col">' + escapeHtml(T.categoryTotalTitle) + '</th>'
+    + genders.map((gender) => '<th scope="col">'
+      + escapeHtml(fill(T.categoryGenderHeader, { name: gender.name, states: stateLabels })) + '</th>').join('')
+    + '</tr>';
+  const body = list.map((row) => {
+    const rowGenders = Array.isArray(row.genders) ? row.genders : [];
+    const cells = genders.map((gender, index) => {
+      const current = rowGenders[index] || { pairs: 0, states: [] };
+      const pairs = Number(current.pairs || 0);
+      const stateText = (Array.isArray(current.states) ? current.states : [])
+        .map((state) => num(state.pairs)).join(T.categoryStatesSeparator);
+      return '<td class="ledger-gender-cell"><b>' + num(pairs) + '</b>'
+        + (pairs ? '<small>' + escapeHtml(fill(T.categoryGenderStates, { states: stateText })) + '</small>' : '')
+        + '</td>';
+    }).join('');
+    return '<tr>'
+      + '<th scope="row">' + escapeHtml(row.name) + '</th>'
+      + '<td class="ledger-category-total"><b>' + escapeHtml(pairsText(row.pairs)) + '</b>'
+      + '<small>' + pct(row.share) + ' · ' + escapeHtml(stylesText(row.styles)) + '</small></td>'
+      + cells
+      + '</tr>';
+  }).join('');
+  return '<div class="ledger-category-table-wrap"><table class="ledger-category-table" data-category-table>'
+    + '<thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+};
+
+const categoryBlock = (title, rows, states) => '<div class="ledger-structure-block ledger-category-block">'
+  + '<h3>' + escapeHtml(title) + '</h3>'
+  + categoryTableHtml(rows, states)
+  + '</div>';
+
 const seasonCard = (season = {}) => '<div class="ledger-season-card" data-season="' + escapeHtml(season.key || '') + '">'
   + '<span>' + escapeHtml(season.label || '') + '</span>'
   + '<b>' + num(season.pairs) + '</b>'
@@ -114,7 +156,7 @@ const snapshotHtml = (snapshot = {}, options = {}) => {
     + '<div class="ledger-season-cards">' + seasonCard(seasons.current) + seasonCard(seasons.off) + '</div>'
     + '<div class="ledger-state-row">' + states.map((state) => stateCard(state, Number(current.pairs || 0))).join('') + '</div>'
     + '<div class="ledger-structure">'
-    + structureBlock(currentLabel + T.categoryTitle, current.by_category)
+    + categoryBlock(currentLabel + T.categoryTitle, current.by_category, states)
     + structureBlock(currentLabel + T.classTitle, current.by_class)
     + structureBlock(currentLabel + T.supplierTitle, current.by_supplier)
     + '</div>'
