@@ -136,6 +136,17 @@ const createInventoryAnalysisService = ({ gateway, now = () => new Date() } = {}
     let otherStatePairs = 0;
     const dims = { category: new Map(), classType: new Map(), supplier: new Map() };
     const missing = { category_pairs: 0, classType_pairs: 0, supplier_pairs: 0 };
+    // 2026-12-28（业务负责人）：当季品类块下钻 — 品类 → 性别（类别）→ 门盒/样品。
+    //   仍只统计当季；性别取「货品信息.类别」（与 by_class 同一口径），
+    //   状态沿用 INVENTORY_ANALYSIS.stateBuckets（配置外状态单列「其他状态」）。
+    const categoryGenders = new Map();
+    const addCategoryGender = (categoryLabel, genderLabel, bucketKey) => {
+      if (!categoryGenders.has(categoryLabel)) categoryGenders.set(categoryLabel, new Map());
+      const genders = categoryGenders.get(categoryLabel);
+      if (!genders.has(genderLabel)) genders.set(genderLabel, new Map());
+      const buckets = genders.get(genderLabel);
+      buckets.set(bucketKey, (buckets.get(bucketKey) || 0) + 1);
+    };
 
     const addDimension = (key, rawName, productId) => {
       const name = String(rawName || '').trim();
@@ -168,7 +179,11 @@ const createInventoryAnalysisService = ({ gateway, now = () => new Date() } = {}
       else otherStatePairs += 1;
 
       const product = productIndex.get(productId) || null;
-      addDimension('category', textValue(fields[categoryField]), productId);
+      const rawCategory = textValue(fields[categoryField]);
+      const categoryLabel = rawCategory.trim() || INVENTORY_ANALYSIS.unknownLabel;
+      const genderLabel = String(product ? product.classType : '').trim() || INVENTORY_ANALYSIS.unknownLabel;
+      addCategoryGender(categoryLabel, genderLabel, bucket ? bucket.key : 'other');
+      addDimension('category', rawCategory, productId);
       addDimension('classType', product ? product.classType : '', productId);
       addDimension('supplier', product ? product.supplier : '', productId);
     }
@@ -193,6 +208,30 @@ const createInventoryAnalysisService = ({ gateway, now = () => new Date() } = {}
       states.push({ key: 'other', label: INVENTORY_ANALYSIS.otherStateLabel, pairs: otherStatePairs });
     }
 
+    const byClass = rowsOf(dims.classType);
+    // 列顺序与「类别」块一致（双数从多到少）；每个品类都给齐全部性别列，0 也保留。
+    const genderNames = byClass.map((row) => row.name);
+    const stateColumns = states.map((state) => ({ key: state.key, label: state.label }));
+    const categoryRows = rowsOf(dims.category).map((row) => {
+      const genders = categoryGenders.get(row.name) || new Map();
+      return {
+        ...row,
+        genders: genderNames.map((genderName) => {
+          const buckets = genders.get(genderName) || new Map();
+          const genderStates = stateColumns.map((column) => ({
+            key: column.key,
+            label: column.label,
+            pairs: buckets.get(column.key) || 0,
+          }));
+          return {
+            name: genderName,
+            pairs: genderStates.reduce((sum, item) => sum + Number(item.pairs || 0), 0),
+            states: genderStates,
+          };
+        }),
+      };
+    });
+
     return {
       total: { pairs: totalPairs, styles: totalStyles.size },
       seasons: {
@@ -213,8 +252,8 @@ const createInventoryAnalysisService = ({ gateway, now = () => new Date() } = {}
         pairs: currentPairs,
         styles: currentStyles.size,
         states,
-        by_category: rowsOf(dims.category),
-        by_class: rowsOf(dims.classType),
+        by_category: categoryRows,
+        by_class: byClass,
         by_supplier: rowsOf(dims.supplier),
       },
       missing: {
