@@ -78,7 +78,7 @@ const build = ({
   records = [], methods = [methodRow('m1', '抖音代金券（89.9）', 'v1')],
   vouchers = [voucherRow('v1', '核销日+5个自然日')],
   config: cfg = config(), bills = {}, withdraws = {}, billFail = false,
-  settleImpl, now = shanghai(2026, 11, 6, 14),
+  settleImpl, now = shanghai(2026, 11, 6, 14), failLists = new Set(), logs = [],
 } = {}) => {
   const settled = [];
   const billCalls = [];
@@ -92,7 +92,10 @@ const build = ({
   const rows = { paymentRecord: records, paymentMethod: methods, groupBuyVoucher: vouchers };
   const gateway = {
     table: (key) => tables[key],
-    listAll: async (key) => rows[key] || [],
+    listAll: async (key) => {
+      if (failLists.has(key)) throw Object.assign(new Error('Request failed with status code 429'), { code: 99991403 });
+      return rows[key] || [];
+    },
   };
   const payments = {
     settlePlatformReceipt: async (id, at, options) => {
@@ -114,9 +117,10 @@ const build = ({
   };
   const service = createVoucherSettlementService({
     gateway, payments, laike, config: cfg, now: () => now,
+    logger: { logInfo: (...args) => logs.push(args), logWarn: (...args) => logs.push(args) },
     notifications: { send: async (event, data) => { inbox.push({ event, data }); return { ok: true, target: 'inbox' }; } },
   });
-  return { service, settled, billCalls, withdrawCalls, inbox };
+  return { service, settled, billCalls, withdrawCalls, inbox, logs };
 };
 
 const billOf = (...entries) => ({
@@ -370,4 +374,48 @@ test('AC-VS18 ⭐ 规则文本解析', () => {
   assert.equal(parseSettleDays('T+3'), 3);
   assert.equal(parseSettleDays(''), null);
   assert.equal(parseSettleDays('随便写'), null);
+});
+
+test('AC-VS24 ⭐ 读券表失败（429）⇒ 本轮跳过，不结算、不发「未配置结算规则」；下一轮恢复后照常结清', async () => {
+  const created = shanghai(2026, 11, 1, 12);
+  const failLists = new Set(['groupBuyVoucher']);
+  const { service, settled, inbox, logs } = build({
+    records: [payment('rec_1', { createdAt: created })],
+    bills: { '2026-11-01': billOf({ sku: 'sku-v1', goods: 8540 }) },
+    withdraws: { '2026-11-06': withdrawOf(8540) },
+    failLists,
+  });
+  const first = await service.run();
+  assert.equal(first.ok, false);
+  assert.equal(first.skipped, 'rules_unreadable');
+  assert.equal(first.ruleMissingCount, undefined, '读失败不产出「未配置结算规则」');
+  assert.equal(settled.length, 0, '本轮不结算');
+  assert.equal(inbox.length, 0, '本轮不发任何消息通知（包括误报）');
+  assert.ok(logs.some(([event]) => event === 'voucher.settlement.vouchers_unreadable'));
+  assert.ok(logs.some(([event, fields]) => event === 'voucher.settlement.skipped' && fields.reason === 'rules_unreadable'));
+  assert.ok(!logs.some(([event]) => event === 'voucher.settlement.done'));
+
+  failLists.delete('groupBuyVoucher');
+  const second = await service.run();
+  assert.equal(second.ok, true);
+  assert.equal(second.settledCount, 1, '下一轮读表恢复后照常结清');
+  assert.equal(settled.length, 1);
+  assert.equal(inbox.length, 1);
+  assert.match(inbox[0].data.text, /1 笔 · ¥85.40/);
+});
+
+test('AC-VS25 ⭐ 读支付方式表失败同样跳过，不误报「未配置结算规则」', async () => {
+  const created = shanghai(2026, 11, 1, 12);
+  const { service, settled, inbox, logs } = build({
+    records: [payment('rec_1', { createdAt: created })],
+    bills: { '2026-11-01': billOf({ sku: 'sku-v1', goods: 8540 }) },
+    withdraws: { '2026-11-06': withdrawOf(8540) },
+    failLists: new Set(['paymentMethod']),
+  });
+  const out = await service.run();
+  assert.equal(out.ok, false);
+  assert.equal(out.skipped, 'rules_unreadable');
+  assert.equal(settled.length, 0);
+  assert.equal(inbox.length, 0);
+  assert.ok(logs.some(([event]) => event === 'voucher.settlement.methods_unreadable'));
 });

@@ -54,6 +54,9 @@ const createSettlementRuleLoader = ({ gateway, logger }) => async () => {
     }
   } catch (error) {
     logger.logWarn('voucher.settlement.vouchers_unreadable', { error: String(error?.message || error).slice(0, 200) });
+    // 2026-12-28：读失败 ≠ 规则没配置。不能让调用方拿到空规则表继续判「未配置结算规则」；
+    //   抛出由结算服务跳过本轮（下一轮自动重试）。
+    throw new Error('voucher settlement rules unreadable: groupBuyVoucher');
   }
   const voucherIdByMethod = new Map();
   try {
@@ -68,6 +71,8 @@ const createSettlementRuleLoader = ({ gateway, logger }) => async () => {
     }
   } catch (error) {
     logger.logWarn('voucher.settlement.methods_unreadable', { error: String(error?.message || error).slice(0, 200) });
+    // 2026-12-28：同 vouchers_unreadable —— 读失败本轮跳过，不当作「未配置结算规则」。
+    throw new Error('voucher settlement rules unreadable: paymentMethod');
   }
   return { daysByVoucherId, skuByVoucherId, voucherIdByMethod };
 };
