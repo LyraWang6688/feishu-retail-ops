@@ -690,7 +690,7 @@
 | `voucher.settlement.page_limit_reached` | 1 | src/services/voucherSettlementPaging.js |
 | `voucher.settlement.pagination_unknown` | 1 | src/services/voucherSettlementPaging.js |
 | `voucher.settlement.platform_query_failed` | 1 | src/services/voucherSettlementService.js |
-| `voucher.settlement.skipped` | 1 | src/services/voucherSettlementService.js |
+| `voucher.settlement.skipped` | 2 | src/services/voucherSettlementService.js |
 | `voucher.settlement.started` | 1 | src/app.js |
 | `voucher.settlement.tick` | 1 | src/app.js |
 | `voucher.settlement.tick_failed` | 1 | src/app.js |
