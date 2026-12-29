@@ -281,7 +281,7 @@ export const DOMAIN_TABS = [
         label: '营销',
         kind: 'links',
         cards: [
-          { icon: '🎙️', title: '直播助手', href: LIVE_ASSISTANT_OPEN_PATH },
+          { icon: '🎙️', title: '评论助手', href: LIVE_ASSISTANT_OPEN_PATH },
         ],
       },
     ],

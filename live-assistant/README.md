@@ -8,7 +8,7 @@
 
 - 独立 PM2 进程 `live-assistant`，配置见 [`ecosystem.config.cjs`](ecosystem.config.cjs)（不写进 `server/ecosystem.config.js`）。
 - 监听 `127.0.0.1:8789`，由 Nginx `https://api.bamamei.online/live/` 反代（片段：[`server/ops/nginx/allowlist-api.conf`](../server/ops/nginx/allowlist-api.conf)）。
-- 工作台入口：一级 tab「营销」→ 卡片「直播助手」→ `GET /api/workbench/live-assistant/open`（工作台飞书登录闸门）→ 302 到提示页。
+- 工作台入口：一级 tab「营销」→ 卡片「评论助手」→ `GET /api/workbench/live-assistant/open`（工作台飞书登录闸门）→ 302 到提示页。
 - 提示页地址与 token 只在服务器 `.env`（`LIVE_ASSISTANT_HINT_URL`、`LIVE_VIEW_TOKEN`），**不进前端静态配置**。
 
 ## 目录
