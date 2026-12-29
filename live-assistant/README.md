@@ -76,6 +76,26 @@ node scripts/replay-offline.cjs
 - 商品库没有的款式词（如马丁靴 / 皮鞋 / 板鞋 / 羊毛靴 / 长筒靴）直接说没有对应货品，请主播确认，不硬凑；没有具体选货条件（如「主播好」）也不乱推。
 - 离线回放（12/26 建档案、回放 12/27–12/28 共 107 条有 secUid 的观众评论）：有候选 23 条/69 个候选，无具体条件 72 条，款式/标签库缺失 12 条；价格/库存/类别/尺码/预算硬约束违反 **0**。认人方面前一天见过的只有 1 条，说明跨天重合度低、档案冷启动。详见 [`docs/offline-replay-report.md`](docs/offline-replay-report.md)。
 
+## 服务器端常驻 EOS 中控台（eos-collector，可选）
+
+让采集器 1.3.1 跑在**服务器的无头 Chromium** 里，Mac 可以关机；代码：
+
+- `eos-browser/bridge.cjs`：用 Playwright 启动持久化浏览器（profile 在 `data/eos-profile`），打开 `https://eos.douyin.com/livesite/live/current`，在任何页面脚本之前注入 `data/eos-collector.v1.3.1.user.js`（1.3.1 采集脚本，含 `LIVE_INGEST_TOKEN`，只存服务器、权限 600、不入 git）。
+- `ecosystem.eos.config.cjs`：独立 PM2 进程 `eos-collector`（与 `live-assistant`、零售后端互不影响）。
+- 状态写到 `data/eos-bridge-status.json`（`state`: `idle` 未开播 / `live` 直播中 / `needs_login` 登录失效，带 `version`/`badge`/`push`）。未开播时每 20 秒刷新页面，等待开播自动进入直播中控台；直播中不刷新页面；检测到登录失效只记状态，不自动登录。
+- **首次登录必须人工扫码 + 身份验证（短信/刷脸）**，登录态保存在服务器 `data/eos-profile`；过期需重新扫码。不要在另一台电脑登录同一个 EOS 中控台，避免互踢。
+
+启动（登录态准备好之后）：
+
+```bash
+cd /opt/box2bitable/live-assistant
+pm2 start ecosystem.eos.config.cjs    # 进程名 eos-collector
+pm2 save
+cat data/eos-bridge-status.json        # 看 state/version/badge
+```
+
+可选环境变量：`PLAYWRIGHT_MODULE`（默认 `/opt/box2bitable/server/node_modules/@playwright/test`）、`EOS_CHROME`（Chromium 可执行文件）、`EOS_PROFILE`、`EOS_COLLECTOR`。
+
 ## 服务器启动/更新（需业务负责人当次明确批准后才执行）
 
 ```bash
