@@ -332,7 +332,8 @@
   }
 
   function refreshSnapshotInfo() {
-    fetch('/health', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+    // 相对路径：页面挂在 /live/ 下（Nginx 反代），请求必须落在 /live/ 下，不能从根 /api/ 走零售后端。
+    fetch('health', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
       if (data && data.snapshot) {
         snapEl.textContent = '商品快照 ' + data.snapshot.count + ' 条 · 更新 ' + fmtTime(data.snapshot.updatedAt);
       }
@@ -372,7 +373,7 @@
   function refresh() {
     if (refreshing) return;
     refreshing = true;
-    fetch('/api/hints?token=' + encodeURIComponent(token) + '&limit=30', {
+    fetch('api/hints?token=' + encodeURIComponent(token) + '&limit=30', {
       cache: 'no-store',
       headers: { 'X-Live-View-Token': token }
     }).then(function (r) {
@@ -395,7 +396,7 @@
   function connectSse() {
     if (!window.EventSource) return;
     var es;
-    try { es = new EventSource('/api/stream?token=' + encodeURIComponent(token)); } catch (e) { return; }
+    try { es = new EventSource('api/stream?token=' + encodeURIComponent(token)); } catch (e) { return; }
     var failures = 0;
     es.onopen = function () { failures = 0; markOk(); };
     es.onerror = function () {
