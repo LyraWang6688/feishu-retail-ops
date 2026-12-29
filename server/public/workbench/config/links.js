@@ -78,6 +78,13 @@ export const LABEL_GROUP_FORM_URL =
  * ⚠️ **URL 字面量只在本文件出现一次** —— `config/domains.js` / `features/domains/**` 里
  *    **不许再写 `feishu.cn`**。
  */
+/**
+ * 营销 · 直播助手入口（2026-12-29 业务负责人）。
+ * 只登记工作台自己的跳转端点（相对路径）；提示页地址与访问 token 由服务器 .env
+ * 的 LIVE_ASSISTANT_HINT_URL 提供、经飞书登录后 302 跳转 —— **token 不进前端静态配置**。
+ */
+export const LIVE_ASSISTANT_OPEN_PATH = '/api/workbench/live-assistant/open';
+
 export const FEISHU_APPLINK_WEB_URL_OPEN = 'https://applink.feishu.cn/client/web_url/open';
 
 /**

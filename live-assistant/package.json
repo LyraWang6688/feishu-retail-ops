@@ -1,0 +1,15 @@
+{
+  "name": "live-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "抖音直播私密提示助手：本地只读快照 + 实时评论提示（不自动发公屏）",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "replay": "node scripts/replay-offline.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

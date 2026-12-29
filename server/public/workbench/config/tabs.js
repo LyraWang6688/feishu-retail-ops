@@ -27,5 +27,7 @@ export const MAIN_TABS = [
   { module: 'purchase', label: '供应' },
   { module: 'inventory', label: '库存' },
   { module: 'analysis', label: '分析' },
+  // ⭐ 2026-12-29（业务负责人）：「营销」与销售/供应/库存/分析/配置同级，位于分析与配置之间。
+  { module: 'marketing', label: '营销' },
   { module: 'product', label: '配置' },
 ];
