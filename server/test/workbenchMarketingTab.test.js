@@ -1,7 +1,7 @@
 'use strict';
 /**
  * 2026-12-29（业务负责人）：工作台新增一级 tab「营销」（分析与配置之间），
- * 里面一张「直播助手」卡片 → 经工作台既有飞书登录闸门 302 到独立 live-assistant 提示页。
+ * 里面一张「评论助手」卡片 → 经工作台既有飞书登录闸门 302 到独立 live-assistant 提示页。
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -21,11 +21,11 @@ test('营销一级 tab：位于分析之后、配置之前，并在 main.js 注�
   assert.ok(read('public/workbench/main.js').includes("['marketing', createDomainModule('marketing')]"), 'main.js 必须注册 marketing 领域模块');
 });
 
-test('营销页只配置一张「直播助手」卡片，href 来自 links.js 且前端不含 token', () => {
+test('营销页只配置一张「评论助手」卡片，href 来自 links.js 且前端不含 token', () => {
   const domains = read('public/workbench/config/domains.js');
   const start = domains.indexOf("id: 'marketing'");
   assert.ok(start > 0, 'domains.js 缺少 marketing 领域');
-  assert.match(domains, /title: '直播助手'/);
+  assert.match(domains, /title: '评论助手'/);
   assert.match(domains, /href: LIVE_ASSISTANT_OPEN_PATH/);
   const links = read('public/workbench/config/links.js');
   assert.ok(links.includes("LIVE_ASSISTANT_OPEN_PATH = '/api/workbench/live-assistant/open'"));
@@ -34,7 +34,7 @@ test('营销页只配置一张「直播助手」卡片，href 来自 links.js �
   assert.equal(/LIVE_VIEW_TOKEN|LIVE_INGEST_TOKEN/.test(frontend), false, 'token 环境变量不得出现在前端静态配置');
 });
 
-test('直播助手入口复用工作台既有飞书登录闸门，并由 .env 地址 302 跳转', () => {
+test('评论助手入口复用工作台既有飞书登录闸门，并由 .env 地址 302 跳转', () => {
   const route = read('src/routes/workbench.js');
   const opened = route.indexOf("router.get('/live-assistant/open'");
   const gate = route.indexOf('router.use(requireWorkbenchAccess);');
