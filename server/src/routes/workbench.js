@@ -55,6 +55,8 @@ const { canScanNextWithFeishu } = require('../views/scanPageRenderer');
 // ⭐⭐ 2026-10-14：「扫码打印」要的飞书 JSAPI 签名（服务在 `services/larkJsapiService.js`，
 //    密钥只从 env 读；本文件只把它挂到**既有**工作台闸门之后 —— 不新开鉴权 ✗）。
 const { createLarkJsapiService } = require('../services/larkJsapiService');
+// 2026-12-29：营销 · 直播助手入口的提示页地址（只从环境变量读；token 不进前端）。
+const { getLiveAssistantHintUrl, LIVE_ASSISTANT_TEXTS } = require('../config/liveAssistant');
 
 // ⚠️ 准入闸门只有这一份实现：语义与文案**逐字不变**（2026-10-08 的《工作台准入口径》沿用它）。
 // 扫码页（`GET /r/:recordId`）require 的也是它 —— 不新开鉴权、也不抄第二份判断。
@@ -98,6 +100,13 @@ const createWorkbenchRouter = (options = {}) => {
     next();
   });
   router.use(requireWorkbenchAccess);
+  // ⭐ 2026-12-29（业务负责人）：营销 · 直播助手入口 —— 复用工作台既有飞书登录闸门，
+  //   302 跳到独立 live-assistant 的私密提示页（地址与 token 只在服务器 .env）。
+  router.get('/live-assistant/open', (req, res) => {
+    const target = getLiveAssistantHintUrl();
+    if (!target) return res.status(503).json({ success: false, error: LIVE_ASSISTANT_TEXTS.hintUrlMissing });
+    return res.redirect(302, target);
+  });
   // 2026-11-26：统一人员/角色闸门（生产走真实网关；测试的 mock gateway 不在这里强制）。
   if (options.gateway instanceof require('../services/v1BitableGateway').V1BitableGateway) {
     router.use(loadWorkbenchActor({ gateway: options.gateway }));

@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>直播私密提示</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #f1f5f9;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .top {
+    position: sticky; top: 0; z-index: 10;
+    background: #0f172a; color: #f8fafc;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+  }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .title-row h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.5px; }
+  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #334155; color: #e2e8f0; white-space: nowrap; }
+  .badge-ok { background: #166534; color: #dcfce7; }
+  .badge-warn { background: #92400e; color: #fef3c7; }
+  .sub { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 5px; font-size: 12px; color: #cbd5e1; }
+  .feed { padding: 12px 10px 0; display: flex; flex-direction: column; gap: 12px; }
+  .empty { color: #64748b; text-align: center; padding: 42px 16px; font-size: 14px; }
+  .card {
+    background: #ffffff; border-radius: 14px; padding: 12px 12px 10px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0;
+    overflow-wrap: anywhere; word-break: break-word;
+  }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .who { min-width: 0; }
+  .nick { font-weight: 700; font-size: 15px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  .time { font-size: 12px; color: #64748b; white-space: nowrap; padding-top: 2px; }
+  .quote {
+    margin: 9px 0 10px; padding: 9px 10px; background: #f8fafc; border-left: 3px solid #2563eb;
+    border-radius: 6px; font-size: 16px; font-weight: 600; color: #0f172a;
+  }
+  .section { margin-top: 10px; }
+  .section-title { font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 5px; letter-spacing: 0.3px; }
+  .audience { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 9px 10px; }
+  .row { display: flex; gap: 6px; margin-top: 4px; font-size: 13px; }
+  .row .lab { color: #64748b; flex: 0 0 auto; }
+  .row .val { color: #0f172a; min-width: 0; }
+  .link { color: #2563eb; text-decoration: underline; font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { display: inline-block; font-size: 12px; line-height: 1.3; padding: 3px 8px; border-radius: 999px; background: #e2e8f0; color: #334155; }
+  .chip-old { background: #dcfce7; color: #166534; }
+  .chip-new { background: #fee2e2; color: #991b1b; }
+  .chip-warn { background: #fef3c7; color: #92400e; }
+  .chip-need { background: #dbeafe; color: #1e40af; }
+  .chip-good { background: #dcfce7; color: #166534; }
+  .product { border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 10px; margin-top: 7px; background: #fbfdff; }
+  .product-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .product-title { font-weight: 700; font-size: 14px; }
+  .price { font-weight: 700; color: #b91c1c; font-size: 15px; white-space: nowrap; }
+  .meta { font-size: 12px; color: #475569; margin-top: 2px; }
+  .stock { font-size: 13px; color: #0f172a; margin-top: 4px; font-weight: 600; }
+  .reasons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .tags { font-size: 12px; color: #64748b; margin-top: 5px; }
+  .pid { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+  .warn { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 9px 10px; }
+  .warn-title { font-weight: 700; color: #92400e; font-size: 13px; }
+  .warn-text { font-size: 13px; color: #78350f; margin-top: 2px; }
+  .reply { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 9px 10px; margin-top: 10px; }
+  .reply-title { font-size: 12px; font-weight: 700; color: #166534; }
+  .reply-text { font-size: 14px; color: #14532d; margin-top: 4px; white-space: pre-wrap; }
+  .copy {
+    margin-top: 8px; min-height: 44px; padding: 8px 14px; width: 100%;
+    border-radius: 10px; border: 1px solid #16a34a; background: #16a34a; color: #ffffff;
+    font-size: 14px; font-weight: 600;
+  }
+  .copy:active { opacity: 0.8; }
+  .reminders { margin-top: 8px; }
+  .reminder { font-size: 12px; color: #92400e; }
+  .footnote { font-size: 11px; color: #94a3b8; margin-top: 7px; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 12px 14px 0; color: #64748b; font-size: 12px;
+  }
+  .foot button {
+    min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 1px solid #cbd5e1;
+    background: #ffffff; color: #0f172a; font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="title-row">
+    <h1>直播私密提示</h1>
+    <span id="conn" class="badge">连接中…</span>
+  </div>
+  <div class="sub">
+    <span id="count">0 条提示</span>
+    <span>仅主播/中控可见 · 不自动发公屏</span>
+  </div>
+</header>
+<main id="feed" class="feed">
+  <div id="empty" class="empty">等待新评论…</div>
+</main>
+<footer class="foot">
+  <span id="snap">商品快照加载中…</span>
+  <button id="refresh" type="button">刷新</button>
+</footer>
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var token = params.get('token') || '';
+  var feed = document.getElementById('feed');
+  var emptyEl = document.getElementById('empty');
+  var connEl = document.getElementById('conn');
+  var countEl = document.getElementById('count');
+  var snapEl = document.getElementById('snap');
+  var refreshBtn = document.getElementById('refresh');
+
+  if (!token) {
+    emptyEl.textContent = '缺少访问口令（token），请从工作台「营销 → 直播助手」进入。';
+    connEl.textContent = '未授权';
+    connEl.className = 'badge badge-warn';
+    return;
+  }
+
+  var items = [];
+  var seen = {};
+  var MAX_ITEMS = 50;
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function chip(text, className) {
+    return el('span', 'chip' + (className ? ' ' + className : ''), text);
+  }
+
+  function fmtTime(value) {
+    if (!value) return '';
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return String(value);
+    try {
+      return new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).format(d);
+    } catch (e) {
+      return String(value);
+    }
+  }
+
+  function setConn(text, className) {
+    connEl.textContent = text;
+    connEl.className = 'badge' + (className ? ' ' + className : '');
+  }
+
+  function copyText(text, button) {
+    function done(ok) {
+      button.textContent = ok ? '已复制' : '复制失败，请长按选择';
+      setTimeout(function () { button.textContent = '复制话术'; }, 1800);
+    }
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        done(ok);
+      } catch (e) {
+        done(false);
+      }
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function productNode(p) {
+    var box = el('div', 'product');
+    var head = el('div', 'product-head');
+    head.appendChild(el('span', 'product-title', '货号 ' + (p['货号'] || '—') + (p['品类'] ? ' · ' + p['品类'] : '')));
+    head.appendChild(el('span', 'price', p['单价'] === null || p['单价'] === undefined ? '价格待确认' : '¥' + p['单价']));
+    box.appendChild(head);
+    var meta = [];
+    if (p['类别']) meta.push('类别 ' + p['类别']);
+    if (p['颜色']) meta.push('颜色 ' + p['颜色']);
+    if (p['编号']) meta.push('编号 ' + p['编号']);
+    if (meta.length) box.appendChild(el('div', 'meta', meta.join(' · ')));
+    box.appendChild(el('div', 'stock', '库存：' + (p['库存说明'] || '无库存')));
+    if (p.matchedReasons && p.matchedReasons.length) {
+      var reasons = el('div', 'reasons');
+      p.matchedReasons.forEach(function (r) { reasons.appendChild(chip(r, 'chip-good')); });
+      box.appendChild(reasons);
+    }
+    var tags = [].concat(p['主推人群'] || [], p['主推场景'] || [], p['核心卖点'] || []);
+    if (tags.length) box.appendChild(el('div', 'tags', tags.join(' · ')));
+    if (p.product_id) box.appendChild(el('div', 'pid', 'product_id ' + p.product_id));
+    return box;
+  }
+
+  function buildCard(h) {
+    var card = el('article', 'card');
+    var top = el('div', 'card-top');
+    var who = el('div', 'who');
+    who.appendChild(el('span', 'nick', (h.event && h.event.nickname) || '观众'));
+    var badges = el('div', 'badges');
+    if (h.audience) badges.appendChild(chip('老客 · 有档案', 'chip-old'));
+    else badges.appendChild(chip('新观众 / 无档案', 'chip-new'));
+    if (!h.event || !h.event.secUid) badges.appendChild(chip('无 secUid · 仅昵称', 'chip-warn'));
+    who.appendChild(badges);
+    top.appendChild(who);
+    top.appendChild(el('span', 'time', fmtTime(h.event && h.event.time)));
+    card.appendChild(top);
+    card.appendChild(el('div', 'quote', (h.event && h.event.content) || ''));
+
+    if (h.audience) {
+      var a = h.audience;
+      var aud = el('div', 'section audience');
+      aud.appendChild(el('div', 'section-title', '历史档案'));
+      if (a.summary) {
+        var r1 = el('div', 'row');
+        r1.appendChild(el('span', 'lab', '历史需求'));
+        r1.appendChild(el('span', 'val', a.summary));
+        aud.appendChild(r1);
+      }
+      if (a.needTags && a.needTags.length) {
+        var r2 = el('div', 'row');
+        r2.appendChild(el('span', 'lab', '需求标签'));
+        var tagsWrap = el('div', 'chips');
+        a.needTags.forEach(function (t) { tagsWrap.appendChild(chip(t)); });
+        r2.appendChild(tagsWrap);
+        aud.appendChild(r2);
+      }
+      var r3 = el('div', 'row');
+      r3.appendChild(el('span', 'lab', '出现'));
+      r3.appendChild(el('span', 'val', (a.sessionCount || 0) + ' 场 · 评论 ' + (a.commentCount || 0) + ' 条' + (a.lastSession ? ' · 最近 ' + a.lastSession : '')));
+      aud.appendChild(r3);
+      if (a.homepage) {
+        var r4 = el('div', 'row');
+        r4.appendChild(el('span', 'lab', '主页'));
+        var link = el('a', 'link', '抖音主页');
+        link.href = a.homepage;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        r4.appendChild(link);
+        aud.appendChild(r4);
+      }
+      card.appendChild(aud);
+    }
+
+    var n = h.need || {};
+    var needChips = el('div', 'chips');
+    if (n.sizes && n.sizes.length) needChips.appendChild(chip('尺码 ' + n.sizes.join('/'), 'chip-need'));
+    if (n.gender) needChips.appendChild(chip('类别 ' + n.gender, 'chip-need'));
+    if (n.styleTerms && n.styleTerms.length) needChips.appendChild(chip('款式/品类 ' + n.styleTerms.join('、'), 'chip-need'));
+    if (n.budgetMax !== null && n.budgetMax !== undefined) needChips.appendChild(chip('预算 ≤ ¥' + n.budgetMax, 'chip-need'));
+    (n.tagHints || []).forEach(function (t) { needChips.appendChild(chip(t, 'chip-need')); });
+    if (needChips.firstChild) {
+      var needBox = el('div', 'section');
+      needBox.appendChild(el('div', 'section-title', '本次需求'));
+      needBox.appendChild(needChips);
+      card.appendChild(needBox);
+    }
+
+    var candBox = el('div', 'section');
+    if (h.candidates && h.candidates.length) {
+      candBox.appendChild(el('div', 'section-title', '可推候选（' + h.candidates.length + '）· 当季未下架'));
+      h.candidates.forEach(function (p) { candBox.appendChild(productNode(p)); });
+    } else {
+      var warn = el('div', 'warn');
+      warn.appendChild(el('div', 'warn-title', '没有匹配款，请主播确认'));
+      warn.appendChild(el('div', 'warn-text', h.noMatchReason || '当前条件没有匹配到在售货品。'));
+      candBox.appendChild(warn);
+    }
+    card.appendChild(candBox);
+
+    var reply = el('div', 'reply');
+    reply.appendChild(el('div', 'reply-title', '建议话术（请确认后再自己发送，不会自动发公屏）'));
+    reply.appendChild(el('div', 'reply-text', h.suggestedReply || ''));
+    var copyBtn = el('button', 'copy', '复制话术');
+    copyBtn.type = 'button';
+    copyBtn.addEventListener('click', function () { copyText(h.suggestedReply || '', copyBtn); });
+    reply.appendChild(copyBtn);
+    card.appendChild(reply);
+
+    if (h.reminders && h.reminders.length) {
+      var rem = el('div', 'reminders');
+      h.reminders.forEach(function (r) { rem.appendChild(el('div', 'reminder', '• ' + r)); });
+      card.appendChild(rem);
+    }
+    card.appendChild(el('div', 'footnote', '快照 ' + (h.snapshotUpdatedAt || '—') + ' · 生成 ' + fmtTime(h.generatedAt)));
+    return card;
+  }
+
+  function render() {
+    while (feed.firstChild) feed.removeChild(feed.firstChild);
+    countEl.textContent = items.length + ' 条提示';
+    if (!items.length) {
+      emptyEl.textContent = '等待新评论…（中控台 1.3 采集器推送后会自动出现在这里）';
+      feed.appendChild(emptyEl);
+      return;
+    }
+    feed.appendChild(emptyEl);
+    emptyEl.hidden = true;
+    items.forEach(function (h) { feed.appendChild(buildCard(h)); });
+  }
+
+  function updateSnapFromHint(h) {
+    if (h && h.snapshotUpdatedAt) snapEl.textContent = '商品快照 ' + (h.candidates ? '与推荐' : '') + ' · 更新 ' + fmtTime(h.snapshotUpdatedAt);
+  }
+
+  function refreshSnapshotInfo() {
+    fetch('/health', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+      if (data && data.snapshot) {
+        snapEl.textContent = '商品快照 ' + data.snapshot.count + ' 条 · 更新 ' + fmtTime(data.snapshot.updatedAt);
+      }
+    }).catch(function () { /* 忽略 */ });
+  }
+
+  function mergeItems(list) {
+    var added = false;
+    list.forEach(function (h) {
+      if (!h || !h.id || seen[h.id]) return;
+      seen[h.id] = true;
+      items.push(h);
+      added = true;
+      updateSnapFromHint(h);
+    });
+    if (!added) return;
+    items.sort(function (a, b) {
+      return (b.seq || 0) - (a.seq || 0) ||
+        String((b.event && b.event.time) || '').localeCompare(String((a.event && a.event.time) || ''));
+    });
+    if (items.length > MAX_ITEMS) items = items.slice(0, MAX_ITEMS);
+    render();
+  }
+
+  function refresh() {
+    fetch('/api/hints?token=' + encodeURIComponent(token) + '&limit=30', {
+      cache: 'no-store',
+      headers: { 'X-Live-View-Token': token }
+    }).then(function (r) {
+      if (r.status === 401) {
+        setConn('口令无效', 'badge-warn');
+        throw new Error('unauthorized');
+      }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      if (data && Array.isArray(data.items)) mergeItems(data.items);
+    }).catch(function () { /* 静默：SSE / 轮询会重试 */ });
+  }
+
+  function connect() {
+    if (!window.EventSource) {
+      setInterval(refresh, 3000);
+      return;
+    }
+    var es = new EventSource('/api/stream?token=' + encodeURIComponent(token));
+    es.onopen = function () { setConn('已连接', 'badge-ok'); };
+    es.onerror = function () { setConn('重连中…', 'badge-warn'); };
+    es.addEventListener('hello', function () { setConn('已连接', 'badge-ok'); });
+    es.addEventListener('hint', function (ev) {
+      try {
+        var h = JSON.parse(ev.data);
+        mergeItems([h]);
+      } catch (e) { /* 忽略坏数据 */ }
+    });
+  }
+
+  refreshBtn.addEventListener('click', function () { refresh(); refreshSnapshotInfo(); });
+  render();
+  refresh();
+  refreshSnapshotInfo();
+  connect();
+  setInterval(refresh, 12000);
+  setInterval(refreshSnapshotInfo, 30000);
+})();
+</script>
+</body>
+</html>

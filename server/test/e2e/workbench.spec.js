@@ -217,14 +217,14 @@ const mockApi = async (page, {
 
 test.beforeEach(async ({ page }) => { await mockApi(page); });
 
-test('五个领域 tab + 销售录单分组卡片', async ({ page }) => {
+test('六个领域 tab + 销售录单分组卡片', async ({ page }) => {
   const orderRequests = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/workbench/sales/orders') orderRequests.push(request.url());
   });
   await page.goto('/workbench/');
   await expect(page).toHaveTitle('邯美工作台 · E2E');
-  await expect(page.locator('.main-tab')).toHaveText(['销售', '供应', '库存', '分析', '配置']);
+  await expect(page.locator('.main-tab')).toHaveText(['销售', '供应', '库存', '分析', '营销', '配置']);
   const groups = page.locator('[data-scan-group]');
   await expect(groups).toHaveCount(3);
   await expect(page.locator('.scan-group-title')).toHaveText(['鞋类', '配品', '资金']);

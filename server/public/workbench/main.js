@@ -85,6 +85,8 @@ const modules = new Map([
   ['product', createDomainModule('product')],
   // 分析（2026-12-04）：原创作 Tab 替换，页面在 config/domains.js 的 analysis 领域。
   ['analysis', createDomainModule('analysis')],
+  // 营销（2026-12-29）：一级 tab，入口在 config/domains.js 的 marketing 领域。
+  ['marketing', createDomainModule('marketing')],
 ]);
 
 const mounted = new Map();

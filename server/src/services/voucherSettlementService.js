@@ -174,7 +174,18 @@ const createVoucherSettlementService = ({
     const fields = gateway.table('paymentRecord').fields;
     const records = await gateway.listAll('paymentRecord');
     const todayKey = shanghaiDayOf(startedAt);
-    const rules = await loadSettlementRules();
+    let rules;
+    try {
+      rules = await loadSettlementRules();
+    } catch (error) {
+      // 2026-12-28：券规则表 / 支付方式表读失败（429 等）⇒ 本轮跳过、不结算、不发误报，
+      //   等下一个 tick 自动重试；只有真正读到规则表但规则为空/解析不出才报「未配置结算规则」。
+      logger.logWarn('voucher.settlement.skipped', {
+        reason: 'rules_unreadable',
+        error: String(error?.message || error).slice(0, 200),
+      });
+      return { ok: false, skipped: 'rules_unreadable' };
+    }
     const { groups, ruleMissing } = groupPending(records, fields, rules);
 
     const activeBatches = await loadActiveBatches(settlements, logger);
