@@ -31,7 +31,7 @@ function normalizeEvent(raw, options = {}) {
   const src = String(firstDefined(raw.src, raw.source, raw['数据来源']) ?? 'collector').trim();
   let eventId = msgId;
   if (!eventId) {
-    const digest = crypto.createHash('sha1')
+    const digest = crypto.createHash('sha256')
       .update([secUid || nickname, String(timeMs), content].join('|'))
       .digest('hex')
       .slice(0, 20);

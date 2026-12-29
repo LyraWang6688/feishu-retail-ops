@@ -64,7 +64,7 @@ node scripts/replay-offline.cjs
 {"events":[{"msgId":"平台消息ID","userId":"secUid","nickname":"昵称","content":"评论内容","time":1798519280724,"roomId":"房间号","src":"im_list"}]}
 ```
 
-- 单次最多 200 条，响应 `{ok, accepted, deduped, anchors, ignored}`；`msgId` 重复不再落盘；缺 `msgId` 用 `fallback:<sha1>` 兜底。
+- 单次最多 200 条，响应 `{ok, accepted, deduped, anchors, ignored}`；`msgId` 重复不再落盘；缺 `msgId` 用 `fallback:<sha256 前 20 位>` 兜底。
 - 也兼容 `u/c/t` 简写与 `secUid/nickname/content` 字段；`time` 支持毫秒时间戳 / `YYYY-MM-DD HH:mm:ss`（按上海时间）/ ISO。
 - 主播账号 secUid 的回复只存档，不生成提示（默认内置两个主播账号，可用 `LIVE_ANCHOR_SEC_UIDS` 覆盖）。
 - 采集器 1.3 **目前只写浏览器 localStorage，尚未改为推送本服务**（下一步）。
