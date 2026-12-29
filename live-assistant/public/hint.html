@@ -99,7 +99,7 @@
 <header class="top">
   <div class="title-row">
     <h1>评论助手</h1>
-    <span id="conn" class="badge">连接中…</span>
+    <span id="conn" class="badge">刷新中…</span>
   </div>
   <div class="sub">
     <span id="count">0 条提示</span>
@@ -126,7 +126,7 @@
   var refreshBtn = document.getElementById('refresh');
 
   if (!token) {
-    emptyEl.textContent = '缺少访问口令（token），请从工作台「营销 → 直播助手」进入。';
+    emptyEl.textContent = '缺少访问口令（token），请从工作台「营销 → 评论助手」进入。';
     connEl.textContent = '未授权';
     connEl.className = 'badge badge-warn';
     return;
@@ -135,6 +135,9 @@
   var items = [];
   var seen = {};
   var MAX_ITEMS = 50;
+  var lastOkAt = 0;
+  var refreshing = false;
+  var authError = false;
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -354,12 +357,27 @@
     render();
   }
 
+  function markOk() {
+    lastOkAt = Date.now();
+    authError = false;
+    setConn('已连接', 'badge-ok');
+  }
+
+  function updateConnBadge() {
+    if (authError) return;
+    if (lastOkAt && Date.now() - lastOkAt <= 15000) setConn('已连接', 'badge-ok');
+    else setConn('刷新中…', 'badge-warn');
+  }
+
   function refresh() {
+    if (refreshing) return;
+    refreshing = true;
     fetch('/api/hints?token=' + encodeURIComponent(token) + '&limit=30', {
       cache: 'no-store',
       headers: { 'X-Live-View-Token': token }
     }).then(function (r) {
       if (r.status === 401) {
+        authError = true;
         setConn('口令无效', 'badge-warn');
         throw new Error('unauthorized');
       }
@@ -367,33 +385,48 @@
       return r.json();
     }).then(function (data) {
       if (data && Array.isArray(data.items)) mergeItems(data.items);
-    }).catch(function () { /* 静默：SSE / 轮询会重试 */ });
+      markOk();
+    }).catch(function () {
+      updateConnBadge();
+    }).then(function () { refreshing = false; });
   }
 
-  function connect() {
-    if (!window.EventSource) {
-      setInterval(refresh, 3000);
-      return;
-    }
-    var es = new EventSource('/api/stream?token=' + encodeURIComponent(token));
-    es.onopen = function () { setConn('已连接', 'badge-ok'); };
-    es.onerror = function () { setConn('重连中…', 'badge-warn'); };
-    es.addEventListener('hello', function () { setConn('已连接', 'badge-ok'); });
+  // 飞书/微信内置浏览器对 SSE 长连接支持不稳定：始终以轮询为主（3 秒），SSE 只做“更快一点”的补充。
+  function connectSse() {
+    if (!window.EventSource) return;
+    var es;
+    try { es = new EventSource('/api/stream?token=' + encodeURIComponent(token)); } catch (e) { return; }
+    var failures = 0;
+    es.onopen = function () { failures = 0; markOk(); };
+    es.onerror = function () {
+      failures += 1;
+      // 连续失败就放弃 SSE，避免飞书 WebView 里无限重连；轮询照常每 3 秒刷新。
+      if (failures >= 2) {
+        try { es.close(); } catch (e) {}
+      }
+      updateConnBadge();
+    };
+    es.addEventListener('hello', function () { failures = 0; markOk(); });
     es.addEventListener('hint', function (ev) {
       try {
         var h = JSON.parse(ev.data);
+        markOk();
         mergeItems([h]);
       } catch (e) { /* 忽略坏数据 */ }
     });
   }
 
   refreshBtn.addEventListener('click', function () { refresh(); refreshSnapshotInfo(); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { refresh(); refreshSnapshotInfo(); }
+  });
   render();
   refresh();
   refreshSnapshotInfo();
-  connect();
-  setInterval(refresh, 12000);
+  connectSse();
+  setInterval(refresh, 3000);
   setInterval(refreshSnapshotInfo, 30000);
+  setInterval(updateConnBadge, 2000);
 })();
 </script>
 </body>
