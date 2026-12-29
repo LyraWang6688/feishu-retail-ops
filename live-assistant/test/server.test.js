@@ -94,7 +94,7 @@ test('GET /hint：token 正确才返回手机提示页；页面不含 token 值'
   assert.equal(ok.status, 200);
   assert.match(ok.headers.get('content-type'), /text\/html/);
   const html = await ok.text();
-  assert.ok(html.includes('直播私密提示'));
+  assert.ok(html.includes('评论助手'));
   assert.ok(html.includes('不自动发公屏'));
   assert.equal(html.includes(VIEW), false, '页面 HTML 不得硬编码 token');
 });
