@@ -53,13 +53,42 @@ function normalizeText(value) {
     .trim();
 }
 
+const SIZE_SEPARATORS = '、,，/和或~～-';
+
+/** 从 start 位置线性扫描「34、35码」「38码」这类尺码列表（不用可能回溯的正则）。 */
+function parseSizeListAt(text, start) {
+  let i = start;
+  const sizes = [];
+  while (i < text.length) {
+    while (text[i] === ' ') i += 1;
+    const token = text.slice(i, i + 2);
+    if (!/^(3[4-9]|4[0-8])$/.test(token)) break;
+    if (/\d/.test(text[i + 2] || '')) break;
+    sizes.push(String(Number(token)));
+    i += 2;
+    while (text[i] === ' ') i += 1;
+    if (text[i] === '码' || text[i] === '号') return { sizes, end: i + 1 };
+    if (i >= text.length) break;
+    // 列表分隔符；或者空白后直接跟下一个尺码（如「38 39码」）
+    if (!SIZE_SEPARATORS.includes(text[i]) && !/^(3[4-9]|4[0-8])/.test(text.slice(i, i + 2))) break;
+    if (SIZE_SEPARATORS.includes(text[i])) i += 1;
+  }
+  return null;
+}
+
 function extractSizes(text) {
   const normalized = normalizeText(text);
   const found = new Set();
-  for (const m of normalized.matchAll(/((?:3[4-9]|4[0-8])(?:\s*[、,，/和或\-~～]\s*(?:3[4-9]|4[0-8]))+)\s*(?:码|号)/g)) {
-    for (const n of m[1].matchAll(/3[4-9]|4[0-8]/g)) found.add(String(Number(n[0])));
+  const numberPattern = /(3[4-9]|4[0-8])(?!\d)/g;
+  let match;
+  while ((match = numberPattern.exec(normalized)) !== null) {
+    if (match.index > 0 && /\d/.test(normalized[match.index - 1])) continue;
+    const parsed = parseSizeListAt(normalized, match.index);
+    if (parsed) {
+      for (const size of parsed.sizes) found.add(size);
+      numberPattern.lastIndex = parsed.end;
+    }
   }
-  for (const m of normalized.matchAll(/(3[4-9]|4[0-8])\s*(?:码|号)/g)) found.add(String(Number(m[1])));
   for (const m of normalized.matchAll(/穿\s*(3[4-9]|4[0-8])(?!\d)/g)) found.add(String(Number(m[1])));
   for (const m of normalized.matchAll(/(3[4-9]|4[0-8])\s*的(?!岁)/g)) found.add(String(Number(m[1])));
   return [...found].map(Number).sort((a, b) => a - b).map(String);
