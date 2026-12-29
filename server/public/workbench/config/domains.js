@@ -59,7 +59,7 @@
 //   扫码页各自的领域里）⇒ 本文件**不 import 任何采购飞书表单 URL**（它们写的「信息填写」表
 //   已被业务负责人整表删除 ⇒ 是死链）。本文件里只留货品上新那一个表单外链。
 //      已经没有任何地方再引用它们了）。
-import { SUPPLIER_DIRECTORY_URL, LABEL_BATCH_FORM_URL, LABEL_GROUP_FORM_URL, EXPENSE_FORM_URL, SUPPLY_OVERVIEW_PAGE_URL } from './links.js';
+import { SUPPLIER_DIRECTORY_URL, LABEL_BATCH_FORM_URL, LABEL_GROUP_FORM_URL, EXPENSE_FORM_URL, SUPPLY_OVERVIEW_PAGE_URL, LIVE_ASSISTANT_OPEN_PATH } from './links.js';
 
 export const DOMAIN_TABS = [
   // ── ① 销售 ────────────────────────────────────────────────────────────────
@@ -266,6 +266,22 @@ export const DOMAIN_TABS = [
           { id: 'inventory-analysis', icon: '📈', title: '库存分析', module: 'inventory-ledger' },
           { id: 'customer-funds', icon: '💰', title: '客户往来', module: 'customer-funds' },
           { id: 'supplier-directory', icon: '📇', title: '供应商名录', href: SUPPLIER_DIRECTORY_URL },
+        ],
+      },
+    ],
+  },
+
+  // ── ⑦ 营销（2026-12-29 业务负责人：「营销」与销售/供应/库存/分析/配置同级，位于分析与配置之间）─
+  {
+    id: 'marketing',
+    label: '营销',
+    pages: [
+      {
+        id: 'marketing-home',
+        label: '营销',
+        kind: 'links',
+        cards: [
+          { icon: '🎙️', title: '直播助手', href: LIVE_ASSISTANT_OPEN_PATH },
         ],
       },
     ],
