@@ -53,7 +53,11 @@ export function createDomainModule(domainId) {
     if (!page || !host || !state.mounted.has(pageId)) return false;
     state.mounted.delete(pageId);
     state.labelPrintModules.delete(pageId);
-    host.innerHTML = '';
+    // 2026-12-30：不能只清 innerHTML —— 各模块 mount 时把 click 监听直接挂在 host 上，
+    //   旧节点留着会把监听一起留下 ⇒ 一次点击触发多个旧模块实例（重复 POST / 400）。
+    //   换成全新节点，旧节点及其监听一起丢弃；activate 会按 pageId 重新取新 host。
+    const freshHost = host.cloneNode(false);
+    host.replaceWith(freshHost);
     activate(pageId);
     return true;
   }

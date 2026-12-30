@@ -333,12 +333,12 @@ export function createInventoryAdjustmentModule({ initialProductId = '', returnT
       });
       state.pendingRequest = null;
       const jobId = String(result?.job_id || '').trim();
-      if (jobId) await waitForAsyncJob(jobId, 300000);
-      // 只刷新这一款；全量 rows 标记失效，下次进批量调整再整表读。
-      state.rows = [];
-      await loadSingleRows(state.productId);
-      renderSingle(state.productId);
-      showToast(delist ? INVENTORY_MANUAL_TEXTS.clearDelistDone : INVENTORY_MANUAL_TEXTS.clearedToast);
+      if (jobId) await waitForAsyncJob(jobId, { timeoutMs: 300000 });
+      // 2026-12-30：清零成功也走统一回执 —— 回工作台并通过 ?toast= 显示结果，
+      //   不再留在原页刷新（与单双调整保存后的统一回执一致）。
+      window.location.assign(`/workbench/?toast=${encodeURIComponent(
+        delist ? INVENTORY_MANUAL_TEXTS.clearDelistDone : INVENTORY_MANUAL_TEXTS.clearedToast,
+      )}`);
     } catch (error) {
       showPageError(describeError(error));
     }
