@@ -123,3 +123,38 @@ test('AC-MIR-31 mirrorRefreshRecord：record_id 必须传在 path，刷新成功
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('AC-MIR-34 货品表事件同步后触发关联实时库存刷新；其他表不触发', async () => {
+  const dir = tempDir();
+  const store = createMirrorStore({ dir, flushDelayMs: 0 });
+  store.load();
+  const productField = V1_BITABLE_SCHEMA.tables.liveInventory.fields.product;
+  store.upsert('product', { record_id: 'p1', fields: { 编号: [{ text: 'A1' }] } });
+  store.upsert('color', { record_id: 'c1', fields: { 颜色: [{ text: '黑' }] } });
+  store.upsert('liveInventory', {
+    record_id: 'l1', fields: { [productField]: [{ record_ids: ['p1'] }], 品类: [{ text: '棉鞋' }] },
+  });
+  const rows = {
+    product: [{ record_id: 'p1', fields: { 编号: [{ text: 'A1' }] } }],
+    color: [{ record_id: 'c1', fields: { 颜色: [{ text: '黑' }] } }],
+  };
+  let seen = null;
+  const sync = createMirrorSync({
+    mirror: store,
+    readGateway: fakeReadGateway(rows),
+    refreshProductDependents: async (args) => { seen = args; },
+  });
+  const productAction = [{ record_id: 'p1', action: 'record_edited' }];
+  const productOut = await sync.applyTableChanges(V1_BITABLE_SCHEMA.tables.product.tableId, productAction);
+  assert.deepEqual(productOut, { applied: 1 });
+  assert.ok(seen, '货品事件触发依赖刷新');
+  assert.equal(seen.mirror, store);
+  assert.deepEqual(seen.actionList, productAction);
+  seen = null;
+  const colorOut = await sync.applyTableChanges(
+    V1_BITABLE_SCHEMA.tables.color.tableId, [{ record_id: 'c1', action: 'record_edited' }],
+  );
+  assert.deepEqual(colorOut, { applied: 1 });
+  assert.equal(seen, null, '非货品表不触发');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
