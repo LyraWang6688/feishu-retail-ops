@@ -158,6 +158,13 @@ test('库存分析：只剩库存变动 + 库存流水；实时库存单独一�
   await expect(categoryTable).toContainText('3 双');
   await expect(categoryTable).toContainText('75% · 1 款');
   await expect(categoryTable).toContainText('2（1 / 1）');
+  // 2026-12-30（业务负责人）：表格下方「品类查询」按钮，飞书外链，无下划线。
+  const categoryQuery = snapshot.locator('a.ledger-category-query');
+  await expect(categoryQuery).toBeVisible();
+  await expect(categoryQuery).toHaveText('品类查询');
+  await expect(categoryQuery).toHaveAttribute('href', 'https://scnzoiwpgxik.feishu.cn/share/base/query/shrcnf1WP7lCiEvUNUMYyfdg1mg');
+  await expect(categoryQuery).toHaveAttribute('target', '_blank');
+  await expect(categoryQuery).toHaveCSS('text-decoration-line', 'none');
   // 2026-12-10（业务负责人）：这行提示已删；刷新和标题同字号。
   await expect(page.getByText('实时快照，不受上方日期影响')).toHaveCount(0);
   await expect(page.locator('[data-snapshot-refresh]')).toHaveClass(/ledger-refresh-text/);

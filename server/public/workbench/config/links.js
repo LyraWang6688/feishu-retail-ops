@@ -54,6 +54,10 @@ export const PRODUCT_NEW_FORM_URL =
 export const PRODUCT_QUERY_URL =
   'https://scnzoiwpgxik.feishu.cn/share/base/query/shrcnKTStyVCZ1GxvykywkTsMOg';
 
+/** 实时库存「品类查询」按钮 —— 飞书多维表格查询页（2026-12-30 业务负责人给出）。URL 唯一来源。 */
+export const INVENTORY_CATEGORY_QUERY_URL =
+  'https://scnzoiwpgxik.feishu.cn/share/base/query/shrcnf1WP7lCiEvUNUMYyfdg1mg';
+
 /**
  * ⭐⭐ 2026-11-09（业务负责人）：**批量打印改成「填飞书表单」** ——
  *   「点「批量打印」进的是飞书表单链接，后续就只用这个了」。

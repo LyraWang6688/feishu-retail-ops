@@ -9,6 +9,8 @@
  *              ＋ A 段「库存现状」（实时快照，不受日期影响）；
  *   · 日期控件沿用库存流水上方那一个，不新增第二个。
  */
+import { INVENTORY_CATEGORY_QUERY_URL } from './links.js';
+
 export const INVENTORY_LEDGER_PAGE = Object.freeze({
   id: 'inventory-ledger',
   label: '库存分析',
@@ -64,6 +66,9 @@ export const INVENTORY_LEDGER_PAGE = Object.freeze({
     categoryStatesSeparator: ' / ',
     categoryGenderHeader: '{name}（{states}）',
     categoryGenderStates: '（{states}）',
+    // 2026-12-30（业务负责人）：品类表格下方「品类查询」按钮（飞书外链，无下划线）。
+    categoryQueryLabel: '品类查询',
+    categoryQueryUrl: INVENTORY_CATEGORY_QUERY_URL,
     missingNote: '未分类：{parts}',
     missingCategory: '品类 {n} 双',
     missingClass: '类别 {n} 双',

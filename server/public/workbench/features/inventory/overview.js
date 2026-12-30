@@ -122,6 +122,8 @@ const categoryTableHtml = (rows, states) => {
 const categoryBlock = (title, rows, states) => '<div class="ledger-structure-block ledger-category-block">'
   + '<h3>' + escapeHtml(title) + '</h3>'
   + categoryTableHtml(rows, states)
+  + '<a class="ledger-category-query" href="' + escapeHtml(T.categoryQueryUrl) + '" target="_blank" rel="noopener">'
+  + escapeHtml(T.categoryQueryLabel) + '</a>'
   + '</div>';
 
 const seasonCard = (season = {}) => '<div class="ledger-season-card" data-season="' + escapeHtml(season.key || '') + '">'
