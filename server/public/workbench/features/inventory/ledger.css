@@ -91,6 +91,10 @@
 .ledger-category-total b { font-weight: 600; }
 .ledger-category-total small { display: block; color: var(--text-muted); font-size: var(--font-size-xs); font-weight: 400; }
 .ledger-gender-cell small { font-size: inherit; font-weight: 400; }
+/* 2026-12-30（业务负责人）：品类表格下方「品类查询」按钮 —— 飞书外链，不要下划线。 */
+.ledger-category-query { display: flex; align-items: center; justify-content: center; min-height: 40px; margin-top: 10px; padding: 8px 12px; border: 1px solid var(--primary); border-radius: var(--radius-sm); background: var(--surface); color: var(--primary); font-weight: 600; text-decoration: none; }
+.ledger-category-query:hover, .ledger-category-query:visited, .ledger-category-query:focus { text-decoration: none; }
+.ledger-category-query:hover { background: var(--primary-soft); }
 @media (max-width: 480px) {
   .ledger-category-table { font-size: var(--font-size-xs); }
   .ledger-category-table th, .ledger-category-table td { padding: 6px 1px; }
