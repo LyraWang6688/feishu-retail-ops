@@ -183,6 +183,7 @@ const EVENTS = Object.freeze([
   'mirror.full_sync.failed',
   'mirror.load.failed',
   'mirror.sync.applied',
+  'mirror.sync.dependents_refreshed',
   'mirror.sync.failed',
   'mirror.sync.not_wired',
   'page_read.retry',

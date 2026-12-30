@@ -12,6 +12,7 @@
 const { V1_BITABLE_SCHEMA } = require('../../config/v1BitableSchema');
 const { logInfo, logWarn } = require('../../utils/logger');
 const { KeyedSerialQueue } = require('../../infrastructure/keyedSerialQueue');
+const { refreshLiveInventoryForProducts } = require('./productLiveInventoryRefresh');
 
 // 队列按 mirror 对象挂：调度器与 larkEvents 各自 createMirrorSync，但拿的是同一个 mirror。
 const tableQueues = new WeakMap();
@@ -21,7 +22,9 @@ const queueOf = (mirror) => {
   return queue;
 };
 
-const createMirrorSync = ({ mirror, readGateway, tables } = {}) => {
+const createMirrorSync = ({
+  mirror, readGateway, tables, refreshProductDependents, refreshRecord,
+} = {}) => {
   if (!mirror) throw new Error('mirrorSync 需要 mirror');
   if (!readGateway) throw new Error('mirrorSync 需要 readGateway（镜像关闭的网关）');
   const keys = Array.isArray(tables) && tables.length ? tables : mirror.tables;
@@ -66,7 +69,7 @@ const createMirrorSync = ({ mirror, readGateway, tables } = {}) => {
     if (!key) return { applied: 0, skipped: 'table_not_mirrored' };
     // 同一张表一张队：这条事件的处理必须等同表前面那条（全量 / 更早的事件）结束。
     // 这样「先编辑、后删除」的删除一定最后执行，不会被晚到的旧回读写回来。
-    return queueOf(mirror).run(key, async () => {
+    const outcome = await queueOf(mirror).run(key, async () => {
       if (mirror.count(key) <= 0) return { applied: 0, skipped: 'mirror_empty' };
       let applied = 0;
       let staleSkipped = 0;
@@ -100,6 +103,26 @@ const createMirrorSync = ({ mirror, readGateway, tables } = {}) => {
       }
       return staleSkipped ? { applied, stale_skipped: staleSkipped } : { applied };
     });
+    // 2026-12-30：货品信息改了品类/类别 ⇒ 实时库存的公式列跟着变，但飞书不会对
+    //   受影响的实时库存行补发 record_changed；镜像需要按关联货品逐条回读刷新。
+    if (key === 'product' && Number(outcome?.applied || 0) > 0 && keys.includes('liveInventory')) {
+      const refresh = typeof refreshProductDependents === 'function'
+        ? refreshProductDependents : refreshLiveInventoryForProducts;
+      await queueOf(mirror).run('liveInventory', async () => {
+        try {
+          await refresh({
+            mirror, readGateway, actionList,
+            ...(typeof refreshRecord === 'function' ? { refreshRecord } : {}),
+          });
+        } catch (error) {
+          logWarn('mirror.sync.failed', {
+            table_key: 'liveInventory', trigger_table: 'product',
+            error: String(error?.message || error).slice(0, 300),
+          });
+        }
+      });
+    }
+    return outcome;
   };
 
   const stats = () => ({ last_full_sync_at: lastFullSyncAt || null, tables: keys.length });
