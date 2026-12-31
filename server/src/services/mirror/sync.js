@@ -13,6 +13,7 @@ const { V1_BITABLE_SCHEMA } = require('../../config/v1BitableSchema');
 const { logInfo, logWarn } = require('../../utils/logger');
 const { KeyedSerialQueue } = require('../../infrastructure/keyedSerialQueue');
 const { refreshLiveInventoryForProducts } = require('./productLiveInventoryRefresh');
+const { settleProductRead } = require('./formulaSettle');
 
 // 队列按 mirror 对象挂：调度器与 larkEvents 各自 createMirrorSync，但拿的是同一个 mirror。
 const tableQueues = new WeakMap();
@@ -23,7 +24,7 @@ const queueOf = (mirror) => {
 };
 
 const createMirrorSync = ({
-  mirror, readGateway, tables, refreshProductDependents, refreshRecord,
+  mirror, readGateway, tables, refreshProductDependents, refreshRecord, formulaSync, sleep,
 } = {}) => {
   if (!mirror) throw new Error('mirrorSync 需要 mirror');
   if (!readGateway) throw new Error('mirrorSync 需要 readGateway（镜像关闭的网关）');
@@ -82,7 +83,14 @@ const createMirrorSync = ({
             mirror.remove(key, recordId);
           } else {
             const revBefore = mirror.revisionOf(key, recordId);
-            const record = await readGateway.get(key, recordId);
+            let record = await readGateway.get(key, recordId);
+            if (key === 'product' && record) {
+              record = await settleProductRead({
+                readGateway, recordId, record,
+                ...(formulaSync ? { config: formulaSync } : {}),
+                ...(sleep ? { sleep } : {}),
+              });
+            }
             // 回读期间本地这一行被更新过（写后回写/新事件）⇒ 这份旧结果作废。
             if (mirror.revisionOf(key, recordId) !== revBefore) {
               staleSkipped += 1;
@@ -113,6 +121,8 @@ const createMirrorSync = ({
           await refresh({
             mirror, readGateway, actionList,
             ...(typeof refreshRecord === 'function' ? { refreshRecord } : {}),
+            ...(formulaSync ? { formulaSync } : {}),
+            ...(sleep ? { sleep } : {}),
           });
         } catch (error) {
           logWarn('mirror.sync.failed', {

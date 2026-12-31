@@ -27,7 +27,7 @@ const createGroupLabel = ({ gateway, config, now, retry, helpers = {} }) => {
     if (!groupFields.products || !groupFields.name) {
       throw new Error('「货品组」缺少必要的字段映射（货品组 / 关联货品）');
     }
-    const record = await gateway.get('productGroup', id, { retry });
+    const record = await gateway.get('productGroup', id, { retry, bypassMirror: true });
     if (!record) throw userError('没有找到这个货品组');
     const name = textValue(record?.fields?.[groupFields.name]).trim();
     if (!name) throw userError('这个货品组没有名称，不能打印标签');
@@ -48,7 +48,7 @@ const createGroupLabel = ({ gateway, config, now, retry, helpers = {} }) => {
     for (const productId of productIds) {
       const filter = equalsFormula(recordIdField, productId);
       if (!filter) throw new Error('货品组里有不合法的货品记录 ID');
-      const rows = await gateway.listByFilter('liveInventory', filter, { retry });
+      const rows = await gateway.listByFilter('liveInventory', filter, { retry, bypassMirror: true });
       for (const row of rows || []) {
         stockRows += 1;
         const parsed = stockKeyField ? parseStockKey(textValue(row?.fields?.[stockKeyField])) : null;
