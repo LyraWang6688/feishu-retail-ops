@@ -179,6 +179,7 @@ const EVENTS = Object.freeze([
   'mirror.config.stale_used',
   'mirror.fallback',
   'mirror.flush.failed',
+  'mirror.formula_sync.unsettled',
   'mirror.full_sync.completed',
   'mirror.full_sync.failed',
   'mirror.load.failed',

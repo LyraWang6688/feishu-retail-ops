@@ -380,7 +380,7 @@ const createLabelPrintService = (gateway, options = {}) => {
   const listAllWithRetry = async (tableKey) => {
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return await gateway.listAll(tableKey, { retry: false });
+        return await gateway.listAll(tableKey, { retry: false, bypassMirror: true });
       } catch (error) {
         if (!isRetriableOrderReadError(error) || attempt >= readRetry.maxRetries) throw error;
         const delayMs = Math.max(0, Number(readRetry.delayMs)) * (attempt + 1);
@@ -743,7 +743,7 @@ const createLabelPrintService = (gateway, options = {}) => {
     }
     let record = null;
     try {
-      record = await gateway.get('product', id, { retry: transientRetry });
+      record = await gateway.get('product', id, { retry: transientRetry, bypassMirror: true });
     } catch (error) {
       // 读不到那一条（记录被删 / 跨 Base）⇒ 人话；瞬时读失败必须保留原错误，
       // 否则会被批量打印层当成 400 永久错误，已有重试完全不生效。
@@ -776,7 +776,7 @@ const createLabelPrintService = (gateway, options = {}) => {
     if (!filter) throw new Error(`记录 ID 含有不能拼进筛选公式的字符：${id}`);
     const { assertLiveInventoryMirrorReadyForLabel } = require('./mirror/liveInventoryMirrorPending');
     await assertLiveInventoryMirrorReadyForLabel(gateway, id, texts.stockSyncing); // 缺列≠无库存
-    const stockRecords = await gateway.listByFilter('liveInventory', filter, { retry: transientRetry });
+    const stockRecords = await gateway.listByFilter('liveInventory', filter, { retry: transientRetry, bypassMirror: true });
     const data = await buildLabelsFromTables(stockRecords, [record], { keyword: itemNo });
     const exact = (data.labels || []).filter((label) => label.number === number);
     logInfo('workbench.labels.record_fast_read', {
