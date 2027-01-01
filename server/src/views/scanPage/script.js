@@ -298,6 +298,7 @@ const giftRowsScriptHtml = () => `<script data-view="gift-rows">
   var error = section.querySelector('[data-gift-error]');
   var add = section.querySelector('[data-gift-add]');
   if (!rows || !tpl || !value || !add) return;
+  var loadFailedText = error ? String(error.textContent || '') : '';
   var options = null;
   var loading = null;
   function load() {
@@ -320,16 +321,16 @@ const giftRowsScriptHtml = () => `<script data-view="gift-rows">
       var recordId = opt ? String(opt.value || '').trim() : '';
       var name = opt ? String(opt.textContent || '').trim() : '';
       var n = qty ? Math.max(1, Math.floor(Number(qty.value) || 1)) : 1;
-      if (name) parts.push(name + '×' + n);
+      if (recordId && name) parts.push(name + '×' + n);
       if (recordId && recordId.indexOf('name:') !== 0) rowsJson.push({ recordId: recordId, quantity: n });
     }
     value.value = parts.join('、');
     if (jsonField) jsonField.value = rowsJson.length ? JSON.stringify(rowsJson) : '';
-    if (error) error.hidden = true;
+    if (error) { error.textContent = loadFailedText; error.hidden = true; }
   }
   function addRow(initialName, initialQty) {
     load().then(function (items) {
-      if (!items.length && !initialName) { if (error) error.hidden = false; return; }
+      if (!items.length && !initialName) { if (error) { error.textContent = loadFailedText; error.hidden = false; } return; }
       var row = tpl.content.firstElementChild.cloneNode(true);
       var select = row.querySelector('[data-gift-name]');
       var placeholder = document.createElement('option');
@@ -367,12 +368,31 @@ const giftRowsScriptHtml = () => `<script data-view="gift-rows">
   rows.addEventListener('change', refresh);
   var restoredValue = String(value.value || '').trim();
   if (restoredValue) {
+    var restoredPlaceholder = section.getAttribute('data-gift-placeholder') || '';
     var parts = restoredValue.split('、');
     for (var p = 0; p < parts.length; p += 1) {
       var match = parts[p].match(/^(.*)\u00d7([0-9]+)$/);
-      if (match) addRow(match[1], match[2]);
+      if (match && match[1] !== restoredPlaceholder) addRow(match[1], match[2]);
     }
   }
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form || !form.contains || !form.contains(section)) return;
+    var list = rows.querySelectorAll('[data-gift-row]');
+    for (var i = 0; i < list.length; i += 1) {
+      var select = list[i].querySelector('[data-gift-name]');
+      var selected = select ? String(select.value || '').trim() : '';
+      if (selected) continue;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (error) {
+        error.textContent = section.getAttribute('data-gift-required') || '';
+        error.hidden = false;
+      }
+      if (select && select.focus) select.focus();
+      return;
+    }
+  }, true);
   refresh();
 })();
 </script>`;

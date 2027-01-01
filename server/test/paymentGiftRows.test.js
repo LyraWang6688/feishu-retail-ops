@@ -29,6 +29,7 @@ test('AC-GF3 资金页赠品：默认零行、添加按钮、隐藏 gift 字段'
   assert.match(html, /data-gift-value/);
   assert.match(html, new RegExp(`name="${SCAN_WRITE.fields.gift}"`), '仍提交既有 gift 字段');
   assert.match(html, /data-gift-placeholder="请选择赠品"/);
+  assert.match(html, /data-gift-required="请选择具体赠品，或点「删除」删掉空行"/);
   assert.equal(html.includes('还没有赠品'), false, '空提示删除');
   assert.match(html, /gift-head__label/);
   assert.match(html, /添加赠品/);
@@ -72,4 +73,18 @@ test('AC-GF5 赠品行一行 + 付款行可删除', () => {
   assert.match(html, /data-payment-remove/);
   const script = fs.readFileSync(path.join(__dirname, '../src/views/scanPage/script.js'), 'utf8');
   assert.match(script, /event\.target\.closest\('\[data-payment-remove\]'\)/);
+});
+
+test('AC-GF6 未选具体赠品 ⇒ 提交前拦截、提示配置文案、聚焦空下拉；占位项不写进赠品文本', () => {
+  const script = fs.readFileSync(path.join(__dirname, '../src/views/scanPage/script.js'), 'utf8');
+  assert.match(script, /if \(recordId && name\) parts\.push\(name \+ '×' \+ n\)/, '只有已选具体赠品（recordId 非空）才拼进 gift 文本');
+  assert.equal(script.includes('if (name) parts.push'), false, '占位项（recordId 为空）不能再写进赠品说明');
+  assert.match(script, /document\.addEventListener\('submit', function \(event\) \{/);
+  assert.match(script, /event\.stopImmediatePropagation\(\)/);
+  assert.match(script, /section\.getAttribute\('data-gift-required'\)/);
+  assert.match(script, /select\.focus\(\)/);
+  assert.match(script, /match\[1\] !== restoredPlaceholder/, '旧草稿里的占位文本恢复时忽略');
+  const layout = fs.readFileSync(path.join(__dirname, '../src/views/scanPage/layout.js'), 'utf8');
+  assert.ok(layout.indexOf('giftRowsScriptHtml()') < layout.indexOf('submitProgressScriptHtml('),
+    '赠品校验脚本必须注册在提交拦截脚本之前（捕获阶段先拦住）');
 });
