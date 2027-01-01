@@ -531,7 +531,7 @@ const TEXTS = Object.freeze({
   // 2026-10-12：页面标签与表列名统一叫「赠品」（语义键仍是 gift）。
   giftLabel: '赠品',
   giftAddButton: '＋ 添加赠品', giftSelectLabel: '选择赠品',
-  giftSelectPlaceholder: '请选择赠品', giftQuantityLabel: '赠品数量', giftRemoveLabel: '删除赠品',
+  giftSelectPlaceholder: '请选择赠品', giftQuantityLabel: '赠品数量', giftRemoveLabel: '删除赠品', giftSelectRequired: '请选择具体赠品，或点「删除」删掉空行',
   giftLoadFailed: '赠品选项没读到，请稍后刷新',
   accessoryLabel: '配品', accessoryAddButton: '＋ 添加配品', accessorySelectLabel: '选择配品',
   accessorySelectPlaceholder: '请选择配品', accessoryQuantityLabel: '配品数量', accessoryAmountLabel: '配品金额',

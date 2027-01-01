@@ -155,7 +155,7 @@ const renderSalePaymentStepPage = ({
   //   重复提交仍说「这一单刚才已经交过了」（pay 分支 `paidReused` 已对齐 skip 口径 ✓）。
   //   反向哨兵：`test/scanPagePaymentButtons.test.js` AC-PB1。
   const addRowButtonHtml = `<button type="button" class="btn" data-payment-add>${escapeHtml(step.addRowButton || '')}</button>`;
-  const giftFieldHtml = `<style>${GIFT_ROW_STYLE}</style><div class="form-row form-row--gift" data-gift-section data-gift-placeholder="${escapeHtml(t.giftSelectPlaceholder || '')}">
+  const giftFieldHtml = `<style>${GIFT_ROW_STYLE}</style><div class="form-row form-row--gift" data-gift-section data-gift-placeholder="${escapeHtml(t.giftSelectPlaceholder || '')}" data-gift-required="${escapeHtml(t.giftSelectRequired || '')}">
 <div class="gift-head"><span class="gift-head__label">${escapeHtml(t.giftLabel || '')}</span><button type="button" class="btn gift-head__add" data-gift-add>${escapeHtml(t.giftAddButton || '')}</button></div>
 <div data-gift-rows></div>
 <p class="hint" data-gift-error hidden>${escapeHtml(t.giftLoadFailed || '')}</p>
