@@ -5,7 +5,7 @@
  *   · **只查「销售明细」一张表**（业务负责人纠正：库存数量来自销售明细，不是实时库存）；
  *   · 补货筛选公式 = `库存数量 = 0` + `销售日 >= TODAY()-7`；
  *   · 上新筛选公式 = `上架日期 >= TODAY()-6`（最近 7 天）；
- *   · 交易类型判据来自「行为管理.行为编码」（复用 salesMovements 的编码集合）。
+ *   · 补货销售分类看销售明细「履约状态」（已交付 / 未交付；其他值跳过并告警）。
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,11 +28,11 @@ const NOW = SH('2026-10-28T09:00:00');
 const link = (...ids) => ids.map((id) => ({ record_ids: [id], text: id }));
 
 const behavior = (id, code, name) => ({ record_id: id, fields: { [BF.code]: code, [BF.name]: name } });
-const salesRecord = ({ id = 'recA', size = 39, code = 'SALE_CASH', stock = 0, soldAt = SH('2026-10-27T10:00:00') }) => ({
-  record_id: `sd_${id}_${size}_${code}`,
+const salesRecord = ({ id = 'recA', size = 39, status = '已交付', stock = 0, soldAt = SH('2026-10-27T10:00:00') }) => ({
+  record_id: `sd_${id}_${size}_${status}`,
   fields: {
     [SF.product]: link(id), [SF.size]: size, [SF.soldAt]: soldAt,
-    [SF.stockQuantity]: stock, [SF.tradeType]: link(code === 'SALE_CASH' ? 'behCash' : 'behPrepaid'),
+    [SF.stockQuantity]: stock, [SF.fulfillmentStatus]: status,
   },
 });
 // ⚠️ 两种形状：`getBatch`（batch_get）与 `listByFilter`（GET list）返回的单元格形状**不同** ——
@@ -88,7 +88,7 @@ const makeGateway = ({ sales = [], products = [], listProducts, behaviors = [], 
 
 test('AC-P1 补货读销售明细 + 采购明细未到货：销售筛选公式 = 销售日>=TODAY()-7；不读实时库存', async () => {
   const gateway = makeGateway({
-    sales: [salesRecord({ id: 'recA', size: 39, code: 'SALE_CASH' }), salesRecord({ id: 'recA', size: 41, code: 'SALE_PREPAID' })],
+    sales: [salesRecord({ id: 'recA', size: 39, status: '已交付' }), salesRecord({ id: 'recA', size: 41, status: '未交付' })],
     products: [productBatchRecord({ id: 'recA' })],
     colors: [colorRecord('recColorBlack', '黑色')],
     behaviors: [behavior('behCash', 'SALE_CASH', '现货'), behavior('behPrepaid', 'SALE_PREPAID', '预定')],
@@ -131,7 +131,7 @@ test('今日销售：todayView 只保留销售日=今天的补货行，7 天视�
 
 test('AC-P1d 已下架货品不进入补货建议（销售来源）', async () => {
   const gateway = makeGateway({
-    sales: [salesRecord({ id: 'recA', size: 39, code: 'SALE_CASH' }), salesRecord({ id: 'recB', size: 39, code: 'SALE_CASH' })],
+    sales: [salesRecord({ id: 'recA', size: 39 }), salesRecord({ id: 'recB', size: 39 })],
     products: [
       productBatchRecord({ id: 'recA' }),
       productBatchRecord({ id: 'recB', number: '99999', itemNo: '99999', delisted: true }),
@@ -181,7 +181,7 @@ test('AC-P25 补货分组带供应商名称（来自供应商配置表）', asyn
     colors: [colorRecord('recColorBlack', '黑色')],
     behaviors: [behavior('behCash', 'SALE_CASH', '现货')],
     suppliers: [{ record_id: 'recSupplier', fields: { [V1_BITABLE_SCHEMA.tables.supplier.fields.name]: '供应商A', [V1_BITABLE_SCHEMA.tables.supplier.fields.stock]: 715 } }],
-    sales: [salesRecord({ id: 'recA', size: 39, code: 'SALE_CASH', soldAt: SH('2026-10-28T08:00:00') })],
+    sales: [salesRecord({ id: 'recA', size: 39, soldAt: SH('2026-10-28T08:00:00') })],
   });
   const service = createProcurementPageService({ gateway, config, now: () => NOW, logger: {} });
   const result = await service.loadReplenish({ requestId: 'r_supplier' });
@@ -248,32 +248,31 @@ test('AC-P24c 采购退货批次的明细不进入补货未到货', async () => 
   assert.equal(result.groups.length, 0);
 });
 
-test('AC-P10（#950）`trade_type_unknown` 只对**真认不出交易类型**的行告警', async () => {
+test('AC-P10（#950）`fulfillment_status_unknown` 只对**真认不出履约状态**的行告警', async () => {
   const warns = [];
   const logger = {
     logInfo() {},
     logWarn: (event, fields) => warns.push({ event, fields }),
     logError() {},
   };
-  const unknownTrade = {
+  const unknownStatus = {
     record_id: 'sd_unknown',
     fields: {
       [SF.product]: link('recA'), [SF.size]: 41, [SF.soldAt]: SH('2026-10-27T10:00:00'),
-      [SF.stockQuantity]: 0, [SF.tradeType]: link('behReturn'),
+      [SF.stockQuantity]: 0, [SF.fulfillmentStatus]: '已退货',
     },
   };
   const gateway = makeGateway({
-    sales: [unknownTrade],
+    sales: [unknownStatus],
     products: [productBatchRecord({ id: 'recA' })],
     colors: [colorRecord('recColorBlack', '黑色')],
-    behaviors: [behavior('behReturn', 'SALE_RETURN', '退货')],
   });
   const service = createProcurementPageService({ gateway, config, now: () => NOW, logger });
   const result = await service.loadReplenish({ requestId: 'r950' });
-  assert.equal(result.tradeTypeUnknownRows, 1);
-  const tradeWarns = warns.filter((warn) => warn.event === config.events.tradeTypeUnknown);
-  assert.equal(tradeWarns.length, 1, '只告警一次（且只因为那一条真认不出的行）');
-  assert.equal(tradeWarns[0].fields.trade_type_unknown_rows, 1);
+  assert.equal(result.fulfillmentUnknownRows, 1);
+  const statusWarns = warns.filter((warn) => warn.event === config.events.fulfillmentUnknown);
+  assert.equal(statusWarns.length, 1, '只告警一次（且只因为那一条真认不出的行）');
+  assert.equal(statusWarns[0].fields.fulfillment_status_unknown_rows, 1);
 });
 
 test('AC-P1 源码反向哨兵：读模型不碰实时库存，也不写任何表', () => {
@@ -283,18 +282,17 @@ test('AC-P1 源码反向哨兵：读模型不碰实时库存，也不写任何�
   assert.equal(/gateway\.create\(|gateway\.update\(|gateway\.delete\(/.test(source), false, '读模型只能是只读');
 });
 
-test('AC-P4 交易类型判据走「行为管理.行为编码」：关联记录认不出时回落显示文本（现货/预订）', async () => {
+test('AC-P4 履约状态判据：未交付 → 预订待补；交易类型认不出也不影响', async () => {
   const gateway = makeGateway({
     sales: [{
       record_id: 'sd_label',
       fields: {
         [SF.product]: link('recA'), [SF.size]: 39, [SF.soldAt]: SH('2026-10-27T10:00:00'),
-        [SF.stockQuantity]: 0, [SF.tradeType]: [{ text: '预定' }],
+        [SF.stockQuantity]: 0, [SF.fulfillmentStatus]: '未交付', [SF.tradeType]: [{ text: '换货' }],
       },
     }],
     products: [productBatchRecord({ id: 'recA' })],
     colors: [colorRecord('recColorBlack', '黑色')],
-    behaviors: [behavior('behPrepaid', 'SALE_PREPAID', '预定')],
   });
   const service = createProcurementPageService({ gateway, config, now: () => NOW, logger: {} });
   const result = await service.loadReplenish({});
@@ -344,7 +342,7 @@ test('config 可注入：把补货窗口改成 1 天 ⇒ 筛选公式跟着变�
 test('补货读 salesDetail 遇到 1254607 会短重试，成功后正常返回', async () => {
   let salesCalls = 0;
   const gateway = makeGateway({
-    sales: [salesRecord({ id: 'recA', size: 39, code: 'SALE_CASH' })],
+    sales: [salesRecord({ id: 'recA', size: 39 })],
     products: [productBatchRecord({ id: 'recA' })],
     colors: [colorRecord('recColorBlack', '黑色')],
     behaviors: [behavior('behCash', 'SALE_CASH', '现货')],

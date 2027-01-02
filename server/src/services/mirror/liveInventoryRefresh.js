@@ -21,10 +21,12 @@ const { logInfo, logWarn } = require('../../utils/logger');
  */
 const refreshFollowUpRecords = async (gateway, records = [], deps = {}) => {
   const refresh = deps.mirrorRefreshRecord || require('../mirror/writeThrough').mirrorRefreshRecord;
+  const salesDetailIds = [];
   for (const item of Array.isArray(records) ? records : []) {
     const tableKey = String(item?.tableKey || '').trim();
     const recordId = String(item?.recordId || '').trim();
     if (!tableKey || !recordId) continue;
+    if (tableKey === 'salesDetail') { salesDetailIds.push(recordId); continue; }
     try {
       const ok = await refresh(gateway, tableKey, recordId);
       if (ok === false) logWarn('live_inventory.mirror_refresh.run_failed', {
@@ -34,6 +36,26 @@ const refreshFollowUpRecords = async (gateway, records = [], deps = {}) => {
       logWarn('live_inventory.mirror_refresh.run_failed', {
         stage: 'follow_up_refresh', table_key: tableKey, record_id: recordId,
         error: String(error?.message || error).slice(0, 300),
+      });
+    }
+  }
+  if (salesDetailIds.length) {
+    try {
+      const { settleSalesDetailStockMirror } = require('./salesDetailStockRefresh');
+      const outcome = await settleSalesDetailStockMirror({ gateway, recordIds: salesDetailIds, deps });
+      if (outcome.pendingIds.length) {
+        const recordPending = deps.recordPendingSalesDetailStockRefresh
+          || require('./salesDetailStockPending').recordPendingSalesDetailStockRefresh;
+        await recordPending(outcome.pendingIds, {
+          source: deps.source || 'inventory_refresh',
+          taskId: deps.taskId || '',
+          batchNo: deps.batchNo || '',
+          ...(deps.salesDetailPendingStore ? { store: deps.salesDetailPendingStore } : {}),
+        });
+      }
+    } catch (error) {
+      logWarn('sales_detail.stock_mirror_refresh.run_failed', {
+        stage: 'follow_up_refresh', error: String(error?.message || error).slice(0, 300),
       });
     }
   }
@@ -74,9 +96,28 @@ const attemptLiveInventoryMirrorRefresh = async (gateway, results = [], deps = {
  * deps 里可注入 recordPendingLiveInventoryMirrorRefresh（测试用，不落真实 data 目录）。
  */
 const refreshLiveInventoryMirror = async (gateway, results = [], deps = {}) => {
+  const baseFollowUps = Array.isArray(deps.followUpRecords) ? deps.followUpRecords : [];
+  let followUps = baseFollowUps;
+  if (process.env.NODE_ENV === 'production') {
+    try {
+      const productIds = [...new Set((results || [])
+        .map((row) => String(row?.productRecordId || '').trim()).filter(Boolean))];
+      if (productIds.length) {
+        // eslint-disable-next-line global-require
+        const mirror = typeof deps.getMirror === 'function' ? deps.getMirror() : require('../mirror').getMirror();
+        // eslint-disable-next-line global-require
+        const { followUpRecordsForProducts } = require('./salesDetailStockRefresh');
+        const extra = followUpRecordsForProducts({ mirror, productIds });
+        if (extra.length) {
+          const seen = new Set(baseFollowUps.map((item) => `${item?.tableKey}:${item?.recordId}`));
+          followUps = [...baseFollowUps, ...extra.filter((item) => !seen.has(`${item.tableKey}:${item.recordId}`))];
+        }
+      }
+    } catch (_) { /* 自动补销售明细刷新失败不影响主流程 */ }
+  }
   const outcome = await attemptLiveInventoryMirrorRefresh(gateway, results, deps);
   if (!outcome.pendingIds.length) {
-    await refreshFollowUpRecords(gateway, deps.followUpRecords, deps);
+    await refreshFollowUpRecords(gateway, followUps, deps);
     return outcome;
   }
   try {
@@ -95,8 +136,7 @@ const refreshLiveInventoryMirror = async (gateway, results = [], deps = {}) => {
       source: deps.source || 'acceptance',
       productRecordIdByLiveId,
       store: deps.pendingStore,
-      ...(Array.isArray(deps.followUpRecords) && deps.followUpRecords.length
-        ? { followUpRecords: deps.followUpRecords } : {}),
+      ...(followUps.length ? { followUpRecords: followUps } : {}),
     });
     logInfo('live_inventory.mirror_refresh.pending_queued', {
       pending_count: outcome.pendingIds.length,

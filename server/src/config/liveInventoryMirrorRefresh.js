@@ -17,6 +17,8 @@ const positiveInt = (name, fallback) => {
 const LIVE_INVENTORY_MIRROR_REFRESH = Object.freeze({
   pendingDir: String(process.env.LIVE_INVENTORY_MIRROR_PENDING_DIR || '').trim()
     || path.join(__dirname, '..', '..', 'data', 'live_inventory_mirror_pending'),
+  salesDetailPendingDir: String(process.env.SALES_DETAIL_STOCK_PENDING_DIR || '').trim()
+    || path.join(__dirname, '..', '..', 'data', 'sales_detail_stock_pending'),
   pollIntervalMs: positiveInt('LIVE_INVENTORY_MIRROR_POLL_MS', 15 * 1000),
   retryDelaysMs: Object.freeze([
     positiveInt('LIVE_INVENTORY_MIRROR_RETRY_FIRST_MS', 30 * 1000),

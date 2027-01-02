@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **622** 个事件。按前缀分组：
+共 **625** 个事件。按前缀分组：
 
 ## accessory
 
@@ -341,12 +341,12 @@
 | `procurement.delete.rejected` | 1 | src/config/procurementPage.js |
 | `procurement.delete.requested` | 1 | src/config/procurementPage.js |
 | `procurement.delete.snapshot_failed` | 1 | src/services/procurementDeleteService.js |
+| `procurement.page.fulfillment_status_unknown` | 1 | src/config/procurementPage.js |
 | `procurement.page.manual_product_loaded` | 1 | src/config/procurementPage.js |
 | `procurement.page.new_products_loaded` | 1 | src/config/procurementPage.js |
 | `procurement.page.replenish_loaded` | 1 | src/config/procurementPage.js |
 | `procurement.page.submit_accepted` | 1 | src/config/procurementPage.js |
 | `procurement.page.submit_rejected` | 1 | src/config/procurementPage.js |
-| `procurement.page.trade_type_unknown` | 1 | src/config/procurementPage.js |
 | `procurement.page.write_task_ready` | 1 | src/config/procurementPage.js |
 
 ## product
@@ -420,7 +420,6 @@
 | `purchase.arrival.reconcile.workbench_plan_failed` | 1 | src/services/purchaseArrivalConversationService.js |
 | `purchase.arrival.reconcile.workbench_rows_unavailable` | 1 | src/services/purchaseArrivalConversationService.js |
 | `purchase.arrival.reconcile.zero_actual_skipped` | 1 | src/services/purchaseArrivalConversationService.js |
-| `purchase.arrival.sales_stock_refresh_failed` | 1 | src/services/purchaseOrderBatchService.js |
 | `purchase.batch_no.collision` | 1 | src/services/purchaseBatchNoGenerator.js |
 | `purchase.batch_no.generated` | 1 | src/services/purchaseBatchNoGenerator.js |
 | `purchase.batch.acceptance.no_record` | 1 | src/services/purchaseOrderBatchService.js |
@@ -517,6 +516,15 @@
 | `sales.status.written` | 1 | src/services/salesStatusWriter.js |
 | `sales.voucher.attachment.failed` | 1 | src/services/salesVoucherAttachmentService.js |
 | `sales.voucher.attachment.written` | 1 | src/services/salesVoucherAttachmentService.js |
+
+## sales_detail
+
+| 事件 | 次数 | 文件 |
+| --- | --- | --- |
+| `sales_detail.stock_mirror_refresh.completed` | 1 | src/services/mirror/salesDetailStockPending.js |
+| `sales_detail.stock_mirror_refresh.pending_queued` | 1 | src/services/mirror/salesDetailStockPending.js |
+| `sales_detail.stock_mirror_refresh.run_failed` | 3 | src/services/mirror/liveInventoryRefresh.js<br>src/services/mirror/salesDetailStockPending.js |
+| `sales_detail.stock_mirror_refresh.still_pending` | 1 | src/services/mirror/salesDetailStockPending.js |
 
 ## sales_order_no
 

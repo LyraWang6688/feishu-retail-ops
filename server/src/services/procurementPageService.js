@@ -7,7 +7,7 @@
  *   · 只读 —— 本模块**不出现**任何 `gateway.create/update`（提交走 `procurementPageSubmitService`）；
  *   · 字段名一律从 `config/v1BitableSchema.js` 的语义键解析（不写死中文列名）；
  *   · 分组 / 窗口 / 统计这些**纯逻辑**在 `services/procurementPageData.js`（本文件只做 I/O + 判据注入）；
- *   · 交易类型判据**复用 `config/salesMovements.js`**（行为表里认不出 ⇒ 不计入，不猜）。
+ *   · 销售分类看「履约状态」单选（已交付 / 未交付；其他值 ⇒ 不计入，不猜）。
  *
  * 补货读两个来源（2026-11-21）：
  *   · 销售明细（近 7 天、库存数量=0）→ 现货 / 预订；
@@ -17,7 +17,6 @@
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { PROCUREMENT_PAGE } = require('../config/procurementPage');
 const { PURCHASE_BEHAVIORS } = require('../config/purchaseBehaviors');
-const { isSalesTradeType, tradeTypeCodeFromLabel } = require('../config/salesMovements');
 const { createProductEnricher } = require('./procurementProductEnricher');
 const { filterActiveProductsFor } = require('./productLifecycle');
 const { logInfo, logWarn } = require('../utils/logger');
@@ -110,16 +109,6 @@ const createProcurementPageService = (options = {}) => {
     return index;
   };
 
-  /** 交易类型单元格 → 编码（关联记录优先，回落显示文本；认不出 ⇒ ''，由纯函数丢弃该行）。 */
-  const tradeTypeCodeOf = (cell, index) => {
-    for (const id of linkedRecordIds(cell)) {
-      const code = index.get(id);
-      if (isSalesTradeType(code)) return code;
-    }
-    const byLabel = tradeTypeCodeFromLabel(textOf(cell));
-    return isSalesTradeType(byLabel) ? byLabel : '';
-  };
-
   const loadReplenish = async ({ requestId = '' } = {}) => {
     const startedAt = Date.now();
     const fields = salesFields();
@@ -127,7 +116,7 @@ const createProcurementPageService = (options = {}) => {
       stockField: fields.stockQuantity, dateField: fields.soldAt, days: config.window.replenishDays,
     });
     // 四路互相独立 ⇒ 并行读；产品 enrich 依赖销售/采购结果，放在后面。
-    const salesFieldNames = [fields.product, fields.size, fields.stockQuantity, fields.soldAt, fields.tradeType].filter(Boolean);
+    const salesFieldNames = [fields.product, fields.size, fields.stockQuantity, fields.soldAt, fields.fulfillmentStatus].filter(Boolean);
     const pendingFieldNames = purchaseFields();
     const pendingReadFields = [pendingFieldNames.batchNo, pendingFieldNames.product, pendingFieldNames.size,
       pendingFieldNames.quantity, pendingFieldNames.arrivedQuantity].filter(Boolean);
@@ -176,7 +165,7 @@ const createProcurementPageService = (options = {}) => {
     }));
     const view = buildReplenishView({
       records, pendingRecords, inTransitRecords, products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
-      config, now: now(), tradeTypeCodeOf: (cell) => tradeTypeCodeOf(cell, behaviorIndex),
+      config, now: now(),
     });
     // ⭐ 2026-11-28：采购页「今日销售」tab = 同一套卡片逻辑，销售窗口收窄到今天（上海时区）。
     //   只影响补货销售来源；采购未到货没有销售日，不放进今日视图。
@@ -186,14 +175,14 @@ const createProcurementPageService = (options = {}) => {
     };
     const todayView = buildReplenishView({
       records, pendingRecords: [], inTransitRecords, products: productsWithSupplier, fields, productFields: productReadFields(), purchaseFields: pendingFieldNames,
-      config: todayConfig, now: now(), tradeTypeCodeOf: (cell) => tradeTypeCodeOf(cell, behaviorIndex),
+      config: todayConfig, now: now(),
     });
-    // ⭐ 只有**真的认不出贸易类型**的行才记 `trade_type_unknown`。
-    if (view.tradeTypeUnknownRows > 0) {
-      warn(config.events.tradeTypeUnknown, {
+    // ⭐ 只有**真的认不出履约状态**的行才记 `fulfillment_status_unknown`。
+    if (view.fulfillmentUnknownRows > 0) {
+      warn(config.events.fulfillmentUnknown, {
         request_id: requestId,
         skipped_rows: view.skippedRows,
-        trade_type_unknown_rows: view.tradeTypeUnknownRows,
+        fulfillment_status_unknown_rows: view.fulfillmentUnknownRows,
       });
     }
     info(config.events.replenishLoaded, {
@@ -280,8 +269,6 @@ const createProcurementPageService = (options = {}) => {
     loadReplenish,
     loadNewProducts,
     loadManualProduct,
-    // 只读暴露（排查 / 用例）
-    _tradeTypeCodeOf: tradeTypeCodeOf,
     _loadBehaviorIndex: loadBehaviorIndex,
   };
 };
