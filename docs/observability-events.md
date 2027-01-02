@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `server/scripts/observability-events.mjs` 生成，**不要手改**。
 > 新增/改名日志事件后跑：`cd server && pnpm run observability:events`。
 
-共 **621** 个事件。按前缀分组：
+共 **622** 个事件。按前缀分组：
 
 ## accessory
 
@@ -310,6 +310,7 @@
 | --- | --- | --- |
 | `person_stamp.label_print.failed` | 1 | src/routes/larkEvents.js |
 | `person_stamp.product.failed` | 1 | src/routes/larkEvents.js |
+| `person_stamp.skipped` | 1 | src/services/recordPersonStampService.js |
 
 ## print_prompt
 

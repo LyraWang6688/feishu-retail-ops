@@ -79,6 +79,24 @@ const resolve = (openId) => {
   if (source === 'data') return load().apps.data?.[id] || id;
   return id;
 };
+/**
+ * 事件操作人（来自生产应用投递）在当前写表应用下是否能安全写入人员字段。
+ *
+ * · 有映射：当前应用命名空间里有值 ⇒ 可写；
+ * · 无映射：事件 open_id 属于生产应用；当前写表也是生产应用（agent）时可直接用，
+ *   切到备份应用（data）时无法翻译 ⇒ 不能写（飞书会 UserFieldConvFail 1254066）。
+ */
+const isEventOperatorWritable = (openId) => {
+  const id = normalize(openId);
+  if (!id) return false;
+  const source = currentAppSource();
+  const staff = canonicalOf(id);
+  if (staff) {
+    const ns = load().canonical[staff] || {};
+    return Boolean(ns[source]);
+  }
+  return source === 'agent' && /^ou_[A-Za-z0-9]+$/i.test(id);
+};
 /** 学到一条映射：login（当前登录 id）→ staff（花名册 id）。 */
 const remember = (loginOpenId, staffOpenId, source = 'data') => {
   const login = normalize(loginOpenId); const staff = normalize(staffOpenId);
@@ -95,4 +113,6 @@ const remember = (loginOpenId, staffOpenId, source = 'data') => {
   persist();
   return true;
 };
-module.exports = { remember, resolve, canonicalOf, idsOf, FILE };
+module.exports = {
+  remember, resolve, canonicalOf, idsOf, currentAppSource, isEventOperatorWritable, FILE,
+};
