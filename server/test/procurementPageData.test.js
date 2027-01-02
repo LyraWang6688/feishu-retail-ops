@@ -3,7 +3,7 @@
  *
  * 钉住的口径（2026-10-28 业务负责人确认）：
  *   · 补货只查「销售明细」；库存数量 = 0；销售日 = 今天 00:00 往前 3 个自然日（上海时区，不含今天）；
- *   · 交易类型判据复用 salesMovements（现货 SALE_CASH / 预订 SALE_PREPAID），认不出 ⇒ 不计入、不猜；
+ *   · 补货销售分类看「履约状态」：已交付 → 现货已售，未交付 → 预订待补；其他值不计入、不猜；
  *   · 上新 = 上架日期最近 7 天（今天 + 往前 6 天）；按记录 ID 分组；类别缺失**不猜**；顶部统计**只有「新增货品」**。
  */
 const test = require('node:test');
@@ -21,16 +21,18 @@ const SH = (iso) => Date.parse(`${iso}+08:00`);
 const NOW = SH('2026-10-28T09:00:00');
 
 const F = Object.freeze({
-  product: '编号', recordId: 'recordID', size: '尺码', soldAt: '销售日', stockQuantity: '库存数量', tradeType: '交易类型',
+  product: '编号', recordId: 'recordID', size: '尺码', soldAt: '销售日', stockQuantity: '库存数量',
+  tradeType: '交易类型', fulfillmentStatus: '履约状态',
   number: '编号', itemNo: '货号', color: '颜色', category: '类别', supplier: '供应商', createdAt: '上架日期', realtimeStockStatus: '实时库存状态',
 });
 const link = (...ids) => ids.map((id) => ({ record_ids: [id], text: id }));
-const salesRow = ({ product = 'recA', recordId = product, size = 39, soldAt = SH('2026-10-27T12:00:00'), stock = 0, trade = 'SALE_CASH', text = '' } = {}) => ({
+const salesRow = ({ product = 'recA', recordId = product, size = 39, soldAt = SH('2026-10-27T12:00:00'), stock = 0, fulfill = '已交付', trade = '' } = {}) => ({
   record_id: `row_${Math.random().toString(36).slice(2, 8)}`,
   fields: {
     [F.product]: link(product), [F.recordId]: [{ text: recordId, type: 'text' }],
     [F.size]: size, [F.soldAt]: soldAt, [F.stockQuantity]: stock,
-    [F.tradeType]: link(trade), ...(text ? { [F.tradeType]: text } : {}),
+    [F.fulfillmentStatus]: fulfill,
+    ...(trade ? { [F.tradeType]: link(trade) } : {}),
   },
 });
 const product = ({ id = 'recA', number = '86822', itemNo = '86822', color = '黑色', category = 'A', supplier = 'recS', createdAt = NOW } = {}) => ({
@@ -40,10 +42,6 @@ const product = ({ id = 'recA', number = '86822', itemNo = '86822', color = '黑
     [F.supplier]: link(supplier), [F.createdAt]: createdAt, [F.realtimeStockStatus]: [{ text: '38 门盒0 样品1' }],
   },
 });
-const tradeCode = (cell) => {
-  const ids = String(JSON.stringify(cell)).match(/SALE_\w+/g) || [];
-  return ids[0] || '';
-};
 // 补货视图的 products 入参是**已归一化**的 DTO（getBatch 形状由 procurementProductEnricher 归一化）
 const productDto = ({ id = 'recA', number = '86822', itemNo = '86822', color = '黑色', supplier = 'recS' } = {}) => ({
   productRecordId: id, number, itemNo, color, supplierRecordId: supplier, realtimeStockStatus: '38 门盒0 样品1',
@@ -53,7 +51,6 @@ const dtoMap = (products) => new Map(products.map((one) => (one.productRecordId
   : [one.record_id, productDto({ id: one.record_id, itemNo: one.fields?.[F.itemNo], number: one.fields?.[F.number], color: one.fields?.[F.color] })])));
 const view = (records, products = [productDto()]) => buildReplenishView({
   records, products: dtoMap(products), fields: F, config, now: NOW,
-  tradeTypeCodeOf: tradeCode,
 });
 
 test('销售明细 recordID 优先：同货号不同 recordID 不合并，公式列优先于编号关联', () => {
@@ -107,8 +104,8 @@ test('AC-P2b 跨月 / 跨年 / 闰年：日期运算自动进位（不手写月�
 test('AC-P3 库存 0 才出标准行；非 0/空仍出货品卡但标准行隐藏', () => {
   const rows = [
     salesRow({ size: 39, stock: 0 }), salesRow({ size: 40, stock: 2 }),
-    { record_id: 'r1', fields: { [F.product]: link('recA'), [F.size]: 41, [F.soldAt]: NOW - 1, [F.tradeType]: link('SALE_CASH') } },
-    { record_id: 'r2', fields: { [F.product]: link('recA'), [F.size]: 42, [F.soldAt]: NOW - 1, [F.stockQuantity]: 'abc', [F.tradeType]: link('SALE_CASH') } },
+    { record_id: 'r1', fields: { [F.product]: link('recA'), [F.size]: 41, [F.soldAt]: NOW - 1, [F.fulfillmentStatus]: '已交付' } },
+    { record_id: 'r2', fields: { [F.product]: link('recA'), [F.size]: 42, [F.soldAt]: NOW - 1, [F.stockQuantity]: 'abc', [F.fulfillmentStatus]: '已交付' } },
   ];
   const result = view(rows);
   assert.equal(result.stats.spotSold, 1, '只有库存 0 计入现货已售');
@@ -127,13 +124,13 @@ test('AC-P3b 整个货品没有库存 0 尺码 ⇒ custom-only，不出标准行
   assert.equal(result.stats.spotSold, 0);
 });
 
-// ── AC-P4 现货 / 预订计数（判据来自 salesMovements）─────────────────────────
-test('AC-P4 交易类型：SALE_CASH → 现货已售，SALE_PREPAID → 预订待补；认不出不计入', () => {
+// ── AC-P4 现货 / 预订计数（判据：履约状态）──────────────────────────────
+test('AC-P4 履约状态：已交付 → 现货已售，未交付 → 预订待补；其他值不计入', () => {
   const records = [
-    salesRow({ size: 39, trade: 'SALE_CASH' }), salesRow({ size: 39, trade: 'SALE_CASH' }),
-    salesRow({ size: 39, trade: 'SALE_PREPAID' }),
-    salesRow({ size: 40, trade: 'SALE_PREPAID' }), salesRow({ size: 40, trade: 'SALE_PREPAID' }),
-    salesRow({ size: 41, trade: 'SALE_RETURN' }),
+    salesRow({ size: 39, fulfill: '已交付' }), salesRow({ size: 39, fulfill: '已交付' }),
+    salesRow({ size: 39, fulfill: '未交付' }),
+    salesRow({ size: 40, fulfill: '未交付' }), salesRow({ size: 40, fulfill: '未交付' }),
+    salesRow({ size: 41, fulfill: '已退货' }),
   ];
   const result = view(records);
   assert.deepEqual(result.stats, { spotSold: 2, prepaidPending: 3, notArrived: 0, productCount: 1 });
@@ -144,18 +141,15 @@ test('AC-P4 交易类型：SALE_CASH → 现货已售，SALE_PREPAID → 预订�
   assert.equal(result.skippedRows, 1);
 });
 
-test('AC-P4 关联记录里认不出编码、显示文本是「现货/预订」⇒ 仍按 salesMovements 的标签映射', () => {
+test('AC-P4 只看履约状态：交易类型认不出（换货等）也按已交付/未交付分类', () => {
   const records = [
-    { record_id: 'x1', fields: { [F.product]: link('recA'), [F.size]: 39, [F.soldAt]: SH('2026-10-27T12:00:00'), [F.stockQuantity]: 0, [F.tradeType]: [{ text: '预订' }] } },
+    { record_id: 'x1', fields: { [F.product]: link('recA'), [F.size]: 39, [F.soldAt]: SH('2026-10-27T12:00:00'), [F.stockQuantity]: 0, [F.fulfillmentStatus]: '未交付', [F.tradeType]: [{ text: '换货' }] } },
+    { record_id: 'x2', fields: { [F.product]: link('recA'), [F.size]: 40, [F.soldAt]: SH('2026-10-27T12:00:00'), [F.stockQuantity]: 0, [F.fulfillmentStatus]: '已交付', [F.tradeType]: [{ text: '换货' }] } },
   ];
-  const result = buildReplenishView({
-    records, products: new Map([['recA', productDto()]]), fields: F, config, now: NOW,
-    tradeTypeCodeOf: (cell) => {
-      const text = JSON.stringify(cell);
-      return text.includes('预订') ? 'SALE_PREPAID' : '';
-    },
-  });
+  const result = buildReplenishView({ records, products: new Map([['recA', productDto()]]), fields: F, config, now: NOW });
   assert.equal(result.stats.prepaidPending, 1);
+  assert.equal(result.stats.spotSold, 1);
+  assert.equal(result.fulfillmentUnknownRows, 0);
 });
 
 // ── 2026-11-21：采购明细「已入库数量」Lookup → 未到货 ─────────────────────
@@ -170,8 +164,8 @@ const pendingRow = ({ product = 'recA', size = 39, quantity = 1, arrived = '' } 
 test('AC-P24 采购明细未到货：数量 - 已入库数量；与销售同货品同尺码合并', () => {
   const result = buildReplenishView({
     records: [
-      salesRow({ size: 39, trade: 'SALE_CASH' }),
-      salesRow({ size: 39, trade: 'SALE_PREPAID' }),
+      salesRow({ size: 39, fulfill: '已交付' }),
+      salesRow({ size: 39, fulfill: '未交付' }),
     ],
     pendingRecords: [
       pendingRow({ size: 39, quantity: 5, arrived: 2 }),
@@ -180,7 +174,7 @@ test('AC-P24 采购明细未到货：数量 - 已入库数量；与销售同货�
       pendingRow({ size: 42, quantity: 2, arrived: 3 }),
     ],
     products: dtoMap([productDto()]),
-    fields: F, purchaseFields: P, config, now: NOW, tradeTypeCodeOf: tradeCode,
+    fields: F, purchaseFields: P, config, now: NOW,
   });
   assert.deepEqual(result.stats, { spotSold: 1, prepaidPending: 1, notArrived: 6, productCount: 1 });
   assert.deepEqual(result.groups[0].sizes.map((row) => [row.size, row.spotSold, row.prepaidSold, row.notArrived]), [
@@ -197,7 +191,7 @@ test('AC-P24b 采购明细全部到货 / 超额到货不进入补货；空已入
       pendingRow({ size: 40, quantity: 2, arrived: 3 }),
       pendingRow({ size: 41, quantity: 2, arrived: '' }),
     ],
-    products: dtoMap([productDto()]), fields: F, purchaseFields: P, config, now: NOW, tradeTypeCodeOf: tradeCode,
+    products: dtoMap([productDto()]), fields: F, purchaseFields: P, config, now: NOW,
   });
   assert.deepEqual(result.groups[0].sizes.map((row) => [row.size, row.notArrived]), [[41, 2]]);
   assert.equal(result.stats.notArrived, 2);
@@ -209,11 +203,11 @@ test('AC-P5 按货品记录ID分组；组排序 = 预订降序 → 现货降序 
     product({ id: 'recA', itemNo: 'B002' }), product({ id: 'recB', itemNo: 'A001' }), product({ id: 'recC', itemNo: 'C003' }),
   ];
   const records = [
-    salesRow({ product: 'recA', size: 41, trade: 'SALE_PREPAID' }),
-    salesRow({ product: 'recA', size: 39, trade: 'SALE_PREPAID' }),
-    salesRow({ product: 'recB', size: 40, trade: 'SALE_CASH' }),
-    salesRow({ product: 'recC', size: 42, trade: 'SALE_PREPAID' }),
-    salesRow({ product: 'recC', size: 43, trade: 'SALE_CASH' }),
+    salesRow({ product: 'recA', size: 41, fulfill: '未交付' }),
+    salesRow({ product: 'recA', size: 39, fulfill: '未交付' }),
+    salesRow({ product: 'recB', size: 40, fulfill: '已交付' }),
+    salesRow({ product: 'recC', size: 42, fulfill: '未交付' }),
+    salesRow({ product: 'recC', size: 43, fulfill: '已交付' }),
   ];
   const result = view(records, products);
   assert.deepEqual(result.groups.map((group) => group.productRecordId), ['recA', 'recC', 'recB']);
@@ -292,7 +286,6 @@ test('AC-P24z 在途：只看供应主表「发生行为=报货」批次下的�
       pendingRow({ size: 40, quantity: 4, arrived: '' }),
     ],
     products: dtoMap([productDto()]), fields: F, purchaseFields: P, config, now: NOW,
-    tradeTypeCodeOf: tradeCode,
   });
   const group = result.groups[0];
   assert.deepEqual(group.sizes.map((row) => [row.size, row.inTransit, row.notArrived]), [

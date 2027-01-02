@@ -7,6 +7,7 @@
  * 🔴 口径（2026-10-28 业务负责人确认，2026-11-21 增加未到货）：
  *   · 补货：销售明细（库存数量 = 0；销售日 = 今天 00:00 往前 3 个自然日，上海时区）
  *     ＋ 采购明细（数量 - 已入库数量 > 0）；
+ *   · 补货销售分类看「履约状态」：已交付 → 现货已售；未交付 → 预订待补；其他值跳过并告警（不看交易类型）；
  *   · 上新：`货品信息` 上架日期 = 最近 7 天（今天 + 往前 6 天）；按记录 ID 分组；普通码 1 / 特殊码 0；顶部统计只有「新增货品」；
  *   · 颜色只读字段；「品类」不读；「记录 ID」只作内部主键，不出现在展示文案里。
  */
@@ -100,7 +101,7 @@ const normalizeSalesRow = (record, fields) => {
     productRecordId, size, soldAt, stock,
     soldAtMs: soldAt,
     // 交易类型单元格原样带着（编码解析交给调用方注入的判据）
-    tradeTypeCell: fieldsOf[fields.tradeType],
+    fulfillmentStatus: textOf(fieldsOf[fields.fulfillmentStatus]).trim(),
   };
 };
 
@@ -111,7 +112,6 @@ const normalizeSalesRow = (record, fields) => {
  * @param {object} input.fields         schema 里的物理列名（salesDetail 段）
  * @param {object} [input.productFields] schema 里的物理列名（product 段；默认与 fields 同一份）
  * @param {object} input.config         `PROCUREMENT_PAGE`
- * @param {(cell:any)=>string} input.tradeTypeCodeOf 交易类型单元格 → `SALE_CASH` / `SALE_PREPAID` / ''（判据注入）
  * @param {number} input.now            epoch（毫秒）
  */
 /** 采购明细 → 未到货行；缺货品 / 尺码 / 数量或已全部入库 ⇒ null。 */
@@ -130,26 +130,26 @@ const normalizePendingRow = (record, fields = {}) => {
 
 const buildReplenishView = ({
   records, pendingRecords = [], inTransitRecords = [], products, fields, productFields = fields,
-  purchaseFields = {}, config, tradeTypeCodeOf, now,
+  purchaseFields = {}, config, now,
 }) => {
   const range = replenishWindow(now, config);
-  const roles = config.behavior;
+  const roles = config.fulfillmentStatus;
   const groupsByKey = new Map();
   let skippedRows = 0;
   let delistedRows = 0;
   const delistedProduct = (id) => products instanceof Map && products.get(id)?.delisted === true;
-  // 只有**真的认不出交易类型**的行才进 tradeTypeUnknownRows。
-  let tradeTypeUnknownRows = 0;
+  // 只有**真的认不出履约状态**的行才进 fulfillmentUnknownRows。
+  let fulfillmentUnknownRows = 0;
   for (const record of records || []) {
     const row = normalizeSalesRow(record, fields);
     if (!row) { skippedRows += 1; continue; }
     // 已下架货品不进入建议报货清单：用户看不到，也就选不到。
     if (delistedProduct(row.productRecordId)) { skippedRows += 1; delistedRows += 1; continue; }
     if (!(row.soldAt >= range.start && row.soldAt < range.end)) { skippedRows += 1; continue; }
-    const code = tradeTypeCodeOf(row.tradeTypeCell);
-    if (code !== roles.spot && code !== roles.prepaid) {
+    const status = row.fulfillmentStatus;
+    if (status !== roles.spot && status !== roles.prepaid) {
       skippedRows += 1;
-      tradeTypeUnknownRows += 1;
+      fulfillmentUnknownRows += 1;
       continue;
     }
     const group = groupsByKey.get(row.productRecordId) || {
@@ -159,7 +159,7 @@ const buildReplenishView = ({
     group.standardSizes.add(row.size);
     if (row.stock === 0) {
       const entry = group.sizes.get(row.size) || { size: row.size, spotSold: 0, prepaidSold: 0, notArrived: 0, inTransit: 0 };
-      if (code === roles.spot) entry.spotSold += 1; else entry.prepaidSold += 1;
+      if (status === roles.spot) entry.spotSold += 1; else entry.prepaidSold += 1;
       group.sizes.set(row.size, entry);
     }
     groupsByKey.set(row.productRecordId, group);
@@ -246,7 +246,7 @@ const buildReplenishView = ({
     skippedRows,
     delistedRows,
     // #950：跳过原因拆分（既有 `skippedRows` 保持总数，向后兼容）
-    tradeTypeUnknownRows,
+    fulfillmentUnknownRows,
   };
 };
 

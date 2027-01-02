@@ -95,8 +95,8 @@ const buildProcurementPageConfig = (env = process.env) => {
       // 本地采购任务记录的 kind（与单货品 `submitReplenish` 那条路**逐字一致**；只用于排查/兼容）
       taskKind: readString(env, 'PROCUREMENT_TASK_KIND', 'scan_replenish'),
     }),
-    // 交易类型角色（编码本身以 salesMovements 为准；服务层会 isSalesTradeType 再校验）
-    behavior: Object.freeze({ spot: 'SALE_CASH', prepaid: 'SALE_PREPAID' }),
+    // 履约状态角色（销售明细「履约状态」单选字段）：已交付 → 现货已售；未交付 → 预订待补。
+    fulfillmentStatus: Object.freeze({ spot: '已交付', prepaid: '未交付' }),
     // 尺码规则（复用 SIZE_SEGMENTS；类别缺失 ⇒ 不猜，见 texts.categoryMissing）
     sizes: resolveSizes(),
     // 库存展示策略（2026-11-23 业务负责人）：
@@ -185,7 +185,7 @@ const buildProcurementPageConfig = (env = process.env) => {
       replenishLoaded: readString(env, 'PROCUREMENT_EVENT_REPLENISH', 'procurement.page.replenish_loaded'),
       newProductsLoaded: readString(env, 'PROCUREMENT_EVENT_NEW_PRODUCTS', 'procurement.page.new_products_loaded'),
       manualProductLoaded: readString(env, 'PROCUREMENT_EVENT_MANUAL_PRODUCT', 'procurement.page.manual_product_loaded'),
-      tradeTypeUnknown: readString(env, 'PROCUREMENT_EVENT_TRADE_TYPE_UNKNOWN', 'procurement.page.trade_type_unknown'),
+      fulfillmentUnknown: readString(env, 'PROCUREMENT_EVENT_FULFILLMENT_UNKNOWN', 'procurement.page.fulfillment_status_unknown'),
       submitAccepted: readString(env, 'PROCUREMENT_EVENT_SUBMIT_ACCEPTED', 'procurement.page.submit_accepted'),
       submitRejected: readString(env, 'PROCUREMENT_EVENT_SUBMIT_REJECTED', 'procurement.page.submit_rejected'),
       writeTaskReady: readString(env, 'PROCUREMENT_EVENT_WRITE_TASK_READY', 'procurement.page.write_task_ready'),

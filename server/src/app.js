@@ -285,6 +285,8 @@ if (require.main === module) {
       .then(() => require('./services/stockDelistIntentRuntime').recoverStockDelistIntents())
       // 2026-12-18：验收后飞书公式列（库存键 / recordID）慢算时，pending 落盘、后台继续补刷。
       .then(() => require('./services/mirror/liveInventoryMirrorPending').startLiveInventoryMirrorRefreshRuntime())
+      // 2027-01-02：销售明细「库存数量」公式晚算时同样落盘 pending，后台补刷。
+      .then(() => require('./services/mirror/salesDetailStockPending').startSalesDetailStockRefreshRuntime())
       .catch((error) => logWarn('async_job.start.failed', { error: String(error?.message || error) }));
   });
 
