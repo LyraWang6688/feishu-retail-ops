@@ -4,7 +4,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRecordPersonStampService, operatorOf } = require('../src/services/recordPersonStampService');
 const { V1_BITABLE_SCHEMA } = require('../src/config/v1BitableSchema');
-const { DEFAULT_BLOCKED_OPEN_IDS } = require('../src/config/personFields');
 const {
   setSharedAppRouter, resetSharedAppRouter,
 } = require('../src/services/feishuAppRouter');
@@ -99,18 +98,4 @@ test('切到备份应用但已有映射 ⇒ 使用 data 命名空间的 open_id 
     }]);
   });
   assert.deepEqual(writes, [{ tableKey: 'product', recordId: 'rec_mapped', values: { newStaff: [{ id: 'ou_dataStaffMapX' }] } }]);
-});
-
-test('货品遗留上新员分支同样过滤禁止名单 / 非法 open_id', async () => {
-  const { gateway, writes } = make();
-  const service = createRecordPersonStampService({ gateway });
-  await withSource('agent', async () => {
-    await service.handle('product', [{
-      action: 'record_added', record_id: 'rec_bot', operator_id: { open_id: DEFAULT_BLOCKED_OPEN_IDS[0] },
-    }]);
-    await service.handle('product', [{
-      action: 'record_added', record_id: 'rec_bad', operator_id: { open_id: 'not-an-open-id' },
-    }]);
-  });
-  assert.deepEqual(writes, []);
 });

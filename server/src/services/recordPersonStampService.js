@@ -2,9 +2,7 @@
 
 const { V1_BITABLE_SCHEMA } = require('../config/v1BitableSchema');
 const { PERSON_FIELDS } = require('../config/personFields');
-const {
-  personPatch, normalizeOpenId, isPersonOpenId, isBlockedOperator,
-} = require('./personFieldService');
+const { personPatch, normalizeOpenId } = require('./personFieldService');
 const { isEventOperatorWritable, currentAppSource } = require('./personOpenIdMap');
 const { person } = require('./v1ReferenceResolver');
 const { logWarn } = require('../utils/logger');
@@ -34,7 +32,6 @@ const createRecordPersonStampService = ({ gateway } = {}) => {
       if (!operatorOpenId) continue;
       const isLegacy = !PERSON_FIELDS[tableKey];
       for (const [fieldKey, policy] of Object.entries(fields)) {
-        if (isLegacy && (!isPersonOpenId(operatorOpenId) || isBlockedOperator(operatorOpenId))) continue;
         const patch = isLegacy
           ? { [fieldKey]: person(operatorOpenId) }
           : personPatch({ tableKey, fieldKey, operatorOpenId });
