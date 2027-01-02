@@ -191,6 +191,7 @@ const EVENTS = Object.freeze([
   'perf.request.completed',
   'person_stamp.label_print.failed',
   'person_stamp.product.failed',
+  'person_stamp.skipped',
   'print_prompt.acceptance.failed',
   'print_prompt.acceptance.request_failed',
   'print_prompt.sale.intent_error',
